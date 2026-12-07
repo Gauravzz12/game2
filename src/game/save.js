@@ -1,19 +1,16 @@
 // Save / load — localStorage now, Firebase-ready shape later (same pattern as Idle Slapper)
-const KEY = 'hva_save_v1'
+const KEY = 'game2_save_v1'
 
 export const defaultSave = () => ({
   version: 1,
-  gold: 450,
+  gold: 0,
   gems: 0,
   playerLevel: 1,
   xp: 0,
-  unlockedSector: 1,
-  clearedWaves: {}, // { "1": 3 } = sector 1 cleared up to wave 3
-  roster: [],       // discovered fighter ids
-  squad: [],        // deployed instances
+  progress: {}, // filled in once the game design exists
   upgrades: {},
   settings: { music: true, sfx: true, muted: false },
-  stats: { spins: 0, battlesWon: 0, absorbs: 0, jackpots: 0 },
+  stats: {},
 })
 
 export function loadSave() {

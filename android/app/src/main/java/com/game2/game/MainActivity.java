@@ -1,4 +1,4 @@
-package com.humansvsaliens.game;
+package com.game2.game;
 
 import com.getcapacitor.BridgeActivity;
 

@@ -1,1 +1,25 @@
-{"android":{"allowMixedContent":false},"appId":"com.humansvsaliens.game","appName":"Humans vs Aliens","plugins":{"SplashScreen":{"androidScaleType":"CENTER_CROP","androidSplashResourceName":"splash","backgroundColor":"#0b1020","launchAutoHide":true,"launchShowDuration":1200},"StatusBar":{"backgroundColor":"#0b1020","overlaysWebView":true,"style":"DARK"}},"server":{"androidScheme":"https"},"webDir":"dist"}
+{
+  "android": {
+    "allowMixedContent": false
+  },
+  "appId": "com.game2.game",
+  "appName": "Game2",
+  "plugins": {
+    "SplashScreen": {
+      "androidScaleType": "CENTER_CROP",
+      "androidSplashResourceName": "splash",
+      "backgroundColor": "#0b1020",
+      "launchAutoHide": true,
+      "launchShowDuration": 1200
+    },
+    "StatusBar": {
+      "backgroundColor": "#0b1020",
+      "overlaysWebView": true,
+      "style": "DARK"
+    }
+  },
+  "server": {
+    "androidScheme": "https"
+  },
+  "webDir": "dist"
+}

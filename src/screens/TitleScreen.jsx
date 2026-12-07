@@ -2,12 +2,12 @@ export default function TitleScreen({ onPlay }) {
   return (
     <div className="screen title-screen">
       <div className="title-art">
-        <div className="title-badge">NO TERRA</div>
-        <h1>HUMANS<br /><span>vs</span> ALIENS</h1>
-        <p className="tagline">Spin the Rift. Summon humanity. Hold the line.</p>
+        <div className="title-badge">PLACEHOLDER NAME</div>
+        <h1>GAME<span>2</span></h1>
+        <p className="tagline">Fresh project. Design starts from a blank page.</p>
       </div>
-      <button className="cta" onClick={onPlay}>▶ &nbsp;PLAY</button>
-      <p className="hint">Landscape • Android-ready • v0.1.0 setup build</p>
+      <button className="cta" onClick={onPlay}>▶ &nbsp;ENTER</button>
+      <p className="hint">Landscape • Android-ready • v0.2.0 blank foundation</p>
     </div>
   )
 }

@@ -19,7 +19,7 @@ export async function initNative() {
   try {
     const { App } = await import('@capacitor/app')
     App.addListener('backButton', () => {
-      window.dispatchEvent(new CustomEvent('hva:back'))
+      window.dispatchEvent(new CustomEvent('game2:back'))
     })
   } catch {}
 }

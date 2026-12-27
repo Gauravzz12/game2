@@ -1,0 +1,577 @@
+// Four Gates! — Pure meta progression logic (portal summons, merges, fusions,
+// buildings, artifacts, chapters, quests, wave forecast).
+// Pure ESM module (React-free, Phaser-free). Every mutating action returns a new save copy.
+
+import {
+  ARTIFACT_DEFS,
+  BALANCE,
+  BUILDING_DEFS,
+  CHAPTERS,
+  ENEMY_DEFS,
+  FUSION_RECIPES,
+  GATE_KEYS,
+  HERO_DEFS,
+  HERO_IDS,
+  MAX_RANK,
+  PORTAL_CONFIG,
+  QUEST_DEFS,
+  RANK_MERGE_COSTS,
+  RANK_SCALING,
+  SCOUT_TIPS,
+  generateWaveSpec,
+  getChapter,
+} from './config.js'
+import { makeHeroUid } from './save.js'
+
+function cloneSave(save) {
+  return {
+    ...save,
+    unlockedChapters: [...(save.unlockedChapters || [1])],
+    chapterNights: { ...(save.chapterNights || { 1: 1, 2: 1, 3: 1 }) },
+    bestNightByChapter: { ...(save.bestNightByChapter || { 1: 0, 2: 0, 3: 0 }) },
+    roster: (save.roster || []).map((h) => ({ ...h })),
+    artifacts: [...(save.artifacts || [])],
+    buildings: { ...(save.buildings || { portal: 1, mill: 1, barracks: 1, forge: 1, keep: 1 }) },
+    settings: { ...(save.settings || {}) },
+    claimedQuests: [...(save.claimedQuests || [])],
+    stats: { ...(save.stats || {}) },
+  }
+}
+
+export function getTownCaps(save) {
+  const b = save?.buildings || {}
+  const keepLv = Math.max(1, b.keep || 1)
+  const portalLv = Math.max(1, b.portal || 1)
+  const millLv = Math.max(1, b.mill || 1)
+  const barracksLv = Math.max(1, b.barracks || 1)
+  const forgeLv = Math.max(1, b.forge || 1)
+
+  return {
+    maxKeepHp: BALANCE.baseKeepHp + (keepLv - 1) * BUILDING_DEFS.keep.keepHpPerLevel,
+    maxGateHp: BALANCE.baseGateHp + (keepLv - 1) * BUILDING_DEFS.keep.gateHpPerLevel,
+    portalOddsBoost: (portalLv - 1) * BUILDING_DEFS.portal.oddsBoostPerLevel,
+    dawnGoldMult: 1 + (millLv - 1) * BUILDING_DEFS.mill.goldMultPerLevel,
+    supplyRegen: BALANCE.baseSupplyRegen + (millLv - 1) * BUILDING_DEFS.mill.supplyRegenPerLevel,
+    maxSupply: BALANCE.baseSupplyMax + (barracksLv - 1) * BUILDING_DEFS.barracks.maxSupplyPerLevel,
+    recoveryCutSec: (barracksLv - 1) * BUILDING_DEFS.barracks.recoveryCutPerLevel,
+    forgeDmgMult: 1 + (forgeLv - 1) * BUILDING_DEFS.forge.dmgMultPerLevel,
+    forgeHpMult: 1 + (forgeLv - 1) * BUILDING_DEFS.forge.hpMultPerLevel,
+  }
+}
+
+export function getPortalOdds(save) {
+  const portalLv = Math.max(1, save?.buildings?.portal || 1)
+  const chapter = getChapter(save?.chapter || 1)
+  const boost = (portalLv - 1) * BUILDING_DEFS.portal.oddsBoostPerLevel + (chapter.oddsBoost || 0)
+
+  const base = PORTAL_CONFIG.odds
+  const actualBoost = Math.max(0, Math.min(boost, base.common - PORTAL_CONFIG.minCommonOdds))
+
+  const common = base.common - actualBoost
+  const rare = base.rare + actualBoost * 0.55
+  const mythic = base.mythic + actualBoost * 0.32
+  const legendary = base.legendary + actualBoost * 0.13
+  const sum = common + rare + mythic + legendary
+
+  return {
+    common: common / sum,
+    rare: rare / sum,
+    mythic: mythic / sum,
+    legendary: legendary / sum,
+  }
+}
+
+function heroesByRarity(rarity) {
+  return HERO_IDS.filter((id) => HERO_DEFS[id].rarity === rarity)
+}
+
+function pickRarity(odds, rng, pityHit) {
+  if (pityHit) {
+    const highTotal = odds.mythic + odds.legendary
+    const r = rng() * highTotal
+    return r < odds.legendary ? 'legendary' : 'mythic'
+  }
+  const r = rng()
+  if (r < odds.legendary) return 'legendary'
+  if (r < odds.legendary + odds.mythic) return 'mythic'
+  if (r < odds.legendary + odds.mythic + odds.rare) return 'rare'
+  return 'common'
+}
+
+export function rollPortal(save, count = 1, rng = Math.random, currency = 'auto') {
+  const n = Math.max(1, Math.floor(Number(count) || 1))
+  let payCurrency = 'gold'
+  let cost = PORTAL_CONFIG.roll1Gold * n
+
+  if (n === 5) {
+    if (currency === 'gems') {
+      payCurrency = 'gems'
+      cost = PORTAL_CONFIG.roll5Gems
+    } else if (currency === 'gold') {
+      payCurrency = 'gold'
+      cost = PORTAL_CONFIG.roll5Gold
+    } else if ((save.gems || 0) >= PORTAL_CONFIG.roll5Gems) {
+      payCurrency = 'gems'
+      cost = PORTAL_CONFIG.roll5Gems
+    } else {
+      payCurrency = 'gold'
+      cost = PORTAL_CONFIG.roll5Gold
+    }
+  } else if (currency === 'gems') {
+    payCurrency = 'gems'
+    cost = Math.ceil((PORTAL_CONFIG.roll5Gems / 5) * n)
+  }
+
+  if ((save[payCurrency] || 0) < cost) {
+    return { ok: false, reason: `Not enough ${payCurrency}`, cost: { currency: payCurrency, amount: cost }, save }
+  }
+
+  const next = cloneSave(save)
+  next[payCurrency] -= cost
+
+  const odds = getPortalOdds(next)
+  const ownedIds = new Set(next.roster.map((h) => h.id))
+  const pulled = []
+  let pity = next.pity || 0
+
+  for (let i = 0; i < n; i++) {
+    const nextPityCount = pity + 1
+    const pityHit = nextPityCount >= PORTAL_CONFIG.mythicPity
+    const rarity = pickRarity(odds, rng, pityHit)
+    const pool = heroesByRarity(rarity)
+    const idx = Math.min(pool.length - 1, Math.floor(rng() * pool.length))
+    const heroId = pool[idx]
+
+    const hero = {
+      uid: makeHeroUid(next.nextHeroUid++),
+      id: heroId,
+      rank: 1,
+      artifactId: null,
+    }
+    next.roster.push(hero)
+    const isNew = !ownedIds.has(heroId)
+    ownedIds.add(heroId)
+
+    if (rarity === 'mythic' || rarity === 'legendary') {
+      pity = 0
+    } else {
+      pity = nextPityCount
+    }
+
+    pulled.push({ hero: { ...hero }, rarity, isNew, wasPity: pityHit })
+  }
+
+  next.pity = pity
+  next.stats.summons = (next.stats.summons || 0) + n
+
+  return {
+    ok: true,
+    save: next,
+    pulled,
+    cost: { currency: payCurrency, amount: cost },
+    pity,
+  }
+}
+
+export function getHeroStats(save, heroOrId) {
+  const hero = typeof heroOrId === 'string' ? { id: heroOrId, rank: 1, artifactId: null } : heroOrId
+  const def = HERO_DEFS[hero?.id]
+  if (!def) return null
+
+  const rank = Math.max(1, Math.min(MAX_RANK, hero.rank || 1))
+  const caps = getTownCaps(save)
+  const artifact = hero.artifactId ? ARTIFACT_DEFS[hero.artifactId] || null : null
+
+  const rankHpMult = 1 + (rank - 1) * RANK_SCALING.hpPerRank
+  const rankDmgMult = 1 + (rank - 1) * RANK_SCALING.dmgPerRank
+
+  const hp = Math.round(def.hp * rankHpMult * caps.forgeHpMult * (1 + (artifact?.hpMult || 0)))
+  const dmg = Math.round(def.dmg * rankDmgMult * caps.forgeDmgMult * (1 + (artifact?.dmgMult || 0)))
+  const rate = Number((def.rate * (1 + (artifact?.attackSpeedMult || 0))).toFixed(3))
+  const spd = Math.round(def.spd * (1 + (artifact?.moveSpeedMult || 0)))
+  const heal = def.heal ? Math.round(def.heal * rankHpMult * (1 + (artifact?.hpMult || 0) * 0.5)) : 0
+  const selfHeal = def.selfHeal ? Math.round(def.selfHeal * rankHpMult) : 0
+  const burnDps = def.burnDps ? Math.round(def.burnDps * rankDmgMult * caps.forgeDmgMult) : 0
+
+  const baseRec = Math.max(BALANCE.minWoundedCooldown, BALANCE.woundedCooldown - caps.recoveryCutSec)
+  const woundedCooldown = Number(
+    Math.max(BALANCE.minWoundedCooldown, baseRec * (1 - (artifact?.recoveryCutMult || 0))).toFixed(2),
+  )
+
+  return {
+    ...def,
+    uid: hero.uid || null,
+    rank,
+    artifactId: artifact?.id || null,
+    hp,
+    maxHp: hp,
+    dmg,
+    rate,
+    dps: Number((dmg * rate * (1 + (def.critChance || 0) * ((def.critMult || 1) - 1))).toFixed(1)),
+    spd,
+    heal,
+    selfHeal,
+    burnDps,
+    slimeDmgMult: 1 + (artifact?.slimeDmgMult || 0),
+    woundedCooldown,
+  }
+}
+
+export function findMergePairs(save) {
+  const groups = new Map()
+  for (const h of save?.roster || []) {
+    if ((h.rank || 1) >= MAX_RANK) continue
+    const key = `${h.id}#${h.rank || 1}`
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(h)
+  }
+
+  const pairs = []
+  for (const list of groups.values()) {
+    for (let i = 0; i + 1 < list.length; i += 2) {
+      const a = list[i]
+      const b = list[i + 1]
+      const rank = a.rank || 1
+      const cost = RANK_MERGE_COSTS[rank]
+      pairs.push({
+        id: a.id,
+        rank,
+        heroA: { ...a },
+        heroB: { ...b },
+        cost,
+        canAfford: (save.gold || 0) >= cost,
+      })
+    }
+  }
+  return pairs
+}
+
+export function mergeHeroes(save, uidA, uidB) {
+  if (!uidA || !uidB || uidA === uidB) {
+    return { ok: false, reason: 'Select two distinct heroes to merge', save }
+  }
+  const roster = save?.roster || []
+  const idxA = roster.findIndex((h) => h.uid === uidA)
+  const idxB = roster.findIndex((h) => h.uid === uidB)
+  if (idxA === -1 || idxB === -1) {
+    return { ok: false, reason: 'Hero not found in roster', save }
+  }
+
+  const a = roster[idxA]
+  const b = roster[idxB]
+  if (a.id !== b.id) {
+    return { ok: false, reason: 'Heroes must be the same type', save }
+  }
+  if ((a.rank || 1) !== (b.rank || 1)) {
+    return { ok: false, reason: 'Heroes must be the same rank', save }
+  }
+  if ((a.rank || 1) >= MAX_RANK) {
+    return { ok: false, reason: 'Hero is already max rank', save }
+  }
+
+  const cost = RANK_MERGE_COSTS[a.rank || 1]
+  if ((save.gold || 0) < cost) {
+    return { ok: false, reason: 'Not enough gold', cost, save }
+  }
+
+  const next = cloneSave(save)
+  next.gold -= cost
+  const upgraded = next.roster.find((h) => h.uid === uidA)
+  const consumed = next.roster.find((h) => h.uid === uidB)
+  upgraded.rank = (upgraded.rank || 1) + 1
+  if (!upgraded.artifactId && consumed.artifactId) {
+    upgraded.artifactId = consumed.artifactId
+  }
+  next.roster = next.roster.filter((h) => h.uid !== uidB)
+  next.stats.merges = (next.stats.merges || 0) + 1
+
+  return {
+    ok: true,
+    save: next,
+    hero: { ...upgraded },
+    removedUid: uidB,
+    cost,
+    returnedArtifactId: upgraded.artifactId !== consumed.artifactId ? consumed.artifactId : null,
+  }
+}
+
+export function canCraftRecipe(save, recipeId) {
+  const recipe = FUSION_RECIPES.find((r) => r.id === recipeId)
+  if (!recipe) {
+    return { ok: false, reason: 'Recipe not found', recipe: null, cost: 0, missingIngredients: [], hasIngredients: false, hasGold: false, matchedUids: [] }
+  }
+
+  // Prefer lowest-rank heroes when matching recipe ingredients
+  const sorted = [...(save?.roster || [])].sort((a, b) => (a.rank || 1) - (b.rank || 1))
+  const used = new Set()
+  const matchedUids = []
+  const missingIngredients = []
+
+  for (const ingId of recipe.ingredients) {
+    const match = sorted.find((h) => h.id === ingId && !used.has(h.uid))
+    if (match) {
+      used.add(match.uid)
+      matchedUids.push(match.uid)
+    } else {
+      missingIngredients.push(ingId)
+    }
+  }
+
+  const hasIngredients = missingIngredients.length === 0
+  const hasGold = (save?.gold || 0) >= recipe.cost
+  const ok = hasIngredients && hasGold
+  let reason = null
+  if (!hasIngredients) reason = `Missing: ${missingIngredients.map((id) => HERO_DEFS[id]?.name || id).join(', ')}`
+  else if (!hasGold) reason = 'Not enough gold'
+
+  return { ok, reason, recipe, cost: recipe.cost, missingIngredients, hasIngredients, hasGold, matchedUids }
+}
+
+export function fuseRecipe(save, recipeId) {
+  const check = canCraftRecipe(save, recipeId)
+  if (!check.ok) {
+    return { ok: false, reason: check.reason, save }
+  }
+
+  const next = cloneSave(save)
+  next.gold -= check.cost
+
+  const consumedSet = new Set(check.matchedUids)
+  let inheritedArtifact = null
+  for (const h of next.roster) {
+    if (consumedSet.has(h.uid) && h.artifactId && !inheritedArtifact) {
+      inheritedArtifact = h.artifactId
+    }
+  }
+  next.roster = next.roster.filter((h) => !consumedSet.has(h.uid))
+
+  const forged = {
+    uid: makeHeroUid(next.nextHeroUid++),
+    id: check.recipe.result,
+    rank: 1,
+    artifactId: inheritedArtifact,
+  }
+  next.roster.push(forged)
+  next.stats.fusions = (next.stats.fusions || 0) + 1
+
+  return {
+    ok: true,
+    save: next,
+    hero: { ...forged },
+    consumedUids: check.matchedUids,
+    recipe: check.recipe,
+    cost: check.cost,
+  }
+}
+
+export function getBuildingUpgradeCost(save, bldgId) {
+  const def = BUILDING_DEFS[bldgId]
+  if (!def) return null
+  const level = Math.max(1, save?.buildings?.[bldgId] || 1)
+  if (level >= def.maxLevel) return null
+  return Math.round(def.baseCost * Math.pow(def.costGrowth, level - 1))
+}
+
+export function upgradeBuilding(save, bldgId) {
+  const def = BUILDING_DEFS[bldgId]
+  if (!def) return { ok: false, reason: 'Building not found', save }
+
+  const level = Math.max(1, save?.buildings?.[bldgId] || 1)
+  if (level >= def.maxLevel) {
+    return { ok: false, reason: 'Already at max level', save }
+  }
+
+  const cost = getBuildingUpgradeCost(save, bldgId)
+  if ((save.gold || 0) < cost) {
+    return { ok: false, reason: 'Not enough gold', cost, save }
+  }
+
+  const next = cloneSave(save)
+  next.gold -= cost
+  next.buildings[bldgId] = level + 1
+  next.stats.upgrades = (next.stats.upgrades || 0) + 1
+
+  return {
+    ok: true,
+    save: next,
+    buildingId: bldgId,
+    level: level + 1,
+    cost,
+  }
+}
+
+export function equipArtifact(save, artifactId, heroUid) {
+  const heroExists = (save?.roster || []).some((h) => h.uid === heroUid)
+  if (!heroExists) {
+    return { ok: false, reason: 'Hero not found', save }
+  }
+
+  const next = cloneSave(save)
+  const target = next.roster.find((h) => h.uid === heroUid)
+
+  if (artifactId === null) {
+    target.artifactId = null
+    return { ok: true, save: next, artifactId: null, heroUid }
+  }
+
+  if (!ARTIFACT_DEFS[artifactId] || !next.artifacts.includes(artifactId)) {
+    return { ok: false, reason: 'Artifact not owned', save }
+  }
+
+  for (const h of next.roster) {
+    if (h.artifactId === artifactId) h.artifactId = null
+  }
+  target.artifactId = artifactId
+
+  return { ok: true, save: next, artifactId, heroUid }
+}
+
+export function canUnlockChapter(save, chapterId) {
+  const chapter = CHAPTERS.find((c) => c.id === chapterId)
+  if (!chapter) {
+    return { ok: false, reason: 'Chapter not found', chapter: null, cost: 0, alreadyUnlocked: false, meetsNight: false, meetsChapter: false, hasGold: false }
+  }
+  const unlocked = save?.unlockedChapters || [1]
+  const alreadyUnlocked = unlocked.includes(chapter.id)
+  if (alreadyUnlocked) {
+    return { ok: false, reason: 'Already unlocked', chapter, cost: 0, alreadyUnlocked: true, meetsNight: true, meetsChapter: true, hasGold: true }
+  }
+
+  const meetsChapter = chapter.requiredChapter === null || unlocked.includes(chapter.requiredChapter)
+  const prevBest = chapter.requiredChapter ? (save?.bestNightByChapter?.[chapter.requiredChapter] || 0) : (save?.stats?.bestNight || 0)
+  const bestOverall = Math.max(prevBest, save?.stats?.bestNight || 0, (save?.night || 1) - 1)
+  const meetsNight = bestOverall >= chapter.requiredNight - 1
+  const hasGold = (save?.gold || 0) >= chapter.unlockCost
+  const ok = meetsChapter && meetsNight && hasGold
+
+  let reason = null
+  if (!meetsChapter) reason = `Unlock Chapter ${chapter.requiredChapter} first`
+  else if (!meetsNight) reason = `Reach Night ${chapter.requiredNight} first`
+  else if (!hasGold) reason = 'Not enough gold'
+
+  return { ok, reason, chapter, cost: chapter.unlockCost, alreadyUnlocked, meetsNight, meetsChapter, hasGold }
+}
+
+export function unlockChapter(save, chapterId) {
+  const check = canUnlockChapter(save, chapterId)
+  if (!check.ok) {
+    return { ok: false, reason: check.reason, save }
+  }
+  const next = cloneSave(save)
+  next.gold -= check.cost
+  next.chapterNights[next.chapter] = next.night
+  next.unlockedChapters.push(chapterId)
+  next.unlockedChapters.sort((a, b) => a - b)
+  next.chapter = chapterId
+  next.night = next.chapterNights[chapterId] || 1
+
+  return { ok: true, save: next, chapter: check.chapter, cost: check.cost }
+}
+
+export function selectChapter(save, chapterId) {
+  const unlocked = save?.unlockedChapters || [1]
+  if (!unlocked.includes(chapterId)) {
+    return { ok: false, reason: 'Chapter locked', save }
+  }
+  const next = cloneSave(save)
+  next.chapterNights[next.chapter] = next.night
+  next.chapter = chapterId
+  next.night = next.chapterNights[chapterId] || 1
+  return { ok: true, save: next, chapter: getChapter(chapterId) }
+}
+
+export function getQuestProgress(save) {
+  const stats = save?.stats || {}
+  const claimedSet = new Set(save?.claimedQuests || [])
+  return QUEST_DEFS.map((q) => {
+    const current = Math.max(0, stats[q.stat] || 0)
+    const completed = current >= q.target
+    const claimed = claimedSet.has(q.id)
+    return {
+      ...q,
+      current,
+      progress: Math.min(1, current / q.target),
+      completed,
+      claimed,
+      claimable: completed && !claimed,
+    }
+  })
+}
+
+export function claimQuest(save, questId) {
+  const entry = getQuestProgress(save).find((q) => q.id === questId)
+  if (!entry) return { ok: false, reason: 'Quest not found', save }
+  if (entry.claimed) return { ok: false, reason: 'Already claimed', save }
+  if (!entry.completed) return { ok: false, reason: 'Quest not yet complete', save }
+
+  const next = cloneSave(save)
+  const reward = { gold: entry.reward.gold || 0, gems: entry.reward.gems || 0, artifactId: null }
+  next.gold += reward.gold
+  next.gems += reward.gems
+  next.stats.totalGoldEarned = (next.stats.totalGoldEarned || 0) + reward.gold
+
+  if (entry.reward.artifactId && ARTIFACT_DEFS[entry.reward.artifactId]) {
+    if (!next.artifacts.includes(entry.reward.artifactId)) {
+      next.artifacts.push(entry.reward.artifactId)
+      reward.artifactId = entry.reward.artifactId
+    }
+  }
+
+  next.claimedQuests.push(questId)
+  return { ok: true, save: next, quest: entry, reward }
+}
+
+export function getGateForecast(night, chapterId = 1) {
+  const spec = generateWaveSpec(night, chapterId)
+  const byGate = { N: {}, E: {}, S: {}, W: {} }
+  let totalEnemies = 0
+  let hasAsh = false
+  let hasKingSlime = false
+
+  for (const g of spec.groups) {
+    totalEnemies += g.count
+    if (g.enemyId === 'goblin_ash') hasAsh = true
+    if (g.enemyId === 'boss_kingslime') hasKingSlime = true
+    for (let i = 0; i < g.count; i++) {
+      const gate = g.gates[i % g.gates.length]
+      byGate[gate][g.enemyId] = (byGate[gate][g.enemyId] || 0) + 1
+    }
+  }
+
+  const formattedByGate = {}
+  for (const k of GATE_KEYS) {
+    formattedByGate[k] = Object.entries(byGate[k]).map(([enemyId, count]) => ({
+      enemyId,
+      name: ENEMY_DEFS[enemyId]?.name || enemyId,
+      isBoss: Boolean(ENEMY_DEFS[enemyId]?.isBoss),
+      count,
+    }))
+  }
+
+  let tip = SCOUT_TIPS.early
+  if (hasKingSlime) tip = SCOUT_TIPS.slime
+  else if (spec.hasBoss) tip = SCOUT_TIPS.boss
+  else if (hasAsh) tip = SCOUT_TIPS.mid
+  else if (spec.gates.length === 4) tip = SCOUT_TIPS.allGates
+
+  return {
+    night: spec.night,
+    chapterId: spec.chapterId,
+    title: spec.title,
+    gates: spec.gates,
+    hasBoss: spec.hasBoss,
+    clearBonus: spec.clearBonus,
+    totalEnemies,
+    tip,
+    byGate: formattedByGate,
+  }
+}
+
+export function hasAvailableMergeOrFusion(save) {
+  if (findMergePairs(save).some((p) => p.canAfford)) return true
+  return FUSION_RECIPES.some((r) => canCraftRecipe(save, r.id).ok)
+}
+
+export function getClaimableQuestCount(save) {
+  return getQuestProgress(save).filter((q) => q.claimable).length
+}

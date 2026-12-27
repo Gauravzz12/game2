@@ -1,0 +1,699 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  ARTIFACT_DEFS,
+  BALANCE,
+  BUILDING_DEFS,
+  CHAPTERS,
+  ENEMY_DEFS,
+  ENEMY_IDS,
+  FUSION_RECIPES,
+  GATES,
+  GATE_KEYS,
+  HERO_DEFS,
+  HERO_IDS,
+  MAX_RANK,
+  PORTAL_CONFIG,
+  QUEST_DEFS,
+  RANK_MERGE_COSTS,
+  WORLD,
+  generateWaveSpec,
+  getActiveGatesForNight,
+} from '../config.js'
+import { EVENTS, createEventBus } from '../eventBus.js'
+import {
+  canCraftRecipe,
+  canUnlockChapter,
+  claimQuest,
+  equipArtifact,
+  findMergePairs,
+  fuseRecipe,
+  getBuildingUpgradeCost,
+  getClaimableQuestCount,
+  getGateForecast,
+  getHeroStats,
+  getPortalOdds,
+  getQuestProgress,
+  getTownCaps,
+  hasAvailableMergeOrFusion,
+  mergeHeroes,
+  rollPortal,
+  selectChapter,
+  unlockChapter,
+  upgradeBuilding,
+} from '../meta.js'
+import {
+  KEY,
+  LEGACY_KEY,
+  SAVE_VERSION,
+  defaultSave,
+  loadSave,
+  migrateSave,
+  persistSave,
+  resetSave,
+} from '../save.js'
+import {
+  applyNightResult,
+  createNightRun,
+  dispatchHero,
+  getNightSnapshot,
+  stepNight,
+  triggerRallyHorn,
+} from '../simulation.js'
+
+function makeTestEnemy(run, enemyId, gateKey, x, y, hpOverride = null) {
+  const def = ENEMY_DEFS[enemyId]
+  const hp = hpOverride ?? def.hp
+  const e = {
+    entityId: `e_${run.nextEntityId++}`,
+    id: def.id,
+    name: def.name,
+    gateKey,
+    def,
+    x,
+    y,
+    facing: 1,
+    hp,
+    maxHp: hp,
+    dmg: def.dmg,
+    rate: def.rate,
+    spd: def.spd,
+    range: def.range,
+    armor: def.armor || 0,
+    bounty: def.bounty,
+    bountyMult: 1,
+    hpScale: 1,
+    isSlime: Boolean(def.isSlime),
+    isBoss: Boolean(def.isBoss),
+    tall: Boolean(def.tall),
+    attackTimer: 0.01,
+    slowTimer: 0,
+    slowFactor: 0,
+    freezeTimer: 0,
+    burnTimer: 0,
+    burnDps: 0,
+    burnTickAccum: 0,
+    hasSplit: false,
+    passedGate: false,
+    hitFlash: 0,
+    anim: 'walk',
+    animTimer: 0,
+  }
+  run.enemies.push(e)
+  return e
+}
+
+function placeHero(run, heroId, gateKey, x, y, extraSave = null) {
+  const baseSave = extraSave || defaultSave()
+  if (!baseSave.roster.some((h) => h.id === heroId)) {
+    baseSave.roster.push({ uid: `test_${heroId}`, id: heroId, rank: 1, artifactId: null })
+  }
+  const slotData = baseSave.roster.find((h) => h.id === heroId)
+  const stats = getHeroStats(baseSave, slotData)
+  const slot = {
+    uid: slotData.uid,
+    id: heroId,
+    name: stats.name,
+    rarity: stats.rarity,
+    role: stats.role,
+    rank: slotData.rank,
+    artifactId: slotData.artifactId,
+    supply: stats.supply,
+    maxHp: stats.maxHp,
+    woundedCooldown: stats.woundedCooldown,
+    stats,
+    state: 'deployed',
+    cooldown: 0,
+    gateKey,
+  }
+  run.roster.push(slot)
+  const unit = {
+    entityId: `h_${run.nextEntityId++}`,
+    uid: slot.uid,
+    id: heroId,
+    name: slot.name,
+    rank: slot.rank,
+    gateKey,
+    x,
+    y,
+    postX: x,
+    postY: y,
+    facing: 1,
+    hp: stats.maxHp,
+    maxHp: stats.maxHp,
+    stats,
+    attackTimer: 0.01,
+    healTimer: 0.01,
+    attackCount: 0,
+    shieldTimer: 0,
+    hitFlash: 0,
+    anim: 'idle',
+    animTimer: 0,
+    arrived: true,
+  }
+  run.heroes.push(unit)
+  return { unit, slot }
+}
+
+function runSteps(run, steps, dt = 0.05) {
+  const allEvents = []
+  for (let i = 0; i < steps; i++) {
+    const res = stepNight(run, dt)
+    allEvents.push(...res.events)
+  }
+  return allEvents
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('Config contract integrity', () => {
+  it('defines all 11 heroes, 6 enemies, 5 recipes, 5 buildings, 5 artifacts, 3 chapters, 10 quests', () => {
+    expect(HERO_IDS).toHaveLength(11)
+    expect(Object.keys(HERO_DEFS).sort()).toEqual([...HERO_IDS].sort())
+    expect(ENEMY_IDS).toHaveLength(6)
+    expect(Object.keys(ENEMY_DEFS).sort()).toEqual([...ENEMY_IDS].sort())
+    expect(FUSION_RECIPES).toHaveLength(5)
+    expect(Object.keys(BUILDING_DEFS)).toHaveLength(5)
+    expect(Object.keys(ARTIFACT_DEFS)).toHaveLength(5)
+    expect(CHAPTERS).toHaveLength(3)
+    expect(QUEST_DEFS).toHaveLength(10)
+    expect(GATE_KEYS).toEqual(['N', 'E', 'S', 'W'])
+
+    // Verify all 5 buildings sit inside the courtyard bounds
+    for (const b of Object.values(BUILDING_DEFS)) {
+      expect(b.x).toBeGreaterThan(WORLD.CX - WORLD.THW)
+      expect(b.x).toBeLessThan(WORLD.CX + WORLD.THW)
+      expect(b.y).toBeGreaterThan(WORLD.CY - WORLD.THH)
+      expect(b.y).toBeLessThan(WORLD.CY + WORLD.THH)
+    }
+  })
+
+  it('onboards gates W/E -> W/E/N -> N/E/S/W and generates Night 10+ endless waves', () => {
+    expect(getActiveGatesForNight(1)).toEqual(['W', 'E'])
+    expect(getActiveGatesForNight(2)).toEqual(['W', 'E', 'N'])
+    expect(getActiveGatesForNight(3)).toEqual(['N', 'E', 'S', 'W'])
+    expect(generateWaveSpec(1, 1).gates).toEqual(['W', 'E'])
+    expect(generateWaveSpec(2, 1).gates).toEqual(['W', 'E', 'N'])
+    expect(generateWaveSpec(3, 1).gates).toEqual(['N', 'E', 'S', 'W'])
+
+    const endless10 = generateWaveSpec(10, 1)
+    const endless11 = generateWaveSpec(11, 2)
+    expect(endless10.gates).toEqual(['N', 'E', 'S', 'W'])
+    expect(endless10.hasBoss).toBe(true)
+    expect(endless11.hasBoss).toBe(true)
+    expect(endless11.clearBonus).toBeGreaterThan(endless10.clearBonus)
+  })
+})
+
+describe('Save v2 & v1 migration', () => {
+  it('migrates blank v1 save into playable v2 starter state', () => {
+    const v1 = {
+      version: 1,
+      gold: 0,
+      gems: 0,
+      playerLevel: 1,
+      xp: 0,
+      progress: {},
+      upgrades: {},
+      settings: { music: false, sfx: true, muted: false },
+      stats: {},
+    }
+    const migrated = migrateSave(v1)
+    expect(migrated.version).toBe(SAVE_VERSION)
+    expect(migrated.gold).toBe(110)
+    expect(migrated.gems).toBe(15)
+    expect(migrated.roster.map((h) => h.id)).toEqual(['militia', 'slinger', 'woodsman'])
+    expect(new Set(migrated.roster.map((h) => h.uid)).size).toBe(3)
+    expect(migrated.artifacts).toContain('sunblade')
+    expect(migrated.chapter).toBe(1)
+    expect(migrated.night).toBe(1)
+    expect(migrated.unlockedChapters).toEqual([1])
+    expect(migrated.buildings).toEqual({ portal: 1, mill: 1, barracks: 1, forge: 1, keep: 1 })
+    expect(migrated.settings).toEqual({
+      music: false,
+      sfx: true,
+      muted: false,
+      reduceShake: false,
+      reduceFlash: false,
+    })
+  })
+
+  it('falls back to legacy localStorage key game2_save_v1 and persists v2', () => {
+    const store = new Map()
+    store.set(
+      LEGACY_KEY,
+      JSON.stringify({
+        version: 1,
+        gold: 250,
+        gems: 22,
+        progress: { night: 3 },
+        stats: { kills: 19, nights: 2 },
+      }),
+    )
+    vi.stubGlobal('localStorage', {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, v),
+      removeItem: (k) => store.delete(k),
+    })
+
+    const loaded = loadSave()
+    expect(loaded.version).toBe(2)
+    expect(loaded.gold).toBe(250)
+    expect(loaded.gems).toBe(22)
+    expect(loaded.night).toBe(3)
+    expect(loaded.stats.enemiesDefeated).toBe(19)
+    expect(loaded.stats.nightsSurvived).toBe(2)
+    expect(store.has(KEY)).toBe(true)
+
+    persistSave({ ...loaded, gold: 300 })
+    expect(JSON.parse(store.get(KEY)).gold).toBe(300)
+
+    const reset = resetSave()
+    expect(reset.gold).toBe(110)
+    expect(store.has(KEY)).toBe(false)
+    expect(store.has(LEGACY_KEY)).toBe(false)
+  })
+})
+
+describe('Meta progression', () => {
+  it('boosts portal odds with building/chapter and enforces 10-roll mythic pity', () => {
+    let save = defaultSave()
+    const baseOdds = getPortalOdds(save)
+    expect(baseOdds.common + baseOdds.rare + baseOdds.mythic + baseOdds.legendary).toBeCloseTo(1, 6)
+
+    save.buildings.portal = 4
+    save.chapter = 3
+    const boosted = getPortalOdds(save)
+    expect(boosted.rare + boosted.mythic + boosted.legendary).toBeGreaterThan(
+      baseOdds.rare + baseOdds.mythic + baseOdds.legendary,
+    )
+
+    // Give lots of gold and force common rolls (rng = 0.99) until pity #10
+    save = { ...defaultSave(), gold: 1000, gems: 0, pity: 0 }
+    for (let i = 0; i < PORTAL_CONFIG.mythicPity - 1; i++) {
+      const r = rollPortal(save, 1, () => 0.99, 'gold')
+      expect(r.ok).toBe(true)
+      expect(r.pulled[0].rarity).toBe('common')
+      expect(r.pulled[0].wasPity).toBe(false)
+      save = r.save
+    }
+    expect(save.pity).toBe(PORTAL_CONFIG.mythicPity - 1)
+
+    const pityRoll = rollPortal(save, 1, () => 0.99, 'gold')
+    expect(pityRoll.ok).toBe(true)
+    expect(['mythic', 'legendary']).toContain(pityRoll.pulled[0].rarity)
+    expect(pityRoll.pulled[0].wasPity).toBe(true)
+    expect(pityRoll.save.pity).toBe(0)
+    expect(pityRoll.save.stats.summons).toBe(10)
+
+    // 5-roll via gems
+    const gemRoll = rollPortal({ ...defaultSave(), gems: 15 }, 5, () => 0.5, 'auto')
+    expect(gemRoll.ok).toBe(true)
+    expect(gemRoll.cost).toEqual({ currency: 'gems', amount: PORTAL_CONFIG.roll5Gems })
+    expect(gemRoll.pulled).toHaveLength(5)
+    expect(gemRoll.save.gems).toBe(0)
+  })
+
+  it('merges duplicate heroes, scales stats, and preserves artifacts', () => {
+    let save = defaultSave()
+    save.gold = 300
+    save.roster.push({ uid: 'hero_99', id: 'militia', rank: 1, artifactId: 'sunblade' })
+
+    const pairs = findMergePairs(save)
+    expect(pairs).toHaveLength(1)
+    expect(pairs[0].cost).toBe(RANK_MERGE_COSTS[1])
+    expect(hasAvailableMergeOrFusion(save)).toBe(true)
+
+    const baseStats = getHeroStats(save, save.roster[0])
+    const merged = mergeHeroes(save, save.roster[0].uid, 'hero_99')
+    expect(merged.ok).toBe(true)
+    expect(merged.hero.rank).toBe(2)
+    expect(merged.hero.artifactId).toBe('sunblade')
+    expect(merged.save.gold).toBe(300 - RANK_MERGE_COSTS[1])
+    expect(merged.save.stats.merges).toBe(1)
+
+    const r2Stats = getHeroStats(merged.save, merged.hero)
+    expect(r2Stats.hp).toBeGreaterThan(baseStats.hp * 1.4)
+    expect(r2Stats.dmg).toBeGreaterThan(baseStats.dmg * 1.4)
+    expect(MAX_RANK).toBe(4)
+
+    // Rejects distinct hero types
+    expect(mergeHeroes(save, save.roster[0].uid, save.roster[1].uid).ok).toBe(false)
+  })
+
+  it('crafts all 5 fusion recipes accurately', () => {
+    let save = defaultSave()
+    save.gold = 2000
+    save.roster = [
+      { uid: 'u1', id: 'militia', rank: 1, artifactId: null },
+      { uid: 'u2', id: 'herbalist', rank: 1, artifactId: null },
+      { uid: 'u3', id: 'slinger', rank: 1, artifactId: null },
+      { uid: 'u4', id: 'pyro', rank: 1, artifactId: null },
+      { uid: 'u5', id: 'spearman', rank: 1, artifactId: null },
+      { uid: 'u6', id: 'woodsman', rank: 1, artifactId: null },
+      { uid: 'u7', id: 'pyro', rank: 1, artifactId: null },
+    ]
+
+    expect(canCraftRecipe(save, 'paladin').ok).toBe(true)
+    save = fuseRecipe(save, 'paladin').save
+    save = fuseRecipe(save, 'storm').save
+    save = fuseRecipe(save, 'frost').save
+    expect(save.roster.map((h) => h.id)).toEqual(expect.arrayContaining(['paladin', 'storm', 'frost']))
+
+    save = fuseRecipe(save, 'sunknight').save
+    save = fuseRecipe(save, 'dragon').save
+    expect(save.roster.map((h) => h.id)).toEqual(expect.arrayContaining(['sunknight', 'dragon']))
+    expect(save.stats.fusions).toBe(5)
+  })
+
+  it('upgrades buildings, enforces max level, equips/swaps artifacts', () => {
+    let save = defaultSave()
+    save.gold = 5000
+    const keepCost = getBuildingUpgradeCost(save, 'keep')
+    const capsBefore = getTownCaps(save)
+    const up = upgradeBuilding(save, 'keep')
+    expect(up.ok).toBe(true)
+    expect(up.cost).toBe(keepCost)
+    expect(up.save.stats.upgrades).toBe(1)
+    expect(getTownCaps(up.save).maxKeepHp).toBe(capsBefore.maxKeepHp + BUILDING_DEFS.keep.keepHpPerLevel)
+
+    save = up.save
+    for (let i = 0; i < 3; i++) save = upgradeBuilding(save, 'keep').save
+    expect(save.buildings.keep).toBe(5)
+    expect(upgradeBuilding(save, 'keep').ok).toBe(false)
+
+    // Artifact equip & swap
+    const eq1 = equipArtifact(save, 'sunblade', save.roster[0].uid)
+    expect(eq1.ok).toBe(true)
+    const eq2 = equipArtifact(eq1.save, 'sunblade', save.roster[1].uid)
+    expect(eq2.save.roster[0].artifactId).toBeNull()
+    expect(eq2.save.roster[1].artifactId).toBe('sunblade')
+    const un = equipArtifact(eq2.save, null, save.roster[1].uid)
+    expect(un.save.roster[1].artifactId).toBeNull()
+  })
+
+  it('handles chapter unlocks, switching, quests, and gate forecasts', () => {
+    let save = defaultSave()
+    expect(canUnlockChapter(save, 2).ok).toBe(false)
+    save.gold = 1000
+    save.stats.bestNight = 4
+    expect(canUnlockChapter(save, 2).ok).toBe(true)
+    const unlocked = unlockChapter(save, 2)
+    expect(unlocked.ok).toBe(true)
+    expect(unlocked.save.chapter).toBe(2)
+    expect(unlocked.save.night).toBe(1)
+    expect(selectChapter(unlocked.save, 1).ok).toBe(true)
+
+    // Quests
+    let qs = defaultSave()
+    qs.stats.summons = 3
+    qs.stats.bossesDefeated = 1
+    expect(getClaimableQuestCount(qs)).toBe(2)
+    const c1 = claimQuest(qs, 'q_summon_3')
+    expect(c1.ok).toBe(true)
+    expect(c1.save.artifacts).toContain('feather')
+    expect(claimQuest(c1.save, 'q_summon_3').ok).toBe(false)
+    expect(getQuestProgress(c1.save)).toHaveLength(10)
+
+    const fc = getGateForecast(5, 1)
+    expect(fc.hasBoss).toBe(true)
+    expect(fc.gates).toEqual(['N', 'E', 'S', 'W'])
+    expect(fc.totalEnemies).toBeGreaterThan(0)
+  })
+})
+
+describe('Night combat simulation', () => {
+  it('spends Supply on dispatch and handles wounded retreat recovery', () => {
+    const save = defaultSave()
+    const run = createNightRun(save, () => 0.5)
+    const militia = run.roster.find((h) => h.id === 'militia')
+    const startSupply = run.supply
+
+    const d = dispatchHero(run, militia.uid, 'W')
+    expect(d.ok).toBe(true)
+    expect(run.supply).toBe(startSupply - militia.supply)
+    expect(dispatchHero(run, militia.uid, 'E').ok).toBe(false)
+
+    // Simulate lethal enemy blow on Militia to force wounded retreat
+    const heroUnit = run.heroes[0]
+    heroUnit.hp = 5
+    makeTestEnemy(run, 'goblin_moss', 'W', heroUnit.x + 10, heroUnit.y, 100)
+    run.spawnQueue = []
+    runSteps(run, 12, 0.05)
+
+    expect(militia.state).toBe('wounded')
+    expect(militia.cooldown).toBeGreaterThan(0)
+    expect(militia.cooldown).toBeLessThanOrEqual(BALANCE.woundedCooldown)
+
+    // Wind Boots + Barracks reduce recovery time
+    const fastSave = defaultSave()
+    fastSave.buildings.barracks = 3 // -1.6s
+    fastSave.artifacts.push('swift')
+    fastSave.roster[0].artifactId = 'swift' // -30%
+    const fastStats = getHeroStats(fastSave, fastSave.roster[0])
+    expect(fastStats.woundedCooldown).toBeLessThan(BALANCE.woundedCooldown * 0.7)
+
+    // Advance time until recovered
+    for (let i = 0; i < 240; i++) stepNight(run, 0.05)
+    expect(militia.state).toBe('ready')
+  })
+
+  it('triggers Militia buckler guard, Archer crit, Woodsman cleave+knockback, Pike Guard slow', () => {
+    // Militia buckler on 3rd attack
+    let run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    const { unit: militia } = placeHero(run, 'militia', 'W', 460, 460)
+    makeTestEnemy(run, 'goblin_moss', 'W', 440, 460, 9999)
+    for (let i = 0; i < 70 && militia.attackCount < 3; i++) stepNight(run, 0.05)
+    expect(militia.attackCount).toBe(3)
+    expect(militia.shieldTimer).toBeGreaterThan(0)
+
+    // Archer crit (rng = 0.01 < 0.20)
+    run = createNightRun(defaultSave(), () => 0.01)
+    run.spawnQueue = []
+    placeHero(run, 'slinger', 'W', 460, 460)
+    makeTestEnemy(run, 'goblin_moss', 'W', 320, 460, 500)
+    const archerEv = runSteps(run, 30, 0.05)
+    expect(archerEv.some((e) => e.type === 'damageText' && e.crit)).toBe(true)
+
+    // Woodsman cleave up to 4 foes + knockback
+    run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    placeHero(run, 'woodsman', 'W', 460, 460)
+    const foes = [0, 1, 2, 3, 4].map((i) => makeTestEnemy(run, 'goblin_moss', 'W', 440 - i * 4, 460, 500))
+    const startXs = foes.map((f) => f.x)
+    const woodEv = runSteps(run, 10, 0.05)
+    expect(woodEv.some((e) => e.fxKey === 'heavy_cleave')).toBe(true)
+    const damagedCount = foes.filter((f, i) => f.hp < 500 && f.x <= startXs[i]).length
+    expect(damagedCount).toBe(4)
+
+    // Pike Guard 40% slow
+    run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    placeHero(run, 'spearman', 'W', 460, 460)
+    const slowed = makeTestEnemy(run, 'goblin_moss', 'W', 410, 460, 500)
+    const pikeEv = runSteps(run, 10, 0.05)
+    expect(pikeEv.some((e) => e.fxKey === 'spear_sweep')).toBe(true)
+    expect(slowed.slowFactor).toBeCloseTo(0.4, 2)
+    expect(slowed.slowTimer).toBeGreaterThan(0)
+  })
+
+  it('triggers Pyromancer burn, Cleric heal, Frost Mage freeze, Storm Bow chain, Paladin/SunKnight/Dragon', () => {
+    // Pyromancer fireball AoE + burn DoT
+    let run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    placeHero(run, 'pyro', 'W', 460, 460)
+    const p1 = makeTestEnemy(run, 'goblin_moss', 'W', 320, 460, 500)
+    const p2 = makeTestEnemy(run, 'goblin_moss', 'W', 300, 460, 500)
+    runSteps(run, 35, 0.05)
+    expect(p1.burnTimer).toBeGreaterThan(0)
+    expect(p2.hp).toBeLessThan(500)
+
+    // Cleric AoE heal wounded ally
+    run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    placeHero(run, 'herbalist', 'W', 460, 460)
+    const { unit: hurtAlly } = placeHero(run, 'militia', 'W', 450, 460)
+    hurtAlly.hp = 50
+    const healEv = runSteps(run, 15, 0.05)
+    expect(hurtAlly.hp).toBeGreaterThan(50)
+    expect(healEv.some((e) => e.fxKey === 'healing_bloom')).toBe(true)
+
+    // Frost Mage chill & 3rd cast freeze
+    run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    const { unit: frost } = placeHero(run, 'frost', 'W', 460, 460)
+    const fe = makeTestEnemy(run, 'goblin_moss', 'W', 320, 460, 9999)
+    let froze = false
+    for (let i = 0; i < 120; i++) {
+      stepNight(run, 0.05)
+      if (fe.freezeTimer > 0) froze = true
+    }
+    expect(frost.attackCount).toBeGreaterThanOrEqual(3)
+    expect(froze).toBe(true)
+
+    // Storm Bow chain lightning 3 targets + armor pierce vs Ash Raider
+    run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    placeHero(run, 'storm', 'W', 460, 460)
+    const a1 = makeTestEnemy(run, 'goblin_ash', 'W', 330, 460, 500)
+    const a2 = makeTestEnemy(run, 'goblin_ash', 'W', 280, 460, 500)
+    const a3 = makeTestEnemy(run, 'goblin_ash', 'W', 230, 460, 500)
+    const stormEv = runSteps(run, 10, 0.05)
+    expect(stormEv.some((e) => e.fxKey === 'chain_lightning')).toBe(true)
+    expect(500 - a1.hp).toBe(HERO_DEFS.storm.dmg) // armor-piercing full damage!
+    expect(a2.hp).toBeLessThan(500)
+    expect(a3.hp).toBeLessThan(500)
+
+    // Paladin smite + self-heal
+    run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    const { unit: pal } = placeHero(run, 'paladin', 'W', 460, 460)
+    pal.hp = 100
+    makeTestEnemy(run, 'goblin_moss', 'W', 430, 460, 500)
+    const palEv = runSteps(run, 10, 0.05)
+    expect(pal.hp).toBeGreaterThan(100)
+    expect(palEv.some((e) => e.fxKey === 'holy_smite')).toBe(true)
+
+    // Sun Knight solar spin-slash + knockback
+    run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    placeHero(run, 'sunknight', 'W', 460, 460)
+    const sk = makeTestEnemy(run, 'goblin_moss', 'W', 430, 460, 500)
+    const skEv = runSteps(run, 10, 0.05)
+    expect(skEv.some((e) => e.fxKey === 'holy_pillar')).toBe(true)
+    expect(sk.x).toBeLessThan(430)
+
+    // Dragon Tamer meteor on 3rd cast
+    run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    const { unit: dragon } = placeHero(run, 'dragon', 'W', 460, 460)
+    makeTestEnemy(run, 'goblin_moss', 'W', 320, 460, 9999)
+    let sawMeteor = false
+    for (let i = 0; i < 120; i++) {
+      const { events } = stepNight(run, 0.05)
+      if (events.some((e) => e.fxKey === 'meteor')) sawMeteor = true
+    }
+    expect(dragon.attackCount).toBeGreaterThanOrEqual(3)
+    expect(sawMeteor).toBe(true)
+  })
+
+  it('handles Bomber ranged shot, Ash Raider 30% resist, Pickle-Slayer Pin, War Chief AoE, King Slime split', () => {
+    // Goblin Bomber ranged projectile
+    let run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    const { unit: h } = placeHero(run, 'militia', 'W', 460, 460)
+    makeTestEnemy(run, 'goblin_ember', 'W', 350, 460, 500)
+    runSteps(run, 15, 0.05)
+    expect(run.projectiles.some((p) => p.from === 'enemy') || h.hp < h.maxHp).toBe(true)
+
+    // Ash Raider 30% physical resist vs physical hero
+    run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    placeHero(run, 'militia', 'W', 460, 460)
+    const ash = makeTestEnemy(run, 'goblin_ash', 'W', 440, 460, 500)
+    runSteps(run, 10, 0.05)
+    expect(500 - ash.hp).toBe(Math.round(HERO_DEFS.militia.dmg * 0.7))
+
+    // Pickle-Slayer Pin +45% vs slimes
+    const slimeSave = defaultSave()
+    slimeSave.artifacts.push('slimebane')
+    slimeSave.roster[0].artifactId = 'slimebane'
+    run = createNightRun(slimeSave, () => 0.5)
+    run.spawnQueue = []
+    placeHero(run, 'militia', 'W', 460, 460, slimeSave)
+    const sl = makeTestEnemy(run, 'slime_green', 'W', 440, 460, 500)
+    runSteps(run, 10, 0.05)
+    expect(500 - sl.hp).toBe(Math.round(HERO_DEFS.militia.dmg * 1.45))
+
+    // War Chief AoE slam hits multiple heroes
+    run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    const { unit: w1 } = placeHero(run, 'militia', 'W', 460, 450)
+    const { unit: w2 } = placeHero(run, 'woodsman', 'W', 460, 470)
+    makeTestEnemy(run, 'boss_warchief', 'W', 430, 460, 9999)
+    runSteps(run, 10, 0.05)
+    expect(w1.hp).toBeLessThan(w1.maxHp)
+    expect(w2.hp).toBeLessThan(w2.maxHp)
+
+    // King Slime splits into 2 slimes at 50% HP
+    run = createNightRun(defaultSave(), () => 0.5)
+    run.spawnQueue = []
+    run.totalEnemies = 1
+    placeHero(run, 'sunknight', 'E', 980, 460)
+    const king = makeTestEnemy(run, 'boss_kingslime', 'E', 1010, 460, 200)
+    king.hp = 120 // one swing drops below 100 (50%)
+    const splitEv = runSteps(run, 10, 0.05)
+    expect(splitEv.some((e) => e.type === 'bossSplit')).toBe(true)
+    expect(king.hasSplit).toBe(true)
+    expect(run.enemies.filter((e) => e.id === 'slime_green')).toHaveLength(2)
+    expect(run.totalEnemies).toBe(3)
+  })
+
+  it('activates Rally Horn, resolves Dawn & Defeat settlements idempotently, and respects hitStopTimer', () => {
+    const save = defaultSave()
+    const run = createNightRun(save, () => 0.5)
+    expect(triggerRallyHorn(run).ok).toBe(false)
+
+    run.rallyCharge = 100
+    const { unit } = placeHero(run, 'militia', 'W', 460, 460)
+    unit.hp = 100
+    const horn = triggerRallyHorn(run)
+    expect(horn.ok).toBe(true)
+    expect(run.rallyCharge).toBe(0)
+    expect(run.rallyTimer).toBe(BALANCE.rallyDuration)
+    expect(unit.hp).toBeGreaterThan(100)
+
+    // Hit-stop pauses simulation then resumes in real dt
+    run.hitStopTimer = 0.05
+    const tBefore = run.time
+    stepNight(run, 0.03)
+    expect(run.time).toBe(tBefore)
+    stepNight(run, 0.03)
+    expect(run.hitStopTimer).toBe(0)
+
+    // Dawn Victory
+    run.spawnQueue = []
+    run.enemies = []
+    run.bountyGold = 40
+    stepNight(run, 0.05)
+    expect(run.phase).toBe('dawn')
+    expect(run.summary.goldEarned).toBeGreaterThan(40)
+    expect(getNightSnapshot(run).phase).toBe('dawn')
+
+    const settled = applyNightResult(save, run)
+    expect(settled.alreadySettled).toBe(false)
+    expect(settled.save.night).toBe(2)
+    expect(settled.save.stats.nightsSurvived).toBe(1)
+    expect(settled.save.gold).toBe(save.gold + run.summary.goldEarned)
+    expect(applyNightResult(settled.save, run).alreadySettled).toBe(true)
+
+    // Defeat consolation
+    const loseRun = createNightRun(defaultSave(), () => 0.5)
+    loseRun.spawnQueue = []
+    loseRun.bountyGold = 50
+    loseRun.gates.W.hp = 0
+    loseRun.keepHp = 5
+    makeTestEnemy(loseRun, 'goblin_moss', 'W', GATES.W.keepX - 10, GATES.W.keepY, 500)
+    runSteps(loseRun, 15, 0.05)
+    expect(loseRun.phase).toBe('defeat')
+    expect(loseRun.summary.goldEarned).toBe(Math.round(50 * BALANCE.defeatConsolationGoldRatio))
+    const loseSettle = applyNightResult(defaultSave(), loseRun)
+    expect(loseSettle.save.night).toBe(1)
+    expect(loseSettle.save.stats.nightsLost).toBe(1)
+  })
+
+  it('supports eventBus subscribe, unsubscribe, emit, and clear', () => {
+    const bus = createEventBus()
+    const seen = []
+    const unsub = bus.on(EVENTS.HUD_UPDATE, (p) => seen.push(p))
+    bus.emit(EVENTS.HUD_UPDATE, { hp: 100 })
+    unsub()
+    bus.emit(EVENTS.HUD_UPDATE, { hp: 50 })
+    expect(seen).toEqual([{ hp: 100 }])
+    bus.on(EVENTS.CMD_RALLY_HORN, () => seen.push('horn'))
+    bus.clear()
+    expect(bus.emit(EVENTS.CMD_RALLY_HORN, {})).toBe(0)
+  })
+})

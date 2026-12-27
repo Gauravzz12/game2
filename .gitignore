@@ -37,3 +37,8 @@ android/app/build/
 android/build/
 android/.gradle/
 android/local.properties
+
+# Python cache
+__pycache__/
+*.py[cod]
+

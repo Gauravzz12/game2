@@ -1,2 +1,89 @@
-*{margin:0;padding:0}
-html,body{height:100%}
+:root {
+  /* Cozy carved-oak & cream-parchment palette */
+  --oak-light: #7c512f;
+  --oak: #6b4426;
+  --oak-dark: #4a2c16;
+  --oak-border: #361f0e;
+
+  --night-oak: #3b4f66;
+  --night-oak-dark: #263547;
+  --night-border: #1b2430;
+  --lantern: #f5c156;
+
+  --parchment-light: #fcf6e8;
+  --parchment: #f8efd8;
+  --parchment-mid: #efe1be;
+  --parchment-inset: #e5d2a7;
+  --parchment-line: #c9b07e;
+
+  --ink: #2f1e12;
+  --ink-muted: #6e5038;
+
+  --gold: #f2be22;
+  --gold-lip: #b8840d;
+  --green: #55a630;
+  --green-lip: #336e18;
+  --blue: #4294d4;
+  --blue-lip: #266294;
+  --red: #d94a3c;
+  --red-lip: #96281e;
+  --plum: #7e5494;
+  --plum-lip: #533264;
+  --cream-btn: #efe1be;
+  --cream-lip: #b99f6d;
+
+  --font-display: 'Trebuchet MS', 'Fredoka', 'Segoe UI Rounded', system-ui, sans-serif;
+  --font-body: 'Trebuchet MS', system-ui, -apple-system, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #6b9e4b;
+  color: var(--ink);
+  font-family: var(--font-body);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+img.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Crisp custom scrollbars for internal parchment panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(54, 31, 14, 0.12);
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #9f7d52;
+  border-radius: 6px;
+  border: 1px solid #4a2c16;
+}

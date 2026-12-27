@@ -1,0 +1,2391 @@
+// Four Gates! — Cozy Day courtyard & Twilight Night 4-gate battle scene (Phaser 4.3).
+// All simulation rules stay in src/game/simulation.js; this scene renders state,
+// plays pixelfx/audio, handles map taps & keyboard hotkeys, and syncs via eventBus.
+
+import Phaser from 'phaser'
+import { playSfx, setMusicState } from '../game/audio.js'
+import {
+  BALANCE,
+  BUILDING_DEFS,
+  DAY_CHATTER,
+  ENEMY_DEFS,
+  GATES,
+  GATE_KEYS,
+  HERO_DEFS,
+  RALLY_QUIPS,
+  RARITIES,
+  WORLD,
+  getChapter,
+} from '../game/config.js'
+import { EVENTS, eventBus } from '../game/eventBus.js'
+import { getBuildingUpgradeCost, getGateForecast, getTownCaps } from '../game/meta.js'
+import {
+  createNightRun,
+  dispatchHero,
+  getNightSnapshot,
+  stepNight,
+  triggerRallyHorn,
+} from '../game/simulation.js'
+import { FX_MANIFEST, getFxTextureKey, getUnitTextureKey, getWorldTextureKey } from './assetUrls.js'
+import { SpriteLoader } from './SpriteLoader.js'
+
+const OVERSCAN = {
+  minX: -580,
+  maxX: WORLD.W + 580,
+  minY: -420,
+  maxY: WORLD.H + 420,
+}
+
+const FONT_FAMILY = '"Trebuchet MS", system-ui, sans-serif'
+
+const DEPTH = {
+  GROUND: 0,
+  WATER: 2,
+  ROADS: 4,
+  COURTYARD: 6,
+  DECOR_LOW: 8,
+  GROUND_DUSK: 9,
+  GROUND_LANTERNS: 9.5,
+  SHADOWS: 10,
+  BUILDINGS: 20,
+  GATES: 24,
+  UNITS_BASE: 30,
+  PROJECTILES: 55,
+  TREES_HIGH: 60,
+  DUSK: 70,
+  LANTERNS: 74,
+  CLOUDS: 78,
+  FX: 82,
+  POPUPS: 90,
+  BADGES: 94,
+}
+
+const BUILDING_IDS = Object.keys(BUILDING_DEFS)
+
+function hexToInt(hex, fallback = 0xffffff) {
+  if (typeof hex !== 'string') return fallback
+  const clean = hex.trim().replace('#', '')
+  if (clean.length === 6) {
+    const val = Number.parseInt(clean, 16)
+    return Number.isFinite(val) ? val : fallback
+  }
+  return fallback
+}
+
+function mulberry32(seed) {
+  let a = seed >>> 0
+  return () => {
+    a |= 0
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v))
+}
+
+function isEditableTarget(target) {
+  if (!target || typeof target.tagName !== 'string') return false
+  const tag = target.tagName.toUpperCase()
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
+}
+
+function dist(ax, ay, bx, by) {
+  return Math.hypot(bx - ax, by - ay)
+}
+
+export default class TownBattleScene extends Phaser.Scene {
+  constructor() {
+    super('town-battle')
+  }
+
+  init() {
+    this.save = this.registry.get('save') || null
+    this.phase = 'day' // day | night | dawn | defeat
+    this.run = null
+    this.selectedGate = 'W'
+    this.mood = 0 // 0 = sunny Day, 1 = twilight Night
+    this.moodTarget = 0
+    this.moodTween = null
+    this.chapterId = this.save?.chapter || 1
+    this.clock = 0
+    this.lastHudPush = 0
+    this.prevBountyGold = 0
+    this._lastDuskColor = -1
+    this._lastDuskAlpha = -1
+    this._lastCoinSfxAt = -1
+
+    // Game-feel camera trauma (always decays on real rawDt)
+    this.trauma = 0
+    this.shakeTime = 0
+    this.camTargetX = WORLD.CX
+    this.camTargetY = WORLD.CY + 14
+    this.camTargetZoom = 1
+    this.camCurX = WORLD.CX
+    this.camCurY = WORLD.CY + 14
+    this.camCurZoom = 1
+
+    this.spriteLoader = null
+    this.envObjects = []
+    this.trees = []
+    this.clouds = []
+    this.birds = []
+    this.waterRipples = []
+    this.lanternPools = []
+    this.portalShimmers = []
+    this.buildings = new Map()
+    this.gates = new Map()
+    this.dayUnits = new Map()
+    this.heroSprites = new Map()
+    this.enemySprites = new Map()
+    this.dyingSprites = []
+    this.chatterBubbles = []
+    this.chatterTimer = 3.2
+    this.portalShimmerTimer = 0
+    this.unsubs = []
+    this._onKeyDown = null
+    this._onResize = null
+    this._qaOwner = false
+  }
+
+  create() {
+    this.spriteLoader = new SpriteLoader(this)
+    this.chapterId = this.save?.chapter || 1
+
+    this._buildLayers()
+    this._buildEnvironment()
+    this._buildSkyDetails()
+    this._buildMoodAndLanterns()
+    this._buildBuildings()
+    this._buildGatehouses()
+    this._syncDayUnits()
+
+    // Dynamic projectile + chain-lightning graphics layer
+    this.fxGraphics = this.add.graphics().setDepth(DEPTH.PROJECTILES)
+    this.shieldGraphics = this.add.graphics().setDepth(DEPTH.UNITS_BASE + 16)
+
+    // Initial camera frame for cozy Day view
+    this._computeCameraTargets(true)
+    const cam = this.cameras.main
+    cam.setZoom(this.camCurZoom)
+    cam.centerOn(this.camCurX, this.camCurY)
+    cam.setBackgroundColor(getChapter(this.chapterId).dayPalette.grass)
+
+    // Preload any extra units in player roster silently in background
+    this._warmRosterTextures()
+
+    // Wire EventBus, keyboard, resize, and read-only QA getter
+    this._bindEvents()
+    this._installQaGetter()
+
+    // Push initial phase/gate + start cozy Day music
+    eventBus.emit(EVENTS.PHASE_CHANGE, {
+      phase: 'day',
+      night: this.save?.night || 1,
+      chapterId: this.chapterId,
+    })
+    eventBus.emit(EVENTS.GATE_SELECT, { gateKey: this.selectedGate })
+    setMusicState('day', this.save?.settings)
+
+    this.events.once('shutdown', this._cleanup, this)
+    this.events.once('destroy', this._cleanup, this)
+  }
+
+  _buildLayers() {
+    const w = OVERSCAN.maxX - OVERSCAN.minX + 400
+    const h = OVERSCAN.maxY - OVERSCAN.minY + 400
+
+    // Deep twilight tint over terrain/roads/courtyard (keeps buildings & units crisp!)
+    this.duskGround = this.add
+      .rectangle(WORLD.CX, WORLD.CY, w, h, 0x16263d, 0)
+      .setDepth(DEPTH.GROUND_DUSK)
+
+    // Subtle upper atmospheric cool night wash so sprites sit naturally in twilight
+    this.duskRect = this.add
+      .rectangle(WORLD.CX, WORLD.CY, w, h, 0x16263d, 0)
+      .setDepth(DEPTH.DUSK)
+
+    this.starLayer = this.add.graphics().setDepth(DEPTH.GROUND_DUSK + 0.2).setAlpha(0)
+    const rng = mulberry32(404)
+    for (let i = 0; i < 42; i++) {
+      const sx = OVERSCAN.minX + 180 + rng() * (OVERSCAN.maxX - OVERSCAN.minX - 360)
+      const sy = OVERSCAN.minY + 120 + rng() * (OVERSCAN.maxY - OVERSCAN.minY - 240)
+      if (Math.abs(sx - WORLD.CX) < 300 && Math.abs(sy - WORLD.CY) < 220) continue
+      this.starLayer.fillStyle(0xfff5d6, 0.3 + rng() * 0.4)
+      this.starLayer.fillRect(Math.round(sx), Math.round(sy), rng() > 0.7 ? 3 : 2, rng() > 0.7 ? 3 : 2)
+    }
+  }
+
+  _clearEnv() {
+    for (const obj of this.envObjects) obj.destroy()
+    this.envObjects = []
+    this.trees = []
+    this.waterRipples = []
+  }
+
+  _trackEnv(obj) {
+    this.envObjects.push(obj)
+    return obj
+  }
+
+  _buildEnvironment() {
+    this._clearEnv()
+    const chapter = getChapter(this.chapterId)
+    const pal = chapter.dayPalette
+    const grass = hexToInt(pal.grass, 0x73ab50)
+    const grassAlt = hexToInt(pal.grassAlt, 0x669b45)
+    const road = hexToInt(pal.road, 0xd9be8f)
+    const roadEdge = hexToInt(pal.roadEdge, 0xb69764)
+    const wall = hexToInt(pal.wall, 0xc9bfa8)
+    const wallTop = hexToInt(pal.wallTop, 0xdfd7c3)
+    const water = hexToInt(pal.water, 0x68a9c9)
+    const foliage = hexToInt(pal.foliage, 0x4f8636)
+    const rng = mulberry32(chapter.id * 9173 + 42)
+
+    this.cameras.main.setBackgroundColor(pal.grass)
+
+    // 1. Overscan meadow ground + soft rolling grass patches
+    const ground = this._trackEnv(this.add.graphics().setDepth(DEPTH.GROUND))
+    ground.fillStyle(grass, 1)
+    ground.fillRect(
+      OVERSCAN.minX,
+      OVERSCAN.minY,
+      OVERSCAN.maxX - OVERSCAN.minX,
+      OVERSCAN.maxY - OVERSCAN.minY,
+    )
+    for (let i = 0; i < 64; i++) {
+      const px = OVERSCAN.minX + rng() * (OVERSCAN.maxX - OVERSCAN.minX)
+      const py = OVERSCAN.minY + rng() * (OVERSCAN.maxY - OVERSCAN.minY)
+      const rx = 55 + rng() * 140
+      const ry = 35 + rng() * 85
+      ground.fillStyle(grassAlt, 0.36 + rng() * 0.25)
+      ground.fillEllipse(px, py, rx, ry)
+    }
+
+    // Gentle sunlit courtyard lawn halo
+    ground.fillStyle(0xfdf0c6, 0.1)
+    ground.fillEllipse(WORLD.CX, WORLD.CY, 760, 560)
+
+    // 2. Winding creek across the eastern-north & western-south valley bends
+    const creek = this._trackEnv(this.add.graphics().setDepth(DEPTH.WATER))
+    const upperBrook = [
+      { x: -560, y: 120 },
+      { x: -180, y: 170 },
+      { x: 180, y: 205 },
+      { x: 350, y: 260 },
+      { x: 390, y: 460 },
+      { x: 325, y: 690 },
+      { x: 165, y: 805 },
+      { x: -240, y: 860 },
+      { x: -580, y: 820 },
+    ]
+    const eastBrook = [
+      { x: 1085, y: -420 },
+      { x: 1125, y: -120 },
+      { x: 1075, y: 170 },
+      { x: 1110, y: 460 },
+      { x: 1080, y: 740 },
+      { x: 1165, y: 980 },
+      { x: 1260, y: 1320 },
+    ]
+    const drawStream = (pts, width) => {
+      // Sandy pebbled bank
+      creek.lineStyle(width + 18, roadEdge, 0.65)
+      creek.beginPath()
+      creek.moveTo(pts[0].x, pts[0].y)
+      for (let i = 1; i < pts.length; i++) creek.lineTo(pts[i].x, pts[i].y)
+      creek.strokePath()
+      // Deep bank shadow
+      creek.lineStyle(width + 4, 0x3b6e87, 0.72)
+      creek.beginPath()
+      creek.moveTo(pts[0].x, pts[0].y)
+      for (let i = 1; i < pts.length; i++) creek.lineTo(pts[i].x, pts[i].y)
+      creek.strokePath()
+      // Main clear creek water
+      creek.lineStyle(width, water, 1)
+      creek.beginPath()
+      creek.moveTo(pts[0].x, pts[0].y)
+      for (let i = 1; i < pts.length; i++) creek.lineTo(pts[i].x, pts[i].y)
+      creek.strokePath()
+    }
+    drawStream(upperBrook, 34)
+    drawStream(eastBrook, 36)
+
+    // Animated water shimmer dashes
+    const rippleCoords = [
+      [180, 206], [285, 240], [386, 360], [382, 570], [285, 725], [80, 818],
+      [1086, 120], [1096, 320], [1098, 595], [1110, 800],
+    ]
+    for (let i = 0; i < rippleCoords.length; i++) {
+      const [rx, ry] = rippleCoords[i]
+      const r = this._trackEnv(
+        this.add.rectangle(rx, ry, 18, 3, 0xe8f8ff, 0.65).setDepth(DEPTH.WATER + 1),
+      )
+      this.waterRipples.push({ obj: r, baseX: rx, phase: i * 1.15 })
+    }
+
+    // 3. Four cardinal stone roads extending well past viewport edges
+    const roads = this._trackEnv(this.add.graphics().setDepth(DEPTH.ROADS))
+    const roadW = 92
+    const drawRoadBand = (x, y, w, h) => {
+      roads.fillStyle(roadEdge, 1)
+      roads.fillRect(x - 6, y - 6, w + 12, h + 12)
+      roads.fillStyle(road, 1)
+      roads.fillRect(x, y, w, h)
+    }
+    // Horizontal W-E road
+    drawRoadBand(OVERSCAN.minX, WORLD.CY - roadW / 2, OVERSCAN.maxX - OVERSCAN.minX, roadW)
+    // Vertical N-S road
+    drawRoadBand(WORLD.CX - roadW / 2, OVERSCAN.minY, roadW, OVERSCAN.maxY - OVERSCAN.minY)
+
+    // Subtle cobblestone pavers along roads
+    for (let x = OVERSCAN.minX + 30; x < OVERSCAN.maxX; x += 40) {
+      if (Math.abs(x - WORLD.CX) < WORLD.THW + 10) continue
+      const yOff = (rng() - 0.5) * 58
+      roads.fillStyle(rng() > 0.45 ? 0xe7d3aa : 0xc5a875, 0.55)
+      roads.fillRoundedRect(x, WORLD.CY + yOff - 8, 22 + rng() * 10, 14, 4)
+    }
+    for (let y = OVERSCAN.minY + 30; y < OVERSCAN.maxY; y += 38) {
+      if (Math.abs(y - WORLD.CY) < WORLD.THH + 10) continue
+      const xOff = (rng() - 0.5) * 58
+      roads.fillStyle(rng() > 0.45 ? 0xe7d3aa : 0xc5a875, 0.55)
+      roads.fillRoundedRect(WORLD.CX + xOff - 10, y, 18, 18 + rng() * 8, 4)
+    }
+
+    // Cozy timber-and-stone bridges over the West & East creek crossings
+    const drawBridge = (bx, by, bw, bh) => {
+      const leftX = bx - bw / 2
+      const topY = by - bh / 2
+      // Water drop shadow
+      roads.fillStyle(0x1f4152, 0.35)
+      roads.fillRoundedRect(leftX - 2, topY + 6, bw + 8, bh + 4, 4)
+      // Dark chocolate outer timber frame
+      roads.fillStyle(0x361f0e, 1)
+      roads.fillRoundedRect(leftX - 4, topY - 4, bw + 8, bh + 8, 5)
+      // Warm stone approach curbs on left & right ends
+      roads.fillStyle(0xb9ae96, 1)
+      roads.fillRect(leftX, topY, 8, bh)
+      roads.fillRect(leftX + bw - 8, topY, 8, bh)
+      // Alternating vertical oak deck planks
+      const plankColors = [0xa87848, 0x996b3e, 0x8d6036]
+      const deckStart = leftX + 8
+      const deckEnd = leftX + bw - 8
+      let pIdx = 0
+      for (let px = deckStart; px < deckEnd; px += 10) {
+        const pw = Math.min(10, deckEnd - px)
+        roads.fillStyle(plankColors[pIdx % plankColors.length], 1)
+        roads.fillRect(px, topY + 6, pw, bh - 12)
+        // Dark seam line + subtle nail heads
+        roads.fillStyle(0x4f3219, 0.85)
+        roads.fillRect(px, topY + 6, 1.5, bh - 12)
+        roads.fillStyle(0x3d2817, 0.9)
+        roads.fillRect(px + 3, topY + 11, 2, 2)
+        roads.fillRect(px + 3, topY + bh - 13, 2, 2)
+        pIdx++
+      }
+      // Subtle weathered highlight center tread
+      roads.fillStyle(0xc69b6b, 0.25)
+      roads.fillRect(deckStart, by - 16, deckEnd - deckStart, 32)
+      // Sturdy timber top & bottom side railings
+      roads.fillStyle(0x361f0e, 1)
+      roads.fillRect(leftX - 2, topY - 2, bw + 4, 11)
+      roads.fillRect(leftX - 2, topY + bh - 9, bw + 4, 11)
+      roads.fillStyle(0x8e6138, 1)
+      roads.fillRect(leftX, topY, bw, 7)
+      roads.fillRect(leftX, topY + bh - 7, bw, 7)
+      roads.fillStyle(0xb68653, 0.8)
+      roads.fillRect(leftX, topY, bw, 2)
+      roads.fillRect(leftX, topY + bh - 7, bw, 2)
+      // Stone corner posts with cream cap
+      const corners = [
+        [leftX - 2, topY - 4],
+        [leftX + bw - 10, topY - 4],
+        [leftX - 2, topY + bh - 8],
+        [leftX + bw - 10, topY + bh - 8],
+      ]
+      for (const [cx, cy] of corners) {
+        roads.fillStyle(0x361f0e, 1)
+        roads.fillRoundedRect(cx - 1, cy - 1, 14, 14, 3)
+        roads.fillStyle(0xc5b89d, 1)
+        roads.fillRoundedRect(cx, cy, 12, 12, 2)
+        roads.fillStyle(0xe8e0cd, 1)
+        roads.fillRect(cx + 2, cy + 2, 8, 5)
+      }
+    }
+    drawBridge(390, WORLD.CY, 78, 106)
+    drawBridge(1110, WORLD.CY, 78, 106)
+
+    // 4. Courtyard cobblestone square & low crenellated town walls
+    const court = this._trackEnv(this.add.graphics().setDepth(DEPTH.COURTYARD))
+    const left = WORLD.CX - WORLD.THW
+    const right = WORLD.CX + WORLD.THW
+    const top = WORLD.CY - WORLD.THH
+    const bottom = WORLD.CY + WORLD.THH
+
+    // Outer courtyard wall shadow
+    court.fillStyle(0x2e3c20, 0.28)
+    court.fillRoundedRect(left - 14, top - 10, WORLD.THW * 2 + 28, WORLD.THH * 2 + 26, 20)
+
+    // Sunny courtyard base turf + stone plaza
+    court.fillStyle(grass, 1)
+    court.fillRoundedRect(left - 6, top - 6, WORLD.THW * 2 + 12, WORLD.THH * 2 + 12, 16)
+    court.fillStyle(road, 0.92)
+    court.fillRoundedRect(left + 12, top + 12, WORLD.THW * 2 - 24, WORLD.THH * 2 - 24, 14)
+
+    // Cross cobblestone plaza leading to all 4 gates
+    court.fillStyle(0xe8d9b8, 0.95)
+    court.fillRect(WORLD.CX - 42, top, 84, WORLD.THH * 2)
+    court.fillRect(left, WORLD.CY - 42, WORLD.THW * 2, 84)
+    court.fillCircle(WORLD.CX, WORLD.CY, 78)
+
+    // Courtyard paving accents
+    for (let i = 0; i < 42; i++) {
+      const sx = left + 26 + rng() * (WORLD.THW * 2 - 52)
+      const sy = top + 26 + rng() * (WORLD.THH * 2 - 52)
+      court.fillStyle(rng() > 0.5 ? 0xf2e6c9 : 0xcab286, 0.55)
+      court.fillRoundedRect(sx, sy, 14 + rng() * 12, 9 + rng() * 6, 3)
+    }
+
+    // Green garden beds tucked into the 4 courtyard corners
+    const gardenCorners = [
+      [left + 44, top + 34],
+      [right - 84, top + 34],
+      [left + 44, bottom - 60],
+      [right - 84, bottom - 60],
+    ]
+    for (const [gx, gy] of gardenCorners) {
+      court.fillStyle(grassAlt, 0.9)
+      court.fillRoundedRect(gx, gy, 40, 26, 8)
+      court.fillStyle(0xf2be22, 0.9)
+      court.fillCircle(gx + 12, gy + 12, 3)
+      court.fillStyle(0xe26b5c, 0.9)
+      court.fillCircle(gx + 26, gy + 15, 3)
+    }
+
+    // Low crenellated stone curtain walls (with wide gaps at N, E, S, W gatehouses)
+    const wallThick = 16
+    const drawWallSeg = (x, y, w, h) => {
+      court.fillStyle(0x361f0e, 1)
+      court.fillRoundedRect(x - 2, y - 2, w + 4, h + 4, 4)
+      court.fillStyle(wall, 1)
+      court.fillRect(x, y, w, h)
+      court.fillStyle(wallTop, 1)
+      court.fillRect(x, y, w, Math.max(6, Math.min(8, h * 0.48)))
+      // Battlement merlons
+      court.fillStyle(0xefe9da, 0.9)
+      if (w > h) {
+        for (let mx = x + 6; mx < x + w - 12; mx += 22) {
+          court.fillRect(mx, y - 3, 12, 6)
+        }
+      } else {
+        for (let my = y + 6; my < y + h - 12; my += 22) {
+          court.fillRect(x + 2, my, 12, 8)
+        }
+      }
+    }
+    const gap = 58
+    // North walls
+    drawWallSeg(left - 8, top - 8, WORLD.THW - gap + 8, wallThick)
+    drawWallSeg(WORLD.CX + gap, top - 8, WORLD.THW - gap + 8, wallThick)
+    // South walls
+    drawWallSeg(left - 8, bottom - 8, WORLD.THW - gap + 8, wallThick)
+    drawWallSeg(WORLD.CX + gap, bottom - 8, WORLD.THW - gap + 8, wallThick)
+    // West walls
+    drawWallSeg(left - 8, top - 8, wallThick, WORLD.THH - gap + 8)
+    drawWallSeg(left - 8, WORLD.CY + gap, wallThick, WORLD.THH - gap + 8)
+    // East walls
+    drawWallSeg(right - 8, top - 8, wallThick, WORLD.THH - gap + 8)
+    drawWallSeg(right - 8, WORLD.CY + gap, wallThick, WORLD.THH - gap + 8)
+
+    // Cute corner stone watch-turrets with warm terracotta roofs
+    const turrets = [
+      [left, top],
+      [right, top],
+      [left, bottom],
+      [right, bottom],
+    ]
+    for (const [tx, ty] of turrets) {
+      court.fillStyle(0x2b1e16, 1)
+      court.fillCircle(tx, ty, 20)
+      court.fillStyle(wall, 1)
+      court.fillCircle(tx, ty, 17)
+      court.fillStyle(wallTop, 1)
+      court.fillCircle(tx, ty - 2, 13)
+      court.fillStyle(chapter.id === 3 ? 0x994a36 : 0xc05e42, 1)
+      court.fillCircle(tx, ty - 4, 10)
+      court.fillStyle(0xf2be22, 1)
+      court.fillCircle(tx, ty - 5, 3)
+    }
+
+    // 5. Warm timber fences flanking outer roads
+    const decor = this._trackEnv(this.add.graphics().setDepth(DEPTH.DECOR_LOW))
+    const drawFenceH = (x1, x2, y) => {
+      decor.fillStyle(0x52341b, 1)
+      decor.fillRect(x1, y - 3, x2 - x1, 4)
+      decor.fillRect(x1, y + 3, x2 - x1, 3)
+      for (let fx = x1; fx <= x2; fx += 24) {
+        decor.fillStyle(0x361f0e, 1)
+        decor.fillRect(fx - 3, y - 7, 7, 15)
+        decor.fillStyle(0x9a6d3c, 1)
+        decor.fillRect(fx - 2, y - 6, 5, 13)
+      }
+    }
+    drawFenceH(150, 315, WORLD.CY - 62)
+    drawFenceH(150, 315, WORLD.CY + 60)
+    drawFenceH(1165, 1320, WORLD.CY - 62)
+    drawFenceH(1165, 1320, WORLD.CY + 60)
+
+    // Small wooden signposts & lantern braziers near the 4 gate approaches
+    const brazierSpots = [
+      [GATES.N.x - 52, GATES.N.y - 26], [GATES.N.x + 52, GATES.N.y - 26],
+      [GATES.S.x - 52, GATES.S.y + 26], [GATES.S.x + 52, GATES.S.y + 26],
+      [GATES.W.x - 36, GATES.W.y - 54], [GATES.W.x - 36, GATES.W.y + 54],
+      [GATES.E.x + 36, GATES.E.y - 54], [GATES.E.x + 36, GATES.E.y + 54],
+    ]
+    for (const [bx, by] of brazierSpots) {
+      decor.fillStyle(0x2b1e16, 1)
+      decor.fillRect(bx - 3, by - 12, 6, 14)
+      decor.fillStyle(0x6b4a33, 1)
+      decor.fillRect(bx - 5, by - 14, 10, 5)
+      decor.fillStyle(0xf5b449, 1)
+      decor.fillCircle(bx, by - 16, 4)
+    }
+
+    // 6. Grass tufts, wildflowers & pebbles scattered across the meadow
+    const flowerColors =
+      chapter.id === 3
+        ? [0xf2be22, 0xe87b4a, 0xfff3d4]
+        : chapter.id === 2
+          ? [0xf8f1c9, 0x9bd3e6, 0xde9ec4]
+          : [0xfff5d4, 0xf2be22, 0xe97160]
+    for (let i = 0; i < 150; i++) {
+      const fx = OVERSCAN.minX + 60 + rng() * (OVERSCAN.maxX - OVERSCAN.minX - 120)
+      const fy = OVERSCAN.minY + 60 + rng() * (OVERSCAN.maxY - OVERSCAN.minY - 120)
+      if (Math.abs(fx - WORLD.CX) < WORLD.THW + 30 && Math.abs(fy - WORLD.CY) < WORLD.THH + 30) continue
+      if (Math.abs(fx - WORLD.CX) < 62 || Math.abs(fy - WORLD.CY) < 62) continue
+      if (rng() < 0.55) {
+        // Grass tuft
+        decor.fillStyle(foliage, 0.72)
+        decor.fillTriangle(fx, fy, fx - 4, fy - 9, fx + 2, fy)
+        decor.fillTriangle(fx + 3, fy, fx + 6, fy - 10, fx + 9, fy)
+      } else if (rng() < 0.8) {
+        // Tiny wildflower cluster
+        const fc = flowerColors[Math.floor(rng() * flowerColors.length)]
+        decor.fillStyle(fc, 0.92)
+        decor.fillCircle(fx, fy, 3)
+        decor.fillCircle(fx + 6, fy + 3, 2.5)
+      } else {
+        // Smooth pebble
+        decor.fillStyle(0x9a9688, 0.75)
+        decor.fillEllipse(fx, fy, 9, 5)
+      }
+    }
+
+    // 7. Plump swaying storybook trees & bushes framing the valley perimeter
+    const treeCount = 46
+    let placed = 0
+    let attempts = 0
+    while (placed < treeCount && attempts < 260) {
+      attempts++
+      const tx = OVERSCAN.minX + 90 + rng() * (OVERSCAN.maxX - OVERSCAN.minX - 180)
+      const ty = OVERSCAN.minY + 80 + rng() * (OVERSCAN.maxY - OVERSCAN.minY - 160)
+      // Keep courtyard & roads completely clear for readability and pathing
+      if (Math.abs(tx - WORLD.CX) < WORLD.THW + 85 && Math.abs(ty - WORLD.CY) < WORLD.THH + 85) continue
+      if (Math.abs(tx - WORLD.CX) < 105 || Math.abs(ty - WORLD.CY) < 105) continue
+      if (tx > 1030 && tx < 1165) continue // keep creek bed clear
+      if (dist(tx, ty, 386, WORLD.CY) < 110) continue
+
+      const scale = 0.8 + rng() * 0.5
+      const tree = this._createTreeContainer(tx, ty, scale, foliage, chapter.id, rng)
+      this._trackEnv(tree)
+      this.trees.push({
+        container: tree,
+        baseX: tx,
+        phase: rng() * Phaser.Math.TAU,
+        amp: 1.4 + rng() * 1.4,
+      })
+      placed++
+    }
+  }
+
+  _createTreeContainer(x, y, scale, foliageInt, chapterId, rng) {
+    const c = this.add.container(x, y).setDepth(DEPTH.TREES_HIGH + Math.round(y * 0.001))
+    const g = this.add.graphics()
+
+    const shadeColor = chapterId === 3 ? 0x7f4328 : chapterId === 2 ? 0x2c573c : 0x386625
+    const midColor = foliageInt
+    const topColor = chapterId === 3 ? 0xd98645 : chapterId === 2 ? 0x5ca16d : 0x78b84c
+
+    // Ground shadow
+    g.fillStyle(0x27351b, 0.25)
+    g.fillEllipse(0, 6, 48 * scale, 18 * scale)
+
+    // Warm oak trunk
+    g.fillStyle(0x2b1e16, 1)
+    g.fillRect(-7 * scale, -18 * scale, 14 * scale, 22 * scale)
+    g.fillStyle(0x7c5331, 1)
+    g.fillRect(-5 * scale, -17 * scale, 10 * scale, 20 * scale)
+
+    // Layered plump storybook foliage puffs
+    const isPine = rng() < 0.3
+    if (isPine) {
+      g.fillStyle(0x2b1e16, 1)
+      g.fillTriangle(-24 * scale, -12 * scale, 24 * scale, -12 * scale, 0, -64 * scale)
+      g.fillStyle(shadeColor, 1)
+      g.fillTriangle(-21 * scale, -14 * scale, 21 * scale, -14 * scale, 0, -60 * scale)
+      g.fillStyle(midColor, 1)
+      g.fillTriangle(-17 * scale, -28 * scale, 17 * scale, -28 * scale, 0, -62 * scale)
+      g.fillStyle(topColor, 1)
+      g.fillTriangle(-11 * scale, -40 * scale, 11 * scale, -40 * scale, 0, -64 * scale)
+    } else {
+      g.fillStyle(0x2b1e16, 1)
+      g.fillCircle(-12 * scale, -28 * scale, 17 * scale)
+      g.fillCircle(12 * scale, -26 * scale, 16 * scale)
+      g.fillCircle(0, -40 * scale, 19 * scale)
+      g.fillStyle(shadeColor, 1)
+      g.fillCircle(-11 * scale, -27 * scale, 14 * scale)
+      g.fillCircle(11 * scale, -25 * scale, 13 * scale)
+      g.fillStyle(midColor, 1)
+      g.fillCircle(-10 * scale, -30 * scale, 12 * scale)
+      g.fillCircle(9 * scale, -28 * scale, 11 * scale)
+      g.fillCircle(0, -39 * scale, 16 * scale)
+      g.fillStyle(topColor, 1)
+      g.fillCircle(-3 * scale, -44 * scale, 10 * scale)
+    }
+    c.add(g)
+    return c
+  }
+
+  _buildSkyDetails() {
+    const rng = mulberry32(2026)
+    // Soft drifting storybook clouds (zero neon, low-opacity cream shadows)
+    for (let i = 0; i < 6; i++) {
+      const cx = OVERSCAN.minX + rng() * (OVERSCAN.maxX - OVERSCAN.minX)
+      const cy = 60 + rng() * (WORLD.H - 120)
+      const cloud = this.add.container(cx, cy).setDepth(DEPTH.CLOUDS).setAlpha(0.32)
+      const g = this.add.graphics()
+      const s = 0.8 + rng() * 0.65
+      g.fillStyle(0x3a4d35, 0.22)
+      g.fillEllipse(8, 12, 110 * s, 36 * s)
+      g.fillStyle(0xfffaf0, 0.72)
+      g.fillEllipse(0, 0, 104 * s, 34 * s)
+      g.fillCircle(-24 * s, -8 * s, 22 * s)
+      g.fillCircle(12 * s, -12 * s, 26 * s)
+      cloud.add(g)
+      this.clouds.push({ container: cloud, speed: 10 + rng() * 12, baseAlpha: 0.16 + rng() * 0.1 })
+    }
+
+    // Little flapping countryside birds
+    for (let i = 0; i < 4; i++) {
+      const bx = 220 + rng() * 980
+      const by = 180 + rng() * 520
+      const bird = this.add.graphics().setDepth(DEPTH.CLOUDS + 1)
+      bird.setPosition(bx, by)
+      this.birds.push({
+        gfx: bird,
+        x: bx,
+        y: by,
+        speed: 24 + rng() * 18,
+        flapPhase: rng() * Phaser.Math.TAU,
+      })
+    }
+  }
+
+  _ensureLanternTexture(colorHex) {
+    const texKey = `lantern_radial_${colorHex}`
+    if (this.textures.exists(texKey)) return texKey
+    const size = 256
+    const canvasTex = this.textures.createCanvas(texKey, size, size)
+    if (!canvasTex) return null
+    const ctx = canvasTex.getContext()
+    const half = size / 2
+    const r = (colorHex >> 16) & 255
+    const g = (colorHex >> 8) & 255
+    const b = colorHex & 255
+    const grad = ctx.createRadialGradient(half, half, 4, half, half, half)
+    grad.addColorStop(0, `rgba(255, 224, 138, 0.72)`)
+    grad.addColorStop(0.32, `rgba(${r}, ${g}, ${b}, 0.36)`)
+    grad.addColorStop(0.68, `rgba(${r}, ${g}, ${b}, 0.09)`)
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`)
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, size, size)
+    canvasTex.refresh()
+    return texKey
+  }
+
+  _buildMoodAndLanterns() {
+    const chapter = getChapter(this.chapterId)
+    const lanternHex = hexToInt(chapter.nightPalette.lanternColor, 0xffb74d)
+    const texKey = this._ensureLanternTexture(lanternHex)
+
+    // Soft radial candlelight pools resting on the cobblestones beneath buildings & gates
+    const spots = [
+      { x: GATES.N.x, y: GATES.N.y + 4, r: 108, power: 0.62 },
+      { x: GATES.E.x, y: GATES.E.y + 4, r: 108, power: 0.62 },
+      { x: GATES.S.x, y: GATES.S.y + 4, r: 108, power: 0.62 },
+      { x: GATES.W.x, y: GATES.W.y + 4, r: 108, power: 0.62 },
+      { x: BUILDING_DEFS.keep.x, y: BUILDING_DEFS.keep.y + 2, r: 128, power: 0.56 },
+      { x: BUILDING_DEFS.portal.x, y: BUILDING_DEFS.portal.y + 2, r: 92, power: 0.42 },
+      { x: BUILDING_DEFS.mill.x, y: BUILDING_DEFS.mill.y + 2, r: 80, power: 0.38 },
+      { x: BUILDING_DEFS.barracks.x, y: BUILDING_DEFS.barracks.y + 2, r: 80, power: 0.38 },
+      { x: BUILDING_DEFS.forge.x, y: BUILDING_DEFS.forge.y + 2, r: 96, power: 0.54 },
+    ]
+    for (let i = 0; i < spots.length; i++) {
+      const s = spots[i]
+      if (!texKey) continue
+      const img = this.add
+        .image(s.x, s.y, texKey)
+        .setDepth(DEPTH.GROUND_LANTERNS)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDisplaySize(s.r * 2, s.r * 1.55)
+        .setAlpha(0)
+      this.lanternPools.push({ gfx: img, phase: i * 0.9, power: s.power })
+    }
+
+    // Small glowing brazier flame halos flanking the 4 gates
+    const brazierSpots = [
+      [GATES.N.x - 52, GATES.N.y - 42], [GATES.N.x + 52, GATES.N.y - 42],
+      [GATES.S.x - 52, GATES.S.y + 10], [GATES.S.x + 52, GATES.S.y + 10],
+      [GATES.W.x - 36, GATES.W.y - 70], [GATES.W.x - 36, GATES.W.y + 38],
+      [GATES.E.x + 36, GATES.E.y - 70], [GATES.E.x + 36, GATES.E.y + 38],
+    ]
+    if (texKey) {
+      for (let i = 0; i < brazierSpots.length; i++) {
+        const [bx, by] = brazierSpots[i]
+        const halo = this.add
+          .image(bx, by, texKey)
+          .setDepth(DEPTH.LANTERNS)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDisplaySize(44, 44)
+          .setAlpha(0)
+        this.lanternPools.push({ gfx: halo, phase: i * 1.4 + 0.5, power: 0.7 })
+      }
+    }
+  }
+
+  _createBuildingFallback(id) {
+    const g = this.add.graphics()
+    g.lineStyle(3, 0x2b1e16, 1)
+
+    if (id === 'keep') {
+      g.fillStyle(0xc8bea6, 1)
+      g.fillRoundedRect(-30, -58, 60, 58, 4)
+      g.strokeRoundedRect(-30, -58, 60, 58, 4)
+      g.fillStyle(0x8e836e, 1)
+      g.fillRect(-10, -24, 20, 24)
+      g.fillStyle(0xb94f3c, 1)
+      g.fillTriangle(-36, -54, 36, -54, 0, -86)
+      g.strokeTriangle(-36, -54, 36, -54, 0, -86)
+      g.fillStyle(0xf2be22, 1)
+      g.fillRect(-2, -96, 4, 14)
+      g.fillTriangle(2, -96, 18, -90, 2, -84)
+    } else if (id === 'portal') {
+      g.fillStyle(0xbcb5a2, 1)
+      g.fillRoundedRect(-28, -62, 56, 62, 24)
+      g.strokeRoundedRect(-28, -62, 56, 62, 24)
+      g.fillStyle(0x74bce8, 0.95)
+      g.fillRoundedRect(-17, -48, 34, 48, 16)
+      g.fillStyle(0xc9ecff, 0.85)
+      g.fillEllipse(0, -26, 20, 28)
+    } else if (id === 'mill') {
+      g.fillStyle(0xded2b5, 1)
+      g.fillRect(-22, -52, 44, 52)
+      g.strokeRect(-22, -52, 44, 52)
+      g.fillStyle(0x8b5831, 1)
+      g.fillTriangle(-28, -52, 28, -52, 0, -76)
+      g.strokeTriangle(-28, -52, 28, -52, 0, -76)
+      g.fillStyle(0xf4ead0, 1)
+      g.fillRect(-34, -46, 68, 8)
+      g.fillRect(-4, -74, 8, 66)
+      g.strokeRect(-34, -46, 68, 8)
+    } else if (id === 'barracks') {
+      g.fillStyle(0x9a6d3c, 1)
+      g.fillRoundedRect(-30, -44, 60, 44, 4)
+      g.strokeRoundedRect(-30, -44, 60, 44, 4)
+      g.fillStyle(0x4b77ab, 1)
+      g.fillTriangle(-36, -42, 36, -42, 0, -68)
+      g.strokeTriangle(-36, -42, 36, -42, 0, -68)
+      g.fillStyle(0xf2be22, 1)
+      g.fillCircle(0, -34, 9)
+      g.strokeCircle(0, -34, 9)
+    } else {
+      // forge
+      g.fillStyle(0x7c746c, 1)
+      g.fillRoundedRect(-30, -46, 60, 46, 4)
+      g.strokeRoundedRect(-30, -46, 60, 46, 4)
+      g.fillStyle(0x52341b, 1)
+      g.fillRect(10, -70, 14, 28)
+      g.strokeRect(10, -70, 14, 28)
+      g.fillStyle(0xe87b35, 1)
+      g.fillRoundedRect(-16, -24, 32, 24, 12)
+      g.fillStyle(0xf5cb6c, 1)
+      g.fillCircle(0, -10, 8)
+    }
+    return g
+  }
+
+  _buildBuildings() {
+    for (const id of BUILDING_IDS) {
+      const def = BUILDING_DEFS[id]
+      const container = this.add.container(def.x, def.y).setDepth(DEPTH.BUILDINGS + Math.round(def.y * 0.01))
+
+      // Warm oval ground shadow
+      const shadow = this.add.ellipse(0, 4, id === 'keep' ? 88 : 74, 24, 0x2a2016, 0.28)
+      container.add(shadow)
+
+      const texKey = getWorldTextureKey(def.icon)
+      let sprite
+      if (this.textures.exists(texKey)) {
+        sprite = this.add.image(0, 8, texKey).setOrigin(0.5, 0.92)
+        const targetSize = id === 'keep' ? 98 : 82
+        sprite.setScale(targetSize / Math.max(sprite.width, sprite.height, 1))
+      } else {
+        sprite = this._createBuildingFallback(id)
+      }
+      container.add(sprite)
+
+      // Floating level badge
+      const lv = this.save?.buildings?.[id] || 1
+      const badgeBg = this.add
+        .rectangle(0, 16, 44, 18, 0xf8efd8, 0.96)
+        .setStrokeStyle(2, 0x361f0e, 1)
+      const badgeText = this.add
+        .text(0, 16, `Lv ${lv}`, {
+          fontFamily: FONT_FAMILY,
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#2f1e12',
+        })
+        .setOrigin(0.5)
+      container.add([badgeBg, badgeText])
+
+      // Upgrade affordable dot (bounces gently during Day)
+      const upDot = this.add
+        .container(28, -56)
+        .setVisible(false)
+      const dotBg = this.add.circle(0, 0, 11, 0x55a630).setStrokeStyle(2, 0x361f0e, 1)
+      const dotTxt = this.add
+        .text(0, -1, '▲', {
+          fontFamily: FONT_FAMILY,
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#fff9e6',
+        })
+        .setOrigin(0.5)
+      upDot.add([dotBg, dotTxt])
+      container.add(upDot)
+
+      // Keep HP bar (only visible during Night when damaged)
+      let hpBg = null
+      let hpFill = null
+      if (id === 'keep') {
+        hpBg = this.add.rectangle(0, -88, 66, 9, 0x361f0e).setVisible(false)
+        hpFill = this.add.rectangle(-31, -88, 62, 5, 0x62b84a).setOrigin(0, 0.5).setVisible(false)
+        container.add([hpBg, hpFill])
+      }
+
+      // Clickable hit zone
+      const hitW = id === 'keep' ? 92 : 78
+      const hitH = id === 'keep' ? 96 : 82
+      const hitZone = this.add
+        .zone(0, -hitH * 0.35, hitW, hitH)
+        .setInteractive({ useHandCursor: true })
+
+      const baseScale = sprite.scaleX || 1
+      sprite.setData('baseScale', baseScale)
+
+      const isCanvasEvent = (pointer) => {
+        const t = pointer?.event?.target
+        return !t || t === this.sys.game.canvas
+      }
+
+      hitZone.on('pointerover', (pointer) => {
+        if (this.phase === 'night' || !isCanvasEvent(pointer)) return
+        const bs = sprite.getData('baseScale') ?? 1
+        this.tweens.killTweensOf(sprite)
+        this.tweens.add({ targets: sprite, scaleX: bs * 1.07, scaleY: bs * 1.07, duration: 90, ease: 'Sine.easeOut' })
+      })
+      hitZone.on('pointerout', () => {
+        const bs = sprite.getData('baseScale') ?? 1
+        this.tweens.killTweensOf(sprite)
+        this.tweens.add({ targets: sprite, scaleX: bs, scaleY: bs, duration: 110, ease: 'Sine.easeOut' })
+      })
+      hitZone.on('pointerdown', (pointer) => {
+        if (this.phase === 'night' || !isCanvasEvent(pointer)) return
+        playSfx('click', this.save?.settings)
+        this._bounceObject(sprite)
+        eventBus.emit(EVENTS.BUILDING_SELECT, { id, buildingId: id })
+      })
+      container.add(hitZone)
+
+      this.buildings.set(id, {
+        id,
+        def,
+        container,
+        sprite,
+        badgeText,
+        upDot,
+        hpBg,
+        hpFill,
+        hasTexture: this.textures.exists(texKey),
+        bobPhase: BUILDING_IDS.indexOf(id) * 1.1,
+        baseScale: sprite.scaleX,
+      })
+    }
+    this._refreshBuildingBadges()
+  }
+
+  _refreshBuildingBadges() {
+    const isDay = this.phase === 'day'
+    for (const [id, entry] of this.buildings.entries()) {
+      const lv = this.save?.buildings?.[id] || 1
+      entry.badgeText.setText(`Lv ${lv}`)
+      const cost = getBuildingUpgradeCost(this.save, id)
+      const canAfford = isDay && cost !== null && (this.save?.gold || 0) >= cost
+      entry.upDot.setVisible(canAfford)
+    }
+  }
+
+  _createGateFallback() {
+    const g = this.add.graphics()
+    g.lineStyle(3, 0x2b1e16, 1)
+    // Side stone towers
+    g.fillStyle(0xc5baa4, 1)
+    g.fillRoundedRect(-44, -52, 24, 56, 3)
+    g.strokeRoundedRect(-44, -52, 24, 56, 3)
+    g.fillRoundedRect(20, -52, 24, 56, 3)
+    g.strokeRoundedRect(20, -52, 24, 56, 3)
+    // Arch bridge
+    g.fillStyle(0xd8cfbb, 1)
+    g.fillRect(-26, -46, 52, 20)
+    g.strokeRect(-26, -46, 52, 20)
+    // Battlements
+    g.fillStyle(0xeae3d1, 1)
+    for (const mx of [-42, -28, -12, 4, 22, 34]) {
+      g.fillRect(mx, -58, 9, 8)
+    }
+    // Warm wooden gate door
+    g.fillStyle(0x8c5c32, 1)
+    g.fillRoundedRect(-18, -28, 36, 32, 8)
+    g.strokeRoundedRect(-18, -28, 36, 32, 8)
+    // Iron hinges
+    g.fillStyle(0x4a433d, 1)
+    g.fillRect(-16, -20, 32, 3)
+    g.fillRect(-16, -8, 32, 3)
+    return g
+  }
+
+  _buildGatehouses() {
+    const texKey = getWorldTextureKey('gatehouse')
+    for (const key of GATE_KEYS) {
+      const cfg = GATES[key]
+      const container = this.add.container(cfg.x, cfg.y).setDepth(DEPTH.GATES + Math.round(cfg.y * 0.005))
+
+      const shadow = this.add.ellipse(0, 6, 94, 26, 0x241d15, 0.3)
+      container.add(shadow)
+
+      // Buttercup gold selection ring
+      const selRing = this.add.graphics()
+      selRing.lineStyle(5, 0xf2be22, 0.96)
+      selRing.strokeEllipse(0, 2, 108, 46)
+      selRing.lineStyle(2, 0x361f0e, 0.9)
+      selRing.strokeEllipse(0, 2, 114, 52)
+      selRing.setVisible(key === this.selectedGate)
+      container.add(selRing)
+
+      let sprite
+      if (this.textures.exists(texKey)) {
+        sprite = this.add.image(0, 10, texKey).setOrigin(0.5, 0.9)
+        const scale = 88 / Math.max(sprite.width, sprite.height, 1)
+        sprite.setScale(scale)
+      } else {
+        sprite = this._createGateFallback()
+      }
+      container.add(sprite)
+
+      // Damage cracks overlay on wooden door as HP drops
+      const crackGfx = this.add.graphics()
+      container.add(crackGfx)
+
+      // Crisp HP bar during Night
+      const hpBg = this.add.rectangle(0, -64, 58, 8, 0x361f0e).setVisible(false)
+      const hpFill = this.add.rectangle(-27, -64, 54, 4, 0x62b84a).setOrigin(0, 0.5).setVisible(false)
+      container.add([hpBg, hpFill])
+
+      // Threat / Gate label badge (e.g. "W" or "W · 7" or "BOSS!")
+      const badgeOffsetX = key === 'W' ? -50 : key === 'E' ? 50 : key === 'N' ? 64 : 0
+      const badgeOffsetY = key === 'N' ? -34 : key === 'S' ? 28 : -44
+      const badgeBg = this.add
+        .rectangle(badgeOffsetX, badgeOffsetY, 54, 22, 0xf8efd8, 0.97)
+        .setStrokeStyle(2.5, 0x361f0e, 1)
+      const badgeTxt = this.add
+        .text(badgeOffsetX, badgeOffsetY, key, {
+          fontFamily: FONT_FAMILY,
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#2f1e12',
+        })
+        .setOrigin(0.5)
+      container.add([badgeBg, badgeTxt])
+
+      // Generous forgiving touch hit zone
+      const hitZone = this.add
+        .zone(0, -18, 112, 98)
+        .setInteractive({ useHandCursor: true })
+      hitZone.on('pointerdown', (pointer) => {
+        const t = pointer?.event?.target
+        if (t && t !== this.sys.game.canvas) return
+        this._selectGate(key, true)
+      })
+      container.add(hitZone)
+
+      this.gates.set(key, {
+        key,
+        cfg,
+        container,
+        sprite,
+        selRing,
+        crackGfx,
+        hpBg,
+        hpFill,
+        badgeBg,
+        badgeTxt,
+        baseScale: sprite.scaleX || 1,
+        flashWasOn: false,
+      })
+    }
+    this._refreshGateVisuals()
+  }
+
+  _selectGate(gateKey, playClick = false) {
+    if (!GATES[gateKey]) return
+    if (this.selectedGate !== gateKey) {
+      this.selectedGate = gateKey
+      eventBus.emit(EVENTS.GATE_SELECT, { gateKey })
+    }
+    if (playClick) {
+      playSfx('click', this.save?.settings)
+      const entry = this.gates.get(gateKey)
+      if (entry) this._bounceObject(entry.sprite)
+    }
+    this._refreshGateVisuals()
+  }
+
+  _refreshGateVisuals() {
+    const forecast =
+      this.phase === 'day'
+        ? getGateForecast(this.save?.night || 1, this.chapterId)
+        : null
+
+    for (const key of GATE_KEYS) {
+      const entry = this.gates.get(key)
+      if (!entry) continue
+
+      const isSelected = key === this.selectedGate
+      entry.selRing.setVisible(this.phase === 'night' && isSelected)
+
+      if (this.phase === 'night' && this.run) {
+        const g = this.run.gates[key]
+        const ratio = clamp(g.hp / Math.max(1, g.maxHp), 0, 1)
+        entry.hpBg.setVisible(g.active || ratio < 1)
+        entry.hpFill.setVisible(g.active || ratio < 1)
+        entry.hpFill.width = Math.max(0, 54 * ratio)
+        entry.hpFill.fillColor = ratio > 0.5 ? 0x62b84a : ratio > 0.25 ? 0xf2be22 : 0xd94a3c
+
+        // Door damage cracks
+        entry.crackGfx.clear()
+        if (g.breached) {
+          entry.crackGfx.fillStyle(0x2b1e16, 0.85)
+          entry.crackGfx.fillRoundedRect(-16, -24, 32, 28, 6)
+          entry.crackGfx.fillStyle(0x6b4426, 1)
+          entry.crackGfx.fillRect(-15, 2, 12, 5)
+          entry.crackGfx.fillRect(4, 3, 11, 5)
+        } else if (ratio < 0.72) {
+          entry.crackGfx.lineStyle(2, 0x2b1e16, 0.9)
+          entry.crackGfx.beginPath()
+          entry.crackGfx.moveTo(-6, -22)
+          entry.crackGfx.lineTo(0, -14)
+          entry.crackGfx.lineTo(-4, -4)
+          if (ratio < 0.42) {
+            entry.crackGfx.moveTo(8, -20)
+            entry.crackGfx.lineTo(2, -10)
+            entry.crackGfx.lineTo(10, -2)
+          }
+          entry.crackGfx.strokePath()
+        }
+
+        // Hit flash on gatehouse (warm ADD tint preserves mortar/door/flag detail — never a white box)
+        const reduceFlash = Boolean(this.save?.settings?.reduceFlash)
+        const reduceShake = Boolean(this.save?.settings?.reduceShake)
+        if (g.hitFlash > 0 && !reduceFlash) {
+          entry.sprite.setTint?.(0x66482c)
+          entry.sprite.setTintMode?.(Phaser.TintModes.ADD)
+          if (!reduceShake) {
+            entry.sprite.x = Math.sin(this.clock * 78) * 2.5
+          }
+          entry.flashWasOn = true
+        } else if (entry.flashWasOn) {
+          entry.sprite.clearTint?.()
+          entry.sprite.setTintMode?.(Phaser.TintModes.MULTIPLY)
+          entry.sprite.x = 0
+          entry.flashWasOn = false
+        }
+
+        // Crisp threat badge
+        if (g.bossPresent) {
+          entry.badgeTxt.setText(`${key} · BOSS`).setColor('#fff7e8')
+          entry.badgeBg.setFillStyle(0xc93a2e, 0.98)
+          entry.badgeBg.width = 68
+        } else if (g.enemyCount > 0) {
+          entry.badgeTxt.setText(`${key} · ${g.enemyCount}`).setColor('#2f1e12')
+          entry.badgeBg.setFillStyle(0xf5b841, 0.98)
+          entry.badgeBg.width = 56
+        } else if (g.breached) {
+          entry.badgeTxt.setText(`${key} · !`).setColor('#fff7e8')
+          entry.badgeBg.setFillStyle(0x9e3226, 0.95)
+          entry.badgeBg.width = 50
+        } else if (g.active) {
+          entry.badgeTxt.setText(key).setColor('#2f1e12')
+          entry.badgeBg.setFillStyle(isSelected ? 0xf2be22 : 0xf8efd8, 0.96)
+          entry.badgeBg.width = 36
+        } else {
+          entry.badgeTxt.setText(key).setColor('#6e5038')
+          entry.badgeBg.setFillStyle(0xe5d2a7, 0.72)
+          entry.badgeBg.width = 32
+        }
+      } else {
+        entry.hpBg.setVisible(false)
+        entry.hpFill.setVisible(false)
+        entry.crackGfx.clear()
+        if (entry.flashWasOn) {
+          entry.sprite.clearTint?.()
+          entry.sprite.setTintMode?.(Phaser.TintModes.MULTIPLY)
+          entry.sprite.x = 0
+          entry.flashWasOn = false
+        }
+        const totalIncoming = (forecast?.byGate?.[key] || []).reduce((acc, item) => acc + item.count, 0)
+        if (totalIncoming > 0) {
+          entry.badgeTxt.setText(`${key} · ${totalIncoming}`).setColor('#2f1e12')
+          entry.badgeBg.setFillStyle(isSelected ? 0xf2be22 : 0xf8efd8, 0.96)
+          entry.badgeBg.width = 54
+        } else {
+          entry.badgeTxt.setText(key).setColor('#6e5038')
+          entry.badgeBg.setFillStyle(isSelected ? 0xf2be22 : 0xe5d2a7, 0.85)
+          entry.badgeBg.width = 34
+        }
+      }
+    }
+  }
+
+  _bounceObject(target) {
+    if (!target || !target.active) return
+    const base = target.getData('baseScale') ?? target.scaleX ?? 1
+    target.setData('baseScale', base)
+    this.tweens.killTweensOf(target)
+    target.setScale(base * 1.18, base * 0.84)
+    this.tweens.add({
+      targets: target,
+      scaleX: base,
+      scaleY: base,
+      duration: 210,
+      ease: 'Back.easeOut',
+    })
+  }
+
+  _makeUnitVisual(kind, id, tall = false) {
+    const texKey = getUnitTextureKey(kind, id)
+    if (this.textures.exists(texKey)) {
+      const sp = this.add.sprite(0, 0, texKey, 0)
+      sp.setOrigin(0.5, 0.92)
+      const scale = tall ? 0.95 : 0.88
+      sp.setScale(scale)
+      sp.setData('isSheet', true)
+      sp.setData('texKey', texKey)
+      sp.setData('baseScale', scale)
+      if (this.anims.exists(`${texKey}:idle`)) {
+        sp.play(`${texKey}:idle`)
+      }
+      return sp
+    }
+
+    // Charming cozy fallback chibi pawn while missing art generates
+    const def = kind === 'hero' ? HERO_DEFS[id] : ENEMY_DEFS[id]
+    const bodyColor =
+      kind === 'hero'
+        ? hexToInt(RARITIES[def?.rarity || 'common']?.color, 0x55a630)
+        : def?.isSlime
+          ? 0x62b84a
+          : 0x6a8a3d
+    const r = tall ? 20 : 14
+    const g = this.add.graphics()
+    g.fillStyle(0x2b1e16, 1)
+    g.fillCircle(0, -r * 0.95, r + 3)
+    g.fillStyle(bodyColor, 1)
+    g.fillCircle(0, -r * 0.95, r)
+    g.fillStyle(kind === 'hero' ? 0xf6dfc2 : 0x8cc665, 1)
+    g.fillCircle(0, -r * 1.45, r * 0.72)
+    g.lineStyle(2.5, 0x2b1e16, 1)
+    g.strokeCircle(0, -r * 1.45, r * 0.72)
+    // Cute eyes facing right
+    g.fillStyle(0x2b1e16, 1)
+    g.fillCircle(4, -r * 1.5, 2)
+    g.fillCircle(10, -r * 1.5, 2)
+    g.setData('isSheet', false)
+    g.setData('texKey', texKey)
+    g.setData('baseScale', 1)
+    return g
+  }
+
+  _swapUnitToLoadedSheet(entry, kind, id, tall) {
+    if (!entry || entry.hasSheet) return
+    const texKey = getUnitTextureKey(kind, id)
+    if (!this.textures.exists(texKey)) return
+    const oldFlip = Boolean(entry.sprite.flipX)
+    entry.sprite.destroy()
+    const sp = this._makeUnitVisual(kind, id, tall)
+    sp.setFlipX(oldFlip)
+    entry.container.addAt(sp, 1)
+    entry.sprite = sp
+    entry.hasSheet = true
+    entry.anim = ''
+  }
+
+  _playUnitAnim(entry, kind, id, animName) {
+    if (!entry?.hasSheet || !entry.sprite?.active) return
+    if (entry.anim === animName && (animName === 'idle' || animName === 'walk')) return
+    const animKey = `${getUnitTextureKey(kind, id)}:${animName}`
+    if (!this.anims.exists(animKey)) return
+    entry.anim = animName
+    entry.sprite.play(animKey, true)
+  }
+
+  _warmRosterTextures() {
+    if (!this.spriteLoader) return
+    const roster = this.save?.roster || []
+    const uniqueHeroes = new Set(roster.map((h) => h.id))
+    for (const id of uniqueHeroes) {
+      this.spriteLoader.ensureUnit(id, 'hero').then((ok) => {
+        if (!ok || this.spriteLoader.destroyed) return
+        for (const dayEntry of this.dayUnits.values()) {
+          if (dayEntry.id === id) {
+            this._swapUnitToLoadedSheet(dayEntry, 'hero', id, Boolean(HERO_DEFS[id]?.tall))
+          }
+        }
+      })
+    }
+  }
+
+  _warmNightTextures(run) {
+    if (!this.spriteLoader || !run) return
+    const heroIds = new Set(run.roster.map((h) => h.id))
+    const enemyIds = new Set()
+    const fxKeys = new Set([
+      'summon_rise',
+      'healing_bloom',
+      'heal_aoe',
+      'shield_block',
+      'poof',
+      'collect_burst',
+      'quake',
+    ])
+
+    for (const hid of heroIds) {
+      const def = HERO_DEFS[hid]
+      if (def?.fxKey) fxKeys.add(def.fxKey)
+      if (def?.hitFxKey) fxKeys.add(def.hitFxKey)
+      this.spriteLoader.ensureUnit(hid, 'hero').then((ok) => {
+        if (!ok || this.spriteLoader.destroyed) return
+        for (const entry of this.heroSprites.values()) {
+          if (entry.id === hid) this._swapUnitToLoadedSheet(entry, 'hero', hid, Boolean(def?.tall))
+        }
+      })
+    }
+
+    for (const grp of run.waveSpec?.groups || []) {
+      enemyIds.add(grp.enemyId)
+      const def = ENEMY_DEFS[grp.enemyId]
+      if (def?.splitEnemyId) enemyIds.add(def.splitEnemyId)
+      if (def?.fxKey) fxKeys.add(def.fxKey)
+      if (def?.hitFxKey) fxKeys.add(def.hitFxKey)
+    }
+
+    for (const eid of enemyIds) {
+      const def = ENEMY_DEFS[eid]
+      this.spriteLoader.ensureUnit(eid, 'enemy').then((ok) => {
+        if (!ok || this.spriteLoader.destroyed) return
+        for (const entry of this.enemySprites.values()) {
+          if (entry.id === eid) this._swapUnitToLoadedSheet(entry, 'enemy', eid, Boolean(def?.tall))
+        }
+      })
+    }
+
+    for (const fxKey of fxKeys) {
+      this.spriteLoader.ensureFx(fxKey)
+    }
+  }
+
+  _syncDayUnits() {
+    if (this.phase === 'night') return
+    const roster = (this.save?.roster || []).slice(0, 12)
+    const activeUids = new Set(roster.map((h) => h.uid))
+
+    for (const [uid, entry] of this.dayUnits.entries()) {
+      if (!activeUids.has(uid)) {
+        entry.container.destroy()
+        this.dayUnits.delete(uid)
+      }
+    }
+
+    roster.forEach((hero, idx) => {
+      if (this.dayUnits.has(hero.uid)) return
+      const angle = (idx / Math.max(1, roster.length)) * Phaser.Math.TAU
+      const x = WORLD.CX + Math.cos(angle) * 92
+      const y = WORLD.CY + 44 + Math.sin(angle) * 44
+      const def = HERO_DEFS[hero.id]
+      const container = this.add.container(x, y).setDepth(DEPTH.UNITS_BASE + Math.round(y * 0.02))
+      const shadow = this.add.ellipse(0, 2, 30, 11, 0x2a2016, 0.25)
+      const sprite = this._makeUnitVisual('hero', hero.id, Boolean(def?.tall))
+      container.add([shadow, sprite])
+
+      this.dayUnits.set(hero.uid, {
+        uid: hero.uid,
+        id: hero.id,
+        container,
+        sprite,
+        hasSheet: Boolean(sprite.getData('isSheet')),
+        x,
+        y,
+        goalX: x,
+        goalY: y,
+        waitTimer: 0.8 + (idx % 4) * 0.9,
+        anim: 'idle',
+      })
+    })
+  }
+
+  _clearDayUnits() {
+    for (const entry of this.dayUnits.values()) {
+      entry.container.destroy()
+    }
+    this.dayUnits.clear()
+  }
+
+  _clearBattleSprites() {
+    for (const entry of this.heroSprites.values()) entry.container.destroy()
+    this.heroSprites.clear()
+    for (const entry of this.enemySprites.values()) entry.container.destroy()
+    this.enemySprites.clear()
+    for (const d of this.dyingSprites) d.container.destroy()
+    this.dyingSprites = []
+    this.fxGraphics.clear()
+    this.shieldGraphics.clear()
+  }
+
+  _startNight() {
+    if (!this.save) return
+    this._clearDayUnits()
+    this._clearBattleSprites()
+    this._clearChatter()
+
+    this.run = createNightRun(this.save)
+    this.phase = 'night'
+    this.prevBountyGold = 0
+    this.moodTarget = 1
+    this._tweenMood(1, 1100)
+
+    const firstGate = this.run.waveSpec?.gates?.[0] || 'W'
+    this.selectedGate = firstGate
+    this._computeCameraTargets(false)
+    this._warmNightTextures(this.run)
+    this._refreshBuildingBadges()
+    this._refreshGateVisuals()
+
+    playSfx('horn', this.save?.settings)
+    setMusicState('night', this.save?.settings)
+
+    eventBus.emit(EVENTS.PHASE_CHANGE, {
+      phase: 'night',
+      night: this.run.night,
+      chapterId: this.run.chapterId,
+    })
+    eventBus.emit(EVENTS.GATE_SELECT, { gateKey: this.selectedGate })
+    eventBus.emit(EVENTS.HUD_UPDATE, getNightSnapshot(this.run))
+    this.lastHudPush = this.clock
+  }
+
+  _returnToDay() {
+    this._clearBattleSprites()
+    this.run = null
+    this.phase = 'day'
+    this.moodTarget = 0
+    this._tweenMood(0, 900)
+    this._syncDayUnits()
+    this._computeCameraTargets(false)
+    this._refreshBuildingBadges()
+    this._refreshGateVisuals()
+    setMusicState('day', this.save?.settings)
+
+    eventBus.emit(EVENTS.PHASE_CHANGE, {
+      phase: 'day',
+      night: this.save?.night || 1,
+      chapterId: this.chapterId,
+    })
+  }
+
+  _tweenMood(target, duration = 1100) {
+    if (this.moodTween) this.moodTween.stop()
+    this.moodTween = this.tweens.add({
+      targets: this,
+      mood: target,
+      duration,
+      ease: 'Sine.easeInOut',
+    })
+  }
+
+  _computeCameraTargets(snap = false) {
+    const viewW = Math.max(320, this.scale.width || 1024)
+    const viewH = Math.max(240, this.scale.height || 576)
+    const isShort = viewH <= 440
+
+    if (this.phase === 'night') {
+      // Reserve vertical margin for top bar & bottom dispatch dock so ALL 4 gates + N flag clear HUD
+      const topHud = isShort ? 50 : 64
+      const botHud = isShort ? 92 : 108
+      const safeH = Math.max(180, viewH - topHud - botHud)
+      const zoomX = viewW / 1280
+      const zoomY = safeH / (isShort ? 620 : 570)
+      const zoom = clamp(Math.min(zoomX, zoomY), 0.39, 0.86)
+      const offsetY = (botHud - topHud) / (2 * zoom)
+
+      this.camTargetZoom = zoom
+      this.camTargetX = WORLD.CX
+      this.camTargetY = WORLD.CY + offsetY
+    } else {
+      // Cozy sunlit courtyard framing showing all 5 buildings & 4 gates with clean top margin
+      const topHud = isShort ? 48 : 62
+      const botHud = isShort ? 68 : 84
+      const safeH = Math.max(180, viewH - topHud - botHud)
+      const zoom = clamp(Math.min(viewW / 800, safeH / 465), 0.56, 1.18)
+      const offsetY = (botHud - topHud) / (2 * zoom)
+
+      this.camTargetZoom = zoom
+      this.camTargetX = WORLD.CX
+      this.camTargetY = WORLD.CY + offsetY
+    }
+
+    if (snap) {
+      this.camCurZoom = this.camTargetZoom
+      this.camCurX = this.camTargetX
+      this.camCurY = this.camTargetY
+    }
+  }
+
+  _addTrauma(amount) {
+    if (this.save?.settings?.reduceShake) return
+    this.trauma = clamp(this.trauma + Math.max(0, amount), 0, 1)
+  }
+
+  _spawnFx(fxKey, x, y, opts = {}) {
+    const manifest = FX_MANIFEST[fxKey]
+    const texKey = getFxTextureKey(fxKey)
+    const scale = opts.scale ?? 0.9
+
+    if (!manifest || !this.textures.exists(texKey) || !this.anims.exists(`fx:${fxKey}`)) {
+      // Trigger lazy load for next cast & show crisp lightweight fallback ring
+      this.spriteLoader?.ensureFx(fxKey)
+      const ring = this.add.circle(x, y, 16 * scale, 0xfff3c4, 0.55).setDepth(DEPTH.FX)
+      ring.setStrokeStyle(3, 0xf2be22, 0.9)
+      this.tweens.add({
+        targets: ring,
+        scale: 1.9,
+        alpha: 0,
+        duration: 240,
+        onComplete: () => ring.destroy(),
+      })
+      return
+    }
+
+    const originX = manifest.pivot[0] / manifest.frameWidth
+    const originY = manifest.pivot[1] / manifest.frameHeight
+    const sp = this.add.sprite(x, y, texKey, 0).setDepth(DEPTH.FX)
+    sp.setOrigin(originX, originY)
+    sp.setScale(scale)
+
+    if (opts.targetX !== undefined && opts.targetY !== undefined) {
+      const angle = Math.atan2(opts.targetY - y, opts.targetX - x)
+      const length = dist(x, y, opts.targetX, opts.targetY)
+      sp.setRotation(angle)
+      sp.setScale(Math.max(0.4, length / Math.max(32, manifest.frameWidth * 0.85)), scale * 0.85)
+      if (fxKey === 'chain_lightning') {
+        this._drawLightningBolt(x, y, opts.targetX, opts.targetY)
+      }
+    }
+
+    sp.play(`fx:${fxKey}`)
+    if (manifest.loop) {
+      this.tweens.add({
+        targets: sp,
+        alpha: 0,
+        delay: 260,
+        duration: 180,
+        onComplete: () => sp.destroy(),
+      })
+    } else {
+      sp.once('animationcomplete', () => sp.destroy())
+      // Failsafe cleanup if scene switches mid-anim
+      this.time.delayedCall(Math.ceil((manifest.frameCount / (manifest.fps || 12)) * 1000) + 120, () => {
+        if (sp.active) sp.destroy()
+      })
+    }
+  }
+
+  _drawLightningBolt(ax, ay, bx, by) {
+    const g = this.add.graphics().setDepth(DEPTH.FX + 1)
+    const segs = 5
+    g.lineStyle(4, 0xf2be22, 0.9)
+    g.beginPath()
+    g.moveTo(ax, ay)
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs
+      const jx = (Math.random() - 0.5) * 18
+      const jy = (Math.random() - 0.5) * 18
+      g.lineTo(ax + (bx - ax) * t + jx, ay + (by - ay) * t + jy)
+    }
+    g.lineTo(bx, by)
+    g.strokePath()
+
+    g.lineStyle(2, 0xdcf7ff, 1)
+    g.beginPath()
+    g.moveTo(ax, ay)
+    g.lineTo(bx, by)
+    g.strokePath()
+
+    this.tweens.add({
+      targets: g,
+      alpha: 0,
+      duration: 150,
+      onComplete: () => g.destroy(),
+    })
+  }
+
+  _spawnPopup(x, y, label, color = '#fff7e8', size = 14) {
+    const txt = this.add
+      .text(x, y, label, {
+        fontFamily: FONT_FAMILY,
+        fontSize: `${size}px`,
+        fontStyle: 'bold',
+        color,
+        stroke: '#2f1e12',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.POPUPS)
+
+    this.tweens.add({
+      targets: txt,
+      y: y - 34,
+      alpha: 0,
+      duration: 680,
+      ease: 'Cubic.easeOut',
+      onComplete: () => txt.destroy(),
+    })
+  }
+
+  _spawnChatter(x, y, text, duration = 3200) {
+    const maxChars = 42
+    const display = text.length > maxChars ? `${text.slice(0, maxChars - 1)}…` : text
+    const bubble = this.add.container(x, y - 54).setDepth(DEPTH.BADGES)
+    const label = this.add
+      .text(0, 0, display, {
+        fontFamily: FONT_FAMILY,
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#2f1e12',
+        align: 'center',
+        wordWrap: { width: 170 },
+      })
+      .setOrigin(0.5)
+    const padX = 12
+    const padY = 8
+    const w = Math.max(58, label.width + padX * 2)
+    const h = Math.max(26, label.height + padY * 2)
+
+    const bg = this.add.graphics()
+    bg.fillStyle(0x361f0e, 1)
+    bg.fillRoundedRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4, 10)
+    bg.fillStyle(0xf8efd8, 0.98)
+    bg.fillRoundedRect(-w / 2, -h / 2, w, h, 8)
+    bg.fillStyle(0xf8efd8, 0.98)
+    bg.fillTriangle(-6, h / 2 - 1, 6, h / 2 - 1, 0, h / 2 + 8)
+    bg.lineStyle(2, 0x361f0e, 1)
+    bg.lineBetween(-6, h / 2, 0, h / 2 + 8)
+    bg.lineBetween(6, h / 2, 0, h / 2 + 8)
+
+    bubble.add([bg, label])
+    bubble.setScale(0.6)
+    this.tweens.add({
+      targets: bubble,
+      scale: 1,
+      duration: 180,
+      ease: 'Back.easeOut',
+    })
+    this.chatterBubbles.push({ container: bubble, life: duration / 1000 })
+  }
+
+  _clearChatter() {
+    for (const b of this.chatterBubbles) b.container.destroy()
+    this.chatterBubbles = []
+  }
+
+  _handleCombatEvents(events) {
+    for (const ev of events) {
+      if (ev.type === 'sfx') {
+        playSfx(ev.sfxKey, this.save?.settings)
+      } else if (ev.type === 'shake') {
+        this._addTrauma(ev.trauma || 0.25)
+      } else if (ev.type === 'fx') {
+        this._spawnFx(ev.fxKey, ev.x, ev.y, ev)
+      } else if (ev.type === 'damageText') {
+        if (ev.heal) {
+          this._spawnPopup(ev.x, ev.y, `+${ev.amount}`, '#8ee86d', 14)
+        } else if (ev.crit) {
+          this._spawnPopup(ev.x, ev.y - 6, `CRIT ${ev.amount}!`, '#f7c948', 17)
+        } else if (ev.resist) {
+          this._spawnPopup(ev.x, ev.y, `${ev.amount}`, '#d4d8df', 12)
+        } else {
+          this._spawnPopup(ev.x, ev.y, `${ev.amount}`, ev.color || '#fff7e8', 14)
+        }
+      } else if (ev.type === 'unitAnim') {
+        const map = ev.kind === 'hero' ? this.heroSprites : this.enemySprites
+        const entry = map.get(ev.uid)
+        if (entry) this._playUnitAnim(entry, ev.kind, entry.id, ev.anim)
+      } else if (ev.type === 'quip') {
+        if (ev.text) {
+          const heroArr = [...this.heroSprites.values()]
+          const anchor = heroArr.length > 0 ? heroArr[Math.floor(Math.random() * heroArr.length)] : null
+          this._spawnChatter(anchor ? anchor.container.x : WORLD.CX, anchor ? anchor.container.y : WORLD.CY - 40, ev.text, 2800)
+        }
+      } else if (ev.type === 'bossSplit') {
+        this._spawnPopup(ev.x, ev.y - 44, 'SPLIT!', '#9ae66e', 18)
+      } else if (ev.type === 'phase') {
+        this._handleNightFinished(ev.phase, ev.summary)
+      }
+    }
+  }
+
+  _handleNightFinished(phase, summary) {
+    this.phase = phase
+    if (this.run) {
+      eventBus.emit(EVENTS.HUD_UPDATE, getNightSnapshot(this.run))
+    }
+    if (phase === 'dawn') {
+      this._tweenMood(0.12, 1200)
+      setMusicState('day', this.save?.settings)
+    } else {
+      setMusicState('off', this.save?.settings)
+    }
+    // Emit unsettled run so HubScreen owns applyNightResult(), persistSave(), and cmd:syncSave
+    eventBus.emit(EVENTS.PHASE_CHANGE, {
+      phase,
+      summary,
+      run: this.run,
+      night: this.run?.night || this.save?.night || 1,
+      chapterId: this.run?.chapterId || this.chapterId,
+    })
+  }
+
+  _triggerRallyVisuals(events) {
+    // Golden expanding courtyard ring
+    const ring = this.add.circle(WORLD.CX, WORLD.CY, 38, 0xf2be22, 0.25).setDepth(DEPTH.FX)
+    ring.setStrokeStyle(6, 0xf2be22, 0.95)
+    this.tweens.add({
+      targets: ring,
+      scale: 9.5,
+      alpha: 0,
+      duration: 680,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
+    })
+
+    // Extra funny rally cheer bubble over a deployed hero
+    const active = [...this.heroSprites.values()]
+    if (active.length > 0 && RALLY_QUIPS.length > 0) {
+      const target = active[0]
+      const quip = RALLY_QUIPS[Math.floor(Math.random() * RALLY_QUIPS.length)]
+      this._spawnChatter(target.container.x, target.container.y, quip, 2500)
+    }
+    this._handleCombatEvents(events)
+  }
+
+  _syncBattleSprites() {
+    if (!this.run) return
+    const reduceFlash = Boolean(this.save?.settings?.reduceFlash)
+
+    // Pop coin reward text whenever enemy bounties tick upward
+    if (this.run.bountyGold > this.prevBountyGold) {
+      const deltaGold = this.run.bountyGold - this.prevBountyGold
+      this.prevBountyGold = this.run.bountyGold
+      if (deltaGold >= 4) {
+        this._spawnPopup(WORLD.CX + (Math.random() - 0.5) * 40, WORLD.CY - 96, `+${deltaGold}g`, '#f7c948', 13)
+        if (this.clock - this._lastCoinSfxAt >= 0.35) {
+          this._lastCoinSfxAt = this.clock
+          playSfx('coin', this.save?.settings)
+        }
+      }
+    }
+
+    // 1. Heroes
+    const liveHeroIds = new Set()
+    for (const h of this.run.heroes) {
+      liveHeroIds.add(h.entityId)
+      let entry = this.heroSprites.get(h.entityId)
+      if (!entry) {
+        const def = HERO_DEFS[h.id]
+        const container = this.add.container(h.x, h.y)
+        const shadow = this.add.ellipse(0, 2, def?.tall ? 40 : 30, 11, 0x1b1510, 0.32)
+        const sprite = this._makeUnitVisual('hero', h.id, Boolean(def?.tall))
+        const hpBg = this.add.rectangle(0, def?.tall ? -72 : -54, 34, 6, 0x2f1e12).setVisible(false)
+        const hpFill = this.add.rectangle(-15, def?.tall ? -72 : -54, 30, 3, 0x5ec24e).setOrigin(0, 0.5).setVisible(false)
+        const rankTxt =
+          h.rank >= 2
+            ? this.add
+                .text(0, def?.tall ? -84 : -66, '★'.repeat(Math.min(4, h.rank)), {
+                  fontFamily: FONT_FAMILY,
+                  fontSize: '10px',
+                  fontStyle: 'bold',
+                  color: '#f2be22',
+                  stroke: '#2f1e12',
+                  strokeThickness: 3,
+                })
+                .setOrigin(0.5)
+            : null
+        container.add([shadow, sprite, hpBg, hpFill])
+        if (rankTxt) container.add(rankTxt)
+
+        // Deploy squash-and-stretch pop
+        const baseScale = sprite.getData('baseScale') || 1
+        sprite.setScale(baseScale * 1.32, baseScale * 0.72)
+        this.tweens.add({
+          targets: sprite,
+          scaleX: baseScale,
+          scaleY: baseScale,
+          duration: 240,
+          ease: 'Back.easeOut',
+        })
+
+        entry = {
+          entityId: h.entityId,
+          id: h.id,
+          container,
+          sprite,
+          hpBg,
+          hpFill,
+          hasSheet: Boolean(sprite.getData('isSheet')),
+          anim: '',
+          flashed: false,
+        }
+        this.heroSprites.set(h.entityId, entry)
+        if (!entry.hasSheet) {
+          this.spriteLoader?.ensureUnit(h.id, 'hero').then((ok) => {
+            if (ok && this.heroSprites.has(h.entityId)) {
+              this._swapUnitToLoadedSheet(entry, 'hero', h.id, Boolean(def?.tall))
+            }
+          })
+        }
+      }
+
+      entry.container.setPosition(Math.round(h.x), Math.round(h.y))
+      entry.container.setDepth(DEPTH.UNITS_BASE + Math.round(h.y * 0.02))
+      if (entry.sprite.setFlipX) entry.sprite.setFlipX(h.facing < 0)
+
+      if (h.anim === 'idle' || h.anim === 'walk') {
+        this._playUnitAnim(entry, 'hero', h.id, h.anim)
+      }
+
+      // Warm additive hit flash preserves pixel outlines & faces
+      if (h.hitFlash > 0 && !reduceFlash) {
+        entry.sprite.setTint?.(0x70604c)
+        entry.sprite.setTintMode?.(Phaser.TintModes.ADD)
+        entry.flashed = true
+      } else if (entry.flashed) {
+        entry.sprite.clearTint?.()
+        entry.sprite.setTintMode?.(Phaser.TintModes.MULTIPLY)
+        entry.flashed = false
+      }
+
+      const ratio = clamp(h.hp / Math.max(1, h.maxHp), 0, 1)
+      const showHp = ratio < 0.99
+      entry.hpBg.setVisible(showHp)
+      entry.hpFill.setVisible(showHp)
+      if (showHp) {
+        entry.hpFill.width = Math.max(0, 30 * ratio)
+        entry.hpFill.fillColor = ratio > 0.5 ? 0x5ec24e : ratio > 0.25 ? 0xf2be22 : 0xd94a3c
+      }
+    }
+
+    for (const [eid, entry] of this.heroSprites.entries()) {
+      if (!liveHeroIds.has(eid)) {
+        this._queueDyingSprite(entry, 'hero')
+        this.heroSprites.delete(eid)
+      }
+    }
+
+    // 2. Enemies
+    const liveEnemyIds = new Set()
+    for (const e of this.run.enemies) {
+      liveEnemyIds.add(e.entityId)
+      let entry = this.enemySprites.get(e.entityId)
+      if (!entry) {
+        const container = this.add.container(e.x, e.y)
+        const shadow = this.add.ellipse(0, 2, e.tall ? 44 : 28, e.tall ? 14 : 10, 0x1a1510, 0.3)
+        const sprite = this._makeUnitVisual('enemy', e.id, Boolean(e.tall))
+        const barW = e.isBoss ? 52 : 30
+        const barY = e.tall ? -76 : -48
+        const hpBg = this.add.rectangle(0, barY, barW + 4, 7, 0x2f1e12).setVisible(e.isBoss)
+        const hpFill = this.add.rectangle(-barW / 2, barY, barW, 4, e.isBoss ? 0xe0533c : 0xd96045).setOrigin(0, 0.5).setVisible(e.isBoss)
+        container.add([shadow, sprite, hpBg, hpFill])
+
+        if (e.isBoss) {
+          const crown = this.add
+            .text(0, barY - 12, '👑', { fontSize: '14px' })
+            .setOrigin(0.5)
+          container.add(crown)
+        }
+
+        entry = {
+          entityId: e.entityId,
+          id: e.id,
+          container,
+          sprite,
+          hpBg,
+          hpFill,
+          barW,
+          isBoss: Boolean(e.isBoss),
+          hasSheet: Boolean(sprite.getData('isSheet')),
+          anim: '',
+          tintState: '',
+        }
+        this.enemySprites.set(e.entityId, entry)
+        if (!entry.hasSheet) {
+          this.spriteLoader?.ensureUnit(e.id, 'enemy').then((ok) => {
+            if (ok && this.enemySprites.has(e.entityId)) {
+              this._swapUnitToLoadedSheet(entry, 'enemy', e.id, Boolean(e.tall))
+            }
+          })
+        }
+      }
+
+      entry.container.setPosition(Math.round(e.x), Math.round(e.y))
+      entry.container.setDepth(DEPTH.UNITS_BASE + Math.round(e.y * 0.02))
+      if (entry.sprite.setFlipX) entry.sprite.setFlipX(e.facing < 0)
+
+      if (e.freezeTimer <= 0 && (e.anim === 'idle' || e.anim === 'walk')) {
+        this._playUnitAnim(entry, 'enemy', e.id, e.anim)
+      }
+
+      // Status tint priority: warm ADD hit-flash > frozen > burning > slowed > clear
+      let nextTint = 'none'
+      if (e.hitFlash > 0 && !reduceFlash) nextTint = 'flash'
+      else if (e.freezeTimer > 0) nextTint = 'freeze'
+      else if (e.burnTimer > 0) nextTint = Math.sin(this.clock * 18) > 0 ? 'burnA' : 'burnB'
+      else if (e.slowTimer > 0) nextTint = 'slow'
+
+      if (nextTint !== entry.tintState) {
+        entry.tintState = nextTint
+        if (nextTint === 'flash') {
+          entry.sprite.setTint?.(0x70604c)
+          entry.sprite.setTintMode?.(Phaser.TintModes.ADD)
+        } else if (nextTint === 'freeze') {
+          entry.sprite.setTint?.(0x9ce3ff)
+          entry.sprite.setTintMode?.(Phaser.TintModes.MULTIPLY)
+        } else if (nextTint === 'burnA') {
+          entry.sprite.setTint?.(0xffb36b)
+          entry.sprite.setTintMode?.(Phaser.TintModes.MULTIPLY)
+        } else if (nextTint === 'burnB') {
+          entry.sprite.setTint?.(0xff8442)
+          entry.sprite.setTintMode?.(Phaser.TintModes.MULTIPLY)
+        } else if (nextTint === 'slow') {
+          entry.sprite.setTint?.(0xc5ecff)
+          entry.sprite.setTintMode?.(Phaser.TintModes.MULTIPLY)
+        } else {
+          entry.sprite.clearTint?.()
+          entry.sprite.setTintMode?.(Phaser.TintModes.MULTIPLY)
+        }
+      }
+
+      const ratio = clamp(e.hp / Math.max(1, e.maxHp), 0, 1)
+      const showHp = entry.isBoss || ratio < 0.99
+      entry.hpBg.setVisible(showHp)
+      entry.hpFill.setVisible(showHp)
+      if (showHp) {
+        entry.hpFill.width = Math.max(0, entry.barW * ratio)
+      }
+    }
+
+    for (const [eid, entry] of this.enemySprites.entries()) {
+      if (!liveEnemyIds.has(eid)) {
+        this._queueDyingSprite(entry, 'enemy')
+        this.enemySprites.delete(eid)
+      }
+    }
+
+    // 3. Projectiles + Militia buckler shields
+    this.fxGraphics.clear()
+    for (const p of this.run.projectiles) {
+      const colorInt = hexToInt(p.color, 0xf2d36b)
+      const angle = Math.atan2(p.targetY - p.y, p.targetX - p.x)
+      if (p.from === 'hero' && p.heroId === 'slinger') {
+        const dx = Math.cos(angle) * 10
+        const dy = Math.sin(angle) * 10
+        this.fxGraphics.lineStyle(3, 0x361f0e, 1)
+        this.fxGraphics.lineBetween(p.x - dx, p.y - dy, p.x + dx, p.y + dy)
+        this.fxGraphics.lineStyle(2, 0xe8c484, 1)
+        this.fxGraphics.lineBetween(p.x - dx, p.y - dy, p.x + dx, p.y + dy)
+        this.fxGraphics.fillStyle(0xfff5e0, 1)
+        this.fxGraphics.fillCircle(p.x - dx, p.y - dy, 2.5)
+      } else if (p.isMeteor) {
+        this.fxGraphics.fillStyle(0x361f0e, 0.9)
+        this.fxGraphics.fillCircle(p.x, p.y, 13)
+        this.fxGraphics.fillStyle(0xe0532c, 1)
+        this.fxGraphics.fillCircle(p.x, p.y, 10)
+        this.fxGraphics.fillStyle(0xffda73, 1)
+        this.fxGraphics.fillCircle(p.x, p.y - 2, 5)
+      } else {
+        this.fxGraphics.fillStyle(0x2f1e12, 0.9)
+        this.fxGraphics.fillCircle(p.x, p.y, p.from === 'enemy' ? 7 : 8)
+        this.fxGraphics.fillStyle(colorInt, 1)
+        this.fxGraphics.fillCircle(p.x, p.y, p.from === 'enemy' ? 5 : 6)
+        this.fxGraphics.fillStyle(0xfff8dc, 0.9)
+        this.fxGraphics.fillCircle(p.x - 1, p.y - 1, 2.2)
+      }
+    }
+
+    this.shieldGraphics.clear()
+    for (const h of this.run.heroes) {
+      if (h.shieldTimer > 0) {
+        this.shieldGraphics.lineStyle(3, 0x8ad0f5, 0.9)
+        this.shieldGraphics.strokeCircle(h.x, h.y - 22, 24)
+        this.shieldGraphics.lineStyle(1.5, 0xfff8dc, 0.85)
+        this.shieldGraphics.strokeCircle(h.x, h.y - 22, 21)
+      }
+    }
+
+    // Keep HP bar during Night
+    const keepEntry = this.buildings.get('keep')
+    if (keepEntry?.hpBg && keepEntry.hpFill) {
+      const kRatio = clamp(this.run.keepHp / Math.max(1, this.run.maxKeepHp), 0, 1)
+      const showKeep = kRatio < 0.99
+      keepEntry.hpBg.setVisible(showKeep)
+      keepEntry.hpFill.setVisible(showKeep)
+      if (showKeep) {
+        keepEntry.hpFill.width = Math.max(0, 62 * kRatio)
+        keepEntry.hpFill.fillColor = kRatio > 0.5 ? 0x62b84a : kRatio > 0.25 ? 0xf2be22 : 0xd94a3c
+      }
+    }
+  }
+
+  _queueDyingSprite(entry, kind) {
+    this._playUnitAnim(entry, kind, entry.id, 'death')
+    this.dyingSprites.push({ container: entry.container, life: 0.45 })
+    this.tweens.add({
+      targets: entry.container,
+      alpha: 0,
+      duration: 420,
+      ease: 'Sine.easeIn',
+    })
+  }
+
+  update(_time, delta) {
+    const rawDt = Math.min(0.1, (Number(delta) || 16) / 1000)
+    this.clock += rawDt
+
+    // 1. Decay trauma camera shake on REAL rawDt (never frozen by hit-stop!)
+    if (this.trauma > 0) {
+      this.trauma = Math.max(0, this.trauma - 1.65 * rawDt)
+      this.shakeTime += rawDt * 34
+    }
+    const shakePow = this.trauma * this.trauma * (this.save?.settings?.reduceShake ? 0 : 1)
+    const shakeX = shakePow * 14 * Math.sin(this.shakeTime * 1.73)
+    const shakeY = shakePow * 10 * Math.sin(this.shakeTime * 2.31)
+
+    // Smooth camera lerp toward Day or Night framing
+    const camLerp = 1 - Math.exp(-rawDt * 5.2)
+    this.camCurZoom = Phaser.Math.Linear(this.camCurZoom, this.camTargetZoom, camLerp)
+    this.camCurX = Phaser.Math.Linear(this.camCurX, this.camTargetX, camLerp)
+    this.camCurY = Phaser.Math.Linear(this.camCurY, this.camTargetY, camLerp)
+    const cam = this.cameras.main
+    cam.setZoom(this.camCurZoom)
+    cam.centerOn(this.camCurX + shakeX, this.camCurY + shakeY)
+
+    // 2. Smooth Dusk ground wash, subtle atmospheric night tint, Stars & Radial Lantern pools
+    const duskColor = hexToInt(getChapter(this.chapterId).nightPalette.ambientTint, 0x16263d)
+    const groundAlpha = this.mood * 0.56
+    const upperAlpha = this.mood * 0.14
+    if (duskColor !== this._lastDuskColor || Math.abs(groundAlpha - this._lastDuskAlpha) > 0.002) {
+      this._lastDuskColor = duskColor
+      this._lastDuskAlpha = groundAlpha
+      this.duskGround.setFillStyle(duskColor, groundAlpha)
+      this.duskRect.setFillStyle(duskColor, upperAlpha)
+    }
+    this.starLayer.setAlpha(clamp((this.mood - 0.3) * 1.1, 0, 0.7))
+
+    for (const lp of this.lanternPools) {
+      const flicker = 0.88 + 0.12 * Math.sin(this.clock * 5.2 + lp.phase)
+      lp.gfx.setAlpha(this.mood * (lp.power ?? 0.5) * flicker)
+    }
+
+    for (const r of this.waterRipples) {
+      r.obj.x = r.baseX + Math.sin(this.clock * 1.4 + r.phase) * 6
+      r.obj.alpha = 0.35 + 0.3 * Math.sin(this.clock * 2.6 + r.phase)
+    }
+
+    for (const tree of this.trees) {
+      tree.container.x = tree.baseX + Math.sin(this.clock * 1.1 + tree.phase) * tree.amp
+    }
+
+    for (const c of this.clouds) {
+      c.container.x += c.speed * rawDt
+      if (c.container.x > OVERSCAN.maxX + 120) c.container.x = OVERSCAN.minX - 120
+      c.container.setAlpha(c.baseAlpha * (1 - this.mood * 0.7))
+    }
+
+    for (const b of this.birds) {
+      b.x += b.speed * rawDt
+      b.y += Math.sin(this.clock * 0.9 + b.flapPhase) * 10 * rawDt
+      if (b.x > OVERSCAN.maxX + 60) b.x = OVERSCAN.minX - 60
+      const wing = Math.sin(this.clock * 9 + b.flapPhase) * 4
+      b.gfx.clear()
+      if (this.mood < 0.75) {
+        b.gfx.lineStyle(2, 0x3b2c22, (1 - this.mood) * 0.65)
+        b.gfx.beginPath()
+        b.gfx.moveTo(b.x - 6, b.y + wing)
+        b.gfx.lineTo(b.x, b.y)
+        b.gfx.lineTo(b.x + 6, b.y + wing)
+        b.gfx.strokePath()
+      }
+    }
+
+    // Subtle sunny portal shimmer during Day
+    if (this.phase === 'day') {
+      this.portalShimmerTimer -= rawDt
+      if (this.portalShimmerTimer <= 0) {
+        this.portalShimmerTimer = 0.55
+        const pb = BUILDING_DEFS.portal
+        const speck = this.add
+          .circle(pb.x + (Math.random() - 0.5) * 28, pb.y - 26 + (Math.random() - 0.5) * 18, 2.8, 0xb8e6ff, 0.85)
+          .setDepth(DEPTH.BUILDINGS + 6)
+        this.tweens.add({
+          targets: speck,
+          y: speck.y - 26,
+          alpha: 0,
+          duration: 900,
+          onComplete: () => speck.destroy(),
+        })
+      }
+    }
+
+    // Gentle building idle bob + upgrade arrow bounce
+    for (const entry of this.buildings.values()) {
+      const bob = Math.sin(this.clock * 2.1 + entry.bobPhase) * 1.4
+      entry.sprite.y = (entry.hasTexture ? 8 : 0) + bob
+      if (entry.upDot.visible) {
+        entry.upDot.y = -56 + Math.sin(this.clock * 5.5 + entry.bobPhase) * 4
+      }
+    }
+
+    // Gate selection ring gentle pulse
+    for (const entry of this.gates.values()) {
+      if (entry.selRing.visible) {
+        entry.selRing.setScale(0.98 + 0.04 * Math.sin(this.clock * 5.0))
+      }
+    }
+
+    // Update chatter bubbles
+    for (let i = this.chatterBubbles.length - 1; i >= 0; i--) {
+      const b = this.chatterBubbles[i]
+      b.life -= rawDt
+      if (b.life <= 0) {
+        b.container.destroy()
+        this.chatterBubbles.splice(i, 1)
+      }
+    }
+
+    // Update dying sprites
+    for (let i = this.dyingSprites.length - 1; i >= 0; i--) {
+      const d = this.dyingSprites[i]
+      d.life -= rawDt
+      if (d.life <= 0) {
+        d.container.destroy()
+        this.dyingSprites.splice(i, 1)
+      }
+    }
+
+    // 3. Day courtyard strolling + funny chatter
+    if (this.phase === 'day') {
+      this._updateDayStroll(rawDt)
+    }
+
+    // 4. Night combat simulation step
+    if (this.phase === 'night' && this.run) {
+      const { events, hudChanged, snapshot } = stepNight(this.run, rawDt)
+      if (events.length > 0) {
+        this._handleCombatEvents(events)
+      }
+      this._syncBattleSprites()
+      this._refreshGateVisuals()
+
+      if (snapshot && (hudChanged || this.clock - this.lastHudPush >= 0.09)) {
+        this.lastHudPush = this.clock
+        eventBus.emit(EVENTS.HUD_UPDATE, snapshot)
+      }
+    }
+  }
+
+  _updateDayStroll(dt) {
+    const left = WORLD.CX - WORLD.THW + 46
+    const right = WORLD.CX + WORLD.THW - 46
+    const top = WORLD.CY - WORLD.THH + 46
+    const bottom = WORLD.CY + WORLD.THH - 36
+
+    for (const u of this.dayUnits.values()) {
+      if (u.waitTimer > 0) {
+        u.waitTimer -= dt
+        this._playUnitAnim(u, 'hero', u.id, 'idle')
+        if (u.waitTimer <= 0) {
+          // Pick a strolling spot near the courtyard cross-path or plaza
+          if (Math.random() < 0.5) {
+            u.goalX = WORLD.CX + (Math.random() - 0.5) * 180
+            u.goalY = WORLD.CY + 24 + (Math.random() - 0.5) * 80
+          } else {
+            u.goalX = left + Math.random() * (right - left)
+            u.goalY = top + Math.random() * (bottom - top)
+          }
+        }
+        continue
+      }
+
+      const d = dist(u.x, u.y, u.goalX, u.goalY)
+      if (d < 4) {
+        u.waitTimer = 1.8 + Math.random() * 2.8
+        this._playUnitAnim(u, 'hero', u.id, 'idle')
+      } else {
+        const move = Math.min(d, 46 * dt)
+        const nx = u.x + ((u.goalX - u.x) / d) * move
+        const ny = u.y + ((u.goalY - u.y) / d) * move
+        if (u.sprite.setFlipX) u.sprite.setFlipX(nx < u.x)
+        u.x = nx
+        u.y = ny
+        u.container.setPosition(Math.round(u.x), Math.round(u.y))
+        u.container.setDepth(DEPTH.UNITS_BASE + Math.round(u.y * 0.02))
+        this._playUnitAnim(u, 'hero', u.id, 'walk')
+      }
+    }
+
+    this.chatterTimer -= dt
+    if (this.chatterTimer <= 0 && this.dayUnits.size > 0 && DAY_CHATTER.length > 0) {
+      this.chatterTimer = 5.4 + Math.random() * 3.2
+      if (this.chatterBubbles.length < 1) {
+        const list = [...this.dayUnits.values()]
+        const pick = list[Math.floor(Math.random() * list.length)]
+        const line = DAY_CHATTER[Math.floor(Math.random() * DAY_CHATTER.length)]
+        this._spawnChatter(pick.x, pick.y, line, 3400)
+      }
+    }
+  }
+
+  _bindEvents() {
+    this.unsubs.push(
+      eventBus.on(EVENTS.CMD_START_NIGHT, () => {
+        this._startNight()
+      }),
+      eventBus.on(EVENTS.CMD_DISPATCH, (payload) => {
+        if (!this.run || this.phase !== 'night') return
+        const gateKey = payload?.gateKey || this.selectedGate
+        const res = dispatchHero(this.run, payload?.heroUid, gateKey)
+        if (res.ok) {
+          this._handleCombatEvents(res.events)
+          eventBus.emit(EVENTS.HUD_UPDATE, getNightSnapshot(this.run))
+        }
+      }),
+      eventBus.on(EVENTS.CMD_RALLY_HORN, () => {
+        if (!this.run || this.phase !== 'night') return
+        const res = triggerRallyHorn(this.run)
+        if (res.ok) {
+          this._triggerRallyVisuals(res.events)
+          eventBus.emit(EVENTS.HUD_UPDATE, getNightSnapshot(this.run))
+        }
+      }),
+      eventBus.on(EVENTS.CMD_SPEED, (payload) => {
+        if (!this.run) return
+        this.run.speed = payload?.speed === 2 ? 2 : 1
+        this.run.hudDirty = true
+        eventBus.emit(EVENTS.HUD_UPDATE, getNightSnapshot(this.run))
+      }),
+      eventBus.on(EVENTS.CMD_PAUSE, (payload) => {
+        if (!this.run) return
+        this.run.paused = Boolean(payload?.paused)
+        this.run.hudDirty = true
+        eventBus.emit(EVENTS.HUD_UPDATE, getNightSnapshot(this.run))
+      }),
+      eventBus.on(EVENTS.CMD_RETURN_DAY, () => {
+        this._returnToDay()
+      }),
+      eventBus.on(EVENTS.CMD_SYNC_SAVE, (payload) => {
+        const nextSave = payload?.save
+        if (!nextSave) return
+        const prevChapter = this.chapterId
+        this.save = nextSave
+        this.registry.set('save', nextSave)
+        this.chapterId = nextSave.chapter || 1
+
+        if (this.chapterId !== prevChapter) {
+          this._buildEnvironment()
+          // Rebuild lantern color to match new chapter palette
+          for (const lp of this.lanternPools) lp.gfx.destroy()
+          this.lanternPools = []
+          this._buildMoodAndLanterns()
+        }
+        this._refreshBuildingBadges()
+        this._refreshGateVisuals()
+        this._warmRosterTextures()
+        if (this.phase === 'day') {
+          this._syncDayUnits()
+        }
+        setMusicState(this.phase === 'night' ? 'night' : 'day', this.save?.settings)
+      }),
+      eventBus.on(EVENTS.GATE_SELECT, (payload) => {
+        if (payload?.gateKey && payload.gateKey !== this.selectedGate && GATES[payload.gateKey]) {
+          this.selectedGate = payload.gateKey
+          this._refreshGateVisuals()
+        }
+      }),
+    )
+
+    this._onKeyDown = (e) => {
+      if (isEditableTarget(e.target)) return
+      const key = (e.key || '').toLowerCase()
+      if (key === 'w') this._selectGate('N', true)
+      else if (key === 'd') this._selectGate('E', true)
+      else if (key === 's') this._selectGate('S', true)
+      else if (key === 'a') this._selectGate('W', true)
+      else if (e.code === 'Space' && this.phase === 'night' && this.run && !this.run.paused) {
+        e.preventDefault()
+        const res = triggerRallyHorn(this.run)
+        if (res.ok) {
+          this._triggerRallyVisuals(res.events)
+          eventBus.emit(EVENTS.HUD_UPDATE, getNightSnapshot(this.run))
+        }
+      } else if (/^[1-9]$/.test(key) && this.phase === 'night' && this.run && !this.run.paused) {
+        const idx = Number(key) - 1
+        const slot = this.run.roster[idx]
+        if (slot) {
+          const res = dispatchHero(this.run, slot.uid, this.selectedGate)
+          if (res.ok) {
+            this._handleCombatEvents(res.events)
+            eventBus.emit(EVENTS.HUD_UPDATE, getNightSnapshot(this.run))
+          }
+        }
+      }
+    }
+    window.addEventListener('keydown', this._onKeyDown)
+
+    this._onResize = () => {
+      this._computeCameraTargets(false)
+    }
+    this.scale.on('resize', this._onResize)
+  }
+
+  _installQaGetter() {
+    if (typeof window === 'undefined') return
+    const sceneRef = this
+    this._qaOwner = true
+    try {
+      Object.defineProperty(window, '__FOUR_GATES__', {
+        configurable: true,
+        enumerable: false,
+        get() {
+          const r = sceneRef.run
+          const caps = getTownCaps(sceneRef.save)
+          const gates = {}
+          for (const key of GATE_KEYS) {
+            const g = r?.gates?.[key]
+            gates[key] = Object.freeze({
+              key,
+              hp: g ? g.hp : caps.maxGateHp,
+              maxHp: g ? g.maxHp : caps.maxGateHp,
+              active: g ? g.active : false,
+              breached: g ? g.breached : false,
+              enemyCount: g ? g.enemyCount : 0,
+              heroCount: g ? g.heroCount : 0,
+              bossPresent: g ? g.bossPresent : false,
+            })
+          }
+          return Object.freeze({
+            phase: sceneRef.phase,
+            night: r ? r.night : sceneRef.save?.night || 1,
+            chapter: r ? r.chapterId : sceneRef.chapterId,
+            keepHp: r ? r.keepHp : caps.maxKeepHp,
+            maxKeepHp: r ? r.maxKeepHp : caps.maxKeepHp,
+            supply: r ? Math.floor(r.supply) : Math.round(caps.maxSupply * BALANCE.startSupplyRatio),
+            maxSupply: r ? r.maxSupply : caps.maxSupply,
+            rallyCharge: r ? Math.floor(r.rallyCharge) : BALANCE.rallyStartCharge,
+            rallyActive: r ? r.rallyTimer > 0 : false,
+            speed: r ? r.speed : 1,
+            paused: r ? r.paused : false,
+            selectedGate: sceneRef.selectedGate,
+            activeHeroes: r ? r.heroes.length : sceneRef.dayUnits.size,
+            activeEnemies: r ? r.enemies.length : 0,
+            remainingEnemies: r ? r.enemies.length + r.spawnQueue.length : 0,
+            gates: Object.freeze(gates),
+          })
+        },
+      })
+    } catch {
+      // Ignore if host environment forbids defining properties on window
+    }
+  }
+
+  _cleanup() {
+    for (const unsub of this.unsubs) unsub()
+    this.unsubs = []
+
+    if (this._onKeyDown) {
+      window.removeEventListener('keydown', this._onKeyDown)
+      this._onKeyDown = null
+    }
+    if (this._onResize) {
+      this.scale.off('resize', this._onResize)
+      this._onResize = null
+    }
+    if (this.moodTween) {
+      this.moodTween.stop()
+      this.moodTween = null
+    }
+    if (this.spriteLoader) {
+      this.spriteLoader.destroy()
+      this.spriteLoader = null
+    }
+    this._clearChatter()
+    this._clearDayUnits()
+    this._clearBattleSprites()
+    this._clearEnv()
+    for (const lp of this.lanternPools) lp.gfx.destroy()
+    this.lanternPools = []
+    for (const c of this.clouds) c.container.destroy()
+    this.clouds = []
+    for (const b of this.birds) b.gfx.destroy()
+    this.birds = []
+
+    if (this._qaOwner && typeof window !== 'undefined') {
+      try {
+        delete window.__FOUR_GATES__
+      } catch {
+        // Ignore teardown issues
+      }
+      this._qaOwner = false
+    }
+  }
+}

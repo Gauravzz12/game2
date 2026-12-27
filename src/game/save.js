@@ -1,34 +1,302 @@
-// Save / load — localStorage now, Firebase-ready shape later (same pattern as Idle Slapper)
-const KEY = 'game2_save_v1'
+// Four Gates! — Versioned save/load (localStorage now, cloud-ready shape later).
+// Pure ESM module (React-free, Phaser-free).
+
+import {
+  ARTIFACT_DEFS,
+  BUILDING_DEFS,
+  CHAPTERS,
+  HERO_DEFS,
+  MAX_RANK,
+  QUEST_DEFS,
+} from './config.js'
+
+export const KEY = 'game2_save_v2'
+export const LEGACY_KEY = 'game2_save_v1'
+export const SAVE_VERSION = 2
+
+const STARTER_HERO_IDS = ['militia', 'slinger', 'woodsman']
+const VALID_CHAPTER_IDS = new Set(CHAPTERS.map((c) => c.id))
+const VALID_QUEST_IDS = new Set(QUEST_DEFS.map((q) => q.id))
+
+export function makeHeroUid(seq) {
+  return `hero_${seq}`
+}
+
+function defaultStats() {
+  return {
+    summons: 0,
+    merges: 0,
+    fusions: 0,
+    nightsSurvived: 0,
+    nightsLost: 0,
+    enemiesDefeated: 0,
+    bossesDefeated: 0,
+    rallyUses: 0,
+    upgrades: 0,
+    dispatches: 0,
+    totalGoldEarned: 0,
+    bestNight: 0,
+  }
+}
+
+function defaultBuildings() {
+  return {
+    portal: 1,
+    mill: 1,
+    barracks: 1,
+    forge: 1,
+    keep: 1,
+  }
+}
+
+function defaultSettings() {
+  return {
+    music: true,
+    sfx: true,
+    muted: false,
+    reduceShake: false,
+    reduceFlash: false,
+  }
+}
+
+function defaultRoster() {
+  return STARTER_HERO_IDS.map((id, idx) => ({
+    uid: makeHeroUid(idx + 1),
+    id,
+    rank: 1,
+    artifactId: null,
+  }))
+}
 
 export const defaultSave = () => ({
-  version: 1,
-  gold: 0,
-  gems: 0,
-  playerLevel: 1,
-  xp: 0,
-  progress: {}, // filled in once the game design exists
-  upgrades: {},
-  settings: { music: true, sfx: true, muted: false },
-  stats: {},
+  version: SAVE_VERSION,
+  gold: 110,
+  gems: 15,
+  chapter: 1,
+  night: 1,
+  unlockedChapters: [1],
+  chapterNights: { 1: 1, 2: 1, 3: 1 },
+  bestNightByChapter: { 1: 0, 2: 0, 3: 0 },
+  roster: defaultRoster(),
+  nextHeroUid: STARTER_HERO_IDS.length + 1,
+  artifacts: ['sunblade'],
+  buildings: defaultBuildings(),
+  settings: defaultSettings(),
+  pity: 0,
+  claimedQuests: [],
+  stats: defaultStats(),
+  tutorialSeen: false,
 })
+
+function safeInt(value, fallback, min = 0, max = Number.MAX_SAFE_INTEGER) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return fallback
+  return Math.max(min, Math.min(max, Math.floor(n)))
+}
+
+function normalizeUidSeq(roster, explicitNext) {
+  let maxSeq = 0
+  for (const h of roster) {
+    const m = /^hero_(\d+)$/.exec(String(h.uid || ''))
+    if (m) maxSeq = Math.max(maxSeq, Number(m[1]))
+  }
+  return Math.max(maxSeq + 1, safeInt(explicitNext, maxSeq + 1, 1))
+}
+
+function sanitizeRoster(rawRoster) {
+  if (!Array.isArray(rawRoster) || rawRoster.length === 0) return defaultRoster()
+  const usedUids = new Set()
+  const clean = []
+  let fallbackCounter = 1
+  for (const item of rawRoster) {
+    if (!item || typeof item !== 'object') continue
+    const id = String(item.id || '')
+    if (!HERO_DEFS[id]) continue
+    let uid = typeof item.uid === 'string' && item.uid.trim() ? item.uid.trim() : makeHeroUid(fallbackCounter++)
+    while (usedUids.has(uid)) uid = makeHeroUid(fallbackCounter++)
+    usedUids.add(uid)
+    const artifactId = item.artifactId && ARTIFACT_DEFS[item.artifactId] ? item.artifactId : null
+    clean.push({
+      uid,
+      id,
+      rank: safeInt(item.rank, 1, 1, MAX_RANK),
+      artifactId,
+    })
+  }
+  return clean.length > 0 ? clean : defaultRoster()
+}
+
+export function migrateSave(parsed) {
+  const base = defaultSave()
+  if (!parsed || typeof parsed !== 'object') return base
+
+  const rawVersion = safeInt(parsed.version, 1, 0, SAVE_VERSION + 10)
+  const isV1 = rawVersion < 2
+
+  // Preserve currencies; if migrating a blank v1 shell with 0 gold & no roster, grant v2 starters.
+  const hasLegacyProgress = Array.isArray(parsed.roster) && parsed.roster.length > 0
+  const gold = isV1 && !hasLegacyProgress && safeInt(parsed.gold, 0) === 0
+    ? base.gold
+    : safeInt(parsed.gold, base.gold, 0)
+  const gems = isV1 && !hasLegacyProgress && safeInt(parsed.gems, 0) === 0
+    ? base.gems
+    : safeInt(parsed.gems, base.gems, 0)
+
+  const roster = sanitizeRoster(parsed.roster)
+
+  // Artifacts: keep valid owned artifacts, ensure equipped ones are in owned list
+  const artifactSet = new Set()
+  if (Array.isArray(parsed.artifacts)) {
+    for (const a of parsed.artifacts) {
+      if (ARTIFACT_DEFS[a]) artifactSet.add(a)
+    }
+  }
+  for (const h of roster) {
+    if (h.artifactId && ARTIFACT_DEFS[h.artifactId]) artifactSet.add(h.artifactId)
+  }
+  if (artifactSet.size === 0) artifactSet.add('sunblade')
+
+  // Enforce 1 owner per physical artifact copy
+  const equippedSeen = new Set()
+  for (const h of roster) {
+    if (!h.artifactId) continue
+    if (equippedSeen.has(h.artifactId)) {
+      h.artifactId = null
+    } else {
+      equippedSeen.add(h.artifactId)
+    }
+  }
+
+  // Unlocked chapters
+  const unlockedSet = new Set([1])
+  if (Array.isArray(parsed.unlockedChapters)) {
+    for (const cid of parsed.unlockedChapters) {
+      const n = safeInt(cid, 0)
+      if (VALID_CHAPTER_IDS.has(n)) unlockedSet.add(n)
+    }
+  }
+  const unlockedChapters = [...unlockedSet].sort((a, b) => a - b)
+
+  const rawChapter = safeInt(parsed.chapter, 1, 1)
+  const chapter = unlockedSet.has(rawChapter) ? rawChapter : 1
+
+  const legacyNight = safeInt(parsed.progress?.night ?? parsed.night, 1, 1)
+  const chapterNights = { 1: 1, 2: 1, 3: 1 }
+  if (parsed.chapterNights && typeof parsed.chapterNights === 'object') {
+    for (const cid of VALID_CHAPTER_IDS) {
+      chapterNights[cid] = safeInt(parsed.chapterNights[cid], 1, 1)
+    }
+  } else {
+    chapterNights[chapter] = legacyNight
+  }
+  const night = safeInt(parsed.night ?? chapterNights[chapter], 1, 1)
+  chapterNights[chapter] = Math.max(chapterNights[chapter], night)
+
+  const bestNightByChapter = { 1: 0, 2: 0, 3: 0 }
+  if (parsed.bestNightByChapter && typeof parsed.bestNightByChapter === 'object') {
+    for (const cid of VALID_CHAPTER_IDS) {
+      bestNightByChapter[cid] = safeInt(parsed.bestNightByChapter[cid], 0, 0)
+    }
+  }
+
+  // Buildings
+  const buildings = defaultBuildings()
+  const rawBuildings = parsed.buildings && typeof parsed.buildings === 'object' ? parsed.buildings : {}
+  for (const [bId, def] of Object.entries(BUILDING_DEFS)) {
+    buildings[bId] = safeInt(rawBuildings[bId], 1, 1, def.maxLevel)
+  }
+
+  // Settings
+  const rawSettings = parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}
+  const settings = {
+    music: rawSettings.music !== false,
+    sfx: rawSettings.sfx !== false,
+    muted: rawSettings.muted === true,
+    reduceShake: rawSettings.reduceShake === true,
+    reduceFlash: rawSettings.reduceFlash === true,
+  }
+
+  // Stats
+  const rawStats = parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {}
+  const stats = defaultStats()
+  for (const k of Object.keys(stats)) {
+    stats[k] = safeInt(rawStats[k], 0, 0)
+  }
+  // Support legacy v1 stat aliases gracefully if present
+  if (isV1 && rawStats.kills && !stats.enemiesDefeated) {
+    stats.enemiesDefeated = safeInt(rawStats.kills, 0, 0)
+  }
+  if (isV1 && rawStats.nights && !stats.nightsSurvived) {
+    stats.nightsSurvived = safeInt(rawStats.nights, 0, 0)
+  }
+
+  // Claimed quests
+  const claimedSet = new Set()
+  if (Array.isArray(parsed.claimedQuests)) {
+    for (const qid of parsed.claimedQuests) {
+      if (VALID_QUEST_IDS.has(qid)) claimedSet.add(qid)
+    }
+  }
+
+  return {
+    version: SAVE_VERSION,
+    gold,
+    gems,
+    chapter,
+    night,
+    unlockedChapters,
+    chapterNights,
+    bestNightByChapter,
+    roster,
+    nextHeroUid: normalizeUidSeq(roster, parsed.nextHeroUid),
+    artifacts: [...artifactSet],
+    buildings,
+    settings,
+    pity: safeInt(parsed.pity, 0, 0, 99),
+    claimedQuests: [...claimedSet],
+    stats,
+    tutorialSeen: parsed.tutorialSeen === true,
+  }
+}
 
 export function loadSave() {
   try {
-    const raw = localStorage.getItem(KEY)
+    if (typeof localStorage === 'undefined') return defaultSave()
+    let raw = localStorage.getItem(KEY)
+    let migratedFromLegacy = false
+    if (!raw) {
+      raw = localStorage.getItem(LEGACY_KEY)
+      migratedFromLegacy = Boolean(raw)
+    }
     if (!raw) return defaultSave()
     const parsed = JSON.parse(raw)
-    return { ...defaultSave(), ...parsed }
+    const migrated = migrateSave(parsed)
+    if (migratedFromLegacy || parsed?.version !== SAVE_VERSION) {
+      persistSave(migrated)
+    }
+    return migrated
   } catch {
     return defaultSave()
   }
 }
 
 export function persistSave(save) {
-  try { localStorage.setItem(KEY, JSON.stringify(save)) } catch {}
+  try {
+    if (typeof localStorage === 'undefined') return
+    localStorage.setItem(KEY, JSON.stringify(save))
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
 }
 
 export function resetSave() {
-  try { localStorage.removeItem(KEY) } catch {}
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(KEY)
+      localStorage.removeItem(LEGACY_KEY)
+    }
+  } catch {
+    // Ignore storage errors
+  }
   return defaultSave()
 }

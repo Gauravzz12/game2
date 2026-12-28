@@ -202,7 +202,7 @@ export default function PortalModal({ save, onSaveChange, onClose }) {
               ) : hero.dupRefundGold > 0 ? (
                 <span className="summon-dup-stamp refund">MAX DUP · +🪙{hero.dupRefundGold}</span>
               ) : (
-                <span className="summon-dup-stamp">DUPLICATE · Merge in Squad</span>
+                <span className="summon-dup-stamp">DUPLICATE · +1 shard toward rank up</span>
               )}
             </div>
 
@@ -220,7 +220,7 @@ export default function PortalModal({ save, onSaveChange, onClose }) {
               </div>
               <strong>{heroDef.name}</strong>
               <span className="summon-hero-stats">
-                ⚡{heroDef.supply} · ❤{heroDef.hp} · ⚔{heroDef.dmg}
+                ❤{heroDef.hp} · ⚔{heroDef.dmg} · {heroDef.role}
               </span>
               <span className="summon-hero-ability">{heroDef.abilityDesc}</span>
             </div>
@@ -259,7 +259,7 @@ export default function PortalModal({ save, onSaveChange, onClose }) {
                   </span>
                   <span className="summon-multi-role">
                     <JobIcon icon={job.icon} size={10} />
-                    <span>{job.label} · ⚡{def.supply}</span>
+                    <span>{job.label}</span>
                   </span>
                 </div>
               )

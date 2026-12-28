@@ -27,6 +27,7 @@ export default function TitleScreen({ save, onPlay }) {
   return (
     <div className="title-screen">
       <div className="title-meadow-deco" aria-hidden="true" />
+      <div className="title-town-deco" aria-hidden="true">🌳 🏠 🏰 🏠 🌳</div>
       {bannerUrl && (
         <img
           src={bannerUrl}
@@ -43,7 +44,7 @@ export default function TitleScreen({ save, onPlay }) {
           <span className="title-rivet tr" aria-hidden="true" />
           <span className="title-rivet bl" aria-hidden="true" />
           <span className="title-rivet br" aria-hidden="true" />
-          <span className="title-crest-ribbon">Cozy Town · Gate Defense</span>
+          <span className="title-crest-ribbon">Living Town · Gate Defense</span>
           <h1 className="title-wordmark">{GAME.name.toUpperCase()}</h1>
         </div>
 
@@ -65,7 +66,7 @@ export default function TitleScreen({ save, onPlay }) {
         </button>
 
         <div className="title-footer-badge">
-          v{GAME.version} · Night {save?.night || 1} · {chapter.name}
+          v{GAME.version} · Raid #{save?.night || 1} · {chapter.name}
         </div>
       </div>
     </div>

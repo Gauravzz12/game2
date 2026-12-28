@@ -1,30 +1,52 @@
 # Game Design — Four Gates!
 
-> **"Cozy town by day. Four gates of goblin chaos by night."**
+> **"A living town. Four gates. When the horn sounds, heroes rush out!"**
+>
+> **OVERHAUL 2026-12-28 (owner-ordered):** pixel art retired. Smooth, glossy,
+> chunky Clash-Royale-style vector diorama (anti-aliased Phaser Graphics, no
+> pixel sprites). Gameplay redesigned around a living town + pre-arranged
+> gate defense + random raids. This section is the current truth; older
+> sections below are legacy reference for heroes/enemies/balance tables.
 
-- **Title:** Four Gates!
-- **Genre:** Hybrid Cozy Town-Builder / Real-Time 4-Gate Lane Defense & Hero Merger
-- **Orientation & Target:** Landscape (`1440 × 920` logical world), mobile-first (Android via Capacitor 8) and desktop web (Vite + React 19 + Phaser 4)
-- **Version:** `1.0.0` (`com.game2.game`)
-- **Tone & Art Direction:** Warm, cozy, lighthearted, funny storybook medieval pixel-art fantasy by Day; gentle twilight dusk mood shift **only** during Night Horde attacks. Crisp dark-chocolate outlines (`#2b1e16`), zero neon, zero dark sci-fi armor, expressive comedic silhouettes.
+## Core loop (current)
 
----
+1. **Peace (living town):** civilians walk, kids play in the park, workers
+   carry 🪵 wood / 🌾 food / 🪨 stone from forest, fields and quarry.
+   Heroes are NOT shown — they wait in the keep. Townsfolk pay passive gold
+   income (population × happiness × market). Food is eaten over time.
+   **Happiness** (food, housing, park, market) drives population: happy
+   towns attract newcomers, miserable/overcrowded towns lose people.
+   A visible **raid-risk meter** fills over a random 75–150s window
+   (50s for the very first raid) — fair warning, never an ambush.
+2. **Horn + setup (20s):** civilians rush indoors, assigned heroes man
+   their gates. Player may adjust assignments, or fight immediately.
+   Defense is **pre-arranged**: tap a gate / Defense panel, assign heroes,
+   per-gate guard capacity starts at 2 and upgrades to 3/4/5 with
+   gold+wood(+stone). Auto-assign spreads strongest heroes evenly.
+3. **Raid (auto-battle):** gates open, heroes rush out to their posts and
+   fight automatically (melee chase in-lane, ranged hold, healers mend,
+   clear lanes reinforce neighbours). Enemies fight guards, then batter
+   the gate, then the keep. Player verb: **Rally** (+35% hero damage 5s,
+   25s cooldown). No supply/elixir, no card hand, no mid-battle deployment.
+   Difficulty Cozy/Standard/Brave = enemy HP 80/100/120%, loot rules as
+   before; defeat twice offers a Cozy retry. Victory advances the raid
+   number; defeat loots food/wood, happiness and population drop.
+4. **Gather:** workers surge out to resource nodes and bring back a mix of
+   wood/food/stone (6 per worker, workers = population/4 clamped 3–10),
+   then peace resumes.
+5. **Grow:** spend resources on Houses (+housing), Market (+income),
+   Park (+happiness), Gate Walls (+gate/keep HP), Festivals (+happiness),
+   gate guard slots, hero buildings, summons. Town stages 1–4 still unlock
+   gates W → E → N → S. **Unique heroes:** one of each type; duplicate
+   summons become shards (2 shards = rank up), never a second copy.
 
-## 1. Core Loop
-
-1. **Day (Cozy Town Hub):**
-   - Check the **Gate Forecast** badges around the walled courtyard to see which gates (`W`, `E`, `N`, `S`) face goblins, slimes, bombers, armored raiders, or bosses tonight.
-   - Spend **Gold** and **Gems** at the **Summon Portal**, **Rank Merge**, **Fusion Recipes**, **5 Town Buildings**, **Artifacts**, **Chapters**, and **10 Town Quests**.
-   - Click **Start Night** when ready.
-2. **Night (4-Gate Horde Defense):**
-   - The sky smoothly shifts to warm twilight dusk and gate lanterns glow.
-   - Enemies march inward down active cardinal roads toward the **Gate Barricades** and the central **Town Keep**.
-   - Select a gate (`N` / `E` / `S` / `W`) and spend **Supply** to dispatch heroes from the Keep out to defend that gate.
-   - Watch heroes unleash unique abilities, manage wounded retreats, and blow the **Rally Horn** when fully charged for a dramatic morale heal + buff push!
-   - Toggle `1×` / `2×` speed or pause anytime.
-3. **Dawn / Defeat Settlement:**
-   - **Dawn (Victory):** Clear every enemy and hold the Keep (`> 0 HP`) to collect `((Bounty + Clear Bonus) × Mill Gold Mult)` Gold, bonus Gems, and advance to the next Night.
-   - **Defeat:** If Keep HP hits `0`, keep `50%` of earned bounty Gold as consolation so you always progress toward upgrades, merges, and a stronger rematch.
+Defaults chosen in the overhaul live in `TOWN_LIFE` (config.js): capacities
+2→5 (120g+20🪵 / 260g+45🪵+25🪨 / 520g+80🪵+60🪨), income 0.55
+gold/person/min at 100% happiness, food use 0.22/person/min, housing 30
++14/level, raid peace 75–150s, setup 20s, gather 14s. Save v7 migrates
+v6 (gold/gems/heroes/stage preserved, duplicates collapse to shards,
+defense auto-assigned). Sim: `game/town.js` + `game/raid.js` (pure,
+unit-tested); rendering: `phaser/SmoothTownScene.js`.
 
 ---
 

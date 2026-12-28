@@ -12,12 +12,15 @@ import {
   MAX_TOWN_STAGE,
   PORTAL_CONFIG,
   QUEST_DEFS,
+  TOWN_LIFE,
+  GATE_KEYS,
+  getUnlockedGates,
   deriveTownStageFromProgress,
 } from './config.js'
 
 export const KEY = 'game2_save_v2'
 export const LEGACY_KEY = 'game2_save_v1'
-export const SAVE_VERSION = 6
+export const SAVE_VERSION = 7
 
 const VALID_DAILY_TASK_IDS = new Set(DAILY_CONFIG.tasks.map((t) => t.id))
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -72,6 +75,7 @@ function defaultRoster() {
     uid: makeHeroUid(idx + 1),
     id,
     rank: 1,
+    shards: 0,
     artifactId: null,
   }))
 }
@@ -119,6 +123,12 @@ export const defaultSave = () => ({
   cozyOfferShownFor: {},
   cozyNightOverride: null,
   tutorialSeen: false,
+  resources: { ...TOWN_LIFE.startResources },
+  population: TOWN_LIFE.startPopulation,
+  happiness: TOWN_LIFE.happinessStart,
+  assignments: { N: [], E: [], S: [], W: ['hero_1', 'hero_2'] },
+  gateCapacity: { N: TOWN_LIFE.gateCapacityStart, E: TOWN_LIFE.gateCapacityStart, S: TOWN_LIFE.gateCapacityStart, W: TOWN_LIFE.gateCapacityStart },
+  townUpgrades: { houses: 0, market: 0, park: 0, walls: 0 },
 })
 
 function safeInt(value, fallback, min = 0, max = Number.MAX_SAFE_INTEGER) {
@@ -153,10 +163,28 @@ function sanitizeRoster(rawRoster) {
       uid,
       id,
       rank: safeInt(item.rank, 1, 1, MAX_RANK),
+      shards: safeInt(item.shards, 0, 0, 99),
       artifactId,
     })
   }
-  return clean.length > 0 ? clean : defaultRoster()
+  // Unique heroes: one of each type. Duplicate copies collapse into shards
+  // (2 shards = rank up) so nothing the player earned is lost.
+  const byId = new Map()
+  for (const h of clean) {
+    const prev = byId.get(h.id)
+    if (!prev) { byId.set(h.id, h); continue }
+    const keep = h.rank > prev.rank ? h : prev
+    const drop = keep === h ? prev : h
+    keep.shards = (keep.shards || 0) + (drop.shards || 0) + 1
+    if (!keep.artifactId && drop.artifactId) keep.artifactId = drop.artifactId
+    while (keep.shards >= TOWN_LIFE.dupShardsPerRank && keep.rank < MAX_RANK) {
+      keep.shards -= TOWN_LIFE.dupShardsPerRank
+      keep.rank += 1
+    }
+    byId.set(h.id, keep)
+  }
+  const unique = [...byId.values()]
+  return unique.length > 0 ? unique : defaultRoster()
 }
 
 export function migrateSave(parsed) {
@@ -360,6 +388,59 @@ export function migrateSave(parsed) {
     cozyOfferShownFor,
     cozyNightOverride,
     tutorialSeen: parsed.tutorialSeen === true,
+    ...migrateTownLife(parsed, roster, townStage),
+  }
+}
+
+function migrateTownLife(parsed, roster, townStage) {
+  const rawRes = parsed.resources && typeof parsed.resources === 'object' ? parsed.resources : {}
+  const resources = {
+    wood: safeInt(rawRes.wood, TOWN_LIFE.startResources.wood, 0),
+    food: safeInt(rawRes.food, TOWN_LIFE.startResources.food, 0),
+    stone: safeInt(rawRes.stone, TOWN_LIFE.startResources.stone, 0),
+  }
+  const rawUp = parsed.townUpgrades && typeof parsed.townUpgrades === 'object' ? parsed.townUpgrades : {}
+  const townUpgrades = {}
+  for (const [id, def] of Object.entries(TOWN_LIFE.townUpgrades)) {
+    townUpgrades[id] = safeInt(rawUp[id], 0, 0, def.max)
+  }
+  const rawCap = parsed.gateCapacity && typeof parsed.gateCapacity === 'object' ? parsed.gateCapacity : {}
+  const gateCapacity = {}
+  for (const g of GATE_KEYS) {
+    gateCapacity[g] = safeInt(rawCap[g], TOWN_LIFE.gateCapacityStart, 1, TOWN_LIFE.gateCapacityMax)
+  }
+  // Assignments: valid uids, one gate per hero, respect capacity + unlocked gates.
+  const validUids = new Set(roster.map((h) => h.uid))
+  const unlocked = new Set(getUnlockedGates(townStage))
+  const assignments = { N: [], E: [], S: [], W: [] }
+  const placed = new Set()
+  const rawAssign = parsed.assignments && typeof parsed.assignments === 'object' ? parsed.assignments : {}
+  for (const g of GATE_KEYS) {
+    if (!unlocked.has(g) || !Array.isArray(rawAssign[g])) continue
+    for (const uid of rawAssign[g]) {
+      if (validUids.has(uid) && !placed.has(uid) && assignments[g].length < gateCapacity[g]) {
+        assignments[g].push(uid)
+        placed.add(uid)
+      }
+    }
+  }
+  // First migration / empty defense: auto-place starters on unlocked gates.
+  if (placed.size === 0) {
+    const gates = [...unlocked]
+    roster.forEach((h, i) => {
+      for (let k = 0; k < gates.length; k++) {
+        const g = gates[(i + k) % gates.length]
+        if (assignments[g].length < gateCapacity[g]) { assignments[g].push(h.uid); break }
+      }
+    })
+  }
+  return {
+    resources,
+    population: safeInt(parsed.population, TOWN_LIFE.startPopulation, 0, 999),
+    happiness: safeInt(parsed.happiness, TOWN_LIFE.happinessStart, 0, 100),
+    assignments,
+    gateCapacity,
+    townUpgrades,
   }
 }
 

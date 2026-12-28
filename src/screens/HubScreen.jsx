@@ -1,587 +1,419 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { STAGE_UP_CELEBRATION, getActiveGatesForNight } from '../game/config.js'
+import { TOWN_LIFE, generateWaveSpec, getTownStageDef, getUnlockedGates } from '../game/config.js'
 import {
-  dismissCozyRescueOffer,
-  getDailyStatus,
-  getQuestProgress,
-  recordDailyProgress,
-  setCozyForThisNight,
-  setDifficulty,
-  setSkipScout,
-  syncDailyClock,
+  getDailyStatus, getDifficultyLootMult, getQuestProgress, isRepeatNight, recordDailyProgress,
+  setCozyForThisNight, setDifficulty, syncDailyClock,
 } from '../game/meta.js'
-import { applyNightResult } from '../game/simulation.js'
+import { applyRaidTownEffects, defenseReadiness, gatherSurge, happinessLabel, incomePerMin, tickTown } from '../game/town.js'
 import { playSfx, setMusicState, unlockAudio } from '../game/audio.js'
 import { EVENTS, eventBus } from '../game/eventBus.js'
 import { createFourGatesGame } from '../phaser/createGame.js'
-import DayHud from '../components/DayHud.jsx'
-import NightHud from '../components/NightHud.jsx'
+import DefensePanel from '../components/DefensePanel.jsx'
+import TownPanel from '../components/TownPanel.jsx'
 import PortalModal from '../components/PortalModal.jsx'
 import SquadModal from '../components/SquadModal.jsx'
 import TownBuildingPopover from '../components/TownBuildingPopover.jsx'
 import ChaptersModal from '../components/ChaptersModal.jsx'
 import QuestsModal from '../components/QuestsModal.jsx'
-import ResultModal from '../components/ResultModal.jsx'
 import SettingsModal from '../components/SettingsModal.jsx'
 import DailyPanelModal from '../components/DailyPanelModal.jsx'
-import ScoutModal from '../components/ScoutModal.jsx'
 
+// Overhaul loop: Peace (living town, raid risk rises) -> horn + setup
+// countdown (adjust pre-assigned defense) -> auto-battle (heroes rush out)
+// -> result -> workers gather -> peace. No on-the-go deployment.
 export default function HubScreen({ save, isPortrait = false, onSaveChange, onResetSave }) {
   const hostRef = useRef(null)
   const saveRef = useRef(save)
-  const portraitRef = useRef(isPortrait)
-  const modalStackRef = useRef([])
-  const phaseRef = useRef('day')
-  const pausedRef = useRef(false)
-  const dailyOpenedRef = useRef(false)
-  const prevClaimableRef = useRef(null)
+  const phaseRef = useRef('peace')
+  const timerRef = useRef(null)
   const toastTimerRef = useRef(null)
-  const stageBannerTimerRef = useRef(null)
-  const highlightTimerRef = useRef(null)
+  const dailyOpenedRef = useRef(false)
 
-  const [phase, setPhase] = useState('day') // day | night | dawn | defeat
-  const [hudSnapshot, setHudSnapshot] = useState(null)
-  const [selectedGate, setSelectedGate] = useState(() => getActiveGatesForNight(save.night, save.townStage || 1)[0] || 'W')
-  const [modalStack, setModalStack] = useState([])
-  const [resultSummary, setResultSummary] = useState(null)
-  const [gatePicked, setGatePicked] = useState(false)
-  const [coachDismissed, setCoachDismissed] = useState(false)
-  const [metaToast, setMetaToast] = useState(null)
-  const [stageBanner, setStageBanner] = useState(null)
-  const [flyChips, setFlyChips] = useState([])
-  const [highlightAction, setHighlightAction] = useState(null)
+  const [phase, setPhase] = useState('peace') // peace | setup | battle | result | gather
+  const [modal, setModal] = useState(null) // {type, gate?}
+  const [risk, setRisk] = useState(0) // 0..1 raid risk meter
+  const [countdown, setCountdown] = useState(0)
+  const [snapshot, setSnapshot] = useState(null)
+  const [result, setResult] = useState(null)
+  const [toast, setToast] = useState(null)
+  const [gatherInfo, setGatherInfo] = useState(null)
 
-  useEffect(() => {
-    saveRef.current = save
-  }, [save])
+  const riskRef = useRef({ elapsed: 0, total: 90 })
+  const countdownRef = useRef(0)
 
-  useEffect(() => {
-    portraitRef.current = isPortrait
-  }, [isPortrait])
-
-  useEffect(() => {
-    modalStackRef.current = modalStack
-  }, [modalStack])
-
-  useEffect(() => {
-    phaseRef.current = phase
-  }, [phase])
-
-  useEffect(() => {
-    pausedRef.current = Boolean(hudSnapshot?.paused)
-  }, [hudSnapshot])
-
-  useEffect(() => () => {
+  const showToast = useCallback((text) => {
+    setToast({ id: Date.now() + Math.random(), text })
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
-    if (stageBannerTimerRef.current) clearTimeout(stageBannerTimerRef.current)
-    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current)
+    toastTimerRef.current = setTimeout(() => setToast(null), 3600)
   }, [])
-
-  const showToast = useCallback((text, tone = 'gold') => {
-    setMetaToast({ id: Date.now() + Math.random(), text, tone })
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
-    toastTimerRef.current = setTimeout(() => setMetaToast(null), 3200)
-  }, [])
-
-  const spawnFlyReward = useCallback((reward) => {
-    if (saveRef.current?.settings?.reduceFlash) return
-    const items = []
-    if (reward?.gold > 0) items.push({ id: `g_${Date.now()}_${Math.random()}`, icon: '🪙', text: `+${reward.gold}`, kind: 'gold' })
-    if (reward?.gems > 0) items.push({ id: `d_${Date.now()}_${Math.random()}`, icon: '💎', text: `+${reward.gems}`, kind: 'gem' })
-    if (items.length === 0) return
-    setFlyChips((prev) => [...prev, ...items])
-    setTimeout(() => {
-      const ids = new Set(items.map((x) => x.id))
-      setFlyChips((prev) => prev.filter((x) => !ids.has(x.id)))
-    }, 950)
-  }, [])
-
-  // Sync music cleanly with current phase, orientation overlay, and user audio settings
-  useEffect(() => {
-    if (isPortrait) {
-      setMusicState('off', save.settings)
-      return
-    }
-    const mode = phase === 'night' ? 'night' : 'day'
-    setMusicState(mode, save.settings)
-  }, [isPortrait, phase, save.settings])
 
   const commitSave = useCallback((nextSave) => {
-    const prevSet = prevClaimableRef.current instanceof Set ? prevClaimableRef.current : new Set()
-    const nextClaimable = getQuestProgress(nextSave).filter((q) => q.claimable)
-    const newlyDone = nextClaimable.find((q) => !prevSet.has(q.id))
-    prevClaimableRef.current = new Set(nextClaimable.map((q) => q.id))
-
     saveRef.current = nextSave
     onSaveChange(nextSave)
     eventBus.emit(EVENTS.CMD_SYNC_SAVE, { save: nextSave })
+  }, [onSaveChange])
 
-    if (newlyDone) {
-      showToast(`📜 Quest Complete: ${newlyDone.title}! Claim in Quests.`, 'quest')
+  const setPhaseBoth = useCallback((next) => {
+    phaseRef.current = next
+    setPhase(next)
+  }, [])
+
+  const startPeace = useCallback((first = false) => {
+    const s = saveRef.current
+    const fresh = (s.stats?.nightsSurvived || 0) === 0 && s.night === 1
+    const total = first && fresh
+      ? 50
+      : TOWN_LIFE.raidPeaceMinSec + Math.random() * (TOWN_LIFE.raidPeaceMaxSec - TOWN_LIFE.raidPeaceMinSec)
+    riskRef.current = { elapsed: 0, total }
+    setRisk(0)
+    setResult(null)
+    setGatherInfo(null)
+    setPhaseBoth('peace')
+    eventBus.emit(EVENTS.CMD_SET_PHASE, { phase: 'peace' })
+  }, [setPhaseBoth])
+
+  const startSetup = useCallback(() => {
+    unlockAudio()
+    playSfx('horn', saveRef.current.settings)
+    countdownRef.current = TOWN_LIFE.setupCountdownSec
+    setCountdown(TOWN_LIFE.setupCountdownSec)
+    setPhaseBoth('setup')
+    eventBus.emit(EVENTS.CMD_SET_PHASE, { phase: 'setup' })
+    const spec = generateWaveSpec(saveRef.current.night, saveRef.current.chapter, saveRef.current.townStage)
+    const gates = [...new Set(spec.groups.flatMap((g) => g.gates))]
+    const total = spec.groups.reduce((sum, g) => sum + g.count, 0)
+    showToast(`📯 Raid #${saveRef.current.night}: ${total} enemies from ${gates.join(' + ')} gate${gates.length > 1 ? 's' : ''}${spec.hasBoss ? ' · 👑 BOSS!' : ''}`)
+  }, [setPhaseBoth, showToast])
+
+  const startBattle = useCallback(() => {
+    setModal(null)
+    setPhaseBoth('battle')
+    setSnapshot(null)
+    eventBus.emit(EVENTS.CMD_START_RAID, { save: saveRef.current })
+  }, [setPhaseBoth])
+
+  const settleRaid = useCallback((summary) => {
+    const s = saveRef.current
+    const victory = summary.outcome === 'victory'
+    const repeat = isRepeatNight(s, summary.chapterId, summary.raidNo)
+    const lootMult = getDifficultyLootMult(summary.difficulty, repeat)
+    const gold = Math.round((summary.bounty + summary.clearBonus) * lootMult)
+    const gems = victory && summary.hasBoss ? 3 : 0
+    let next = { ...s, gold: s.gold + gold, gems: s.gems + gems }
+    next.stats = {
+      ...s.stats,
+      enemiesDefeated: (s.stats.enemiesDefeated || 0) + summary.kills,
+      bossesDefeated: (s.stats.bossesDefeated || 0) + (victory && summary.hasBoss ? 1 : 0),
+      totalGoldEarned: (s.stats.totalGoldEarned || 0) + gold,
+      nightsSurvived: (s.stats.nightsSurvived || 0) + (victory ? 1 : 0),
+      nightsLost: (s.stats.nightsLost || 0) + (victory ? 0 : 1),
+      bestNight: Math.max(s.stats.bestNight || 0, victory ? summary.raidNo : 0),
     }
-  }, [onSaveChange, showToast])
+    if (victory) {
+      next.night = summary.raidNo + 1
+      next.chapterNights = { ...s.chapterNights, [summary.chapterId]: summary.raidNo + 1 }
+      next.bestNightByChapter = {
+        ...s.bestNightByChapter,
+        [summary.chapterId]: Math.max(s.bestNightByChapter?.[summary.chapterId] || 0, summary.raidNo),
+      }
+      next.nightDefeats = { ...s.nightDefeats }
+      delete next.nightDefeats[`${summary.chapterId}:${summary.raidNo}`]
+    } else {
+      const key = `${summary.chapterId}:${summary.raidNo}`
+      next.nightDefeats = { ...s.nightDefeats, [key]: (s.nightDefeats?.[key] || 0) + 1 }
+    }
+    next = applyRaidTownEffects(next, {
+      victory,
+      keepDamageFrac: summary.keepMaxHp ? 1 - summary.keepHp / summary.keepMaxHp : 0,
+    })
+    next = recordDailyProgress(next, { winNight: victory })
+    commitSave(next)
+    setResult({ ...summary, gold, gems, repeat, defeats: next.nightDefeats[`${summary.chapterId}:${summary.raidNo}`] || 0 })
+    setPhaseBoth('result')
+    playSfx(victory ? 'victory' : 'defeat', s.settings)
+  }, [commitSave, setPhaseBoth])
 
-  // Sync daily clock once on mount and open ONE Daily Claim panel if unclaimed rewards wait
+  const startGather = useCallback(() => {
+    const { save: next, gained, workers } = gatherSurge(saveRef.current)
+    commitSave(next)
+    setGatherInfo({ gained, workers })
+    setResult(null)
+    setPhaseBoth('gather')
+    eventBus.emit(EVENTS.CMD_SET_PHASE, { phase: 'gather' })
+    countdownRef.current = TOWN_LIFE.gatherPhaseSec
+    setCountdown(TOWN_LIFE.gatherPhaseSec)
+  }, [commitSave, setPhaseBoth])
+
+  // Mount Phaser once
+  useEffect(() => {
+    if (!hostRef.current) return undefined
+    const instance = createFourGatesGame({ parent: hostRef.current, initialSave: saveRef.current })
+    const t = setTimeout(() => startPeace(true), 60)
+    return () => { clearTimeout(t); instance?.destroy?.() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Daily sync (never auto-open on a fresh save — FTUE first)
   useEffect(() => {
     if (dailyOpenedRef.current) return
     dailyOpenedRef.current = true
-    prevClaimableRef.current = new Set(getQuestProgress(saveRef.current).filter((q) => q.claimable).map((q) => q.id))
     const synced = syncDailyClock(saveRef.current)
-    if (synced.changed) {
-      saveRef.current = synced.save
-      onSaveChange(synced.save)
-      eventBus.emit(EVENTS.CMD_SYNC_SAVE, { save: synced.save })
-    }
-    const st = getDailyStatus(synced.save)
-    if (st.hasUnclaimed) {
-      setModalStack((prev) => (prev.length === 0 ? [{ type: 'daily' }] : prev))
-    }
-  }, [onSaveChange])
+    if (synced.changed) commitSave(synced.save)
+    const played = (synced.save.stats?.nightsSurvived || 0) > 0
+    if (played && getDailyStatus(synced.save).hasUnclaimed) setModal({ type: 'daily' })
+  }, [commitSave])
 
-  const pushModal = useCallback((entry) => {
-    setModalStack((prev) => {
-      const filtered = prev.filter((item) => item.type !== entry.type)
-      return [...filtered, entry]
-    })
-  }, [setModalStack])
-
-  const popModal = useCallback(() => {
-    setModalStack((prev) => (prev.length > 0 ? prev.slice(0, -1) : prev))
-  }, [setModalStack])
-
-  const handleBackToTown = useCallback(() => {
-    playSfx('click', saveRef.current.settings)
-    setResultSummary(null)
-    setModalStack([])
-    setPhase('day')
-    setHudSnapshot(null)
-    eventBus.emit(EVENTS.CMD_RETURN_DAY, {})
-  }, [setResultSummary, setModalStack, setPhase, setHudSnapshot])
-
-  // Mount Phaser 4 canvas strictly once behind pointer-events: none HUD
   useEffect(() => {
-    if (!hostRef.current) return undefined
-    const instance = createFourGatesGame({
-      parent: hostRef.current,
-      initialSave: saveRef.current,
-    })
-    return () => {
-      instance?.destroy?.()
-    }
-  }, [])
-
-  // Subscribe to pure eventBus updates (zero polling!)
-  useEffect(() => {
-    const offHud = eventBus.on(EVENTS.HUD_UPDATE, (snap) => {
-      setHudSnapshot(snap)
-      if (snap && snap.roster?.some((h) => h.state !== 'ready')) {
-        setCoachDismissed(true)
-      }
-    })
-
+    const offHud = eventBus.on(EVENTS.HUD_UPDATE, (snap) => setSnapshot(snap))
     const offPhase = eventBus.on(EVENTS.PHASE_CHANGE, (payload) => {
-      const nextPhase = payload?.phase
-      if (!nextPhase) return
-
-      if (nextPhase === 'night') {
-        const active = getActiveGatesForNight(payload.night ?? saveRef.current.night, saveRef.current.townStage || 1)
-        setPhase('night')
-        setResultSummary(null)
-        setModalStack([])
-        setGatePicked(false)
-        setHighlightAction(null)
-        setCoachDismissed(Boolean(saveRef.current.tutorialSeen))
-        if (active.length > 0) setSelectedGate(active[0])
-        return
-      }
-
-      if (nextPhase === 'day') {
-        setPhase('day')
-        setHudSnapshot(null)
-        setResultSummary(null)
-        setModalStack((prev) => prev.filter((m) => m.type !== 'result'))
-        return
-      }
-
-      if (nextPhase === 'dawn' || nextPhase === 'defeat') {
-        let settledSummary = payload.summary || null
-        if (payload.run && !payload.run.settled) {
-          const settled = applyNightResult(saveRef.current, payload.run)
-          settledSummary = settled.summary || settledSummary
-          const withDaily = recordDailyProgress(settled.save, {
-            winNight: settledSummary?.outcome === 'dawn',
-            deployedHeroIds: settledSummary?.deployedHeroIds || [],
-          })
-          commitSave(withDaily)
-        } else if (payload.save) {
-          commitSave(payload.save)
-        }
-        setPhase(nextPhase)
-        setResultSummary(settledSummary)
-        setModalStack([{ type: 'result' }])
-      }
+      if (payload?.phase === 'raidEnd' && payload.summary) settleRaid(payload.summary)
     })
-
-    const offGate = eventBus.on(EVENTS.GATE_SELECT, (payload) => {
-      if (payload?.gateKey) {
-        setSelectedGate(payload.gateKey)
-        setGatePicked(true)
-      }
-    })
-
-    const offBuilding = eventBus.on(EVENTS.BUILDING_SELECT, (payload) => {
-      const buildingId = payload?.buildingId || payload?.id
-      if (buildingId) {
+    const offGate = eventBus.on(EVENTS.GATE_SELECT, ({ gateKey }) => {
+      if (phaseRef.current === 'peace' || phaseRef.current === 'setup') {
         playSfx('click', saveRef.current.settings)
-        pushModal({ type: 'building', buildingId })
+        setModal({ type: 'defense', gate: gateKey })
       }
     })
+    return () => { offHud(); offPhase(); offGate() }
+  }, [settleRaid])
 
-    return () => {
-      offHud()
-      offPhase()
-      offGate()
-      offBuilding()
-    }
-  }, [commitSave, pushModal])
-
-  // Escape key & Android hardware back button (game2:back) pop modal stack
   useEffect(() => {
-    const handleBack = () => {
-      if (portraitRef.current) return
-      const stack = modalStackRef.current
-      if (stack.length === 0) {
-        if (phaseRef.current === 'night' && pausedRef.current) {
-          eventBus.emit(EVENTS.CMD_PAUSE, { paused: false })
+    setMusicState(isPortrait ? 'off' : phase === 'battle' ? 'night' : 'day', save.settings)
+  }, [isPortrait, phase, save.settings])
+
+  // Master 1s ticker: town economy in peace/gather, risk, countdowns.
+  useEffect(() => {
+    timerRef.current = setInterval(() => {
+      if (isPortrait) return
+      const currentPhase = phaseRef.current
+      if (currentPhase === 'peace' || currentPhase === 'gather') {
+        const { save: next, events } = tickTown(saveRef.current, 1)
+        commitSave(next)
+        for (const ev of events) {
+          showToast(ev.type === 'arrive'
+            ? `👋 A newcomer moved in! Population ${ev.population}`
+            : `😟 A townsfolk left${ev.reason ? ' (overcrowded)' : ' (unhappy)'}. Population ${ev.population}`)
         }
-        return
       }
-      const top = stack[stack.length - 1]
-      if (top.type === 'result') {
-        handleBackToTown()
-        return
+      if (currentPhase === 'peace' && !modal) {
+        riskRef.current.elapsed += 1
+        const frac = Math.min(1, riskRef.current.elapsed / riskRef.current.total)
+        setRisk(frac)
+        if (frac >= 1) startSetup()
       }
-      popModal()
-    }
-
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        handleBack()
+      if (currentPhase === 'setup' && !modal) {
+        countdownRef.current -= 1
+        setCountdown(Math.max(0, countdownRef.current))
+        if (countdownRef.current <= 0) startBattle()
       }
-    }
+      if (currentPhase === 'gather') {
+        countdownRef.current -= 1
+        setCountdown(Math.max(0, countdownRef.current))
+        if (countdownRef.current <= 0) startPeace()
+      }
+    }, 1000)
+    return () => clearInterval(timerRef.current)
+  }, [isPortrait, modal, commitSave, showToast, startSetup, startBattle, startPeace])
 
-    window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('game2:back', handleBack)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('game2:back', handleBack)
-    }
-  }, [handleBackToTown, popModal])
-
-  const openModalWithClick = (entry) => {
+  const openModal = (entry) => {
     unlockAudio()
     playSfx('click', saveRef.current.settings)
-    setHighlightAction(null)
-    pushModal(entry)
-  }
-
-  const launchNightNow = () => {
-    unlockAudio()
-    playSfx('horn', saveRef.current.settings)
-    setModalStack([])
-    setResultSummary(null)
-    setHighlightAction(null)
-    eventBus.emit(EVENTS.CMD_START_NIGHT, {
-      chapterId: saveRef.current.chapter,
-      night: saveRef.current.night,
-    })
-  }
-
-  const handleRequestStartNight = () => {
-    if (saveRef.current.daily?.skipScout) {
-      launchNightNow()
-      return
-    }
-    unlockAudio()
-    playSfx('click', saveRef.current.settings)
-    pushModal({ type: 'scout' })
-  }
-
-  const handleRetryNight = () => {
-    launchNightNow()
-  }
-
-  const handleScoutPrepare = (suggested) => {
-    playSfx('click', saveRef.current.settings)
-    setModalStack([])
-    if (suggested) {
-      setHighlightAction(suggested)
-      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current)
-      highlightTimerRef.current = setTimeout(() => setHighlightAction(null), 6000)
-    }
-  }
-
-  const handleToggleSkipScout = (skip) => {
-    commitSave(setSkipScout(saveRef.current, skip))
-  }
-
-  const handleSelectDifficulty = (diffId) => {
-    if (phaseRef.current === 'night') return
-    playSfx('click', saveRef.current.settings)
-    commitSave(setDifficulty(saveRef.current, diffId))
-  }
-
-  const handleAcceptCozyNight = (summary) => {
-    unlockAudio()
-    playSfx('horn', saveRef.current.settings)
-    const next = setCozyForThisNight(saveRef.current, summary.chapterId, summary.night)
-    commitSave(next)
-    setModalStack([])
-    setResultSummary(null)
-    setHighlightAction(null)
-    eventBus.emit(EVENTS.CMD_START_NIGHT, {
-      chapterId: summary.chapterId,
-      night: summary.night,
-    })
-  }
-
-  const handleDismissCozyOffer = (summary) => {
-    playSfx('click', saveRef.current.settings)
-    commitSave(dismissCozyRescueOffer(saveRef.current, summary.chapterId, summary.night))
-  }
-
-  const handleStageUp = (def) => {
-    setModalStack([])
-    setStageBanner({
-      stage: def.stage,
-      name: def.name,
-      unlockLabel: def.unlockLabel,
-      buildingCap: def.buildingCap,
-    })
-    if (stageBannerTimerRef.current) clearTimeout(stageBannerTimerRef.current)
-    stageBannerTimerRef.current = setTimeout(() => setStageBanner(null), STAGE_UP_CELEBRATION.bannerMs)
-  }
-
-  const handleResultHint = (hint) => {
-    playSfx('click', saveRef.current.settings)
-    setResultSummary(null)
-    setPhase('day')
-    setHudSnapshot(null)
-    eventBus.emit(EVENTS.CMD_RETURN_DAY, {})
-    if (hint?.action === 'squad') setModalStack([{ type: 'squad' }])
-    else if (hint?.action === 'portal') setModalStack([{ type: 'portal' }])
-    else if (hint?.action === 'building') setModalStack([{ type: 'building', buildingId: hint.buildingId || 'keep' }])
-    else setModalStack([])
-  }
-
-  const handleSelectGate = (gateKey) => {
-    unlockAudio()
-    playSfx('click', saveRef.current.settings)
-    setSelectedGate(gateKey)
-    setGatePicked(true)
-    eventBus.emit(EVENTS.GATE_SELECT, { gateKey })
-  }
-
-  const handleDispatch = (heroUid, gateKey) => {
-    unlockAudio()
-    setCoachDismissed(true)
-    eventBus.emit(EVENTS.CMD_DISPATCH, { heroUid, gateKey })
-  }
-
-  const handleRally = () => {
-    unlockAudio()
-    eventBus.emit(EVENTS.CMD_RALLY_HORN, {})
-  }
-
-  const handleToggleSpeed = (speed) => {
-    playSfx('click', saveRef.current.settings)
-    eventBus.emit(EVENTS.CMD_SPEED, { speed })
-  }
-
-  const handleTogglePause = (paused) => {
-    playSfx('click', saveRef.current.settings)
-    eventBus.emit(EVENTS.CMD_PAUSE, { paused })
-  }
-
-  const handleRecenter = () => {
-    playSfx('click', saveRef.current.settings)
-    eventBus.emit(EVENTS.CMD_RECENTER, {})
-  }
-
-  const handleDismissCoach = () => {
-    setCoachDismissed(true)
-    if (!saveRef.current.tutorialSeen) {
-      commitSave({ ...saveRef.current, tutorialSeen: true })
-    }
-  }
-
-  const handleUpdateSettings = (nextSettings) => {
-    commitSave({ ...saveRef.current, settings: nextSettings })
+    setModal(entry)
   }
 
   const handleReset = () => {
     const fresh = onResetSave()
     saveRef.current = fresh
-    prevClaimableRef.current = new Set()
-    setModalStack([])
-    setResultSummary(null)
-    setPhase('day')
-    setHudSnapshot(null)
-    eventBus.emit(EVENTS.CMD_SYNC_SAVE, { save: fresh })
-    eventBus.emit(EVENTS.CMD_RETURN_DAY, {})
+    setModal(null)
+    commitSave(fresh)
+    startPeace(true)
   }
 
-  const topModal = modalStack.length > 0 ? modalStack[modalStack.length - 1] : null
-  const showCoach = phase === 'night' && save.night === 1 && !coachDismissed && !save.tutorialSeen && !hudSnapshot?.paused
+  const stage = getTownStageDef(save.townStage || 1)
+  const readiness = defenseReadiness(save)
+  const happy = Math.round(save.happiness)
+  const claimable = getQuestProgress(save).filter((q) => q.claimable).length
+  const dailyUnclaimed = getDailyStatus(save).unclaimedCount
+  const spec = generateWaveSpec(save.night, save.chapter, save.townStage)
+  const raidGates = [...new Set(spec.groups.flatMap((g) => g.gates))]
+  const raidTotal = spec.groups.reduce((sum, g) => sum + g.count, 0)
 
   return (
     <div className="hub-root">
       <div ref={hostRef} className="hub-canvas-host" />
-
       <div className="hub-hud-layer">
-        {phase === 'day' && (
-          <DayHud
-            save={save}
-            highlightAction={highlightAction}
-            onOpenDaily={() => openModalWithClick({ type: 'daily' })}
-            onOpenPortal={() => openModalWithClick({ type: 'portal' })}
-            onOpenSquad={() => openModalWithClick({ type: 'squad' })}
-            onOpenChapters={() => openModalWithClick({ type: 'chapters' })}
-            onOpenQuests={() => openModalWithClick({ type: 'quests' })}
-            onOpenTown={() => openModalWithClick({ type: 'building', buildingId: 'keep' })}
-            onOpenSettings={() => openModalWithClick({ type: 'settings' })}
-            onStartNight={handleRequestStartNight}
-          />
-        )}
-
-        {(phase === 'day' || phase === 'night') && (
-          <button
-            type="button"
-            className="btn btn-cream recenter-btn hud-interactive"
-            onClick={handleRecenter}
-            aria-label="Recenter camera on town"
-            title="Recenter camera (drag map to pan, pinch/scroll to zoom)"
-          >
-            ⌂
+        {/* Top resource bar */}
+        <div className="overhaul-top hud-interactive" onPointerDown={(e) => e.stopPropagation()}>
+          <span className="parch-pill pill-chapter"><strong>Raid #{save.night}</strong><span>{stage.name}</span></span>
+          <span className="parch-pill" title="Gold">🪙<strong>{save.gold}</strong></span>
+          <span className="parch-pill" title="Gems">💎<strong>{save.gems}</strong></span>
+          <span className="parch-pill" title="Wood">🪵<strong>{save.resources.wood}</strong></span>
+          <span className="parch-pill" title="Food">🌾<strong>{save.resources.food}</strong></span>
+          <span className="parch-pill" title="Stone">🪨<strong>{save.resources.stone}</strong></span>
+          <span className="parch-pill" title="Population">👥<strong>{save.population}</strong></span>
+          <span className="parch-pill" title={`Happiness — ${happinessLabel(happy)}`}>
+            {happy >= 65 ? '😊' : happy >= 50 ? '🙂' : happy >= 35 ? '😟' : '😡'}<strong>{happy}%</strong>
+          </span>
+          <span className="parch-pill" title="Town income">📈<strong>+{incomePerMin(save).toFixed(1)}/min</strong></span>
+          <span className="overhaul-top-spacer" />
+          <button type="button" className="btn btn-gold btn-sm" onClick={() => openModal({ type: 'daily' })}>
+            🎁 Daily{dailyUnclaimed > 0 ? ` (${dailyUnclaimed})` : ''}
           </button>
-        )}
+          <button type="button" className="btn btn-cream btn-sm" onClick={() => openModal({ type: 'quests' })}>
+            📜 Quests{claimable > 0 ? ` (${claimable})` : ''}
+          </button>
+          <button type="button" className="btn btn-cream btn-sm" aria-label="Settings" onClick={() => openModal({ type: 'settings' })}>⚙️</button>
+        </div>
 
-        {phase === 'night' && (
-          <NightHud
-            snapshot={hudSnapshot}
-            selectedGate={selectedGate}
-            showCoach={showCoach}
-            gatePicked={gatePicked}
-            onSelectGate={handleSelectGate}
-            onDispatch={handleDispatch}
-            onRally={handleRally}
-            onToggleSpeed={handleToggleSpeed}
-            onTogglePause={handleTogglePause}
-            onRetreat={handleBackToTown}
-            onRestartNight={handleRetryNight}
-            onOpenSettings={() => openModalWithClick({ type: 'settings' })}
-            onDismissCoach={handleDismissCoach}
-          />
+        {/* Phase banner */}
+        {phase === 'peace' && (
+          <div className="phase-banner hud-interactive">
+            <div className="phase-banner-text">
+              <strong>☀️ Peaceful town</strong>
+              <span>
+                Raid #{save.night}: {raidTotal} foes from {raidGates.join('+')}{spec.hasBoss ? ' · 👑 boss' : ''}
+                {readiness.empty.length > 0 ? ` · ⚠️ ${readiness.empty.join(', ')} gate unguarded!` : ' · ✅ defense ready'}
+              </span>
+            </div>
+            <div className="risk-meter" title="Raid risk — the horn sounds when full">
+              <span>📯 Raid risk</span>
+              <div className="meter risk"><div className="meter-fill risk-fill" style={{ width: `${Math.round(risk * 100)}%` }} /></div>
+              <strong>{Math.round(risk * 100)}%</strong>
+            </div>
+          </div>
         )}
-
-        {stageBanner && (
-          <div
-            className={`stage-up-banner${stageBanner.stage === 4 ? ' place-top' : ''}`}
-            role="status"
-            aria-live="polite"
-          >
-            <span className="stage-up-crown" aria-hidden="true">🏰</span>
-            <div>
-              <strong>STAGE {stageBanner.stage} · {stageBanner.name.toUpperCase()}!</strong>
-              <span>{stageBanner.unlockLabel} Open · Buildings to Lv {stageBanner.buildingCap}</span>
+        {phase === 'setup' && (
+          <div className="phase-banner setup hud-interactive">
+            <div className="phase-banner-text">
+              <strong>📯 RAID INCOMING — {countdown}s</strong>
+              <span>Civilians indoors! Adjust gate guards, then heroes rush out.</span>
+            </div>
+            <button type="button" className="btn btn-blue btn-sm" onClick={() => openModal({ type: 'defense', gate: raidGates[0] })}>🛡️ Adjust defense</button>
+            <button type="button" className="btn btn-red btn-sm" onClick={startBattle}>⚔️ Fight now</button>
+          </div>
+        )}
+        {phase === 'battle' && snapshot && (
+          <div className="phase-banner battle hud-interactive">
+            <div className="phase-banner-text">
+              <strong>⚔️ Raid #{snapshot.raidNo}</strong>
+              <span>Foes {snapshot.enemiesLeft}/{snapshot.totalEnemies} · Heroes {snapshot.heroesAlive}/{snapshot.heroesTotal} · 🪙{snapshot.bounty}</span>
+            </div>
+            <div className="keep-meter">
+              <span>🏰 Keep</span>
+              <div className="meter"><div className="meter-fill keep-fill" style={{ width: `${Math.max(0, (snapshot.keepHp / snapshot.keepMaxHp) * 100)}%` }} /></div>
+              <strong>{snapshot.keepHp}</strong>
+            </div>
+            <button
+              type="button" className="btn btn-gold btn-sm" disabled={snapshot.rallyCd > 0}
+              onClick={() => { unlockAudio(); eventBus.emit(EVENTS.CMD_RALLY_HORN, {}) }}
+            >
+              📯 Rally{snapshot.rallyLeft > 0 ? '!' : snapshot.rallyCd > 0 ? ` ${Math.ceil(snapshot.rallyCd)}s` : ' (+35% dmg)'}
+            </button>
+          </div>
+        )}
+        {phase === 'gather' && gatherInfo && (
+          <div className="phase-banner gather hud-interactive">
+            <div className="phase-banner-text">
+              <strong>🧺 {gatherInfo.workers} workers gathering supplies</strong>
+              <span>Brought back 🪵{gatherInfo.gained.wood} 🌾{gatherInfo.gained.food} 🪨{gatherInfo.gained.stone} · peace resumes in {countdown}s</span>
             </div>
           </div>
         )}
 
-        {metaToast && (
-          <div key={metaToast.id} className={`meta-toast-banner tone-${metaToast.tone}`} role="status" aria-live="polite">
-            {metaToast.text}
+        <button
+          type="button" className="btn btn-cream recenter-btn hud-interactive" aria-label="Recenter camera"
+          onClick={() => eventBus.emit(EVENTS.CMD_RECENTER, {})}
+        >⌂</button>
+
+        {/* Bottom actions */}
+        {(phase === 'peace' || phase === 'gather') && (
+          <div className="overhaul-bottom hud-interactive" onPointerDown={(e) => e.stopPropagation()}>
+            <button type="button" className="btn btn-red overhaul-main-btn" onClick={() => openModal({ type: 'defense', gate: getUnlockedGates(save.townStage)[0] })}>
+              🛡️ Defense{readiness.empty.length > 0 ? ' ⚠️' : ''}
+            </button>
+            <button type="button" className="btn btn-purple overhaul-main-btn" onClick={() => openModal({ type: 'portal' })}>🌀 Summon</button>
+            <button type="button" className="btn btn-blue overhaul-main-btn" onClick={() => openModal({ type: 'squad' })}>⚔️ Heroes</button>
+            <button type="button" className="btn btn-gold overhaul-main-btn" onClick={() => openModal({ type: 'town' })}>🏡 Town</button>
+            <button type="button" className="btn btn-cream overhaul-main-btn" onClick={() => openModal({ type: 'chapters' })}>🗺️ Chapters</button>
           </div>
         )}
 
-        {flyChips.length > 0 && (
-          <div className="hud-fly-layer" aria-hidden="true">
-            {flyChips.map((chip, idx) => (
-              <span
-                key={chip.id}
-                className={`hud-fly-chip kind-${chip.kind}`}
-                style={{ animationDelay: `${idx * 90}ms` }}
-              >
-                {chip.icon} {chip.text}
-              </span>
-            ))}
-          </div>
-        )}
+        {toast && <div key={toast.id} className="meta-toast-banner" role="status">{toast.text}</div>}
       </div>
 
-      {topModal?.type === 'daily' && (
-        <DailyPanelModal
-          save={save}
-          onSaveChange={commitSave}
-          onRewardToast={(txt) => showToast(txt, 'gold')}
-          onClose={popModal}
+      {/* Result */}
+      {phase === 'result' && result && (
+        <div className="modal-backdrop">
+          <div className="modal-card result-card">
+            <h2>{result.outcome === 'victory' ? '🏆 Raid repelled!' : '💥 The town was raided…'}</h2>
+            <p className="panel-sub">
+              {result.outcome === 'victory'
+                ? `Heroes held the gates. Townsfolk cheer (+happiness). Next: Raid #${save.night}.`
+                : 'Raiders looted food & wood, some townsfolk fled. Strengthen gate guards and try again.'}
+            </p>
+            <div className="result-stats">
+              <span>⚔️ Defeated <strong>{result.kills}/{result.totalEnemies}</strong></span>
+              <span>🦸 Heroes standing <strong>{result.heroesAlive}/{result.heroesTotal}</strong></span>
+              <span>🏰 Keep HP <strong>{result.keepHp}/{result.keepMaxHp}</strong></span>
+              <span>🪙 Loot <strong>+{result.gold} gold</strong>{result.gems ? ` · +${result.gems} 💎` : ''}</span>
+              <span>👥 Population <strong>{save.population}</strong> · 😊 {Math.round(save.happiness)}%</span>
+            </div>
+            {result.outcome === 'defeat' && result.defeats >= 2 && save.difficulty !== 'cozy' && (
+              <button
+                type="button" className="btn btn-blue"
+                onClick={() => {
+                  commitSave(setCozyForThisNight(saveRef.current, result.chapterId, result.raidNo))
+                  setResult(null)
+                  startSetup()
+                }}
+              >
+                🌿 Retry this raid Cozy (enemy HP 80%, same unlocks)
+              </button>
+            )}
+            <div className="modal-foot">
+              {result.outcome === 'defeat' && (
+                <button type="button" className="btn btn-red" onClick={() => { setResult(null); openModal({ type: 'defense', gate: raidGates[0] }); startPeace() }}>
+                  🛡️ Fix defense
+                </button>
+              )}
+              <button type="button" className="btn btn-green overhaul-main-btn" onClick={startGather}>
+                🧺 Send workers to gather
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modal?.type === 'defense' && (
+        <DefensePanel
+          save={save} initialGate={modal.gate} setup={phase === 'setup'}
+          onSaveChange={commitSave} onClose={() => setModal(null)}
+          onRaidNow={phase === 'peace' ? () => { setModal(null); startSetup() } : null}
         />
       )}
-      {topModal?.type === 'scout' && (
-        <ScoutModal
-          save={save}
-          onSelectDifficulty={handleSelectDifficulty}
-          onStartNight={launchNightNow}
-          onPrepare={handleScoutPrepare}
-          onToggleSkipScout={handleToggleSkipScout}
-          onClose={popModal}
+      {modal?.type === 'town' && (
+        <TownPanel
+          save={save} onSaveChange={commitSave} onClose={() => setModal(null)}
+          onOpenBuildings={() => setModal({ type: 'building', buildingId: 'keep' })}
         />
       )}
-      {topModal?.type === 'portal' && (
-        <PortalModal save={save} onSaveChange={commitSave} onClose={popModal} />
+      {modal?.type === 'portal' && <PortalModal save={save} onSaveChange={commitSave} onClose={() => setModal(null)} />}
+      {modal?.type === 'squad' && <SquadModal save={save} onSaveChange={commitSave} onClose={() => setModal(null)} />}
+      {modal?.type === 'building' && (
+        <TownBuildingPopover save={save} initialBuildingId={modal.buildingId} onSaveChange={commitSave} onStageUp={() => {}} onClose={() => setModal(null)} />
       )}
-      {topModal?.type === 'squad' && (
-        <SquadModal save={save} onSaveChange={commitSave} onClose={popModal} />
+      {modal?.type === 'chapters' && <ChaptersModal save={save} onSaveChange={commitSave} onClose={() => setModal(null)} />}
+      {modal?.type === 'quests' && <QuestsModal save={save} onSaveChange={commitSave} onRewardFly={() => {}} onClose={() => setModal(null)} />}
+      {modal?.type === 'daily' && (
+        <DailyPanelModal save={save} onSaveChange={commitSave} onRewardToast={showToast} onClose={() => setModal(null)} />
       )}
-      {topModal?.type === 'building' && (
-        <TownBuildingPopover
-          save={save}
-          initialBuildingId={topModal.buildingId}
-          onSaveChange={commitSave}
-          onStageUp={handleStageUp}
-          onClose={popModal}
-        />
-      )}
-      {topModal?.type === 'chapters' && (
-        <ChaptersModal save={save} onSaveChange={commitSave} onClose={popModal} />
-      )}
-      {topModal?.type === 'quests' && (
-        <QuestsModal
-          save={save}
-          onSaveChange={commitSave}
-          onRewardFly={spawnFlyReward}
-          onClose={popModal}
-        />
-      )}
-      {topModal?.type === 'settings' && (
+      {modal?.type === 'settings' && (
         <SettingsModal
-          save={save}
-          inNight={phase === 'night'}
-          onSelectDifficulty={handleSelectDifficulty}
-          onUpdateSettings={handleUpdateSettings}
+          save={save} inNight={phase === 'battle'}
+          onSelectDifficulty={(diffId) => { if (phase !== 'battle') commitSave(setDifficulty(saveRef.current, diffId)) }}
+          onUpdateSettings={(settings) => commitSave({ ...saveRef.current, settings })}
           onResetSave={handleReset}
-          onClose={popModal}
-        />
-      )}
-      {topModal?.type === 'result' && (
-        <ResultModal
-          summary={resultSummary}
-          save={save}
-          onBackToTown={handleBackToTown}
-          onRetryNight={handleRetryNight}
-          onOpenHint={handleResultHint}
-          onAcceptCozyNight={handleAcceptCozyNight}
-          onDismissCozyOffer={handleDismissCozyOffer}
+          onClose={() => setModal(null)}
         />
       )}
     </div>

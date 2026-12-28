@@ -30,6 +30,8 @@ export const EVENTS = {
   CMD_RETURN_DAY: 'cmd:returnDay',
   CMD_SYNC_SAVE: 'cmd:syncSave',
   CMD_RECENTER: 'cmd:recenter',
+  CMD_SET_PHASE: 'cmd:setPhase',
+  CMD_START_RAID: 'cmd:startRaid',
 }
 
 export function createEventBus() {

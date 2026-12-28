@@ -1,11 +1,13 @@
 # Four Gates!
 
-> **"Cozy town by day. Four gates of goblin chaos by night."**
+> **"A living town. Four gates. When the horn sounds, heroes rush out!"**
 
-A hybrid cozy town-builder / real-time lane-defense game. By day you grow your
-town — summon heroes at the portal, merge and fuse them, upgrade buildings, and
-expand from a one-gate hamlet to the full four-gate Gatehold. By night, goblins
-march down the roads and you dispatch heroes to hold the gates until dawn.
+A living-town / gate-defense game with smooth Clash-Royale-style vector
+graphics. Civilians live, work and play in your town; you pre-assign heroes
+to guard each gate (capacity upgradeable). Raids strike at random — the horn
+sounds, civilians rush indoors, heroes rush out and fight on their own.
+Afterwards workers gather wood, food and stone. Keep townsfolk fed and
+happy or they leave; a happy town pays passive gold and grows.
 
 Live web build: https://game2-eta-self.vercel.app
 
@@ -15,11 +17,10 @@ Live web build: https://game2-eta-self.vercel.app
   and spend gold to grow: Village (+East Gate, 120g), Town (+North Gate, 320g),
   Gatehold (+South Gate, 650g). Each stage raises the building level cap and
   visibly expands the town.
-- **Day:** check the gate forecast, summon heroes (first-person portal screen),
-  merge duplicates, craft fusions, upgrade 5 buildings, claim quests.
-- **Night:** pick a gate, spend Supply to dispatch heroes, blow the Rally Horn.
-  Wounded heroes retreat and recover — no permadeath. Defeat still keeps 50%
-  of bounty gold, so every night makes progress.
+- **Peace:** watch the raid-risk meter, assign gate guards, summon unique
+  heroes (duplicates = rank-up shards), upgrade town/buildings, claim quests.
+- **Raid:** 20s setup countdown, then auto-battle — your only verb is Rally.
+  Defeat loots resources and costs happiness/population.
 - **Camera:** drag to pan the map, pinch/scroll to zoom, ⌂ button recenters.
   Selecting a gate at night pans the camera toward it.
 - 11 heroes with unique mechanics, 6 enemy types incl. 2 bosses, 5 fusion

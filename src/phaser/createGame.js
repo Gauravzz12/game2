@@ -2,8 +2,7 @@
 
 import Phaser from 'phaser'
 import { unlockAudio } from '../game/audio.js'
-import BootScene from './BootScene.js'
-import TownBattleScene from './TownBattleScene.js'
+import SmoothTownScene from './SmoothTownScene.js'
 
 export function createFourGatesGame({ parent, initialSave } = {}) {
   if (!parent) {
@@ -18,14 +17,14 @@ export function createFourGatesGame({ parent, initialSave } = {}) {
     parent,
     width,
     height,
-    backgroundColor: '#5d9b44',
-    pixelArt: true,
-    roundPixels: true,
-    antialias: false,
+    backgroundColor: '#79c25f',
+    pixelArt: false,
+    roundPixels: false,
+    antialias: true,
     render: {
-      pixelArt: true,
-      roundPixels: true,
-      antialias: false,
+      pixelArt: false,
+      roundPixels: false,
+      antialias: true,
     },
     scale: {
       mode: Phaser.Scale.RESIZE,
@@ -34,7 +33,7 @@ export function createFourGatesGame({ parent, initialSave } = {}) {
     input: {
       windowEvents: false,
     },
-    scene: [BootScene, TownBattleScene],
+    scene: [SmoothTownScene],
   }
 
   const game = new Phaser.Game(config)

@@ -1,43 +1,11 @@
 // Vite-hashed asset URL lookups for portraits, UI banners & world buildings.
 // Missing PNGs gracefully degrade to null so UI renders crisp storybook badges.
 
-const portraitModules = import.meta.glob('../assets/sprites/portraits/*.png', {
-  query: '?url',
-  import: 'default',
-  eager: true,
-})
-
-const uiModules = import.meta.glob('../assets/sprites/ui/*.png', {
-  query: '?url',
-  import: 'default',
-  eager: true,
-})
-
-const worldModules = import.meta.glob('../assets/sprites/world/*.png', {
-  query: '?url',
-  import: 'default',
-  eager: true,
-})
-
-const unitModules = import.meta.glob('../assets/sprites/units/*.png', {
-  query: '?url',
-  import: 'default',
-  eager: true,
-})
-
-function buildLookup(modules) {
-  const map = {}
-  for (const [path, url] of Object.entries(modules)) {
-    const file = path.split('/').pop()
-    if (file) map[file] = url
-  }
-  return map
-}
-
-const PORTRAIT_MAP = buildLookup(portraitModules)
-const UI_MAP = buildLookup(uiModules)
-const WORLD_MAP = buildLookup(worldModules)
-const UNIT_MAP = buildLookup(unitModules)
+// Overhaul: pixel sprites retired — UI uses smooth badges/avatars.
+const PORTRAIT_MAP = {}
+const UI_MAP = {}
+const WORLD_MAP = {}
+const UNIT_MAP = {}
 
 export function getHeroPortraitUrl(heroId) {
   if (!heroId) return null

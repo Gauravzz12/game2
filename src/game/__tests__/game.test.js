@@ -1205,7 +1205,7 @@ describe('Night combat simulation', () => {
     delete v5.difficulty
     delete v5.nightDefeats
     const m = migrateSave(v5)
-    expect(m.version).toBe(6)
+    expect(m.version).toBe(SAVE_VERSION)
     expect(m.difficulty).toBe('standard')
     expect(m.nightDefeats).toEqual({})
   })

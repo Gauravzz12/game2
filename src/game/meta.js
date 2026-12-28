@@ -24,6 +24,7 @@ import {
   SCOUT_TIPS,
   STUCK_RESCUE_DEFEATS,
   TOWN_STAGES,
+  TOWN_LIFE,
   generateWaveSpec,
   getChapter,
   getDifficultyDef,
@@ -200,7 +201,6 @@ export function rollPortal(save, count = 1, rng = Math.random, currency = 'auto'
 
   const odds = getPortalOdds(next)
   const ownedIds = new Set(next.roster.map((h) => h.id))
-  const maxRankIds = new Set(next.roster.filter((h) => (h.rank || 1) >= MAX_RANK).map((h) => h.id))
   const pulled = []
   let pity = next.pity || 0
   let newHeroPity = next.newHeroPity || 0
@@ -244,20 +244,26 @@ export function rollPortal(save, count = 1, rng = Math.random, currency = 'auto'
     let dupRefundGold = 0
     let hero
 
-    if (!isNew && maxRankIds.has(heroId) && PORTAL_CONFIG.maxRankDupGold > 0) {
-      dupRefundGold = PORTAL_CONFIG.maxRankDupGold
-      next.gold += dupRefundGold
-      hero = {
-        uid: `dup_${next.nextHeroUid++}`,
-        id: heroId,
-        rank: MAX_RANK,
-        artifactId: null,
+    if (!isNew) {
+      // Unique heroes: a duplicate is upgrade progress, never a second copy.
+      const existing = next.roster.find((h) => h.id === heroId)
+      if (existing.rank >= MAX_RANK && PORTAL_CONFIG.maxRankDupGold > 0) {
+        dupRefundGold = PORTAL_CONFIG.maxRankDupGold
+        next.gold += dupRefundGold
+      } else {
+        existing.shards = (existing.shards || 0) + 1
+        while (existing.shards >= TOWN_LIFE.dupShardsPerRank && existing.rank < MAX_RANK) {
+          existing.shards -= TOWN_LIFE.dupShardsPerRank
+          existing.rank += 1
+        }
       }
+      hero = { ...existing }
     } else {
       hero = {
         uid: makeHeroUid(next.nextHeroUid++),
         id: heroId,
         rank: 1,
+        shards: 0,
         artifactId: null,
       }
       next.roster.push(hero)

@@ -3,7 +3,7 @@
 
 export const GAME = {
   name: 'Four Gates!',
-  subtitle: 'Cozy town by day. Four gates of goblin chaos by night.',
+  subtitle: 'A living town. Four gates. Raids strike when the horn sounds.',
   version: '1.0.0',
   appId: 'com.game2.game',
   orientation: 'landscape',
@@ -1820,10 +1820,9 @@ export function getNightWeather(chapterId = 1, night = 1, waveSpec = null) {
 }
 
 export const TITLE_TAGLINES = [
-  'Cozy town by day. Four gates of goblin chaos by night.',
-  'Polish your buckler. The stew-pot raiders are coming.',
-  'Now with 100% fewer uninvited King Slimes. (Not a guarantee.)',
-  'Warn the baker. Rally the militia. Lock all four gates.',
+  'A living town. Four gates. When the horn sounds, heroes rush out!',
+  'Assign your guards, grow your town, keep your people happy.',
+  'Workers gather by day — raiders test your gates by surprise.',
 ]
 
 export const DAWN_HEADLINES = [
@@ -1962,4 +1961,51 @@ export const STUCK_RESCUE_DEFEATS = 2
 
 export function getDifficultyDef(diffId) {
   return DIFFICULTY_DEFS[diffId] || DIFFICULTY_DEFS.standard
+}
+
+// ─── OVERHAUL 2026-12-28: smooth town life, pre-arranged gate defense,
+// random raids, workers/resources, happiness economy ─────────────────────
+export const TOWN_LIFE = {
+  // Peace phase: raid risk fills over a random window (fair, visible meter).
+  raidPeaceMinSec: 75,
+  raidPeaceMaxSec: 150,
+  setupCountdownSec: 20,
+  gatherPhaseSec: 14,
+  // Gate guard capacity: start 2 per gate, upgrade per gate to 5.
+  gateCapacityStart: 2,
+  gateCapacityMax: 5,
+  gateCapacityCosts: { 3: { gold: 120, wood: 20 }, 4: { gold: 260, wood: 45, stone: 25 }, 5: { gold: 520, wood: 80, stone: 60 } },
+  // Resources (kept to 3 + gold/gems)
+  resources: {
+    wood: { id: 'wood', label: 'Wood', icon: '🪵', node: 'Forest', color: '#8a5a33' },
+    food: { id: 'food', label: 'Food', icon: '🌾', node: 'Fields', color: '#e8b93e' },
+    stone: { id: 'stone', label: 'Stone', icon: '🪨', node: 'Quarry', color: '#9aa3ad' },
+  },
+  startResources: { wood: 40, food: 60, stone: 25 },
+  workerCarry: 4, // resource units per trip
+  gatherBonusPerWorker: 6, // post-raid surge, per worker sent out
+  // Population & happiness
+  startPopulation: 24,
+  housingBase: 30,
+  housingPerLevel: 14,
+  incomePerPersonPerMin: 0.55, // gold, scaled by happiness/100
+  foodPerPersonPerMin: 0.22,
+  happinessStart: 72,
+  // Town upgrades (levels in save.townUpgrades)
+  townUpgrades: {
+    houses: { id: 'houses', label: 'Houses', icon: '🏠', max: 5, desc: '+14 housing each level', costs: [{ gold: 80, wood: 30 }, { gold: 160, wood: 55 }, { gold: 300, wood: 90, stone: 30 }, { gold: 520, wood: 140, stone: 70 }, { gold: 850, wood: 200, stone: 120 }] },
+    market: { id: 'market', label: 'Market', icon: '🏪', max: 5, desc: '+25% town income each level', costs: [{ gold: 100, wood: 25 }, { gold: 200, wood: 50, stone: 20 }, { gold: 360, wood: 80, stone: 45 }, { gold: 600, wood: 120, stone: 80 }, { gold: 950, wood: 180, stone: 130 }] },
+    park: { id: 'park', label: 'Park & Playground', icon: '🌳', max: 5, desc: '+6 happiness each level', costs: [{ gold: 60, wood: 35 }, { gold: 130, wood: 60 }, { gold: 240, wood: 95, stone: 25 }, { gold: 420, wood: 140, stone: 55 }, { gold: 700, wood: 200, stone: 95 }] },
+    walls: { id: 'walls', label: 'Gate Walls', icon: '🧱', max: 5, desc: '+35% gate & keep HP each level', costs: [{ gold: 90, stone: 35 }, { gold: 190, stone: 65 }, { gold: 340, stone: 105, wood: 40 }, { gold: 580, stone: 160, wood: 70 }, { gold: 920, stone: 240, wood: 110 }] },
+  },
+  festivalCost: { gold: 60, food: 30 },
+  festivalHappiness: 18,
+  gateHp: 650,
+  keepHp: 1400,
+  rallyCooldownSec: 25,
+  rallyDurationSec: 5,
+  rallyDmgMult: 1.35,
+  heroHpMult: 1.6, // gate guards fight from prepared positions
+  heroDmgMult: 1.7,
+  dupShardsPerRank: 2, // duplicate summon = 1 shard; 2 shards = rank up
 }

@@ -740,10 +740,10 @@ export default class TownBattleScene extends Phaser.Scene {
 
     // Soft radial candlelight pools resting on the cobblestones beneath buildings & gates
     const spots = [
-      { x: GATES.N.x, y: GATES.N.y + 4, r: 108, power: 0.62 },
-      { x: GATES.E.x, y: GATES.E.y + 4, r: 108, power: 0.62 },
-      { x: GATES.S.x, y: GATES.S.y + 4, r: 108, power: 0.62 },
-      { x: GATES.W.x, y: GATES.W.y + 4, r: 108, power: 0.62 },
+      { x: GATES.N.x, y: GATES.N.y + 4, r: 108, power: 0.62, gateKey: 'N' },
+      { x: GATES.E.x, y: GATES.E.y + 4, r: 108, power: 0.62, gateKey: 'E' },
+      { x: GATES.S.x, y: GATES.S.y + 4, r: 108, power: 0.62, gateKey: 'S' },
+      { x: GATES.W.x, y: GATES.W.y + 4, r: 108, power: 0.62, gateKey: 'W' },
       { x: BUILDING_DEFS.keep.x, y: BUILDING_DEFS.keep.y + 2, r: 128, power: 0.56 },
       { x: BUILDING_DEFS.portal.x, y: BUILDING_DEFS.portal.y + 2, r: 92, power: 0.42 },
       { x: BUILDING_DEFS.mill.x, y: BUILDING_DEFS.mill.y + 2, r: 80, power: 0.38 },
@@ -759,26 +759,26 @@ export default class TownBattleScene extends Phaser.Scene {
         .setBlendMode(Phaser.BlendModes.ADD)
         .setDisplaySize(s.r * 2, s.r * 1.55)
         .setAlpha(0)
-      this.lanternPools.push({ gfx: img, phase: i * 0.9, power: s.power })
+      this.lanternPools.push({ gfx: img, phase: i * 0.9, power: s.power, gateKey: s.gateKey || null })
     }
 
     // Small glowing brazier flame halos flanking the 4 gates
     const brazierSpots = [
-      [GATES.N.x - 52, GATES.N.y - 42], [GATES.N.x + 52, GATES.N.y - 42],
-      [GATES.S.x - 52, GATES.S.y + 10], [GATES.S.x + 52, GATES.S.y + 10],
-      [GATES.W.x - 36, GATES.W.y - 70], [GATES.W.x - 36, GATES.W.y + 38],
-      [GATES.E.x + 36, GATES.E.y - 70], [GATES.E.x + 36, GATES.E.y + 38],
+      [GATES.N.x - 52, GATES.N.y - 42, 'N'], [GATES.N.x + 52, GATES.N.y - 42, 'N'],
+      [GATES.S.x - 52, GATES.S.y + 10, 'S'], [GATES.S.x + 52, GATES.S.y + 10, 'S'],
+      [GATES.W.x - 36, GATES.W.y - 70, 'W'], [GATES.W.x - 36, GATES.W.y + 38, 'W'],
+      [GATES.E.x + 36, GATES.E.y - 70, 'E'], [GATES.E.x + 36, GATES.E.y + 38, 'E'],
     ]
     if (texKey) {
       for (let i = 0; i < brazierSpots.length; i++) {
-        const [bx, by] = brazierSpots[i]
+        const [bx, by, gateKey] = brazierSpots[i]
         const halo = this.add
           .image(bx, by, texKey)
           .setDepth(DEPTH.LANTERNS)
           .setBlendMode(Phaser.BlendModes.ADD)
           .setDisplaySize(44, 44)
           .setAlpha(0)
-        this.lanternPools.push({ gfx: halo, phase: i * 1.4 + 0.5, power: 0.7 })
+        this.lanternPools.push({ gfx: halo, phase: i * 1.4 + 0.5, power: 0.7, gateKey })
       }
     }
   }
@@ -953,20 +953,31 @@ export default class TownBattleScene extends Phaser.Scene {
 
   _makeBuildingDepthBase(width, depth, { isTower = false } = {}) {
     const g = this.add.graphics()
-    const shadowInt = hexToInt(BUILDING_VISUALS.shadowColor, 0x18100a)
-    const ox = BUILDING_VISUALS.shadowOffsetX || 12
-    const oy = BUILDING_VISUALS.shadowOffsetY || 8
+    const shadowInt = hexToInt(BUILDING_VISUALS.shadowColor, 0x21140a)
+    const ox = BUILDING_VISUALS.shadowOffsetX || 20
+    const oy = BUILDING_VISUALS.shadowOffsetY || 14
+    const shadowAlpha = BUILDING_VISUALS.shadowAlpha ?? 0.42
+    const penumbraAlpha = BUILDING_VISUALS.penumbraAlpha ?? 0.22
+    const aoAlpha = BUILDING_VISUALS.aoAlpha ?? 0.54
 
-    // 1. Directional bottom-right cast drop shadow (sun top-left)
-    g.fillStyle(shadowInt, 0.28)
-    g.fillEllipse(ox, oy + 2, width * 1.18, depth * 1.25)
-    g.fillStyle(shadowInt, 0.36)
-    g.fillEllipse(0, 4, width * 1.06, depth * 1.05)
-
-    // 2. Isometric-leaning 3D stone foundation plinth (visible top rim + shaded front drop face)
+    // 1. Directional bottom-right cast shadow extending clearly beyond the plinth on the town floor
     const pw = width * 0.9
     const ph = depth * 0.56
     const lipH = isTower ? 9 : 7
+    const castW = pw * 1.12
+    const castH = (isTower ? 46 : 40)
+
+    // Soft outer penumbra
+    g.fillStyle(shadowInt, penumbraAlpha)
+    g.fillEllipse(ox + 8, oy + 4, castW + 18, castH + 14)
+    // Main cast body shadow slanted toward bottom-right
+    g.fillStyle(shadowInt, shadowAlpha)
+    g.fillEllipse(ox + 2, oy + 2, castW, castH)
+    // Tight dark contact AO rim directly along the plinth base
+    g.fillStyle(shadowInt, aoAlpha)
+    g.fillRoundedRect(-pw / 2 - 4, ph / 2 - 2, pw + 14, lipH + 10, 8)
+
+    // 2. Isometric-leaning 3D stone foundation plinth (visible top rim + shaded front drop face)
     const trim = hexToInt(BUILDING_VISUALS.plinthTrim, 0x1b0f08)
     const front = hexToInt(BUILDING_VISUALS.plinthFront, 0x6f6556)
     const top = hexToInt(BUILDING_VISUALS.plinthTop, 0xa89f8d)
@@ -988,7 +999,7 @@ export default class TownBattleScene extends Phaser.Scene {
     return g
   }
 
-  _attachNightGlows(container, key, scaleFactor = 1, basePhase = 0) {
+  _attachNightGlows(container, key, scaleFactor = 1, basePhase = 0, gateKey = null) {
     const specs = BUILDING_VISUALS.glows[key] || []
     for (let i = 0; i < specs.length; i++) {
       const s = specs[i]
@@ -1000,7 +1011,7 @@ export default class TownBattleScene extends Phaser.Scene {
         .setBlendMode(Phaser.BlendModes.ADD)
         .setAlpha(0)
       container.add(img)
-      this.buildingGlows.push({ img, power: s.power ?? 0.65, phase: basePhase + i * 1.15 })
+      this.buildingGlows.push({ img, power: s.power ?? 0.65, phase: basePhase + i * 1.15, gateKey })
     }
   }
 
@@ -1199,8 +1210,34 @@ export default class TownBattleScene extends Phaser.Scene {
       }
       container.add(sprite)
 
-      // Glowing arrow-slits & side gate lanterns at Night
-      this._attachNightGlows(container, 'gate', gateSize / 88, GATE_KEYS.indexOf(key) * 1.7)
+      // Glowing arrow-slits & side gate lanterns at Night (tagged with gateKey so locked gates stay dark)
+      this._attachNightGlows(container, 'gate', gateSize / 88, GATE_KEYS.indexOf(key) * 1.7, key)
+
+      // Wooden barricade / scaffold X-boards shown while gate is locked (makes inactive gates unmistakable)
+      const lockGfx = this.add.graphics()
+      lockGfx.lineStyle(2.2, 0x2b1e16, 0.92)
+      lockGfx.fillStyle(0x8c6239, 0.95)
+      // Horizontal plank across doorway
+      lockGfx.fillRoundedRect(-30, -24, 60, 10, 2)
+      lockGfx.strokeRoundedRect(-30, -24, 60, 10, 2)
+      // Diagonal brace beams (X-frame)
+      lockGfx.lineStyle(7, 0x2b1e16, 0.9)
+      lockGfx.beginPath()
+      lockGfx.moveTo(-24, -40); lockGfx.lineTo(24, -2)
+      lockGfx.moveTo(24, -40); lockGfx.lineTo(-24, -2)
+      lockGfx.strokePath()
+      lockGfx.lineStyle(4.2, 0xb07c48, 0.95)
+      lockGfx.beginPath()
+      lockGfx.moveTo(-24, -40); lockGfx.lineTo(24, -2)
+      lockGfx.moveTo(24, -40); lockGfx.lineTo(-24, -2)
+      lockGfx.strokePath()
+      // Nail heads
+      lockGfx.fillStyle(0x361f0e, 1)
+      for (const [nx, ny] of [[-22, -38], [22, -38], [-22, -4], [22, -4], [0, -21]]) {
+        lockGfx.fillCircle(nx, ny, 2)
+      }
+      lockGfx.setVisible(false)
+      container.add(lockGfx)
 
       // Damage cracks overlay on wooden door as HP drops
       const crackGfx = this.add.graphics()
@@ -1246,8 +1283,10 @@ export default class TownBattleScene extends Phaser.Scene {
         key,
         cfg,
         container,
+        base,
         sprite,
         selRing,
+        lockGfx,
         crackGfx,
         hpBg,
         hpFill,
@@ -1284,6 +1323,10 @@ export default class TownBattleScene extends Phaser.Scene {
         : null
 
     const unlockedSet = new Set(getUnlockedGates(this.save?.townStage || 1))
+    this.unlockedGatesSet = unlockedSet
+    const lockScale = BUILDING_VISUALS.lockedGateScale ?? 0.78
+    const lockAlpha = BUILDING_VISUALS.lockedGateAlpha ?? 0.4
+    const lockTint = hexToInt(BUILDING_VISUALS.lockedGateTint, 0x8d9996)
 
     for (const key of GATE_KEYS) {
       const entry = this.gates.get(key)
@@ -1292,18 +1335,40 @@ export default class TownBattleScene extends Phaser.Scene {
       const isSelected = key === this.selectedGate
       entry.selRing.setVisible(this.phase === 'night' && isSelected)
 
-      // Locked gate (town stage too low): dimmed gatehouse + lock badge.
+      // Locked gate (town stage too low): smaller, dimmed, cool-tinted, boarded up, unlit at Night.
+      const baseBadgeY = key === 'N' ? -44 : key === 'S' ? 34 : -50
       if (!unlockedSet.has(key)) {
-        entry.sprite.setAlpha(0.5)
+        entry.sprite.setAlpha(lockAlpha)
+        entry.sprite.setScale(entry.baseScale * lockScale)
+        entry.sprite.setTint?.(lockTint)
+        entry.sprite.setTintMode?.(Phaser.TintModes.MULTIPLY)
+        entry.base?.setAlpha(lockAlpha)
+        entry.base?.setScale(0.84)
+        entry.lockGfx?.setVisible(true)
+        entry.lockGfx?.setAlpha(0.82)
         entry.hpBg.setVisible(false)
         entry.hpFill.setVisible(false)
         entry.hpGloss?.setVisible(false)
-        entry.badgeTxt.setText(`${key} 🔒`).setColor('#6e5038')
-        entry.badgeBg.setFillStyle(0xe5d2a7, 0.9)
-        entry.badgeBg.width = 52
+        entry.badgeTxt.setText(`${key} 🔒`).setColor('#6e5d4a').setFontSize(10)
+        entry.badgeBg.setFillStyle(0xd8ccb5, 0.72)
+        entry.badgeBg.width = 44
+        const lockBadgeY = key === 'S' ? -4 : baseBadgeY
+        entry.badgeBg.y = lockBadgeY
+        entry.badgeTxt.y = lockBadgeY
         continue
       }
+      entry.badgeBg.y = baseBadgeY
+      entry.badgeTxt.y = baseBadgeY
       entry.sprite.setAlpha(1)
+      entry.sprite.setScale(entry.baseScale)
+      if (!entry.flashWasOn) {
+        entry.sprite.clearTint?.()
+        entry.sprite.setTintMode?.(Phaser.TintModes.MULTIPLY)
+      }
+      entry.base?.setAlpha(1)
+      entry.base?.setScale(1)
+      entry.lockGfx?.setVisible(false)
+      entry.badgeTxt.setFontSize(12)
 
       if (this.phase === 'night' && this.run) {
         const g = this.run.gates[key]
@@ -1832,31 +1897,38 @@ export default class TownBattleScene extends Phaser.Scene {
     const viewW = Math.max(320, this.scale.width || 1024)
     const viewH = Math.max(240, this.scale.height || 576)
     const isShort = viewH <= 500
+    const visualCY = BUILDING_VISUALS.visualCenterY ?? 434
+    const stage = this.save?.townStage || 1
 
     if (this.phase === 'night') {
-      // Reserve vertical margin for top bar & bottom dispatch dock so ALL 4 chunky gate towers + N HP bar clear HUD.
-      const topHud = isShort ? 50 : 66
-      const botHud = isShort ? 82 : 108
+      // Frame town around its true visual midpoint (N tower HP bar at 196 to S badge at 672).
+      // Stage 1-2 have locked/compact N & S gates and a compact left dock -> zoom in closer so units & duels read HUGE.
+      // Stage 3-4 reserve top + bottom bands so active N tower HP bar & S badge both clear HUD bars cleanly.
+      const nActive = stage >= 3
+      const topHud = isShort ? (nActive ? 50 : 54) : 66
+      const botHud = isShort ? (nActive ? 86 : 36) : (nActive ? 104 : 68)
       const safeH = Math.max(180, viewH - topHud - botHud)
-      const zoomX = viewW / 1280
-      const zoomY = safeH / (isShort ? 565 : 610)
-      const zoom = clamp(Math.min(zoomX, zoomY), 0.39, 0.86)
+      const worldSpanY = isShort ? (nActive ? 486 : 492) : (nActive ? 520 : 490)
+      const zoomX = viewW / (nActive ? 1320 : 1260)
+      const zoomY = safeH / worldSpanY
+      const zoom = clamp(Math.min(zoomX, zoomY), 0.50, 0.88)
+      const baseCY = nActive ? visualCY : visualCY + 4
       const offsetY = (botHud - topHud) / (2 * zoom)
 
       this.camTargetZoom = zoom
       this.camTargetX = WORLD.CX
-      this.camTargetY = WORLD.CY + offsetY
+      this.camTargetY = baseCY + offsetY
     } else {
-      // Cozy sunlit courtyard framing showing all 5 buildings & 4 gates with clean top margin
-      const topHud = isShort ? 42 : 62
-      const botHud = isShort ? 56 : 84
+      // Cozy sunlit courtyard framing: top-center is open in Day hub, bottom dock sits in center.
+      const topHud = isShort ? 14 : 42
+      const botHud = isShort ? 56 : 80
       const safeH = Math.max(180, viewH - topHud - botHud)
-      const zoom = clamp(Math.min(viewW / 800, safeH / (isShort ? 430 : 465)), 0.56, 1.18)
+      const zoom = clamp(Math.min(viewW / 800, safeH / (isShort ? 476 : 495)), 0.58, 1.18)
       const offsetY = (botHud - topHud) / (2 * zoom)
 
       this.camTargetZoom = zoom
       this.camTargetX = WORLD.CX
-      this.camTargetY = WORLD.CY + offsetY
+      this.camTargetY = visualCY + offsetY
     }
 
     if (snap) {
@@ -2429,12 +2501,21 @@ export default class TownBattleScene extends Phaser.Scene {
     }
     this.starLayer.setAlpha(clamp((this.mood - 0.3) * 1.1, 0, 0.7))
 
+    const unlockedSet = this.unlockedGatesSet
     for (const lp of this.lanternPools) {
+      if (lp.gateKey && unlockedSet && !unlockedSet.has(lp.gateKey)) {
+        lp.gfx.setAlpha(0)
+        continue
+      }
       const flicker = 0.88 + 0.12 * Math.sin(this.clock * 5.2 + lp.phase)
       lp.gfx.setAlpha(this.mood * (lp.power ?? 0.5) * flicker)
     }
 
     for (const bg of this.buildingGlows) {
+      if (bg.gateKey && unlockedSet && !unlockedSet.has(bg.gateKey)) {
+        bg.img.setAlpha(0)
+        continue
+      }
       const flicker = 0.86 + 0.14 * Math.sin(this.clock * 4.6 + bg.phase)
       bg.img.setAlpha(this.mood * (bg.power ?? 0.65) * flicker)
     }
@@ -2665,6 +2746,7 @@ export default class TownBattleScene extends Phaser.Scene {
         const nextSave = payload?.save
         if (!nextSave) return
         const prevChapter = this.chapterId
+        const prevStage = this.save?.townStage || 1
         this.save = nextSave
         this.registry.set('save', nextSave)
         this.chapterId = nextSave.chapter || 1
@@ -2679,6 +2761,9 @@ export default class TownBattleScene extends Phaser.Scene {
         this._refreshBuildingBadges()
         this._refreshGateVisuals()
         this._buildStageDecor()
+        if ((nextSave.townStage || 1) !== prevStage) {
+          this._computeCameraTargets(false)
+        }
         this._warmRosterTextures()
         if (this.phase === 'day') {
           this._syncDayUnits()

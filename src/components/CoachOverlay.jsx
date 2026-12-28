@@ -10,7 +10,7 @@ export default function CoachOverlay({
   const step = dispatchedCount > 0 ? (rallyReady ? 3 : 2) : gatePicked ? 2 : 1
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center' }}>
+    <div className="coach-anchor">
       <div className="coach-banner hud-interactive" role="status" aria-live="polite">
         <span className={step === 1 ? 'coach-step active' : 'coach-step'}>
           1. Pick a Gate ({GATE_KEYS.includes(selectedGate) ? selectedGate : 'W/E'})

@@ -1331,17 +1331,24 @@ export const DAY_HERO_SPOTS = [
   { x: 720, y: 722 }, // south gate road approach
 ]
 
-// Visual depth & grounding settings for T3 (Clash-style buildings & defensive gate towers).
+// Visual depth & grounding settings for T3/T3b (Clash-style buildings & defensive gate towers).
 export const BUILDING_VISUALS = {
   keepSize: 120,
   buildingSize: 100,
   gateSize: 110,
+  visualCenterY: 434, // true vertical midpoint between N tower HP bar (196) and S badge (672)
   outlineColor: '#1b0f08',
   outlinePad: 3,
   saturationBoost: 1.22,
-  shadowColor: '#18100a',
-  shadowOffsetX: 12,
-  shadowOffsetY: 8,
+  shadowColor: '#21140a',
+  shadowOffsetX: 20,
+  shadowOffsetY: 14,
+  shadowAlpha: 0.42,
+  penumbraAlpha: 0.22,
+  aoAlpha: 0.54,
+  lockedGateScale: 0.78,
+  lockedGateAlpha: 0.40,
+  lockedGateTint: '#8d9996',
   plinthTop: '#a89f8d',
   plinthFront: '#6f6556',
   plinthTrim: '#1b0f08',

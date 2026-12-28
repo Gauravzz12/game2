@@ -1196,6 +1196,7 @@ export function getNightSnapshot(run) {
     enemiesRemaining: run.enemies.length + run.spawnQueue.length,
     enemiesKilled: run.enemiesKilled,
     totalEnemies: run.totalEnemies,
+    hasBoss: Boolean(run.waveSpec?.hasBoss),
     bountyGold: run.bountyGold,
     gates,
     roster: run.roster.map((h) => ({
@@ -1208,6 +1209,7 @@ export function getNightSnapshot(run) {
       supply: h.supply,
       state: h.state,
       cooldown: Number(h.cooldown.toFixed(1)),
+      woundedCooldown: h.woundedCooldown || 11,
       gateKey: h.gateKey,
       canDeploy: h.state === 'ready' && run.supply >= h.supply && run.phase === 'night',
     })),

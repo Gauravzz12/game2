@@ -1087,15 +1087,39 @@ export default class TownBattleScene extends Phaser.Scene {
       container.add(upDot)
 
       // Chunky glossy Keep HP bar (visible during Night when damaged)
+      let hpLip = null
       let hpBg = null
       let hpFill = null
       let hpGloss = null
+      let hpTicks = null
+      let hpTxt = null
+      const keepBarW = 94
       if (isKeep) {
-        const bw = 78
-        hpBg = this.add.rectangle(0, -108, bw + 6, 12, 0x24150a).setStrokeStyle(1.5, 0xf2be22, 0.85).setVisible(false)
-        hpFill = this.add.rectangle(-bw / 2, -108, bw, 7, 0x62b84a).setOrigin(0, 0.5).setVisible(false)
-        hpGloss = this.add.rectangle(-bw / 2, -110, bw, 2.5, 0xffffff, 0.35).setOrigin(0, 0.5).setVisible(false)
-        container.add([hpBg, hpFill, hpGloss])
+        const ky = -114
+        hpLip = this.add.rectangle(0, ky + 4, keepBarW + 8, 16, 0x1b0f08, 0.54).setVisible(false)
+        hpBg = this.add.rectangle(0, ky, keepBarW + 6, 18, 0x24150a).setStrokeStyle(2.5, 0xf2be22, 0.95).setVisible(false)
+        hpFill = this.add.rectangle(-keepBarW / 2, ky, keepBarW, 12, 0x62b84a).setOrigin(0, 0.5).setVisible(false)
+        hpGloss = this.add.rectangle(-keepBarW / 2, ky - 3.2, keepBarW, 3.5, 0xffffff, 0.42).setOrigin(0, 0.5).setVisible(false)
+        hpTicks = this.add.graphics().setVisible(false)
+        hpTicks.lineStyle(1.6, 0x1b0f08, 0.65)
+        for (const frac of [0.25, 0.5, 0.75]) {
+          const tx = -keepBarW / 2 + keepBarW * frac
+          hpTicks.lineBetween(tx, ky - 6, tx, ky - 3.2)
+          hpTicks.lineBetween(tx, ky + 3.2, tx, ky + 6)
+        }
+        hpTxt = this.add
+          .text(0, ky, '', {
+            fontFamily: FONT_FAMILY,
+            fontSize: '12px',
+            fontStyle: 'bold',
+            color: '#fffdf2',
+            stroke: '#1b0f08',
+            strokeThickness: 2.5,
+          })
+          .setOrigin(0.5)
+          .setResolution(2)
+          .setVisible(false)
+        container.add([hpLip, hpBg, hpFill, hpGloss, hpTicks, hpTxt])
       }
 
       // Clickable hit zone
@@ -1142,9 +1166,13 @@ export default class TownBattleScene extends Phaser.Scene {
         badgeText,
         upDot,
         upBaseY: isKeep ? -74 : -56,
+        hpLip,
         hpBg,
         hpFill,
         hpGloss,
+        hpTicks,
+        hpTxt,
+        hpBarW: keepBarW,
         hasTexture: this.textures.exists(displayKey),
         bobPhase: BUILDING_IDS.indexOf(id) * 1.1,
         baseScale: sprite.scaleX,
@@ -1257,12 +1285,32 @@ export default class TownBattleScene extends Phaser.Scene {
       container.add(crackGfx)
 
       // Chunky glossy defensive-tower HP bar cleanly above battlements
-      const hpBarW = 72
-      const hpY = -90
-      const hpBg = this.add.rectangle(0, hpY, hpBarW + 6, 12, 0x24150a).setStrokeStyle(2, 0x361f0e, 1).setVisible(false)
-      const hpFill = this.add.rectangle(-hpBarW / 2, hpY, hpBarW, 7, 0x62b84a).setOrigin(0, 0.5).setVisible(false)
-      const hpGloss = this.add.rectangle(-hpBarW / 2, hpY - 2, hpBarW, 2.5, 0xffffff, 0.35).setOrigin(0, 0.5).setVisible(false)
-      container.add([hpBg, hpFill, hpGloss])
+      const hpBarW = 88
+      const hpY = -94
+      const hpLip = this.add.rectangle(0, hpY + 4, hpBarW + 8, 15, 0x1b0f08, 0.52).setVisible(false)
+      const hpBg = this.add.rectangle(0, hpY, hpBarW + 6, 17, 0x24150a).setStrokeStyle(2.5, 0x1b0f08, 1).setVisible(false)
+      const hpFill = this.add.rectangle(-hpBarW / 2, hpY, hpBarW, 11, 0x62b84a).setOrigin(0, 0.5).setVisible(false)
+      const hpGloss = this.add.rectangle(-hpBarW / 2, hpY - 3, hpBarW, 3.2, 0xffffff, 0.42).setOrigin(0, 0.5).setVisible(false)
+      const hpTicks = this.add.graphics().setVisible(false)
+      hpTicks.lineStyle(1.5, 0x1b0f08, 0.6)
+      for (const frac of [0.25, 0.5, 0.75]) {
+        const tx = -hpBarW / 2 + hpBarW * frac
+        hpTicks.lineBetween(tx, hpY - 5.5, tx, hpY - 2.8)
+        hpTicks.lineBetween(tx, hpY + 2.8, tx, hpY + 5.5)
+      }
+      const hpTxt = this.add
+        .text(0, hpY, '', {
+          fontFamily: FONT_FAMILY,
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#fffdf2',
+          stroke: '#1b0f08',
+          strokeThickness: 2.5,
+        })
+        .setOrigin(0.5)
+        .setResolution(2)
+        .setVisible(false)
+      container.add([hpLip, hpBg, hpFill, hpGloss, hpTicks, hpTxt])
 
       // Threat / Gate label badge (e.g. "W" or "W · 7" or "BOSS!")
       const badgeOffsetX = key === 'W' ? -60 : key === 'E' ? 60 : key === 'N' ? 74 : 0
@@ -1301,9 +1349,12 @@ export default class TownBattleScene extends Phaser.Scene {
         selRing,
         lockGfx,
         crackGfx,
+        hpLip,
         hpBg,
         hpFill,
         hpGloss,
+        hpTicks,
+        hpTxt,
         hpBarW,
         badgeBg,
         badgeTxt,
@@ -1359,12 +1410,16 @@ export default class TownBattleScene extends Phaser.Scene {
         entry.base?.setScale(0.84)
         entry.lockGfx?.setVisible(true)
         entry.lockGfx?.setAlpha(0.82)
+        entry.hpLip?.setVisible(false)
         entry.hpBg.setVisible(false)
         entry.hpFill.setVisible(false)
         entry.hpGloss?.setVisible(false)
+        entry.hpTicks?.setVisible(false)
+        entry.hpTxt?.setVisible(false)
         entry.badgeTxt.setText(`${key} 🔒`).setColor('#6e5d4a').setFontSize(10)
         entry.badgeBg.setFillStyle(0xd8ccb5, 0.72)
-        entry.badgeBg.width = 44
+        entry.badgeBg.setSize(44, 20)
+        entry.badgeBg.updateDisplayOrigin?.()
         const lockBadgeY = key === 'S' ? -4 : baseBadgeY
         entry.badgeBg.y = lockBadgeY
         entry.badgeTxt.y = lockBadgeY
@@ -1387,13 +1442,17 @@ export default class TownBattleScene extends Phaser.Scene {
         const g = this.run.gates[key]
         const ratio = clamp(g.hp / Math.max(1, g.maxHp), 0, 1)
         const showHp = g.active || ratio < 1
-        const bw = entry.hpBarW || 72
+        const bw = entry.hpBarW || 84
+        entry.hpLip?.setVisible(showHp)
         entry.hpBg.setVisible(showHp)
         entry.hpFill.setVisible(showHp)
         entry.hpGloss?.setVisible(showHp)
+        entry.hpTicks?.setVisible(showHp)
+        entry.hpTxt?.setVisible(showHp)
         entry.hpFill.width = Math.max(0, bw * ratio)
         if (entry.hpGloss) entry.hpGloss.width = Math.max(0, bw * ratio)
         entry.hpFill.fillColor = ratio > 0.5 ? 0x62b84a : ratio > 0.25 ? 0xf2be22 : 0xd94a3c
+        if (entry.hpTxt && showHp) entry.hpTxt.setText(String(Math.max(0, Math.round(g.hp))))
 
         // Door damage cracks
         entry.crackGfx.clear()
@@ -1438,28 +1497,32 @@ export default class TownBattleScene extends Phaser.Scene {
         if (g.bossPresent) {
           entry.badgeTxt.setText(`${key} · BOSS`).setColor('#fff7e8')
           entry.badgeBg.setFillStyle(0xc93a2e, 0.98)
-          entry.badgeBg.width = 60
+          entry.badgeBg.setSize(60, 20)
         } else if (g.enemyCount > 0) {
           entry.badgeTxt.setText(`${key} · ${g.enemyCount}`).setColor('#2f1e12')
           entry.badgeBg.setFillStyle(0xf5b841, 0.98)
-          entry.badgeBg.width = 48
+          entry.badgeBg.setSize(48, 20)
         } else if (g.breached) {
           entry.badgeTxt.setText(`${key} · !`).setColor('#fff7e8')
           entry.badgeBg.setFillStyle(0x9e3226, 0.95)
-          entry.badgeBg.width = 44
+          entry.badgeBg.setSize(44, 20)
         } else if (g.active) {
           entry.badgeTxt.setText(key).setColor('#2f1e12')
           entry.badgeBg.setFillStyle(isSelected ? 0xf2be22 : 0xf8efd8, 0.96)
-          entry.badgeBg.width = 32
+          entry.badgeBg.setSize(32, 20)
         } else {
           entry.badgeTxt.setText(key).setColor('#6e5038')
           entry.badgeBg.setFillStyle(0xe5d2a7, 0.72)
-          entry.badgeBg.width = 32
+          entry.badgeBg.setSize(32, 20)
         }
+        entry.badgeBg.updateDisplayOrigin?.()
       } else {
+        entry.hpLip?.setVisible(false)
         entry.hpBg.setVisible(false)
         entry.hpFill.setVisible(false)
         entry.hpGloss?.setVisible(false)
+        entry.hpTicks?.setVisible(false)
+        entry.hpTxt?.setVisible(false)
         entry.crackGfx.clear()
         if (entry.flashWasOn) {
           entry.sprite.clearTint?.()
@@ -1471,12 +1534,13 @@ export default class TownBattleScene extends Phaser.Scene {
         if (totalIncoming > 0) {
           entry.badgeTxt.setText(`${key} · ${totalIncoming}`).setColor('#2f1e12')
           entry.badgeBg.setFillStyle(isSelected ? 0xf2be22 : 0xf8efd8, 0.96)
-          entry.badgeBg.width = 48
+          entry.badgeBg.setSize(48, 20)
         } else {
           entry.badgeTxt.setText(key).setColor('#6e5038')
           entry.badgeBg.setFillStyle(isSelected ? 0xf2be22 : 0xe5d2a7, 0.85)
-          entry.badgeBg.width = 30
+          entry.badgeBg.setSize(30, 20)
         }
+        entry.badgeBg.updateDisplayOrigin?.()
       }
     }
   }
@@ -1760,6 +1824,15 @@ export default class TownBattleScene extends Phaser.Scene {
     this.fxGraphics.clear()
     this.shieldGraphics.clear()
     this.juiceGraphics?.clear()
+    const keepEntry = this.buildings.get('keep')
+    if (keepEntry) {
+      keepEntry.hpLip?.setVisible(false)
+      keepEntry.hpBg?.setVisible(false)
+      keepEntry.hpFill?.setVisible(false)
+      keepEntry.hpGloss?.setVisible(false)
+      keepEntry.hpTicks?.setVisible(false)
+      keepEntry.hpTxt?.setVisible(false)
+    }
   }
 
   _startNight() {
@@ -2843,7 +2916,29 @@ export default class TownBattleScene extends Phaser.Scene {
     }
 
     this.shieldGraphics.clear()
+    const transitPulse = 0.5 + 0.5 * Math.sin(this.clock * 8.5)
     for (const h of this.run.heroes) {
+      if (!h.arrived && h.postX != null && h.postY != null) {
+        const rx = 18 + transitPulse * 4
+        const ry = 7.5 + transitPulse * 1.8
+        this.shieldGraphics.fillStyle(0xf5c842, 0.16)
+        this.shieldGraphics.fillEllipse(h.postX, h.postY + 2, rx * 2, ry * 2)
+        this.shieldGraphics.lineStyle(3.5, 0x1b0f08, 0.72)
+        this.shieldGraphics.strokeEllipse(h.postX, h.postY + 2, rx * 2, ry * 2)
+        this.shieldGraphics.lineStyle(2, 0xffe27a, 0.92)
+        this.shieldGraphics.strokeEllipse(h.postX, h.postY + 2, rx * 2, ry * 2)
+        // Dotted breadcrumb path from hero toward post so transit is never lost
+        const steps = 3
+        for (let s = 1; s <= steps; s += 1) {
+          const t = s / (steps + 1)
+          const px = h.x + (h.postX - h.x) * t
+          const py = h.y + (h.postY - h.y) * t
+          this.shieldGraphics.fillStyle(0x1b0f08, 0.65)
+          this.shieldGraphics.fillCircle(px, py, 3.6)
+          this.shieldGraphics.fillStyle(0xffe27a, 0.9)
+          this.shieldGraphics.fillCircle(px, py, 2.2)
+        }
+      }
       if (h.shieldTimer > 0) {
         this.shieldGraphics.lineStyle(3, 0x8ad0f5, 0.9)
         this.shieldGraphics.strokeCircle(h.x, h.y - 22, 24)
@@ -2857,13 +2952,18 @@ export default class TownBattleScene extends Phaser.Scene {
     if (keepEntry?.hpBg && keepEntry.hpFill) {
       const kRatio = clamp(this.run.keepHp / Math.max(1, this.run.maxKeepHp), 0, 1)
       const showKeep = kRatio < 0.99
+      const kbw = keepEntry.hpBarW || 90
+      keepEntry.hpLip?.setVisible(showKeep)
       keepEntry.hpBg.setVisible(showKeep)
       keepEntry.hpFill.setVisible(showKeep)
       keepEntry.hpGloss?.setVisible(showKeep)
+      keepEntry.hpTicks?.setVisible(showKeep)
+      keepEntry.hpTxt?.setVisible(showKeep)
       if (showKeep) {
-        keepEntry.hpFill.width = Math.max(0, 78 * kRatio)
-        if (keepEntry.hpGloss) keepEntry.hpGloss.width = Math.max(0, 78 * kRatio)
+        keepEntry.hpFill.width = Math.max(0, kbw * kRatio)
+        if (keepEntry.hpGloss) keepEntry.hpGloss.width = Math.max(0, kbw * kRatio)
         keepEntry.hpFill.fillColor = kRatio > 0.5 ? 0x62b84a : kRatio > 0.25 ? 0xf2be22 : 0xd94a3c
+        keepEntry.hpTxt?.setText(String(Math.max(0, Math.round(this.run.keepHp))))
       }
     }
   }

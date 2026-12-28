@@ -1156,6 +1156,9 @@ export const PORTAL_CONFIG = {
   roll5Gold: 270,
   roll5Gems: 15,
   mythicPity: 10,
+  newHeroPity: 10,
+  firstSummonGuaranteedNew: true,
+  maxRankDupGold: 40,
   odds: {
     common: 0.60,
     rare: 0.28,

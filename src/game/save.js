@@ -8,13 +8,14 @@ import {
   HERO_DEFS,
   MAX_RANK,
   MAX_TOWN_STAGE,
+  PORTAL_CONFIG,
   QUEST_DEFS,
   deriveTownStageFromProgress,
 } from './config.js'
 
 export const KEY = 'game2_save_v2'
 export const LEGACY_KEY = 'game2_save_v1'
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 
 const STARTER_HERO_IDS = ['militia', 'slinger', 'woodsman']
 const VALID_CHAPTER_IDS = new Set(CHAPTERS.map((c) => c.id))
@@ -86,6 +87,8 @@ export const defaultSave = () => ({
   buildings: defaultBuildings(),
   settings: defaultSettings(),
   pity: 0,
+  newHeroPity: 0,
+  hasFirstSummon: false,
   claimedQuests: [],
   stats: defaultStats(),
   tutorialSeen: false,
@@ -268,6 +271,8 @@ export function migrateSave(parsed) {
     buildings,
     settings,
     pity: safeInt(parsed.pity, 0, 0, 99),
+    newHeroPity: safeInt(parsed.newHeroPity, 0, 0, Math.max(0, PORTAL_CONFIG.newHeroPity - 1)),
+    hasFirstSummon: parsed.hasFirstSummon === true || (rawVersion < 4 && stats.summons > 0),
     claimedQuests: [...claimedSet],
     stats,
     tutorialSeen: parsed.tutorialSeen === true,

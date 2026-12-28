@@ -2133,13 +2133,99 @@
   justify-content: center;
 }
 
+@keyframes portalChargeShake {
+  0%, 100% { transform: translate(0, 0) scale(1.02); }
+  20% { transform: translate(-5px, 2px) scale(1.06); }
+  40% { transform: translate(5px, -3px) scale(1.08); }
+  60% { transform: translate(-4px, -2px) scale(1.1); }
+  80% { transform: translate(4px, 3px) scale(1.12); }
+}
+
+@keyframes summonRaysSpin {
+  0% { transform: translate(-50%, -50%) rotate(0deg) scale(0.92); opacity: 0; }
+  18% { opacity: 0.72; }
+  100% { transform: translate(-50%, -50%) rotate(360deg) scale(1.08); opacity: 0.58; }
+}
+
+@keyframes summonBurstPop {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(2.1); opacity: 0; }
+}
+
+@keyframes summonCardSlam {
+  0% { transform: scale(0.35) rotateY(85deg) translateY(24px); opacity: 0; }
+  60% { transform: scale(1.06) rotateY(-8deg) translateY(-4px); opacity: 1; }
+  100% { transform: scale(1) rotateY(0deg) translateY(0); opacity: 1; }
+}
+
+@keyframes stampSlam {
+  0% { transform: scale(2.2) rotate(-18deg); opacity: 0; }
+  60% { transform: scale(0.92) rotate(-6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-8deg); opacity: 1; }
+}
+
+.summon-rays {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 244, 200, 0.36) 0deg 14deg,
+    transparent 14deg 30deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.6) 44%, transparent 72%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.6) 44%, transparent 72%);
+  animation: summonRaysSpin 11s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.summon-rays.rarity-rare {
+  background: repeating-conic-gradient(from 0deg, rgba(120, 205, 255, 0.45) 0deg 14deg, transparent 14deg 30deg);
+}
+.summon-rays.rarity-mythic {
+  background: repeating-conic-gradient(from 0deg, rgba(212, 138, 255, 0.5) 0deg 14deg, transparent 14deg 30deg);
+}
+.summon-rays.rarity-legendary {
+  background: repeating-conic-gradient(from 0deg, rgba(255, 214, 70, 0.6) 0deg 12deg, transparent 12deg 24deg);
+}
+
+.summon-burst {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  border: 10px solid rgba(255, 245, 214, 0.92);
+  box-shadow: 0 0 42px rgba(255, 245, 214, 0.72);
+  animation: summonBurstPop 0.55s ease-out forwards;
+  pointer-events: none;
+  z-index: 1;
+}
+.summon-burst.rarity-rare { border-color: #74c9ff; box-shadow: 0 0 48px rgba(84, 184, 255, 0.8); }
+.summon-burst.rarity-mythic { border-color: #d68aff; box-shadow: 0 0 54px rgba(190, 100, 255, 0.85); }
+.summon-burst.rarity-legendary { border-color: #ffd84a; box-shadow: 0 0 60px rgba(255, 202, 48, 0.92); }
+
 .summon-portal {
   position: relative;
+  z-index: 1;
   height: min(58vh, 340px);
   aspect-ratio: 1;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.summon-portal.charging {
+  animation: portalChargeShake 0.22s linear infinite;
+}
+.summon-portal.charging.calm {
+  animation: none;
+  transform: scale(1.06);
 }
 
 .summon-portal-img {
@@ -2160,13 +2246,63 @@
   pointer-events: none;
 }
 
+.summon-portal-ring.outer {
+  inset: -2% 4%;
+  border-width: 3px;
+  border-style: dashed;
+  opacity: 0.45;
+  animation-duration: 3.4s;
+}
+
+.summon-portal.charging .summon-portal-ring {
+  border-width: 6px;
+  animation-duration: 0.55s;
+}
+
+.summon-portal.rarity-glow-rare .summon-portal-ring {
+  border-color: rgba(112, 204, 255, 0.92);
+  box-shadow: 0 0 40px 12px rgba(74, 178, 255, 0.65), inset 0 0 36px rgba(74, 178, 255, 0.55);
+}
 .summon-portal.rarity-glow-mythic .summon-portal-ring {
-  border-color: rgba(216, 160, 255, 0.9);
-  box-shadow: 0 0 40px 12px rgba(190, 110, 255, 0.65), inset 0 0 40px rgba(190, 110, 255, 0.55);
+  border-color: rgba(216, 160, 255, 0.94);
+  box-shadow: 0 0 44px 14px rgba(190, 110, 255, 0.7), inset 0 0 40px rgba(190, 110, 255, 0.58);
 }
 .summon-portal.rarity-glow-legendary .summon-portal-ring {
-  border-color: rgba(255, 220, 110, 0.95);
-  box-shadow: 0 0 46px 14px rgba(255, 196, 40, 0.7), inset 0 0 40px rgba(255, 196, 40, 0.6);
+  border-color: rgba(255, 220, 110, 0.98);
+  box-shadow: 0 0 52px 16px rgba(255, 196, 40, 0.78), inset 0 0 44px rgba(255, 196, 40, 0.65);
+}
+
+.summon-charge-overlay {
+  position: absolute;
+  bottom: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.summon-charge-label {
+  padding: 5px 16px;
+  border-radius: 999px;
+  background: rgba(27, 15, 8, 0.88);
+  border: 2.5px solid #f7e6bd;
+  color: #fff8dc;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.summon-charge-label.rarity-rare { border-color: #6bc4ff; color: #d8f2ff; }
+.summon-charge-label.rarity-mythic { border-color: #d68aff; color: #f6e3ff; }
+.summon-charge-label.rarity-legendary { border-color: #ffd84a; color: #fff4b8; }
+
+.summon-skip-btn {
+  min-height: 36px;
+  padding: 4px 14px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .summon-ground {
@@ -2184,6 +2320,7 @@
 .summon-hint {
   position: absolute;
   bottom: 6%;
+  z-index: 2;
   margin: 0;
   padding: 5px 14px;
   border-radius: 999px;
@@ -2198,11 +2335,19 @@
 .summon-hero-wrap {
   position: absolute;
   inset: 0;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 18px;
   pointer-events: none;
+}
+
+.summon-hero-stage-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .summon-hero-sprite {
@@ -2212,12 +2357,45 @@
   background-position: 0 0;
   background-repeat: no-repeat;
   image-rendering: pixelated;
-  filter: drop-shadow(0 12px 14px rgba(30, 24, 48, 0.5));
-  animation: summonEmerge 0.65s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  filter: drop-shadow(0 12px 14px rgba(30, 24, 48, 0.55));
+  animation: summonEmerge 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 90px;
+}
+
+.summon-new-stamp {
+  position: absolute;
+  top: -6px;
+  right: -14px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffe269 0%, #f59a23 100%);
+  border: 2.5px solid #1b0f08;
+  box-shadow: 0 3px 0 #7a3e08;
+  color: #2b1608;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 900;
+  animation: stampSlam 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+}
+
+.summon-dup-stamp {
+  margin-top: -6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(43, 30, 22, 0.9);
+  border: 2px solid #d4c4a2;
+  color: #fff6dc;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.summon-dup-stamp.refund {
+  background: linear-gradient(180deg, #ffe066 0%, #d49014 100%);
+  border-color: #1b0f08;
+  color: #2b1608;
 }
 
 .summon-hero-info {
@@ -2228,13 +2406,35 @@
   max-width: 280px;
   padding: 10px 14px;
   border-radius: 14px;
-  background: rgba(248, 239, 216, 0.96);
-  border: 2.5px solid var(--oak-border);
+  background: rgba(248, 239, 216, 0.97);
+  border: 3px solid var(--oak-border);
   color: var(--ink);
   font-size: 13px;
   font-weight: 800;
-  box-shadow: 0 5px 0 rgba(47, 30, 18, 0.45);
-  animation: summonCardIn 0.45s ease-out 0.18s both;
+  box-shadow: 0 5px 0 rgba(47, 30, 18, 0.52);
+  animation: summonCardSlam 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+.summon-hero-info.rarity-rare { border-color: #265682; }
+.summon-hero-info.rarity-mythic { border-color: #6b3b6a; }
+.summon-hero-info.rarity-legendary { border-color: #965b06; background: linear-gradient(180deg, #fffdf0 0%, #fae6a8 100%); }
+
+.summon-info-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.summon-job-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(43, 30, 22, 0.12);
+  border: 1.5px solid rgba(43, 30, 22, 0.3);
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #2b1e16;
 }
 
 .summon-hero-info strong {
@@ -2242,6 +2442,8 @@
   font-size: 24px;
   line-height: 1.05;
 }
+
+.summon-hero-stats { font-variant-numeric: tabular-nums; }
 
 .summon-hero-ability {
   font-size: 12px;
@@ -2252,34 +2454,68 @@
 
 .summon-multi {
   position: absolute;
-  bottom: 3%;
+  bottom: 4%;
   left: 50%;
   transform: translateX(-50%);
+  z-index: 3;
   display: flex;
   gap: 8px;
   max-width: 98%;
 }
 
 .summon-multi-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  width: 104px;
-  padding: 7px 5px;
+  width: 106px;
+  padding: 8px 5px 6px;
   border-radius: 13px;
-  background: rgba(248, 239, 216, 0.96);
-  border: 2.5px solid var(--oak-border);
+  background: linear-gradient(180deg, #fffdf4 0%, #f3e4c3 100%);
+  border: 2.5px solid #2b1e16;
+  box-shadow: 0 4px 0 #593d24;
   color: var(--ink);
   font-size: 12px;
-  animation: summonCardIn 0.45s ease-out both;
+  animation: summonCardSlam 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.summon-multi-card.rarity-rare {
+  border-color: #265682;
+  background: linear-gradient(180deg, #f3f9ff 0%, #cce4f7 100%);
+  box-shadow: 0 4px 0 #1f4569;
+}
+.summon-multi-card.rarity-mythic {
+  border-color: #6b3b6a;
+  background: linear-gradient(180deg, #fdf3ff 0%, #e7cef0 100%);
+  box-shadow: 0 4px 0 #441f54, 0 0 18px rgba(170, 90, 230, 0.55);
+}
+.summon-multi-card.rarity-legendary {
+  border-color: #965b06;
+  background: linear-gradient(180deg, #fffbe6 0%, #f7d67e 100%);
+  box-shadow: 0 4px 0 #6e4104, 0 0 22px rgba(255, 196, 40, 0.7);
 }
 
-.summon-multi-card.rarity-mythic { border-color: #7a3d99; box-shadow: 0 0 18px rgba(170, 90, 230, 0.55); }
-.summon-multi-card.rarity-legendary { border-color: #c98a04; box-shadow: 0 0 20px rgba(255, 196, 40, 0.65); }
+.summon-mini-stamp {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 2px solid #1b0f08;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.summon-mini-stamp.new {
+  background: linear-gradient(180deg, #ffe269 0%, #f59a23 100%);
+  color: #2b1608;
+  animation: stampSlam 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+.summon-mini-stamp.dup { background: #4a3f38; color: #f6eedb; }
+.summon-mini-stamp.refund { background: #f2be22; color: #2b1608; }
 
 .summon-multi-portrait {
-  width: 52px;
+  width: 56px;
   height: 52px;
   display: flex;
   align-items: center;
@@ -2287,16 +2523,24 @@
   font-size: 30px;
 }
 .summon-multi-portrait img { width: 100%; height: 100%; object-fit: contain; }
-.summon-multi-role { font-size: 10px; font-weight: 800; color: var(--ink-muted); }
+.summon-multi-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #362519;
+  white-space: nowrap;
+}
 
 .summon-toast {
   position: relative;
-  z-index: 2;
+  z-index: 4;
   align-self: center;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
   padding: 4px 14px;
   border-radius: 999px;
-  background: rgba(248, 239, 216, 0.95);
+  background: rgba(248, 239, 216, 0.96);
   border: 2px solid var(--oak-border);
   color: var(--ink);
   font-size: 12px;
@@ -2306,7 +2550,7 @@
 
 .summon-bottombar {
   position: relative;
-  z-index: 2;
+  z-index: 4;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -2320,42 +2564,68 @@
   gap: 4px;
   padding: 6px 10px;
   border-radius: 12px;
-  background: rgba(47, 30, 18, 0.55);
-  color: #fdf2d4;
+  background: rgba(27, 15, 8, 0.78);
+  border: 2px solid rgba(245, 214, 150, 0.35);
+  color: #fff6dc;
+}
+
+.summon-pity-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .summon-pity {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   font-size: 11px;
   font-weight: 900;
   white-space: nowrap;
 }
-.summon-pity .bar-track { width: 110px; }
+.summon-pity .bar-track { width: 88px; }
+
+.bar-fill-gold {
+  height: 100%;
+  background: linear-gradient(180deg, #ffe269 0%, #d49014 100%);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.summon-fairness-line {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ffe8a3;
+  line-height: 1.2;
+}
 
 .summon-actions { display: flex; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
-.summon-btn { min-height: 48px; padding: 7px 16px; font-size: 14px; }
+.summon-btn { min-height: 48px; padding: 7px 14px; font-size: 14px; white-space: nowrap; }
 
 @media (max-height: 500px) {
   .summon-back { min-height: 32px; padding: 3px 10px; font-size: 12px; }
   .summon-title { font-size: 18px; }
   .summon-wallet .parch-pill { min-height: 26px; padding: 2px 7px; font-size: 11px; }
-  .summon-portal { height: min(52vh, 240px); }
-  .summon-hero-sprite { width: min(34vh, 150px); height: min(34vh, 150px); }
-  .summon-hero-info { max-width: 240px; padding: 7px 10px; font-size: 11px; gap: 2px; }
+  .summon-portal { height: min(50vh, 224px); }
+  .summon-rays { width: 390px; height: 390px; }
+  .summon-hero-sprite { width: min(34vh, 148px); height: min(34vh, 148px); }
+  .summon-hero-info { max-width: 248px; padding: 7px 10px; font-size: 11px; gap: 2px; }
   .summon-hero-info strong { font-size: 19px; }
-  .summon-hero-ability { font-size: 11px; }
-  .summon-multi-card { width: 88px; padding: 5px 4px; font-size: 11px; }
-  .summon-multi-portrait { width: 40px; height: 40px; }
+  .summon-hero-ability { font-size: 10.5px; }
+  .summon-multi-card { width: 92px; padding: 7px 4px 5px; font-size: 10.5px; }
+  .summon-multi-portrait { width: 46px; height: 42px; }
   .summon-hint { font-size: 11px; padding: 3px 10px; }
-  .summon-bottombar { flex-wrap: nowrap; align-items: flex-end; }
-  .summon-meta { padding: 4px 8px; max-width: 292px; flex-shrink: 1; min-width: 0; }
+  .summon-bottombar { flex-wrap: nowrap; align-items: flex-end; gap: 8px; }
+  .summon-meta { padding: 4px 8px; flex: 1 1 auto; min-width: 0; max-width: 505px; gap: 3px; }
+  .summon-pity-row { gap: 10px; flex-wrap: nowrap; }
+  .summon-pity { font-size: 10px; gap: 5px; }
+  .summon-pity .bar-track { width: 64px; }
+  .summon-fairness-line { font-size: 9.5px; }
   .summon-meta .rarity-pill { font-size: 9px; padding: 1px 6px; }
-  .summon-pity .bar-track { width: 72px; }
-  .summon-actions { flex-wrap: nowrap; }
-  .summon-btn { min-height: 40px; padding: 5px 11px; font-size: 12px; white-space: nowrap; }
-  .summon-toast { margin-bottom: 4px; font-size: 11px; padding: 3px 10px; }
+  .summon-actions { flex-wrap: nowrap; flex-shrink: 0; gap: 6px; }
+  .summon-btn { min-height: 40px; padding: 5px 10px; font-size: 11.5px; white-space: nowrap; }
+  .summon-toast { margin-bottom: 3px; font-size: 10.5px; padding: 2px 10px; }
 }
 
 /* =========================================

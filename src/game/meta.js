@@ -103,6 +103,40 @@ function pickRarity(odds, rng, pityHit) {
   return 'common'
 }
 
+export function getPortalFairness(save) {
+  const odds = getPortalOdds(save)
+  const ownedIds = new Set((save?.roster || []).map((h) => h.id))
+  const unownedIds = HERO_IDS.filter((id) => !ownedIds.has(id))
+  const mythicPityMax = PORTAL_CONFIG.mythicPity
+  const mythicPity = Math.min(mythicPityMax, save?.pity || 0)
+  const newHeroPityMax = PORTAL_CONFIG.newHeroPity
+  const newHeroPity = Math.min(newHeroPityMax, save?.newHeroPity || 0)
+  const firstNewReady = Boolean(PORTAL_CONFIG.firstSummonGuaranteedNew && !save?.hasFirstSummon && unownedIds.length > 0)
+  const remainingToNew = unownedIds.length === 0
+    ? 0
+    : firstNewReady
+      ? 1
+      : Math.max(1, newHeroPityMax - newHeroPity)
+  const perPullGems = PORTAL_CONFIG.roll5Gems / 5
+  const worstCaseGems = Math.ceil(remainingToNew * perPullGems)
+  const worstCaseGold = remainingToNew * PORTAL_CONFIG.roll1Gold
+  return {
+    odds,
+    ownedCount: ownedIds.size,
+    totalHeroes: HERO_IDS.length,
+    unownedCount: unownedIds.length,
+    mythicPity,
+    mythicPityMax,
+    newHeroPity,
+    newHeroPityMax,
+    firstNewReady,
+    remainingToNew,
+    worstCaseGems,
+    worstCaseGold,
+    maxRankDupGold: PORTAL_CONFIG.maxRankDupGold,
+  }
+}
+
 export function rollPortal(save, count = 1, rng = Math.random, currency = 'auto') {
   const n = Math.max(1, Math.floor(Number(count) || 1))
   let payCurrency = 'gold'
@@ -136,37 +170,97 @@ export function rollPortal(save, count = 1, rng = Math.random, currency = 'auto'
 
   const odds = getPortalOdds(next)
   const ownedIds = new Set(next.roster.map((h) => h.id))
+  const maxRankIds = new Set(next.roster.filter((h) => (h.rank || 1) >= MAX_RANK).map((h) => h.id))
   const pulled = []
   let pity = next.pity || 0
+  let newHeroPity = next.newHeroPity || 0
+  let hasFirstSummon = Boolean(next.hasFirstSummon)
 
   for (let i = 0; i < n; i++) {
     const nextPityCount = pity + 1
     const pityHit = nextPityCount >= PORTAL_CONFIG.mythicPity
-    const rarity = pickRarity(odds, rng, pityHit)
-    const pool = heroesByRarity(rarity)
-    const idx = Math.min(pool.length - 1, Math.floor(rng() * pool.length))
-    const heroId = pool[idx]
+    const unownedPool = HERO_IDS.filter((id) => !ownedIds.has(id))
+    const isFirstNew = Boolean(PORTAL_CONFIG.firstSummonGuaranteedNew && !hasFirstSummon && unownedPool.length > 0)
+    const nextNewPity = newHeroPity + 1
+    const newPityHit = unownedPool.length > 0 && (isFirstNew || nextNewPity >= PORTAL_CONFIG.newHeroPity)
 
-    const hero = {
-      uid: makeHeroUid(next.nextHeroUid++),
-      id: heroId,
-      rank: 1,
-      artifactId: null,
+    let rarity = pickRarity(odds, rng, pityHit)
+    let heroId = null
+    let wasNewPity = false
+
+    if (newPityHit) {
+      wasNewPity = !isFirstNew
+      const highUnowned = unownedPool.filter((id) => {
+        const rr = HERO_DEFS[id].rarity
+        return rr === 'mythic' || rr === 'legendary'
+      })
+      const sameRarityUnowned = unownedPool.filter((id) => HERO_DEFS[id].rarity === rarity)
+      const pickPool = pityHit && highUnowned.length > 0
+        ? highUnowned
+        : sameRarityUnowned.length > 0
+          ? sameRarityUnowned
+          : unownedPool
+      const idx = Math.min(pickPool.length - 1, Math.floor(rng() * pickPool.length))
+      heroId = pickPool[idx]
+      rarity = HERO_DEFS[heroId].rarity
+    } else {
+      const pool = heroesByRarity(rarity)
+      const idx = Math.min(pool.length - 1, Math.floor(rng() * pool.length))
+      heroId = pool[idx]
     }
-    next.roster.push(hero)
+
+    hasFirstSummon = true
     const isNew = !ownedIds.has(heroId)
-    ownedIds.add(heroId)
+    let dupRefundGold = 0
+    let hero
+
+    if (!isNew && maxRankIds.has(heroId) && PORTAL_CONFIG.maxRankDupGold > 0) {
+      dupRefundGold = PORTAL_CONFIG.maxRankDupGold
+      next.gold += dupRefundGold
+      hero = {
+        uid: `dup_${next.nextHeroUid++}`,
+        id: heroId,
+        rank: MAX_RANK,
+        artifactId: null,
+      }
+    } else {
+      hero = {
+        uid: makeHeroUid(next.nextHeroUid++),
+        id: heroId,
+        rank: 1,
+        artifactId: null,
+      }
+      next.roster.push(hero)
+      ownedIds.add(heroId)
+    }
 
     if (rarity === 'mythic' || rarity === 'legendary') {
       pity = 0
     } else {
       pity = nextPityCount
     }
+    if (isNew) {
+      newHeroPity = 0
+    } else if (HERO_IDS.some((id) => !ownedIds.has(id))) {
+      newHeroPity = Math.min(PORTAL_CONFIG.newHeroPity - 1, nextNewPity)
+    } else {
+      newHeroPity = 0
+    }
 
-    pulled.push({ hero: { ...hero }, rarity, isNew, wasPity: pityHit })
+    pulled.push({
+      hero: { ...hero },
+      rarity,
+      isNew,
+      wasPity: pityHit,
+      wasNewPity,
+      wasFirstNew: isFirstNew,
+      dupRefundGold,
+    })
   }
 
   next.pity = pity
+  next.newHeroPity = newHeroPity
+  next.hasFirstSummon = hasFirstSummon
   next.stats.summons = (next.stats.summons || 0) + n
 
   return {
@@ -175,6 +269,7 @@ export function rollPortal(save, count = 1, rng = Math.random, currency = 'auto'
     pulled,
     cost: { currency: payCurrency, amount: cost },
     pity,
+    newHeroPity,
   }
 }
 

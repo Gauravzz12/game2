@@ -41,6 +41,7 @@ import {
   getClaimableQuestCount,
   getGateForecast,
   getHeroStats,
+  getPortalFairness,
   getPortalOdds,
   getQuestProgress,
   getTownCaps,
@@ -324,7 +325,7 @@ describe('Meta progression', () => {
     )
 
     // Give lots of gold and force common rolls (rng = 0.99) until pity #10
-    save = { ...defaultSave(), gold: 1000, gems: 0, pity: 0 }
+    save = { ...defaultSave(), gold: 1000, gems: 0, pity: 0, hasFirstSummon: true }
     for (let i = 0; i < PORTAL_CONFIG.mythicPity - 1; i++) {
       const r = rollPortal(save, 1, () => 0.99, 'gold')
       expect(r.ok).toBe(true)
@@ -960,5 +961,64 @@ describe('Night combat simulation', () => {
     const g2 = makeTestEnemy(run, 'goblin_moss', 'W', 250, 460, 500)
     runSteps(run, 10, 0.05)
     expect(Math.hypot(g2.x - g1.x, g2.y - g1.y)).toBeGreaterThan(8)
+  })
+
+  it('T7 summon fairness: first summon guaranteed NEW, newHeroPity, worst-case math, max-rank dup refund & v4 migration', () => {
+    // 1. Fresh save: first summon guaranteed NEW even with rng = 0.99
+    const fresh = { ...defaultSave(), gold: 1000 }
+    const fInfo = getPortalFairness(fresh)
+    expect(fInfo.firstNewReady).toBe(true)
+    expect(fInfo.remainingToNew).toBe(1)
+    expect(fInfo.worstCaseGems).toBe(3)
+    const first = rollPortal(fresh, 1, () => 0.99, 'gold')
+    expect(first.ok).toBe(true)
+    expect(first.pulled[0].isNew).toBe(true)
+    expect(first.pulled[0].wasFirstNew).toBe(true)
+    expect(first.save.hasFirstSummon).toBe(true)
+    expect(first.save.newHeroPity).toBe(0)
+
+    // 2. Hard newHeroPity guarantees an unowned hero on pull #10 after 9 forced duplicates
+    let dupSave = { ...first.save, gold: 2000, newHeroPity: 0, pity: 0 }
+    for (let i = 0; i < PORTAL_CONFIG.newHeroPity - 1; i++) {
+      const r = rollPortal(dupSave, 1, () => 0.99, 'gold')
+      expect(r.pulled[0].isNew).toBe(false)
+      dupSave = r.save
+    }
+    expect(dupSave.newHeroPity).toBe(PORTAL_CONFIG.newHeroPity - 1)
+    const fBefore = getPortalFairness(dupSave)
+    expect(fBefore.remainingToNew).toBe(1)
+    expect(fBefore.worstCaseGold).toBe(PORTAL_CONFIG.roll1Gold)
+
+    const guaranteed = rollPortal(dupSave, 1, () => 0.99, 'gold')
+    expect(guaranteed.pulled[0].isNew).toBe(true)
+    expect(guaranteed.pulled[0].wasNewPity).toBe(true)
+    expect(guaranteed.save.newHeroPity).toBe(0)
+
+    // 3. Max-rank duplicate converts honestly to maxRankDupGold instead of dead copy
+    const maxSave = {
+      ...defaultSave(),
+      gold: 200,
+      hasFirstSummon: true,
+      roster: [{ uid: 'hero_1', id: 'woodsman', rank: MAX_RANK, artifactId: null }],
+    }
+    // Wait: unowned heroes exist so ensure rng doesn't hit newHeroPity
+    const dupMax = rollPortal({ ...maxSave, newHeroPity: 0 }, 1, () => 0.99, 'gold')
+    // Pool of commons has 3 heroes; index floor(0.99 * 3) = 2 -> 'woodsman' (owned at MAX_RANK)
+    expect(dupMax.pulled[0].dupRefundGold).toBe(PORTAL_CONFIG.maxRankDupGold)
+    expect(dupMax.save.gold).toBe(200 - PORTAL_CONFIG.roll1Gold + PORTAL_CONFIG.maxRankDupGold)
+
+    // 4. v3 -> v4 save migration preserves progress and initializes newHeroPity / hasFirstSummon safely
+    const v3Save = {
+      ...defaultSave(),
+      version: 3,
+      stats: { ...defaultSave().stats, summons: 5 },
+    }
+    delete v3Save.newHeroPity
+    delete v3Save.hasFirstSummon
+    const migrated = migrateSave(v3Save)
+    expect(migrated.version).toBe(SAVE_VERSION)
+    expect(migrated.version).toBe(4)
+    expect(migrated.newHeroPity).toBe(0)
+    expect(migrated.hasFirstSummon).toBe(true)
   })
 })

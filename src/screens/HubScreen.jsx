@@ -14,9 +14,10 @@ import QuestsModal from '../components/QuestsModal.jsx'
 import ResultModal from '../components/ResultModal.jsx'
 import SettingsModal from '../components/SettingsModal.jsx'
 
-export default function HubScreen({ save, onSaveChange, onResetSave }) {
+export default function HubScreen({ save, isPortrait = false, onSaveChange, onResetSave }) {
   const hostRef = useRef(null)
   const saveRef = useRef(save)
+  const portraitRef = useRef(isPortrait)
   const modalStackRef = useRef([])
   const phaseRef = useRef('day')
   const pausedRef = useRef(false)
@@ -33,6 +34,10 @@ export default function HubScreen({ save, onSaveChange, onResetSave }) {
   }, [save])
 
   useEffect(() => {
+    portraitRef.current = isPortrait
+  }, [isPortrait])
+
+  useEffect(() => {
     modalStackRef.current = modalStack
   }, [modalStack])
 
@@ -44,11 +49,15 @@ export default function HubScreen({ save, onSaveChange, onResetSave }) {
     pausedRef.current = Boolean(hudSnapshot?.paused)
   }, [hudSnapshot])
 
-  // Sync music cleanly with current phase and user audio settings
+  // Sync music cleanly with current phase, orientation overlay, and user audio settings
   useEffect(() => {
+    if (isPortrait) {
+      setMusicState('off', save.settings)
+      return
+    }
     const mode = phase === 'night' ? 'night' : 'day'
     setMusicState(mode, save.settings)
-  }, [phase, save.settings])
+  }, [isPortrait, phase, save.settings])
 
   const commitSave = useCallback((nextSave) => {
     saveRef.current = nextSave
@@ -161,6 +170,7 @@ export default function HubScreen({ save, onSaveChange, onResetSave }) {
   // Escape key & Android hardware back button (game2:back) pop modal stack
   useEffect(() => {
     const handleBack = () => {
+      if (portraitRef.current) return
       const stack = modalStackRef.current
       if (stack.length === 0) {
         if (phaseRef.current === 'night' && pausedRef.current) {

@@ -133,6 +133,7 @@ export default class TownBattleScene extends Phaser.Scene {
     this.camFree = false // true once the player pans/zooms manually
     this.camPointers = new Map()
     this.camPinchDist = 0
+    this.orientationPaused = false
     this.stageDecor = null
     this.stageDecorStage = 0
 
@@ -2201,6 +2202,7 @@ export default class TownBattleScene extends Phaser.Scene {
   }
 
   update(_time, delta) {
+    if (this.orientationPaused) return
     const rawDt = Math.min(0.1, (Number(delta) || 16) / 1000)
     this.clock += rawDt
 
@@ -2444,6 +2446,20 @@ export default class TownBattleScene extends Phaser.Scene {
         eventBus.emit(EVENTS.HUD_UPDATE, getNightSnapshot(this.run))
       }),
       eventBus.on(EVENTS.CMD_PAUSE, (payload) => {
+        if (payload?.source === 'orientation') {
+          const next = Boolean(payload.paused)
+          if (next === this.orientationPaused) return
+          this.orientationPaused = next
+          if (next) {
+            this.tweens?.pauseAll?.()
+            setMusicState('off', this.save?.settings)
+          } else {
+            this.tweens?.resumeAll?.()
+            this._computeCameraTargets(false)
+            setMusicState(this.phase === 'night' ? 'night' : 'day', this.save?.settings)
+          }
+          return
+        }
         if (!this.run) return
         this.run.paused = Boolean(payload?.paused)
         this.run.hudDirty = true
@@ -2474,7 +2490,7 @@ export default class TownBattleScene extends Phaser.Scene {
         if (this.phase === 'day') {
           this._syncDayUnits()
         }
-        setMusicState(this.phase === 'night' ? 'night' : 'day', this.save?.settings)
+        setMusicState(this.orientationPaused ? 'off' : this.phase === 'night' ? 'night' : 'day', this.save?.settings)
       }),
       eventBus.on(EVENTS.GATE_SELECT, (payload) => {
         if (payload?.gateKey && payload.gateKey !== this.selectedGate && GATES[payload.gateKey]) {
@@ -2491,7 +2507,7 @@ export default class TownBattleScene extends Phaser.Scene {
     )
 
     this._onKeyDown = (e) => {
-      if (isEditableTarget(e.target)) return
+      if (this.orientationPaused || isEditableTarget(e.target)) return
       const key = (e.key || '').toLowerCase()
       if (key === 'w') this._selectGate('N', true)
       else if (key === 'd') this._selectGate('E', true)
@@ -2519,6 +2535,7 @@ export default class TownBattleScene extends Phaser.Scene {
     window.addEventListener('keydown', this._onKeyDown)
 
     this._onResize = () => {
+      if (this.orientationPaused) return
       this._computeCameraTargets(false)
     }
     this.scale.on('resize', this._onResize)

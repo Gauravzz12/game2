@@ -11,7 +11,7 @@
 //   'cmd:startNight'  -> { chapterId?, night? }
 //   'cmd:rallyHorn'   -> {}
 //   'cmd:speed'       -> { speed: 1 | 2 }
-//   'cmd:pause'       -> { paused: boolean }
+//   'cmd:pause'       -> { paused: boolean, source?: 'user' | 'orientation' }
 //   'cmd:returnDay'   -> {}
 //   'cmd:syncSave'    -> { save }
 //   'cmd:recenter'    -> {} (camera back to town framing)

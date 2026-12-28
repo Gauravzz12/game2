@@ -5,6 +5,7 @@ import HubScreen from './screens/HubScreen.jsx'
 import RotatePrompt from './components/RotatePrompt.jsx'
 import { loadSave, persistSave, resetSave } from './game/save.js'
 import { setMusicState } from './game/audio.js'
+import { EVENTS, eventBus } from './game/eventBus.js'
 import { initNative } from './services/nativeBridge.js'
 
 function isPortraitViewport() {
@@ -38,6 +39,11 @@ export default function App() {
     }
   }, [])
 
+  // Pause simulation/timers cleanly whenever portrait overlay is active without aborting runs
+  useEffect(() => {
+    eventBus.emit(EVENTS.CMD_PAUSE, { paused: isPortrait, source: 'orientation' })
+  }, [isPortrait])
+
   useEffect(() => {
     persistSave(save)
   }, [save])
@@ -60,17 +66,23 @@ export default function App() {
 
   return (
     <div className="app-root">
-      {isPortrait ? (
-        <RotatePrompt />
-      ) : screen === 'title' ? (
-        <TitleScreen save={save} onPlay={() => setScreen('hub')} />
-      ) : (
-        <HubScreen
-          save={save}
-          onSaveChange={handleSaveChange}
-          onResetSave={handleResetSave}
-        />
-      )}
+      <div
+        className="app-game-shell"
+        aria-hidden={isPortrait || undefined}
+        inert={isPortrait ? true : undefined}
+      >
+        {screen === 'title' ? (
+          <TitleScreen save={save} onPlay={() => setScreen('hub')} />
+        ) : (
+          <HubScreen
+            save={save}
+            isPortrait={isPortrait}
+            onSaveChange={handleSaveChange}
+            onResetSave={handleResetSave}
+          />
+        )}
+      </div>
+      {isPortrait && <RotatePrompt />}
     </div>
   )
 }

@@ -96,8 +96,10 @@ export function gatherSurge(save, rng = Math.random) {
   const workers = workerCount(next)
   const gained = { wood: 0, food: 0, stone: 0 }
   const keys = Object.keys(gained)
+  const prio = ['wood','food','stone'].includes(next.workerPriority) ? next.workerPriority : null
   for (let i = 0; i < workers; i++) {
-    gained[keys[Math.floor(rng() * keys.length) % keys.length]] += TOWN_LIFE.gatherBonusPerWorker
+    const key = prio && i % 5 !== 4 ? prio : keys[Math.floor(rng() * keys.length) % keys.length]
+    gained[key] += TOWN_LIFE.gatherBonusPerWorker
   }
   for (const k of keys) next.resources[k] += gained[k]
   return { save: next, gained, workers }

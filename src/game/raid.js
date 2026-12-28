@@ -8,6 +8,37 @@ import { getHeroStats } from './meta.js'
 
 let seq = 1
 
+export const HERO_ABILITIES = {
+  militia:{name:'Shield Slam',icon:'🛡️',cd:14,desc:'Stun + damage nearby foes'},
+  slinger:{name:'Volley',icon:'🏹',cd:16,desc:'Hit all foes near target'},
+  woodsman:{name:'Cleave',icon:'🪓',cd:14,desc:'Big damage around him'},
+  spearman:{name:'Impale',icon:'🗡️',cd:15,desc:'Huge hit on strongest foe'},
+  pyro:{name:'Fireball',icon:'🔥',cd:18,desc:'Explode a group of foes'},
+  herbalist:{name:'Bloom Heal',icon:'🌸',cd:18,desc:'Heal all heroes'},
+  frost:{name:'Deep Freeze',icon:'❄️',cd:20,desc:'Slow all foes'},
+  storm:{name:'Chain Lightning',icon:'⚡',cd:18,desc:'Zap 4 foes'},
+  paladin:{name:'Holy Light',icon:'✨',cd:20,desc:'Heal + damage nearby'},
+  sunknight:{name:'Sun Strike',icon:'☀️',cd:20,desc:'Massive hit on strongest foe'},
+  dragon:{name:'Dragon Breath',icon:'🐉',cd:22,desc:'Burn all foes in front'},
+}
+export function setFocus(run, enemyUid){ run.focusUid = enemyUid || null; return run.focusUid }
+export function triggerAbility(run, heroUid){
+  const h=run.heroes.find(x=>x.heroUid===heroUid && !x.dead); if(!h) return false
+  const ab=HERO_ABILITIES[h.heroId]; if(!ab || (h.abilityCd||0)>0) return false
+  h.abilityCd=ab.cd; h.lunge=0.25
+  const foes=run.enemies.filter(e=>!e.dead)
+  const near=foes.filter(e=>dist(h,e)<190); const strongest=[...foes].sort((a,b)=>b.hp-a.hp)[0]
+  const hit=(e,mult)=>{ if(e) damage(run,e,h.dmg*mult,{magic:h.magic}) }
+  if(h.heroId==='herbalist'||h.heroId==='paladin'){ for(const a of run.heroes) if(!a.dead){a.hp=Math.min(a.maxHp,a.hp+Math.round(a.maxHp*0.22)); run.events.push({type:'heal',x:a.x,y:a.y-36,amount:Math.round(a.maxHp*0.22)})} if(h.heroId==='paladin') near.forEach(e=>hit(e,2)) }
+  else if(h.heroId==='frost'){ foes.forEach(e=>{e.slowLeft=Math.max(e.slowLeft||0,4); hit(e,1)}) }
+  else if(h.heroId==='storm'){ [...foes].sort((a,b)=>dist(h,a)-dist(h,b)).slice(0,4).forEach(e=>hit(e,2.4)) }
+  else if(h.heroId==='spearman'||h.heroId==='sunknight'){ hit(strongest,6) }
+  else if(h.heroId==='militia'){ near.forEach(e=>{e.slowLeft=Math.max(e.slowLeft||0,2.5); hit(e,1.8)}) }
+  else { (near.length?near:foes.slice(0,4)).forEach(e=>hit(e,2.6)) }
+  run.events.push({type:'ability',x:h.x,y:h.y-70,heroId:h.heroId,name:ab.name,icon:ab.icon})
+  return true
+}
+
 export function createRaid(save, rng = Math.random) {
   const raidNo = save.night
   const spec = generateWaveSpec(raidNo, save.chapter, save.townStage)
@@ -32,7 +63,7 @@ export function createRaid(save, rng = Math.random) {
         range: Math.max(46, st.range), splash: st.splash || 0, heal: st.heal || 0,
         critChance: st.critChance || 0, critMult: st.critMult || 1,
         slow: st.slow || 0, magic: Boolean(st.magic), projectile: Boolean(st.projectile) || st.range > 100,
-        cd: 0, state: 'rush', targetUid: null, flash: 0, dead: false, walkPhase: rng() * 6,
+        cd: 0, abilityCd: 6, state: 'rush', targetUid: null, flash: 0, dead: false, walkPhase: rng() * 6,
       })
     })
   }
@@ -59,7 +90,7 @@ export function createRaid(save, rng = Math.random) {
     keepHp: Math.round(TOWN_LIFE.keepHp * wallsMult),
     keepMaxHp: Math.round(TOWN_LIFE.keepHp * wallsMult),
     bounty: 0, kills: 0, totalEnemies: spawnQueue.length,
-    rallyCd: 0, rallyLeft: 0, outcome: null, clearBonus: spec.clearBonus,
+    rallyCd: 0, rallyLeft: 0, focusUid: null, outcome: null, clearBonus: spec.clearBonus,
     hasBoss: spec.hasBoss, settled: false,
   }
 }
@@ -136,12 +167,14 @@ export function stepRaid(run, rawDt) {
     if (h.dead) continue
     h.flash = Math.max(0, h.flash - dt)
     h.cd -= dt
+    h.abilityCd = Math.max(0,(h.abilityCd||0)-dt)
     if (h.state === 'rush') {
       if (moveToward(h, h.postX, h.postY, dt)) h.state = 'fight'
       continue
     }
     const foes = run.enemies.filter((e) => !e.dead)
-    const target = foes.sort((a, b) => dist(h, a) - dist(h, b))[0]
+    const focus = run.focusUid ? foes.find((e) => e.uid === run.focusUid) : null
+    const target = focus || foes.sort((a, b) => dist(h, a) - dist(h, b))[0]
     // Healers mend the most wounded ally in range instead of attacking.
     if (h.heal > 0) {
       const wounded = run.heroes.filter((a) => !a.dead && a.hp < a.maxHp * 0.85 && dist(h, a) < 260)
@@ -262,6 +295,7 @@ export function raidSnapshot(run) {
     enemiesLeft: run.spawnQueue.length + run.enemies.filter((e) => !e.dead).length,
     bounty: run.bounty, keepHp: run.keepHp, keepMaxHp: run.keepMaxHp,
     gates: run.gates, rallyCd: run.rallyCd, rallyLeft: run.rallyLeft,
-    heroesAlive: run.heroes.filter((h) => !h.dead).length, heroesTotal: run.heroes.length,
+    heroesAlive: run.heroes.filter((h) => !h.dead).length, heroesTotal: run.heroes.length, focusUid: run.focusUid || null,
+    heroes: run.heroes.map((h)=>({heroUid:h.heroUid,heroId:h.heroId,name:h.name,dead:h.dead,hp:Math.ceil(h.hp),maxHp:h.maxHp,abilityCd:Math.ceil(h.abilityCd||0),ability:HERO_ABILITIES[h.heroId]})),
   }
 }

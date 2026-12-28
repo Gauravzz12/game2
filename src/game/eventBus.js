@@ -32,6 +32,8 @@ export const EVENTS = {
   CMD_RECENTER: 'cmd:recenter',
   CMD_SET_PHASE: 'cmd:setPhase',
   CMD_START_RAID: 'cmd:startRaid',
+  CMD_ABILITY: 'cmd:ability',
+  CMD_FOCUS: 'cmd:focus',
 }
 
 export function createEventBus() {

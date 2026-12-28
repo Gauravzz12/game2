@@ -2,7 +2,7 @@
 
 import Phaser from 'phaser'
 import { unlockAudio } from '../game/audio.js'
-import SmoothTownScene from './SmoothTownScene.js'
+import PrototypeScene from './PrototypeScene.js'
 
 export function createFourGatesGame({ parent, initialSave } = {}) {
   if (!parent) {
@@ -37,7 +37,7 @@ export function createFourGatesGame({ parent, initialSave } = {}) {
     input: {
       windowEvents: false,
     },
-    scene: [SmoothTownScene],
+    scene: [PrototypeScene],
   }
 
   const game = new Phaser.Game(config)

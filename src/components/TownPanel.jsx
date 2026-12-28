@@ -35,6 +35,15 @@ export default function TownPanel({ save, onSaveChange, onClose, onOpenBuildings
           <div className="town-stat"><span>🪙 Gold · 💎 Gems</span><strong>{save.gold} gold · {save.gems} gems</strong><small>raid loot + town income</small></div>
         </div>
         {msg && <div className="modal-toast">{msg}</div>}
+        <h3 className="panel-h3">Workers gather mostly…</h3>
+        <div className="gate-tabs">
+          {[['balanced','⚖️ Balanced'],['wood','🪵 Wood'],['food','🌾 Food'],['stone','🪨 Stone']].map(([id,label]) => (
+            <button key={id} type="button" className={`gate-tab ${(save.workerPriority||'balanced')===id?'active':''}`}
+              onClick={() => { onSaveChange({...save, workerPriority:id}); setMsg(id==='balanced'?'Workers gather a mix.':`Workers will mostly gather ${id}.`) }}>
+              <strong>{label}</strong>
+            </button>
+          ))}
+        </div>
         <h3 className="panel-h3">Town upgrades</h3>
         <div className="upgrade-list">
           {Object.values(TOWN_LIFE.townUpgrades).map((def) => {

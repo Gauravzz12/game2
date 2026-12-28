@@ -1,0 +1,1133 @@
+{
+  "schema": "generate2dmap.prop_pack.v2",
+  "tool": {
+    "name": "extract_prop_pack",
+    "version": "1.0.2"
+  },
+  "input": "../../forge-raw/props.png",
+  "source_size": [
+    1600,
+    1600
+  ],
+  "source_sha256": "069581b4bfd986791301aa4b8fa30fbe2c9a4bfd468f52c15c5352e72395da21",
+  "source_mode": "RGB",
+  "layout_mode": "grid",
+  "boxes_file": null,
+  "labels_file": null,
+  "background_mode": "chroma_key",
+  "art_source": "host_image",
+  "rows": 3,
+  "cols": 4,
+  "threshold": 100,
+  "edge_threshold": 150,
+  "despill_radius": 3,
+  "despill": {
+    "mode": "edge",
+    "applied": "edge",
+    "radius": 3,
+    "margin": 12,
+    "changed_px": 51669
+  },
+  "hygiene": {
+    "mode": "none",
+    "floor": 4,
+    "solid_min": 32,
+    "attach_radius": 2,
+    "connectivity": 8,
+    "floor_px": 0,
+    "detached_px": 0,
+    "detached_components": 0,
+    "max_removed_alpha": 0
+  },
+  "alpha_floor": 0,
+  "alpha_floor_pixels_removed": 0,
+  "trim_border": 0,
+  "edge_clean_depth": 0,
+  "component_mode": "largest",
+  "component_padding": 8,
+  "min_component_area": "auto",
+  "edge_touch_margin": 0,
+  "geometry": {
+    "connectivity": 8,
+    "alpha_geometry_threshold": 16,
+    "anchor_mode": "stance",
+    "support_band_fraction": 0.25,
+    "anchor_rounding": "whole pixels, half-up",
+    "grid_rounding": "nearest",
+    "keep_canvas": false,
+    "world_scale": null
+  },
+  "accepted": [
+    {
+      "index": 0,
+      "label": "house-red",
+      "display_name": "house_red",
+      "status": "accepted",
+      "image": "house-red/prop.png",
+      "sha256": "b79e6df4e2e993a81e5e7a9109c0e63d3b68a90b1aeb4a666951bdf74fd6002f",
+      "output_size": [
+        344,
+        386
+      ],
+      "grid": [
+        0,
+        0
+      ],
+      "cell_box": [
+        0,
+        0,
+        400,
+        533
+      ],
+      "source_box": [
+        0,
+        0,
+        400,
+        533
+      ],
+      "source_rect": [
+        56,
+        122,
+        400,
+        508
+      ],
+      "trim_offset": [
+        56,
+        122
+      ],
+      "padding": [
+        8,
+        8,
+        3,
+        8
+      ],
+      "anchor_px": [
+        175,
+        378
+      ],
+      "anchor_source": "measured",
+      "component_mode": "largest",
+      "component_count": 1,
+      "min_component_area": 100,
+      "trim_applied": 0,
+      "crop_bbox": [
+        64,
+        130,
+        397,
+        500
+      ],
+      "padded_crop_bbox": [
+        56,
+        122,
+        400,
+        508
+      ],
+      "selected_component_area": 85265,
+      "selected_component_bbox": [
+        64,
+        130,
+        397,
+        500
+      ],
+      "kept_area": 85265,
+      "dropped_components": 0,
+      "dropped_area": 0,
+      "edge_touch": false,
+      "edge_fringe_px": 0
+    },
+    {
+      "index": 1,
+      "label": "house-blue",
+      "display_name": "house_blue",
+      "status": "accepted",
+      "image": "house-blue/prop.png",
+      "sha256": "efd3b564f40ec421d723a1af23bdee1d90c1f3530edd848a3dd35230c311a822",
+      "output_size": [
+        349,
+        386
+      ],
+      "grid": [
+        0,
+        1
+      ],
+      "cell_box": [
+        400,
+        0,
+        800,
+        533
+      ],
+      "source_box": [
+        400,
+        0,
+        800,
+        533
+      ],
+      "source_rect": [
+        428,
+        122,
+        777,
+        508
+      ],
+      "trim_offset": [
+        28,
+        122
+      ],
+      "padding": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor_px": [
+        175,
+        378
+      ],
+      "anchor_source": "measured",
+      "component_mode": "largest",
+      "component_count": 1,
+      "min_component_area": 100,
+      "trim_applied": 0,
+      "crop_bbox": [
+        36,
+        130,
+        369,
+        500
+      ],
+      "padded_crop_bbox": [
+        28,
+        122,
+        377,
+        508
+      ],
+      "selected_component_area": 85415,
+      "selected_component_bbox": [
+        36,
+        130,
+        369,
+        500
+      ],
+      "kept_area": 85415,
+      "dropped_components": 0,
+      "dropped_area": 0,
+      "edge_touch": false,
+      "edge_fringe_px": 0
+    },
+    {
+      "index": 2,
+      "label": "stall",
+      "display_name": "stall",
+      "status": "accepted",
+      "image": "stall/prop.png",
+      "sha256": "9132358659d460aaa3a3d7ce8d2c684d436fbdfeca1991a9cf22af29b30309ac",
+      "output_size": [
+        343,
+        392
+      ],
+      "grid": [
+        0,
+        2
+      ],
+      "cell_box": [
+        800,
+        0,
+        1200,
+        533
+      ],
+      "source_box": [
+        800,
+        0,
+        1200,
+        533
+      ],
+      "source_rect": [
+        815,
+        120,
+        1158,
+        512
+      ],
+      "trim_offset": [
+        15,
+        120
+      ],
+      "padding": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor_px": [
+        173,
+        384
+      ],
+      "anchor_source": "measured",
+      "component_mode": "largest",
+      "component_count": 1,
+      "min_component_area": 100,
+      "trim_applied": 0,
+      "crop_bbox": [
+        23,
+        128,
+        350,
+        504
+      ],
+      "padded_crop_bbox": [
+        15,
+        120,
+        358,
+        512
+      ],
+      "selected_component_area": 90818,
+      "selected_component_bbox": [
+        23,
+        128,
+        350,
+        504
+      ],
+      "kept_area": 90818,
+      "dropped_components": 1,
+      "dropped_area": 49,
+      "edge_touch": true,
+      "edge_fringe_px": 0
+    },
+    {
+      "index": 3,
+      "label": "fountain",
+      "display_name": "fountain",
+      "status": "accepted",
+      "image": "fountain/prop.png",
+      "sha256": "8d0705e82bfdbb1f9b0e3b4142a1376b0f0e1d68aa1c6a03741ac17f6067d423",
+      "output_size": [
+        351,
+        344
+      ],
+      "grid": [
+        0,
+        3
+      ],
+      "cell_box": [
+        1200,
+        0,
+        1600,
+        533
+      ],
+      "source_box": [
+        1200,
+        0,
+        1600,
+        533
+      ],
+      "source_rect": [
+        1200,
+        157,
+        1551,
+        501
+      ],
+      "trim_offset": [
+        0,
+        157
+      ],
+      "padding": [
+        0,
+        8,
+        8,
+        8
+      ],
+      "anchor_px": [
+        170,
+        336
+      ],
+      "anchor_source": "measured",
+      "component_mode": "largest",
+      "component_count": 1,
+      "min_component_area": 100,
+      "trim_applied": 0,
+      "crop_bbox": [
+        0,
+        165,
+        343,
+        493
+      ],
+      "padded_crop_bbox": [
+        0,
+        157,
+        351,
+        501
+      ],
+      "selected_component_area": 66720,
+      "selected_component_bbox": [
+        0,
+        165,
+        343,
+        493
+      ],
+      "kept_area": 66720,
+      "dropped_components": 0,
+      "dropped_area": 0,
+      "edge_touch": true,
+      "edge_fringe_px": 0
+    },
+    {
+      "index": 4,
+      "label": "tree-round",
+      "display_name": "tree_round",
+      "status": "accepted",
+      "image": "tree-round/prop.png",
+      "sha256": "197cdc27392a61036ab8f19b817ff8db06954d913f1880aa207d45185f367608",
+      "output_size": [
+        331,
+        403
+      ],
+      "grid": [
+        1,
+        0
+      ],
+      "cell_box": [
+        0,
+        533,
+        400,
+        1067
+      ],
+      "source_box": [
+        0,
+        533,
+        400,
+        1067
+      ],
+      "source_rect": [
+        64,
+        607,
+        395,
+        1010
+      ],
+      "trim_offset": [
+        64,
+        74
+      ],
+      "padding": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor_px": [
+        164,
+        395
+      ],
+      "anchor_source": "measured",
+      "component_mode": "largest",
+      "component_count": 1,
+      "min_component_area": 100,
+      "trim_applied": 0,
+      "crop_bbox": [
+        72,
+        82,
+        387,
+        469
+      ],
+      "padded_crop_bbox": [
+        64,
+        74,
+        395,
+        477
+      ],
+      "selected_component_area": 78400,
+      "selected_component_bbox": [
+        72,
+        82,
+        387,
+        469
+      ],
+      "kept_area": 78400,
+      "dropped_components": 0,
+      "dropped_area": 0,
+      "edge_touch": false,
+      "edge_fringe_px": 0
+    },
+    {
+      "index": 5,
+      "label": "tree-pine",
+      "display_name": "tree_pine",
+      "status": "accepted",
+      "image": "tree-pine/prop.png",
+      "sha256": "a0ed646d6d216576b368ceda1ae95c0fd23d4dfba4797fe0cc1415e8549c5b84",
+      "output_size": [
+        267,
+        419
+      ],
+      "grid": [
+        1,
+        1
+      ],
+      "cell_box": [
+        400,
+        533,
+        800,
+        1067
+      ],
+      "source_box": [
+        400,
+        533,
+        800,
+        1067
+      ],
+      "source_rect": [
+        469,
+        590,
+        736,
+        1009
+      ],
+      "trim_offset": [
+        69,
+        57
+      ],
+      "padding": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor_px": [
+        133,
+        411
+      ],
+      "anchor_source": "measured",
+      "component_mode": "largest",
+      "component_count": 1,
+      "min_component_area": 100,
+      "trim_applied": 0,
+      "crop_bbox": [
+        77,
+        65,
+        328,
+        468
+      ],
+      "padded_crop_bbox": [
+        69,
+        57,
+        336,
+        476
+      ],
+      "selected_component_area": 56107,
+      "selected_component_bbox": [
+        77,
+        65,
+        328,
+        468
+      ],
+      "kept_area": 56107,
+      "dropped_components": 3,
+      "dropped_area": 84,
+      "edge_touch": true,
+      "edge_fringe_px": 0
+    },
+    {
+      "index": 6,
+      "label": "wheat",
+      "display_name": "wheat",
+      "status": "accepted",
+      "image": "wheat/prop.png",
+      "sha256": "80d3a9244f264d59cb9d0894a3d721440ac268515f7fe652649b4d5ba4be731e",
+      "output_size": [
+        376,
+        342
+      ],
+      "grid": [
+        1,
+        2
+      ],
+      "cell_box": [
+        800,
+        533,
+        1200,
+        1067
+      ],
+      "source_box": [
+        800,
+        533,
+        1200,
+        1067
+      ],
+      "source_rect": [
+        800,
+        660,
+        1176,
+        1002
+      ],
+      "trim_offset": [
+        0,
+        127
+      ],
+      "padding": [
+        0,
+        8,
+        8,
+        8
+      ],
+      "anchor_px": [
+        179,
+        334
+      ],
+      "anchor_source": "measured",
+      "component_mode": "largest",
+      "component_count": 1,
+      "min_component_area": 100,
+      "trim_applied": 0,
+      "crop_bbox": [
+        0,
+        135,
+        368,
+        461
+      ],
+      "padded_crop_bbox": [
+        0,
+        127,
+        376,
+        469
+      ],
+      "selected_component_area": 76688,
+      "selected_component_bbox": [
+        0,
+        135,
+        368,
+        461
+      ],
+      "kept_area": 76688,
+      "dropped_components": 3,
+      "dropped_area": 41,
+      "edge_touch": true,
+      "edge_fringe_px": 0
+    },
+    {
+      "index": 7,
+      "label": "quarry",
+      "display_name": "quarry",
+      "status": "accepted",
+      "image": "quarry/prop.png",
+      "sha256": "907899fef73c5064be3887758e27f4c209c1bf65da75e6a86f69faa3f1062935",
+      "output_size": [
+        344,
+        273
+      ],
+      "grid": [
+        1,
+        3
+      ],
+      "cell_box": [
+        1200,
+        533,
+        1600,
+        1067
+      ],
+      "source_box": [
+        1200,
+        533,
+        1600,
+        1067
+      ],
+      "source_rect": [
+        1200,
+        710,
+        1544,
+        983
+      ],
+      "trim_offset": [
+        0,
+        177
+      ],
+      "padding": [
+        6,
+        8,
+        8,
+        8
+      ],
+      "anchor_px": [
+        171,
+        265
+      ],
+      "anchor_source": "measured",
+      "component_mode": "largest",
+      "component_count": 2,
+      "min_component_area": 100,
+      "trim_applied": 0,
+      "crop_bbox": [
+        6,
+        185,
+        336,
+        442
+      ],
+      "padded_crop_bbox": [
+        0,
+        177,
+        344,
+        450
+      ],
+      "selected_component_area": 49989,
+      "selected_component_bbox": [
+        6,
+        185,
+        336,
+        442
+      ],
+      "kept_area": 49989,
+      "dropped_components": 9,
+      "dropped_area": 836,
+      "edge_touch": false,
+      "edge_fringe_px": 0
+    },
+    {
+      "index": 8,
+      "label": "forest",
+      "display_name": "forest",
+      "status": "accepted",
+      "image": "forest/prop.png",
+      "sha256": "4d2fb79f49afe07830b06a60323e18f84802f5a9326beaacff6d73bbd21b14c4",
+      "output_size": [
+        351,
+        417
+      ],
+      "grid": [
+        2,
+        0
+      ],
+      "cell_box": [
+        0,
+        1067,
+        400,
+        1600
+      ],
+      "source_box": [
+        0,
+        1067,
+        400,
+        1600
+      ],
+      "source_rect": [
+        49,
+        1078,
+        400,
+        1495
+      ],
+      "trim_offset": [
+        49,
+        11
+      ],
+      "padding": [
+        8,
+        8,
+        0,
+        8
+      ],
+      "anchor_px": [
+        183,
+        409
+      ],
+      "anchor_source": "measured",
+      "component_mode": "largest",
+      "component_count": 1,
+      "min_component_area": 100,
+      "trim_applied": 0,
+      "crop_bbox": [
+        57,
+        19,
+        400,
+        420
+      ],
+      "padded_crop_bbox": [
+        49,
+        11,
+        400,
+        428
+      ],
+      "selected_component_area": 98389,
+      "selected_component_bbox": [
+        57,
+        19,
+        400,
+        420
+      ],
+      "kept_area": 98389,
+      "dropped_components": 0,
+      "dropped_area": 0,
+      "edge_touch": true,
+      "edge_fringe_px": 0
+    },
+    {
+      "index": 9,
+      "label": "fence",
+      "display_name": "fence",
+      "status": "accepted",
+      "image": "fence/prop.png",
+      "sha256": "aaaac2cf23d627b0a1fedaba628770a8585877b82949611603ad810d11fad87f",
+      "output_size": [
+        326,
+        300
+      ],
+      "grid": [
+        2,
+        1
+      ],
+      "cell_box": [
+        400,
+        1067,
+        800,
+        1600
+      ],
+      "source_box": [
+        400,
+        1067,
+        800,
+        1600
+      ],
+      "source_rect": [
+        455,
+        1186,
+        781,
+        1486
+      ],
+      "trim_offset": [
+        55,
+        119
+      ],
+      "padding": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor_px": [
+        112,
+        292
+      ],
+      "anchor_source": "measured",
+      "component_mode": "largest",
+      "component_count": 3,
+      "min_component_area": 100,
+      "trim_applied": 0,
+      "crop_bbox": [
+        63,
+        127,
+        373,
+        411
+      ],
+      "padded_crop_bbox": [
+        55,
+        119,
+        381,
+        419
+      ],
+      "selected_component_area": 47408,
+      "selected_component_bbox": [
+        63,
+        127,
+        373,
+        411
+      ],
+      "kept_area": 47408,
+      "dropped_components": 3,
+      "dropped_area": 2032,
+      "edge_touch": true,
+      "edge_fringe_px": 0
+    },
+    {
+      "index": 10,
+      "label": "lamp",
+      "display_name": "lamp",
+      "status": "accepted",
+      "image": "lamp/prop.png",
+      "sha256": "4750f36262221dfb543cd9c11b6a24e3f43023177af732e592aa05e6de13a247",
+      "output_size": [
+        195,
+        387
+      ],
+      "grid": [
+        2,
+        2
+      ],
+      "cell_box": [
+        800,
+        1067,
+        1200,
+        1600
+      ],
+      "source_box": [
+        800,
+        1067,
+        1200,
+        1600
+      ],
+      "source_rect": [
+        880,
+        1110,
+        1075,
+        1497
+      ],
+      "trim_offset": [
+        80,
+        43
+      ],
+      "padding": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "anchor_px": [
+        98,
+        379
+      ],
+      "anchor_source": "measured",
+      "component_mode": "largest",
+      "component_count": 2,
+      "min_component_area": 100,
+      "trim_applied": 0,
+      "crop_bbox": [
+        88,
+        51,
+        267,
+        422
+      ],
+      "padded_crop_bbox": [
+        80,
+        43,
+        275,
+        430
+      ],
+      "selected_component_area": 23931,
+      "selected_component_bbox": [
+        88,
+        51,
+        267,
+        422
+      ],
+      "kept_area": 23931,
+      "dropped_components": 2,
+      "dropped_area": 333,
+      "edge_touch": true,
+      "edge_fringe_px": 0
+    },
+    {
+      "index": 11,
+      "label": "playground",
+      "display_name": "playground",
+      "status": "accepted",
+      "image": "playground/prop.png",
+      "sha256": "6cf7ad1419c09c0db795277037718860a15e04d629b5037a134596e896c2c569",
+      "output_size": [
+        345,
+        342
+      ],
+      "grid": [
+        2,
+        3
+      ],
+      "cell_box": [
+        1200,
+        1067,
+        1600,
+        1600
+      ],
+      "source_box": [
+        1200,
+        1067,
+        1600,
+        1600
+      ],
+      "source_rect": [
+        1200,
+        1154,
+        1545,
+        1496
+      ],
+      "trim_offset": [
+        0,
+        87
+      ],
+      "padding": [
+        0,
+        8,
+        8,
+        8
+      ],
+      "anchor_px": [
+        169,
+        334
+      ],
+      "anchor_source": "measured",
+      "component_mode": "largest",
+      "component_count": 1,
+      "min_component_area": 100,
+      "trim_applied": 0,
+      "crop_bbox": [
+        0,
+        95,
+        337,
+        421
+      ],
+      "padded_crop_bbox": [
+        0,
+        87,
+        345,
+        429
+      ],
+      "selected_component_area": 54743,
+      "selected_component_bbox": [
+        0,
+        95,
+        337,
+        421
+      ],
+      "kept_area": 54743,
+      "dropped_components": 0,
+      "dropped_area": 0,
+      "edge_touch": true,
+      "edge_fringe_px": 0
+    }
+  ],
+  "rejected": [],
+  "edge_touch_props": [
+    "stall",
+    "fountain",
+    "tree-pine",
+    "wheat",
+    "forest",
+    "fence",
+    "lamp",
+    "playground"
+  ],
+  "warnings": [
+    "props touch a cell edge (possible clipping): ['stall', 'fountain', 'tree-pine', 'wheat', 'forest', 'fence', 'lamp', 'playground']",
+    "props dropped more than 1% of their cell's visible pixels (see dropped_components and dropped_area): {'quarry': 0.0164, 'fence': 0.0411, 'lamp': 0.0137}"
+  ],
+  "qa": {
+    "status": "warn",
+    "method": "legacy #FF00FF key (100/150) and edge despill radius 3; alpha hygiene none; 8-connected components (largest); checks measured on the published pixels",
+    "notProven": [
+      "that each label names the art in its cell or box",
+      "that a prop is complete: clipping is detected only where art meets the cell edge",
+      "keyed-edge quality beyond the edge fringe count",
+      "that anchors and suggested footprints match gameplay contact (both are measured from alpha)",
+      "runtime placement, collision or occlusion"
+    ],
+    "checks": [
+      {
+        "id": "accepted",
+        "status": "pass",
+        "value": 12,
+        "threshold": ">= 1"
+      },
+      {
+        "id": "edge_touch",
+        "status": "warn",
+        "value": [
+          "stall",
+          "fountain",
+          "tree-pine",
+          "wheat",
+          "forest",
+          "fence",
+          "lamp",
+          "playground"
+        ],
+        "threshold": 0
+      },
+      {
+        "id": "dropped_area",
+        "status": "warn",
+        "value": {
+          "stall": 0.0005,
+          "tree-pine": 0.0015,
+          "wheat": 0.0005,
+          "quarry": 0.0164,
+          "fence": 0.0411,
+          "lamp": 0.0137
+        },
+        "threshold": 0.01
+      },
+      {
+        "id": "strategy_aspect",
+        "status": "skipped",
+        "value": null,
+        "threshold": 1.6
+      },
+      {
+        "id": "edge_fringe",
+        "status": "pass",
+        "value": 0.0,
+        "threshold": 0.02
+      }
+    ],
+    "inputs": [
+      {
+        "path": "../../forge-raw/props.png",
+        "sha256": "069581b4bfd986791301aa4b8fa30fbe2c9a4bfd468f52c15c5352e72395da21",
+        "bytes": 1896307
+      }
+    ],
+    "outputs": [
+      {
+        "path": "house-red/prop.png",
+        "sha256": "b79e6df4e2e993a81e5e7a9109c0e63d3b68a90b1aeb4a666951bdf74fd6002f",
+        "bytes": 183956
+      },
+      {
+        "path": "house-blue/prop.png",
+        "sha256": "efd3b564f40ec421d723a1af23bdee1d90c1f3530edd848a3dd35230c311a822",
+        "bytes": 182022
+      },
+      {
+        "path": "stall/prop.png",
+        "sha256": "9132358659d460aaa3a3d7ce8d2c684d436fbdfeca1991a9cf22af29b30309ac",
+        "bytes": 183663
+      },
+      {
+        "path": "fountain/prop.png",
+        "sha256": "8d0705e82bfdbb1f9b0e3b4142a1376b0f0e1d68aa1c6a03741ac17f6067d423",
+        "bytes": 148054
+      },
+      {
+        "path": "tree-round/prop.png",
+        "sha256": "197cdc27392a61036ab8f19b817ff8db06954d913f1880aa207d45185f367608",
+        "bytes": 159161
+      },
+      {
+        "path": "tree-pine/prop.png",
+        "sha256": "a0ed646d6d216576b368ceda1ae95c0fd23d4dfba4797fe0cc1415e8549c5b84",
+        "bytes": 119332
+      },
+      {
+        "path": "wheat/prop.png",
+        "sha256": "80d3a9244f264d59cb9d0894a3d721440ac268515f7fe652649b4d5ba4be731e",
+        "bytes": 178963
+      },
+      {
+        "path": "quarry/prop.png",
+        "sha256": "907899fef73c5064be3887758e27f4c209c1bf65da75e6a86f69faa3f1062935",
+        "bytes": 106591
+      },
+      {
+        "path": "forest/prop.png",
+        "sha256": "4d2fb79f49afe07830b06a60323e18f84802f5a9326beaacff6d73bbd21b14c4",
+        "bytes": 205164
+      },
+      {
+        "path": "fence/prop.png",
+        "sha256": "aaaac2cf23d627b0a1fedaba628770a8585877b82949611603ad810d11fad87f",
+        "bytes": 97122
+      },
+      {
+        "path": "lamp/prop.png",
+        "sha256": "4750f36262221dfb543cd9c11b6a24e3f43023177af732e592aa05e6de13a247",
+        "bytes": 55594
+      },
+      {
+        "path": "playground/prop.png",
+        "sha256": "6cf7ad1419c09c0db795277037718860a15e04d629b5037a134596e896c2c569",
+        "bytes": 124497
+      }
+    ],
+    "tool": {
+      "name": "extract_prop_pack",
+      "version": "1.0.2"
+    }
+  }
+}

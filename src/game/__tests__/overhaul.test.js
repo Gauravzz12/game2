@@ -154,3 +154,34 @@ describe('auto-battle raid', () => {
     expect(triggerRally(run)).toBe(false)
   })
 })
+
+describe('prototype controls', () => {
+  it('hero ability fires once then cools down', async () => {
+    const { createRaid, triggerAbility, setFocus, raidSnapshot } = await import('../raid.js')
+    const save = defaultSave()
+    const run = createRaid(save, () => 0.5)
+    // spawn some enemies
+    const { stepRaid } = await import('../raid.js')
+    for (let i = 0; i < 90; i++) stepRaid(run, 1 / 30)
+    const hero = run.heroes[0]
+    hero.abilityCd = 0
+    expect(triggerAbility(run, hero.heroUid)).toBe(true)
+    expect(hero.abilityCd).toBeGreaterThan(0)
+    expect(triggerAbility(run, hero.heroUid)).toBe(false)
+    const foe = run.enemies.find((e) => !e.dead)
+    if (foe) {
+      setFocus(run, foe.uid)
+      expect(raidSnapshot(run).focusUid).toBe(foe.uid)
+      setFocus(run, null)
+      expect(raidSnapshot(run).focusUid).toBeNull()
+    }
+    expect(raidSnapshot(run).heroes[0].ability.name).toBeTruthy()
+  })
+  it('worker priority biases gathering', async () => {
+    const { gatherSurge } = await import('../town.js')
+    const save = { ...defaultSave(), workerPriority: 'food' }
+    const { gained } = gatherSurge(save, () => 0)
+    expect(gained.food).toBeGreaterThan(gained.wood)
+    expect(gained.food).toBeGreaterThan(0)
+  })
+})

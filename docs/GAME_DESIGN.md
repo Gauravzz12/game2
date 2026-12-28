@@ -257,3 +257,17 @@ Stored in `save.settings` (save `version: 3`, migrated seamlessly from v1/v2 / `
 - **VFX (`src/assets/sprites/fx/`):** 27 `pixelfx` signature effects repacked via `sharp` to `<= 128px` frames with `manifest.js` metadata (`FX_MANIFEST`).
 - **Audio (`src/game/audio.js`):** Zero external MP3 downloads — 25 throttled ZzFX SFX + WebAudio procedural Day/Night music loops, safely no-oping when `AudioContext` is unavailable.
 - **Pure Simulation Boundary:** `src/game/` (`config.js`, `save.js`, `meta.js`, `simulation.js`, `eventBus.js`, `audio.js`) contains zero React or Phaser imports; React reads throttled snapshots through `eventBus`.
+
+## Finished first prototype (2026-12-28)
+Pre-overhaul UI/design restored (original animated pixel units, world
+buildings, portraits); vector/Clash/HD-pixel passes scratched. New
+mechanics kept: living town, happiness/population/income, random raid
+horn + setup, pre-assigned gate defense + capacity, auto-battle,
+gathering, resources, stages, unique heroes, difficulty, save v7.
+Art via agent-sprite-forge: host_image sheets for civilians/props/
+terrain extracted with extract_prop_pack/extract_terrain_tiles
+(manifests in docs/forge/); heroes/enemies use original animated
+sheets (idle/walk/attack/death). No video route for new clips
+(forge_doctor: video none).
+Controls: pause, 1x/2x, Rally, per-hero abilities, focus-fire tap,
+worker priority, setup +10s once, tap-any-number explanations, FTUE coach.

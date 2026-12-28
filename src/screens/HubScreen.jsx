@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TOWN_LIFE, generateWaveSpec, getTownStageDef, getUnlockedGates } from '../game/config.js'
 import {
-  getDailyStatus, getDifficultyLootMult, getQuestProgress, isRepeatNight, recordDailyProgress,
-  setCozyForThisNight, setDifficulty, syncDailyClock,
+  getDifficultyLootMult, isRepeatNight, recordDailyProgress,
+  setCozyForThisNight, setDifficulty,
 } from '../game/meta.js'
-import { applyRaidTownEffects, defenseReadiness, gatherSurge, happinessLabel, incomePerMin, tickTown } from '../game/town.js'
+import { applyRaidTownEffects, defenseReadiness, gatherSurge, tickTown } from '../game/town.js'
 import { playSfx, setMusicState, unlockAudio } from '../game/audio.js'
 import { EVENTS, eventBus } from '../game/eventBus.js'
 import { createFourGatesGame } from '../phaser/createGame.js'
@@ -13,10 +13,8 @@ import TownPanel from '../components/TownPanel.jsx'
 import PortalModal from '../components/PortalModal.jsx'
 import SquadModal from '../components/SquadModal.jsx'
 import TownBuildingPopover from '../components/TownBuildingPopover.jsx'
-import ChaptersModal from '../components/ChaptersModal.jsx'
-import QuestsModal from '../components/QuestsModal.jsx'
 import SettingsModal from '../components/SettingsModal.jsx'
-import DailyPanelModal from '../components/DailyPanelModal.jsx'
+import HeroAvatar from '../components/HeroAvatar.jsx'
 
 // Overhaul loop: Peace (living town, raid risk rises) -> horn + setup
 // countdown (adjust pre-assigned defense) -> auto-battle (heroes rush out)
@@ -37,6 +35,10 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
   const [result, setResult] = useState(null)
   const [toast, setToast] = useState(null)
   const [gatherInfo, setGatherInfo] = useState(null)
+  const [battlePaused, setBattlePaused] = useState(false)
+  const [battleSpeed, setBattleSpeed] = useState(1)
+  const [extended, setExtended] = useState(false)
+  const [explain, setExplain] = useState(null)
 
   const riskRef = useRef({ elapsed: 0, total: 90 })
   const countdownRef = useRef(0)
@@ -75,6 +77,7 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
   const startSetup = useCallback(() => {
     unlockAudio()
     playSfx('horn', saveRef.current.settings)
+    setExtended(false)
     countdownRef.current = TOWN_LIFE.setupCountdownSec
     setCountdown(TOWN_LIFE.setupCountdownSec)
     setPhaseBoth('setup')
@@ -87,6 +90,8 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
 
   const startBattle = useCallback(() => {
     setModal(null)
+    setBattlePaused(false)
+    setBattleSpeed(1)
     setPhaseBoth('battle')
     setSnapshot(null)
     eventBus.emit(EVENTS.CMD_START_RAID, { save: saveRef.current })
@@ -153,15 +158,7 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Daily sync (never auto-open on a fresh save — FTUE first)
-  useEffect(() => {
-    if (dailyOpenedRef.current) return
-    dailyOpenedRef.current = true
-    const synced = syncDailyClock(saveRef.current)
-    if (synced.changed) commitSave(synced.save)
-    const played = (synced.save.stats?.nightsSurvived || 0) > 0
-    if (played && getDailyStatus(synced.save).hasUnclaimed) setModal({ type: 'daily' })
-  }, [commitSave])
+  // Daily board removed from prototype HUD (clutter); rewards fold into raids.
 
   useEffect(() => {
     const offHud = eventBus.on(EVENTS.HUD_UPDATE, (snap) => setSnapshot(snap))
@@ -232,100 +229,101 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
   const stage = getTownStageDef(save.townStage || 1)
   const readiness = defenseReadiness(save)
   const happy = Math.round(save.happiness)
-  const claimable = getQuestProgress(save).filter((q) => q.claimable).length
-  const dailyUnclaimed = getDailyStatus(save).unclaimedCount
   const spec = generateWaveSpec(save.night, save.chapter, save.townStage)
   const raidGates = [...new Set(spec.groups.flatMap((g) => g.gates))]
   const raidTotal = spec.groups.reduce((sum, g) => sum + g.count, 0)
+  const raidsDone = save.stats?.nightsSurvived || 0
+  const coach = raidsDone === 0 && phase === 'peace'
+    ? '👋 Step 1: Tap Defense and check your guards. Step 2: when the horn sounds, tap Fight. Step 3: send workers to gather.'
+    : raidsDone === 1 && phase === 'peace'
+      ? '💡 Tip: Summon a new hero or upgrade a gate in Defense before Raid #2 gets harder.'
+      : null
 
   return (
     <div className="hub-root">
       <div ref={hostRef} className="hub-canvas-host" />
       <div className="hub-hud-layer">
-        {/* Top resource bar */}
+        {/* Top bar: 5 grouped pills max, tap any number for plain meaning */}
         <div className="overhaul-top hud-interactive" onPointerDown={(e) => e.stopPropagation()}>
-          <span className="parch-pill pill-chapter"><strong>Raid #{save.night}</strong><span>{stage.name}</span></span>
-          <span className="parch-pill" title="Gold">🪙<strong>{save.gold}</strong></span>
-          <span className="parch-pill" title="Gems">💎<strong>{save.gems}</strong></span>
-          <span className="parch-pill" title="Wood">🪵<strong>{save.resources.wood}</strong></span>
-          <span className="parch-pill" title="Food">🌾<strong>{save.resources.food}</strong></span>
-          <span className="parch-pill" title="Stone">🪨<strong>{save.resources.stone}</strong></span>
-          <span className="parch-pill" title="Population">👥<strong>{save.population}</strong></span>
-          <span className="parch-pill" title={`Happiness — ${happinessLabel(happy)}`}>
-            {happy >= 65 ? '😊' : happy >= 50 ? '🙂' : happy >= 35 ? '😟' : '😡'}<strong>{happy}%</strong>
-          </span>
-          <span className="parch-pill" title="Town income">📈<strong>+{incomePerMin(save).toFixed(1)}/min</strong></span>
+          <button type="button" className="parch-pill pill-chapter pill-btn" onClick={() => setExplain(`Raid #${save.night} is next. Your town is a ${stage.name} — grow it in Town to open more gates.`)}><strong>Raid #{save.night}</strong><span>{stage.name}</span></button>
+          <button type="button" className="parch-pill pill-btn" onClick={() => setExplain('Gold buys gate slots, town upgrades and festivals. Earn it from raid loot and happy townsfolk.')}>🪙<strong>{save.gold}</strong></button>
+          <button type="button" className="parch-pill pill-btn" onClick={() => setExplain(`Workers gather these after raids: ${save.resources.wood} wood, ${save.resources.food} food, ${save.resources.stone} stone. Food feeds townsfolk.`)}>🪵{save.resources.wood} 🌾{save.resources.food} 🪨{save.resources.stone}</button>
+          <button type="button" className="parch-pill pill-btn" onClick={() => setExplain(`${save.population} townsfolk, ${happy}% happy. Happy townsfolk pay gold and newcomers move in. Unhappy people leave.`)}>👥{save.population} {happy >= 65 ? '😊' : happy >= 50 ? '🙂' : '😟'}{happy}%</button>
           <span className="overhaul-top-spacer" />
-          <button type="button" className="btn btn-gold btn-sm" onClick={() => openModal({ type: 'daily' })}>
-            🎁 Daily{dailyUnclaimed > 0 ? ` (${dailyUnclaimed})` : ''}
-          </button>
-          <button type="button" className="btn btn-cream btn-sm" onClick={() => openModal({ type: 'quests' })}>
-            📜 Quests{claimable > 0 ? ` (${claimable})` : ''}
-          </button>
           <button type="button" className="btn btn-cream btn-sm" aria-label="Settings" onClick={() => openModal({ type: 'settings' })}>⚙️</button>
         </div>
+        {explain && (
+          <div className="explain-bar hud-interactive" onClick={() => setExplain(null)}>{explain} <strong>✕</strong></div>
+        )}
+        {coach && phase === 'peace' && !modal && <div className="coach-bar hud-interactive">{coach}</div>}
 
-        {/* Phase banner */}
         {phase === 'peace' && (
           <div className="phase-banner hud-interactive">
             <div className="phase-banner-text">
               <strong>☀️ Peaceful town</strong>
-              <span>
-                Raid #{save.night}: {raidTotal} foes from {raidGates.join('+')}{spec.hasBoss ? ' · 👑 boss' : ''}
-                {readiness.empty.length > 0 ? ` · ⚠️ ${readiness.empty.join(', ')} gate unguarded!` : ' · ✅ defense ready'}
-              </span>
+              <span>Raid #{save.night}: {raidTotal} foes from {raidGates.join('+')}{spec.hasBoss ? ' · 👑 boss' : ''}{readiness.empty.length > 0 ? ` · ⚠️ ${readiness.empty.join(', ')} unguarded!` : ' · ✅ guards ready'}</span>
             </div>
-            <div className="risk-meter" title="Raid risk — the horn sounds when full">
-              <span>📯 Raid risk</span>
+            <div className="risk-meter">
+              <span>📯 Raid coming</span>
               <div className="meter risk"><div className="meter-fill risk-fill" style={{ width: `${Math.round(risk * 100)}%` }} /></div>
-              <strong>{Math.round(risk * 100)}%</strong>
             </div>
+            <button type="button" className="btn btn-red btn-sm" onClick={startSetup}>📯 Raid now</button>
           </div>
         )}
         {phase === 'setup' && (
           <div className="phase-banner setup hud-interactive">
             <div className="phase-banner-text">
-              <strong>📯 RAID INCOMING — {countdown}s</strong>
-              <span>Civilians indoors! Adjust gate guards, then heroes rush out.</span>
+              <strong>📯 Raid in {countdown}s — assign guards!</strong>
+              <span>Everyone is indoors. Heroes rush out when it starts.</span>
             </div>
-            <button type="button" className="btn btn-blue btn-sm" onClick={() => openModal({ type: 'defense', gate: raidGates[0] })}>🛡️ Adjust defense</button>
+            <button type="button" className="btn btn-blue btn-sm" onClick={() => openModal({ type: 'defense', gate: raidGates[0] })}>🛡️ Guards</button>
+            {!extended && <button type="button" className="btn btn-cream btn-sm" onClick={() => { setExtended(true); countdownRef.current += 10; setCountdown(countdownRef.current) }}>⏳ +10s</button>}
             <button type="button" className="btn btn-red btn-sm" onClick={startBattle}>⚔️ Fight now</button>
           </div>
         )}
         {phase === 'battle' && snapshot && (
-          <div className="phase-banner battle hud-interactive">
-            <div className="phase-banner-text">
-              <strong>⚔️ Raid #{snapshot.raidNo}</strong>
-              <span>Foes {snapshot.enemiesLeft}/{snapshot.totalEnemies} · Heroes {snapshot.heroesAlive}/{snapshot.heroesTotal} · 🪙{snapshot.bounty}</span>
+          <>
+            <div className="phase-banner battle hud-interactive">
+              <div className="phase-banner-text">
+                <strong>⚔️ Raid #{snapshot.raidNo}</strong>
+                <span>Foes left {snapshot.enemiesLeft} · Heroes {snapshot.heroesAlive}/{snapshot.heroesTotal}{snapshot.focusUid ? ' · 🎯 focusing' : ' · tap a foe to focus'}</span>
+              </div>
+              <div className="keep-meter">
+                <span>🏰 Keep</span>
+                <div className="meter"><div className="meter-fill keep-fill" style={{ width: `${Math.max(0, (snapshot.keepHp / snapshot.keepMaxHp) * 100)}%` }} /></div>
+                <strong>{snapshot.keepHp}</strong>
+              </div>
+              <button type="button" className="btn btn-cream btn-sm" onClick={() => { const v = !battlePaused; setBattlePaused(v); eventBus.emit(EVENTS.CMD_PAUSE, { paused: v, source: 'user' }) }}>{battlePaused ? '▶️' : '⏸️'}</button>
+              <button type="button" className="btn btn-cream btn-sm" onClick={() => { const v = battleSpeed === 1 ? 2 : 1; setBattleSpeed(v); eventBus.emit('cmd:speed', { speed: v }) }}>{battleSpeed}×</button>
+              <button type="button" className="btn btn-gold btn-sm" disabled={snapshot.rallyCd > 0}
+                onClick={() => { unlockAudio(); eventBus.emit(EVENTS.CMD_RALLY_HORN, {}) }}>
+                📯 Rally{snapshot.rallyCd > 0 ? ` ${Math.ceil(snapshot.rallyCd)}s` : ''}
+              </button>
             </div>
-            <div className="keep-meter">
-              <span>🏰 Keep</span>
-              <div className="meter"><div className="meter-fill keep-fill" style={{ width: `${Math.max(0, (snapshot.keepHp / snapshot.keepMaxHp) * 100)}%` }} /></div>
-              <strong>{snapshot.keepHp}</strong>
+            <div className="ability-bar hud-interactive" onPointerDown={(e) => e.stopPropagation()}>
+              {(snapshot.heroes || []).map((h) => (
+                <button key={h.heroUid} type="button" className="ability-btn" disabled={h.dead || h.abilityCd > 0}
+                  title={`${h.name}: ${h.ability?.name} — ${h.ability?.desc}`}
+                  onClick={() => { unlockAudio(); eventBus.emit('cmd:ability', { heroUid: h.heroUid }) }}>
+                  <HeroAvatar heroId={h.heroId} size={40} />
+                  <span>{h.dead ? '💀' : h.abilityCd > 0 ? `${h.abilityCd}s` : h.ability?.icon}</span>
+                </button>
+              ))}
             </div>
-            <button
-              type="button" className="btn btn-gold btn-sm" disabled={snapshot.rallyCd > 0}
-              onClick={() => { unlockAudio(); eventBus.emit(EVENTS.CMD_RALLY_HORN, {}) }}
-            >
-              📯 Rally{snapshot.rallyLeft > 0 ? '!' : snapshot.rallyCd > 0 ? ` ${Math.ceil(snapshot.rallyCd)}s` : ' (+35% dmg)'}
-            </button>
-          </div>
+          </>
         )}
         {phase === 'gather' && gatherInfo && (
           <div className="phase-banner gather hud-interactive">
             <div className="phase-banner-text">
-              <strong>🧺 {gatherInfo.workers} workers gathering supplies</strong>
-              <span>Brought back 🪵{gatherInfo.gained.wood} 🌾{gatherInfo.gained.food} 🪨{gatherInfo.gained.stone} · peace resumes in {countdown}s</span>
+              <strong>🧺 Workers gather supplies</strong>
+              <span>Brought 🪵{gatherInfo.gained.wood} 🌾{gatherInfo.gained.food} 🪨{gatherInfo.gained.stone} · peace in {countdown}s</span>
             </div>
           </div>
         )}
 
-        <button
-          type="button" className="btn btn-cream recenter-btn hud-interactive" aria-label="Recenter camera"
-          onClick={() => eventBus.emit(EVENTS.CMD_RECENTER, {})}
-        >⌂</button>
+        <button type="button" className="btn btn-cream recenter-btn hud-interactive" aria-label="Recenter camera"
+          onClick={() => eventBus.emit(EVENTS.CMD_RECENTER, {})}>⌂</button>
 
-        {/* Bottom actions */}
         {(phase === 'peace' || phase === 'gather') && (
           <div className="overhaul-bottom hud-interactive" onPointerDown={(e) => e.stopPropagation()}>
             <button type="button" className="btn btn-red overhaul-main-btn" onClick={() => openModal({ type: 'defense', gate: getUnlockedGates(save.townStage)[0] })}>
@@ -334,9 +332,9 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
             <button type="button" className="btn btn-purple overhaul-main-btn" onClick={() => openModal({ type: 'portal' })}>🌀 Summon</button>
             <button type="button" className="btn btn-blue overhaul-main-btn" onClick={() => openModal({ type: 'squad' })}>⚔️ Heroes</button>
             <button type="button" className="btn btn-gold overhaul-main-btn" onClick={() => openModal({ type: 'town' })}>🏡 Town</button>
-            <button type="button" className="btn btn-cream overhaul-main-btn" onClick={() => openModal({ type: 'chapters' })}>🗺️ Chapters</button>
           </div>
         )}
+
 
         {toast && <div key={toast.id} className="meta-toast-banner" role="status">{toast.text}</div>}
       </div>
@@ -401,11 +399,6 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
       {modal?.type === 'squad' && <SquadModal save={save} onSaveChange={commitSave} onClose={() => setModal(null)} />}
       {modal?.type === 'building' && (
         <TownBuildingPopover save={save} initialBuildingId={modal.buildingId} onSaveChange={commitSave} onStageUp={() => {}} onClose={() => setModal(null)} />
-      )}
-      {modal?.type === 'chapters' && <ChaptersModal save={save} onSaveChange={commitSave} onClose={() => setModal(null)} />}
-      {modal?.type === 'quests' && <QuestsModal save={save} onSaveChange={commitSave} onRewardFly={() => {}} onClose={() => setModal(null)} />}
-      {modal?.type === 'daily' && (
-        <DailyPanelModal save={save} onSaveChange={commitSave} onRewardToast={showToast} onClose={() => setModal(null)} />
       )}
       {modal?.type === 'settings' && (
         <SettingsModal

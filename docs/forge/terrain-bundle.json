@@ -1,0 +1,266 @@
+{
+  "schema": "generate2dmap.terrain_tile_bundle.v2",
+  "source": {
+    "path": "../../forge-raw/terrain.png",
+    "sha256": "94632411a5383c2fb9f357f425312c98b251b00fcf170c99937f812d81e87db7",
+    "bytes": 3480555,
+    "size": [
+      1600,
+      1600
+    ],
+    "mode": "RGB",
+    "bit_depth": 8,
+    "conversion": "RGB -> RGBA"
+  },
+  "grid": {
+    "rows": 2,
+    "cols": 2,
+    "rounding": "exact",
+    "source_cell_size": [
+      800,
+      800
+    ],
+    "output_tile_size": [
+      256,
+      256
+    ]
+  },
+  "tile": {
+    "shape": "square",
+    "layer": "base",
+    "footprint": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        256.0,
+        0.0
+      ],
+      [
+        256.0,
+        256.0
+      ],
+      [
+        0.0,
+        256.0
+      ]
+    ]
+  },
+  "terrains": {
+    "top": {
+      "display_name": "top",
+      "row": 0,
+      "kind": "fill",
+      "variants": [
+        {
+          "path": "top-1.png",
+          "source_cell": [
+            0,
+            0
+          ],
+          "source_box": [
+            0,
+            0,
+            800,
+            800
+          ],
+          "resized": true,
+          "mean_luminance": 0.53831,
+          "contrast": 0.073711,
+          "border": {
+            "checked": true,
+            "frame": false,
+            "frames": [],
+            "max_delta": 0.0
+          },
+          "sha256": "636eeb335117cd9d4514772a355312566ec39953d3977c51b84d91d720f2d574"
+        },
+        {
+          "path": "top-2.png",
+          "source_cell": [
+            0,
+            1
+          ],
+          "source_box": [
+            800,
+            0,
+            1600,
+            800
+          ],
+          "resized": true,
+          "mean_luminance": 0.725471,
+          "contrast": 0.066238,
+          "border": {
+            "checked": true,
+            "frame": false,
+            "frames": [],
+            "max_delta": 0.0
+          },
+          "sha256": "9577593e17c3845264988a61c4b10c4ae13505068c21bfdd5a9874c318e0bb76"
+        }
+      ],
+      "variant_difference_min": 0.235863
+    },
+    "bottom": {
+      "display_name": "bottom",
+      "row": 1,
+      "kind": "fill",
+      "variants": [
+        {
+          "path": "bottom-1.png",
+          "source_cell": [
+            1,
+            0
+          ],
+          "source_box": [
+            0,
+            800,
+            800,
+            1600
+          ],
+          "resized": true,
+          "mean_luminance": 0.414938,
+          "contrast": 0.159776,
+          "border": {
+            "checked": true,
+            "frame": false,
+            "frames": [],
+            "max_delta": 0.0
+          },
+          "sha256": "26d8b0a0cfb7bd99cd25f946003da7f3d08274c9c756e740828ef22850323ddd"
+        },
+        {
+          "path": "bottom-2.png",
+          "source_cell": [
+            1,
+            1
+          ],
+          "source_box": [
+            800,
+            800,
+            1600,
+            1600
+          ],
+          "resized": true,
+          "mean_luminance": 0.449841,
+          "contrast": 0.124253,
+          "border": {
+            "checked": true,
+            "frame": false,
+            "frames": [],
+            "max_delta": 0.0
+          },
+          "sha256": "9e022f7011219988c3779cc146eb0754e03525791f65b0f15d16733cbf7d9258"
+        }
+      ],
+      "variant_difference_min": 0.239267
+    }
+  },
+  "processing": {
+    "background_mode": "opaque",
+    "background_mode_requested": "auto",
+    "cell_shape": "square",
+    "resampler": "lanczos",
+    "grid_rounding": "exact",
+    "edge_policy": "isolated",
+    "wrap_aware_resize": false
+  },
+  "qc": {
+    "min_contrast": 0.035,
+    "min_variant_difference": 0.025,
+    "max_border_delta": 0.1,
+    "min_shape_coverage": 0.97,
+    "max_shape_spill": 0.03,
+    "max_seam_ratio": null,
+    "warnings": [],
+    "passed": true,
+    "seamless_verified": false
+  },
+  "qa": {
+    "status": "pass",
+    "method": "Grid slices of the atlas, background handled per --background-mode, resized to the tile size (Lanczos or nearest; wrap-aware for the seamless policy). Luminance contrast and mean thumbnail differences; drawn frames along opposite edges; footprint coverage and spill for iso/hex base tiles; for the seamless policy, premultiplied wrap and Wang-join steps normalised by the art's own steps near each edge.",
+    "notProven": [
+      "visual quality, style match and readability at game zoom",
+      "that each variant reads as the named terrain",
+      "seamlessness: no exact seam proof exists for image tiles (seamless_verified stays false)"
+    ],
+    "checks": [
+      {
+        "id": "contrast",
+        "status": "pass",
+        "value": 0.066238,
+        "threshold": 0.035
+      },
+      {
+        "id": "variant_difference",
+        "status": "pass",
+        "value": 0.235863,
+        "threshold": 0.025
+      },
+      {
+        "id": "border_frame",
+        "status": "pass",
+        "value": 0,
+        "threshold": 0.1
+      },
+      {
+        "id": "shape_coverage",
+        "status": "skipped",
+        "value": null,
+        "threshold": 0.97
+      },
+      {
+        "id": "shape_spill",
+        "status": "skipped",
+        "value": null,
+        "threshold": 0.03
+      },
+      {
+        "id": "wrap_seams",
+        "status": "skipped",
+        "value": null,
+        "threshold": null
+      },
+      {
+        "id": "wang_seams",
+        "status": "skipped",
+        "value": null,
+        "threshold": null
+      }
+    ],
+    "inputs": [
+      {
+        "path": "../../forge-raw/terrain.png",
+        "sha256": "94632411a5383c2fb9f357f425312c98b251b00fcf170c99937f812d81e87db7",
+        "bytes": 3480555
+      }
+    ],
+    "outputs": [
+      {
+        "path": "top-1.png",
+        "sha256": "636eeb335117cd9d4514772a355312566ec39953d3977c51b84d91d720f2d574",
+        "bytes": 130291
+      },
+      {
+        "path": "top-2.png",
+        "sha256": "9577593e17c3845264988a61c4b10c4ae13505068c21bfdd5a9874c318e0bb76",
+        "bytes": 137482
+      },
+      {
+        "path": "bottom-1.png",
+        "sha256": "26d8b0a0cfb7bd99cd25f946003da7f3d08274c9c756e740828ef22850323ddd",
+        "bytes": 156262
+      },
+      {
+        "path": "bottom-2.png",
+        "sha256": "9e022f7011219988c3779cc146eb0754e03525791f65b0f15d16733cbf7d9258",
+        "bytes": 144942
+      }
+    ],
+    "tool": {
+      "name": "extract_terrain_tiles.py",
+      "version": "1.0.2"
+    }
+  }
+}

@@ -129,6 +129,7 @@ export const defaultSave = () => ({
   assignments: { N: [], E: [], S: [], W: ['hero_1', 'hero_2'] },
   gateCapacity: { N: TOWN_LIFE.gateCapacityStart, E: TOWN_LIFE.gateCapacityStart, S: TOWN_LIFE.gateCapacityStart, W: TOWN_LIFE.gateCapacityStart },
   townUpgrades: { houses: 0, market: 0, park: 0, walls: 0 },
+  workerPriority: 'balanced',
 })
 
 function safeInt(value, fallback, min = 0, max = Number.MAX_SAFE_INTEGER) {
@@ -440,6 +441,7 @@ function migrateTownLife(parsed, roster, townStage) {
     happiness: safeInt(parsed.happiness, TOWN_LIFE.happinessStart, 0, 100),
     assignments,
     gateCapacity,
+    workerPriority: ['wood','food','stone','balanced'].includes(parsed.workerPriority) ? parsed.workerPriority : 'balanced',
     townUpgrades,
   }
 }

@@ -1,19 +1,47 @@
 // Vite-hashed asset URL lookups for portraits, UI banners & world buildings.
 // Missing PNGs gracefully degrade to null so UI renders crisp storybook badges.
 
-// HD detailed pixel-art sprites (src/assets/pixelhd/*.webp), approved HD proof.
-const CLASH = import.meta.glob('../assets/pixelhd/*.webp', { eager: true, query: '?url', import: 'default' })
-const byName = {}
-for (const [path, url] of Object.entries(CLASH)) byName[path.split('/').pop().replace('.webp', '')] = url
-export const clashUrl = (name) => byName[name] || null
-const PORTRAIT_MAP = {}
-const UI_MAP = {}
-const WORLD_MAP = {}
-const UNIT_MAP = {}
+const portraitModules = import.meta.glob('../assets/sprites/portraits/*.png', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+
+const uiModules = import.meta.glob('../assets/sprites/ui/*.png', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+
+const worldModules = import.meta.glob('../assets/sprites/world/*.png', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+
+const unitModules = import.meta.glob('../assets/sprites/units/*.png', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+
+function buildLookup(modules) {
+  const map = {}
+  for (const [path, url] of Object.entries(modules)) {
+    const file = path.split('/').pop()
+    if (file) map[file] = url
+  }
+  return map
+}
+
+const PORTRAIT_MAP = buildLookup(portraitModules)
+const UI_MAP = buildLookup(uiModules)
+const WORLD_MAP = buildLookup(worldModules)
+const UNIT_MAP = buildLookup(unitModules)
 
 export function getHeroPortraitUrl(heroId) {
   if (!heroId) return null
-  return byName[heroId] || null
+  return PORTRAIT_MAP[`hero_${heroId}.png`] || null
 }
 
 // Full unit sprite strip (12 frames); UI shows frame 1 via background-size.
@@ -24,7 +52,7 @@ export function getHeroUnitUrl(heroId) {
 
 export function getEnemyPortraitUrl(enemyId) {
   if (!enemyId) return null
-  return byName[enemyId] || null
+  return PORTRAIT_MAP[`enemy_${enemyId}.png`] || null
 }
 
 export function getUiAssetUrl(name) {
@@ -35,8 +63,8 @@ export function getUiAssetUrl(name) {
 
 export function getBuildingAssetUrl(iconKey) {
   if (!iconKey) return null
-  const key = iconKey.replace(/^bldg_/, '').replace(/\.png$/, '')
-  return byName[key] || null
+  const file = iconKey.endsWith('.png') ? iconKey : `${iconKey}.png`
+  return WORLD_MAP[file] || null
 }
 
 export const HERO_FALLBACK_ICON = {

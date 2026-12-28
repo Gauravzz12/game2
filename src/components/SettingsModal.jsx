@@ -1,15 +1,18 @@
 import { useState } from 'react'
-import { GAME } from '../game/config.js'
+import { DIFFICULTY_DEFS, DIFFICULTY_ORDER, GAME } from '../game/config.js'
 import { playSfx } from '../game/audio.js'
 
 export default function SettingsModal({
   save,
+  inNight = false,
+  onSelectDifficulty,
   onUpdateSettings,
   onResetSave,
   onClose,
 }) {
   const [confirmReset, setConfirmReset] = useState(false)
   const settings = save.settings || {}
+  const activeDiff = save.difficulty || 'standard'
 
   function toggle(key) {
     const next = { ...settings, [key]: !settings[key] }
@@ -102,6 +105,29 @@ export default function SettingsModal({
                 >
                   {settings.reduceFlash ? 'On' : 'Off'}
                 </button>
+              </div>
+
+              <div className="setting-row setting-row-diff">
+                <div className="setting-meta">
+                  <strong>Night Difficulty</strong>
+                  <span>{inNight ? 'Change between nights' : DIFFICULTY_DEFS[activeDiff]?.summary}</span>
+                </div>
+                <div className="settings-diff-pills">
+                  {DIFFICULTY_ORDER.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      disabled={inNight}
+                      className={`btn btn-sm ${activeDiff === id ? 'btn-gold' : 'btn-cream'}`}
+                      onClick={() => {
+                        playSfx('click', settings)
+                        onSelectDifficulty?.(id)
+                      }}
+                    >
+                      {DIFFICULTY_DEFS[id].shortLabel}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="controls-sheet">

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { STAGE_UP_CELEBRATION, getActiveGatesForNight } from '../game/config.js'
 import {
+  dismissCozyRescueOffer,
   getDailyStatus,
   getQuestProgress,
   recordDailyProgress,
+  setCozyForThisNight,
+  setDifficulty,
   setSkipScout,
   syncDailyClock,
 } from '../game/meta.js'
@@ -322,6 +325,31 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
     commitSave(setSkipScout(saveRef.current, skip))
   }
 
+  const handleSelectDifficulty = (diffId) => {
+    if (phaseRef.current === 'night') return
+    playSfx('click', saveRef.current.settings)
+    commitSave(setDifficulty(saveRef.current, diffId))
+  }
+
+  const handleAcceptCozyNight = (summary) => {
+    unlockAudio()
+    playSfx('horn', saveRef.current.settings)
+    const next = setCozyForThisNight(saveRef.current, summary.chapterId, summary.night)
+    commitSave(next)
+    setModalStack([])
+    setResultSummary(null)
+    setHighlightAction(null)
+    eventBus.emit(EVENTS.CMD_START_NIGHT, {
+      chapterId: summary.chapterId,
+      night: summary.night,
+    })
+  }
+
+  const handleDismissCozyOffer = (summary) => {
+    playSfx('click', saveRef.current.settings)
+    commitSave(dismissCozyRescueOffer(saveRef.current, summary.chapterId, summary.night))
+  }
+
   const handleStageUp = (def) => {
     setModalStack([])
     setStageBanner({
@@ -502,6 +530,7 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
       {topModal?.type === 'scout' && (
         <ScoutModal
           save={save}
+          onSelectDifficulty={handleSelectDifficulty}
           onStartNight={launchNightNow}
           onPrepare={handleScoutPrepare}
           onToggleSkipScout={handleToggleSkipScout}
@@ -537,6 +566,8 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
       {topModal?.type === 'settings' && (
         <SettingsModal
           save={save}
+          inNight={phase === 'night'}
+          onSelectDifficulty={handleSelectDifficulty}
           onUpdateSettings={handleUpdateSettings}
           onResetSave={handleReset}
           onClose={popModal}
@@ -549,6 +580,8 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
           onBackToTown={handleBackToTown}
           onRetryNight={handleRetryNight}
           onOpenHint={handleResultHint}
+          onAcceptCozyNight={handleAcceptCozyNight}
+          onDismissCozyOffer={handleDismissCozyOffer}
         />
       )}
     </div>

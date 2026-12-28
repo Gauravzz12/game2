@@ -5,6 +5,7 @@ import {
   getDefeatUpgradeHint,
   getGateForecast,
   getNearestUnlockProgress,
+  shouldOfferCozyRescue,
 } from '../game/meta.js'
 import WeatherIcon from './WeatherIcon.jsx'
 
@@ -14,6 +15,8 @@ export default function ResultModal({
   onBackToTown,
   onRetryNight,
   onOpenHint,
+  onAcceptCozyNight,
+  onDismissCozyOffer,
 }) {
   const isDawn = summary?.outcome === 'dawn'
   const reduceFlash = Boolean(save?.settings?.reduceFlash)
@@ -52,6 +55,7 @@ export default function ResultModal({
     : null
   const unlockHook = isDawn ? getNearestUnlockProgress(save) : null
   const defeatHint = !isDawn ? getDefeatUpgradeHint(save) : null
+  const showCozyRescue = !isDawn && shouldOfferCozyRescue(save, summary)
 
   return (
     <div className="modal-backdrop" onPointerDown={(e) => e.stopPropagation()}>
@@ -146,6 +150,28 @@ export default function ResultModal({
             {!isDawn && defeatHint && (
               <div className="result-hint-box">
                 <strong>💡 Next Upgrade:</strong> {defeatHint.text}
+              </div>
+            )}
+
+            {showCozyRescue && (
+              <div className="result-rescue-box" role="region" aria-label="Difficulty choice">
+                <span>Try this night Cozy? Enemies 20% less HP, same unlocks.</span>
+                <div className="result-rescue-btns">
+                  <button
+                    type="button"
+                    className="btn btn-green btn-sm"
+                    onClick={() => onAcceptCozyNight?.(summary)}
+                  >
+                    Cozy this night
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-cream btn-sm"
+                    onClick={() => onDismissCozyOffer?.(summary)}
+                  >
+                    Keep Standard
+                  </button>
+                </div>
               </div>
             )}
 

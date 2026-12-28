@@ -11,11 +11,19 @@ import {
   WEATHER_RANGED_THRESHOLD,
   WORLD,
   generateWaveSpec,
+  getDifficultyDef,
   getHeroJob,
   getNightWeather,
   getUnlockedGates,
 } from './config.js'
-import { getHeroStats, getTownCaps } from './meta.js'
+import {
+  getDifficultyLootMult,
+  getEffectiveDifficulty,
+  getHeroStats,
+  getNightKey,
+  getTownCaps,
+  isRepeatNight,
+} from './meta.js'
 
 export function getEffectiveRange(run, baseRange) {
   const r = Number(baseRange) || 0
@@ -118,6 +126,10 @@ export function createNightRun(save, rng = Math.random) {
     .filter(Boolean)
 
   const spawnQueue = buildSpawnQueue(waveSpec)
+  const difficultyId = getEffectiveDifficulty(save, chapterId, night)
+  const difficultyDef = getDifficultyDef(difficultyId)
+  const repeatNight = isRepeatNight(save, chapterId, night)
+  const lootMult = getDifficultyLootMult(difficultyId, repeatNight)
 
   return {
     phase: 'night', // night | dawn | defeat
@@ -127,6 +139,10 @@ export function createNightRun(save, rng = Math.random) {
     unlockedGates,
     waveSpec,
     weather: getNightWeather(chapterId, night, waveSpec),
+    difficulty: difficultyId,
+    difficultyDef,
+    isRepeatNight: repeatNight,
+    lootMult,
     caps,
     rng,
     time: 0,
@@ -275,7 +291,8 @@ function spawnEnemy(run, enemyId, gateKey, hpScale = 1, bountyMult = 1, customPo
   const x = customPos ? customPos.x : gateCfg.spawnX + gateCfg.dx * advance + (gateCfg.dx === 0 ? spread : 0)
   const y = customPos ? customPos.y : gateCfg.spawnY + gateCfg.dy * advance + (gateCfg.dy === 0 ? spread : 0)
 
-  const maxHp = Math.max(1, Math.round(def.hp * hpScale))
+  const diffHpMult = run?.difficultyDef?.enemyHpMult ?? 1
+  const maxHp = Math.max(1, Math.round(def.hp * hpScale * diffHpMult))
   const dmg = Math.max(1, Math.round(def.dmg * (1 + (hpScale - 1) * 0.25)))
 
   const enemy = {
@@ -797,12 +814,17 @@ function finishNight(run, phase, events) {
   run.hudDirty = true
 
   if (phase === 'dawn') {
-    const goldEarned = Math.round((run.bountyGold + run.waveSpec.clearBonus) * run.caps.dawnGoldMult)
+    const lootMult = run.lootMult ?? 1
+    const goldEarned = Math.round((run.bountyGold + run.waveSpec.clearBonus) * run.caps.dawnGoldMult * lootMult)
     const gemsEarned = BALANCE.dawnBaseGems + (run.waveSpec.hasBoss ? BALANCE.dawnBossBonusGems : 0)
     run.summary = {
       outcome: 'dawn',
       chapterId: run.chapterId,
       night: run.night,
+      difficulty: run.difficulty || 'standard',
+      enemyHpMult: run.difficultyDef?.enemyHpMult ?? 1,
+      lootMult,
+      isRepeatNight: Boolean(run.isRepeatNight),
       goldEarned,
       gemsEarned,
       bountyGold: run.bountyGold,
@@ -819,11 +841,16 @@ function finishNight(run, phase, events) {
     events.push({ type: 'sfx', sfxKey: 'dawn' })
     events.push({ type: 'fx', fxKey: 'collect_burst', x: WORLD.CX, y: WORLD.CY - 30, scale: 1.3 })
   } else {
-    const goldEarned = Math.round(run.bountyGold * BALANCE.defeatConsolationGoldRatio)
+    const lootMult = run.lootMult ?? 1
+    const goldEarned = Math.round(run.bountyGold * BALANCE.defeatConsolationGoldRatio * lootMult)
     run.summary = {
       outcome: 'defeat',
       chapterId: run.chapterId,
       night: run.night,
+      difficulty: run.difficulty || 'standard',
+      enemyHpMult: run.difficultyDef?.enemyHpMult ?? 1,
+      lootMult,
+      isRepeatNight: Boolean(run.isRepeatNight),
       goldEarned,
       gemsEarned: 0,
       bountyGold: run.bountyGold,
@@ -1297,8 +1324,12 @@ export function applyNightResult(save, run) {
       deployedHeroIdsToday: [...(save.daily.deployedHeroIdsToday || [])],
       claimedTasks: [...(save.daily.claimedTasks || [])],
     } : undefined,
+    nightDefeats: { ...(save.nightDefeats || {}) },
+    cozyOfferShownFor: { ...(save.cozyOfferShownFor || {}) },
+    cozyNightOverride: save.cozyNightOverride || null,
   }
 
+  const nightKey = getNightKey(s.chapterId, s.night)
   next.gold = (next.gold || 0) + (s.goldEarned || 0)
   next.gems = (next.gems || 0) + (s.gemsEarned || 0)
   next.stats.totalGoldEarned = (next.stats.totalGoldEarned || 0) + (s.goldEarned || 0)
@@ -1311,11 +1342,15 @@ export function applyNightResult(save, run) {
     next.stats.nightsSurvived = (next.stats.nightsSurvived || 0) + 1
     next.stats.bestNight = Math.max(next.stats.bestNight || 0, s.night)
     next.bestNightByChapter[s.chapterId] = Math.max(next.bestNightByChapter[s.chapterId] || 0, s.night)
+    delete next.nightDefeats[nightKey]
+    delete next.cozyOfferShownFor[nightKey]
+    if (next.cozyNightOverride === nightKey) next.cozyNightOverride = null
     const nextNight = s.night + 1
     next.night = nextNight
     next.chapterNights[s.chapterId] = nextNight
   } else {
     next.stats.nightsLost = (next.stats.nightsLost || 0) + 1
+    next.nightDefeats[nightKey] = (next.nightDefeats[nightKey] || 0) + 1
   }
 
   return { save: next, summary: s, alreadySettled: false }

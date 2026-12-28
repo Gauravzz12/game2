@@ -7,6 +7,7 @@ import {
   COMBAT_JUICE,
   DAILY_CONFIG,
   DAY_HERO_SPOTS,
+  DIFFICULTY_DEFS,
   ENEMY_DEFS,
   ENEMY_IDS,
   FUSION_RECIPES,
@@ -37,6 +38,7 @@ import {
   claimAllDaily,
   claimDailyGift,
   claimQuest,
+  dismissCozyRescueOffer,
   equipArtifact,
   findMergePairs,
   fuseRecipe,
@@ -45,6 +47,7 @@ import {
   getDailyStatus,
   getDawnStars,
   getDefeatUpgradeHint,
+  getEffectiveDifficulty,
   getGateForecast,
   getHeroStats,
   getNearestUnlockProgress,
@@ -59,7 +62,10 @@ import {
   recordDailyProgress,
   rollPortal,
   selectChapter,
+  setCozyForThisNight,
+  setDifficulty,
   setSkipScout,
+  shouldOfferCozyRescue,
   unlockChapter,
   upgradeBuilding,
   upgradeTownStage,
@@ -1111,13 +1117,96 @@ describe('Night combat simulation', () => {
     expect(getNearestUnlockProgress(defaultSave()).kind).toBe('stage')
     expect(getDefeatUpgradeHint({ ...defaultSave(), gold: 100 }).text.length).toBeGreaterThan(10)
 
-    // 7. v4 -> v5 migration & skipScout toggle
+    // 7. v4 -> v6 migration & skipScout toggle
     const v4 = { ...defaultSave(), version: 4 }
     delete v4.daily
     const migratedV5 = migrateSave(v4)
-    expect(migratedV5.version).toBe(5)
+    expect(migratedV5.version).toBe(SAVE_VERSION)
     expect(migratedV5.daily.skipScout).toBe(false)
     expect(migratedV5.daily.tasks.deploy_heroes).toBe(0)
     expect(setSkipScout(migratedV5, true).daily.skipScout).toBe(true)
+  })
+
+  it('T8 difficulty: exact HP/loot % for Cozy/Standard/Brave, unchanged dmg/spd/count, FTUE guard, stuck rescue & v5->v6 migration', () => {
+    const base = { ...defaultSave(), night: 2, townStage: 2, chapterNights: { 1: 2, 2: 1, 3: 1 }, bestNightByChapter: { 1: 1, 2: 0, 3: 0 }, stats: { ...defaultSave().stats, bestNight: 1 } }
+
+    // 1. FTUE guard: hidden on fresh Night 1, visible on Night 2+
+    expect(getPreNightScout(defaultSave()).showDifficultyUi).toBe(false)
+    expect(getPreNightScout(base).showDifficultyUi).toBe(true)
+
+    // 2. Sim enemy HP scaling exact while damage, speed & count stay identical
+    const runCozy = createNightRun(setDifficulty(base, 'cozy'), () => 0.5)
+    const runStd = createNightRun(setDifficulty(base, 'standard'), () => 0.5)
+    const runBrave = createNightRun(setDifficulty(base, 'brave'), () => 0.5)
+    expect(runCozy.totalEnemies).toBe(runStd.totalEnemies)
+    expect(runBrave.totalEnemies).toBe(runStd.totalEnemies)
+    for (let i = 0; i < 8; i++) {
+      stepNight(runCozy, 0.05)
+      stepNight(runStd, 0.05)
+      stepNight(runBrave, 0.05)
+    }
+    expect(runStd.enemies.length).toBeGreaterThan(0)
+    const eC = runCozy.enemies[0]
+    const eS = runStd.enemies[0]
+    const eB = runBrave.enemies[0]
+    expect(eC.maxHp).toBe(Math.round(ENEMY_DEFS[eC.id].hp * eC.hpScale * DIFFICULTY_DEFS.cozy.enemyHpMult))
+    expect(eB.maxHp).toBe(Math.round(ENEMY_DEFS[eB.id].hp * eB.hpScale * DIFFICULTY_DEFS.brave.enemyHpMult))
+    expect(eC.dmg).toBe(eS.dmg)
+    expect(eB.dmg).toBe(eS.dmg)
+    expect(eC.spd).toBe(eS.spd)
+    expect(eB.spd).toBe(eS.spd)
+
+    // 3. Loot scaling: Cozy first-clear 100%, Cozy repeat 80%, Brave 125%; switching preserves unlocks/stars
+    const firstCozy = getPreNightScout(setDifficulty(base, 'cozy'))
+    const firstStd = getPreNightScout(setDifficulty(base, 'standard'))
+    const firstBrave = getPreNightScout(setDifficulty(base, 'brave'))
+    expect(firstCozy.lootMult).toBe(1.0)
+    expect(firstCozy.rewardTotalGold).toBe(firstStd.rewardTotalGold)
+    expect(firstBrave.lootMult).toBe(1.25)
+    expect(firstBrave.rewardTotalGold).toBeGreaterThan(firstStd.rewardTotalGold)
+
+    const repeatSave = { ...base, bestNightByChapter: { 1: 2, 2: 0, 3: 0 } }
+    const repeatCozy = getPreNightScout(setDifficulty(repeatSave, 'cozy'))
+    expect(repeatCozy.isRepeatNight).toBe(true)
+    expect(repeatCozy.lootMult).toBe(0.8)
+    expect(repeatSave.bestNightByChapter[1]).toBe(2)
+    expect(setDifficulty(repeatSave, 'cozy').unlockedChapters).toEqual([1])
+
+    // 4. Stuck-player rescue after 2 defeats on the same night (never auto-switches)
+    const defeatSummary = { outcome: 'defeat', chapterId: 1, night: 2, goldEarned: 10, gemsEarned: 0, enemiesKilled: 3, bossesKilled: 0, dispatches: 2, rallyUses: 0 }
+    let s = { ...base }
+    s = applyNightResult(s, { summary: defeatSummary, settled: false }).save
+    expect(s.nightDefeats['1:2']).toBe(1)
+    expect(shouldOfferCozyRescue(s, defeatSummary)).toBe(false)
+    expect(getEffectiveDifficulty(s, 1, 2)).toBe('standard')
+    s = applyNightResult(s, { summary: defeatSummary, settled: false }).save
+    expect(s.nightDefeats['1:2']).toBe(2)
+    expect(shouldOfferCozyRescue(s, defeatSummary)).toBe(true)
+    expect(getEffectiveDifficulty(s, 1, 2)).toBe('standard')
+
+    // Dismissing marks offer shown so it never repeats for this night
+    const dismissed = dismissCozyRescueOffer(s, 1, 2)
+    expect(shouldOfferCozyRescue(dismissed, defeatSummary)).toBe(false)
+
+    // Accepting applies Cozy to THAT night only and clears on dawn win
+    const cozyNight = setCozyForThisNight(s, 1, 2)
+    expect(getEffectiveDifficulty(cozyNight, 1, 2)).toBe('cozy')
+    expect(getEffectiveDifficulty(cozyNight, 1, 3)).toBe('standard')
+    const afterWin = applyNightResult(cozyNight, {
+      summary: { outcome: 'dawn', chapterId: 1, night: 2, goldEarned: 80, gemsEarned: 3, enemiesKilled: 14, bossesKilled: 0, dispatches: 3, rallyUses: 1 },
+      settled: false,
+    }).save
+    expect(afterWin.cozyNightOverride).toBeNull()
+    expect(afterWin.nightDefeats['1:2']).toBeUndefined()
+    expect(afterWin.difficulty).toBe('standard')
+
+    // 5. v5 -> v6 migration
+    const v5 = { ...defaultSave(), version: 5 }
+    delete v5.difficulty
+    delete v5.nightDefeats
+    const m = migrateSave(v5)
+    expect(m.version).toBe(6)
+    expect(m.difficulty).toBe('standard')
+    expect(m.nightDefeats).toEqual({})
   })
 })

@@ -1,4 +1,4 @@
-import { ENEMY_TRAIT_DEFS, GATE_KEYS } from '../game/config.js'
+import { DIFFICULTY_DEFS, DIFFICULTY_ORDER, ENEMY_TRAIT_DEFS, GATE_KEYS } from '../game/config.js'
 import { getPreNightScout } from '../game/meta.js'
 import { ENEMY_FALLBACK_ICON, getEnemyPortraitUrl } from './portraitUrls.js'
 import TraitIcon from './TraitIcon.jsx'
@@ -6,6 +6,7 @@ import WeatherIcon from './WeatherIcon.jsx'
 
 export default function ScoutModal({
   save,
+  onSelectDifficulty,
   onStartNight,
   onPrepare,
   onToggleSkipScout,
@@ -40,7 +41,7 @@ export default function ScoutModal({
               </span>
             </div>
             <div className="modal-header-right">
-              <span className="parch-pill scout-reward-pill" title="Clear bonus + estimated enemy bounty (after Mill bonus)">
+              <span className="parch-pill scout-reward-pill" title="Clear bonus + estimated enemy bounty (after Mill & difficulty multipliers)">
                 Win: 🪙<strong>{scout.rewardTotalGold}</strong> · 💎<strong>{scout.rewardGems}</strong>
               </span>
               <button type="button" className="btn btn-red modal-close" onClick={onClose} aria-label="Close">
@@ -134,6 +135,32 @@ export default function ScoutModal({
                 </div>
               </div>
             </div>
+
+            {scout.showDifficultyUi && (
+              <div className="scout-diff-bar" role="radiogroup" aria-label="Night difficulty">
+                <div className="scout-diff-pills">
+                  {DIFFICULTY_ORDER.map((id) => {
+                    const def = DIFFICULTY_DEFS[id]
+                    const active = scout.difficulty === id
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`scout-diff-pill diff-${id}${active ? ' active' : ''}`}
+                        onClick={() => onSelectDifficulty?.(id)}
+                      >
+                        {def.label}
+                      </button>
+                    )
+                  })}
+                </div>
+                <span className="scout-diff-summary">
+                  {scout.difficultyDef.summary}
+                </span>
+              </div>
+            )}
 
             <div className="scout-actions">
               <label className="scout-skip-toggle">

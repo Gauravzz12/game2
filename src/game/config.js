@@ -1923,3 +1923,43 @@ export const STAGE_UP_CELEBRATION = {
   confettiColors: [0xffd54a, 0x58a82e, 0x4ea3eb, 0xe86b5f, 0xf7e7be, 0x9b6ae8],
   bannerMs: 3600,
 }
+
+// --- T8 Difficulty Refinement: Explicit, reversible, judgment-free player choice ---
+// Enemy damage, speed, and count NEVER change across difficulties so traits & telegraphs teach identically.
+export const DIFFICULTY_ORDER = ['cozy', 'standard', 'brave']
+
+export const DIFFICULTY_DEFS = {
+  cozy: {
+    id: 'cozy',
+    label: 'Cozy night',
+    shortLabel: 'Cozy',
+    enemyHpMult: 0.8,
+    firstClearLootMult: 1.0,
+    repeatLootMult: 0.8,
+    summary: 'Enemy HP 80% · First clear 100% loot (repeat 80%)',
+  },
+  standard: {
+    id: 'standard',
+    label: 'Standard night',
+    shortLabel: 'Standard',
+    enemyHpMult: 1.0,
+    firstClearLootMult: 1.0,
+    repeatLootMult: 1.0,
+    summary: 'Enemy HP 100% · Loot 100%',
+  },
+  brave: {
+    id: 'brave',
+    label: 'Brave night',
+    shortLabel: 'Brave',
+    enemyHpMult: 1.2,
+    firstClearLootMult: 1.25,
+    repeatLootMult: 1.25,
+    summary: 'Enemy HP 120% · Loot +25%',
+  },
+}
+
+export const STUCK_RESCUE_DEFEATS = 2
+
+export function getDifficultyDef(diffId) {
+  return DIFFICULTY_DEFS[diffId] || DIFFICULTY_DEFS.standard
+}

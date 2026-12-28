@@ -3714,3 +3714,98 @@
     font-size: 11.5px;
   }
 }
+
+/* --- T8 Difficulty Refinement: Cozy / Standard / Brave & Stuck-Player Rescue --- */
+
+.scout-diff-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  border: 2px solid #594127;
+  background: #f4ebd2;
+  flex-wrap: wrap;
+}
+
+.scout-diff-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.scout-diff-pill {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 2px solid #2b1a0c;
+  background: #fbf3de;
+  color: #3a2310;
+  box-shadow: 0 2px 0 rgba(43, 26, 12, 0.55);
+  cursor: pointer;
+  min-height: 30px;
+  white-space: nowrap;
+}
+
+.scout-diff-pill.active.diff-cozy {
+  background: linear-gradient(180deg, #dff5cc 0%, #8cd05a 100%);
+  color: #1f3c10;
+}
+
+.scout-diff-pill.active.diff-standard {
+  background: linear-gradient(180deg, #fff0a8 0%, #f0b531 100%);
+  color: #2e1a08;
+}
+
+.scout-diff-pill.active.diff-brave {
+  background: linear-gradient(180deg, #ff9d8c 0%, #d94136 100%);
+  color: #fff9eb;
+}
+
+.scout-diff-summary {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #4f3114;
+}
+
+.setting-row-diff {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings-diff-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.settings-diff-pills .btn-sm {
+  min-height: 36px;
+  padding: 4px 9px;
+  font-size: 11px;
+}
+
+.result-rescue-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 2px solid #2f6c16;
+  background: #eef8de;
+  color: #223b10;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.result-rescue-btns {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}

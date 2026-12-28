@@ -9,6 +9,7 @@ import {
   CHAPTERS,
   DAILY_CONFIG,
   DAWN_STAR_THRESHOLDS,
+  DIFFICULTY_DEFS,
   ENEMY_DEFS,
   FUSION_RECIPES,
   GATE_KEYS,
@@ -21,9 +22,11 @@ import {
   RANK_SCALING,
   MAX_TOWN_STAGE,
   SCOUT_TIPS,
+  STUCK_RESCUE_DEFEATS,
   TOWN_STAGES,
   generateWaveSpec,
   getChapter,
+  getDifficultyDef,
   getEnemyTraits,
   getHeroJob,
   getNightWeather,
@@ -63,6 +66,10 @@ function cloneSave(save) {
     claimedQuests: [...(save.claimedQuests || [])],
     stats: { ...(save.stats || {}) },
     daily: cloneDaily(save.daily),
+    difficulty: typeof save.difficulty === 'string' && DIFFICULTY_DEFS[save.difficulty] ? save.difficulty : 'standard',
+    nightDefeats: { ...(save.nightDefeats || {}) },
+    cozyOfferShownFor: { ...(save.cozyOfferShownFor || {}) },
+    cozyNightOverride: save.cozyNightOverride || null,
   }
 }
 
@@ -1202,9 +1209,14 @@ export function getPreNightScout(save) {
   }
 
   const enemies = [...enemyMap.values()].sort((a, b) => Number(b.isBoss) - Number(a.isBoss) || b.count - a.count)
-  const rewardClearGold = Math.round(spec.clearBonus * caps.dawnGoldMult)
-  const rewardTotalGold = Math.round((totalBounty + spec.clearBonus) * caps.dawnGoldMult)
+  const effectiveDiff = getEffectiveDifficulty(save, chapterId, night)
+  const diffDef = getDifficultyDef(effectiveDiff)
+  const repeatNight = isRepeatNight(save, chapterId, night)
+  const lootMult = getDifficultyLootMult(effectiveDiff, repeatNight)
+  const rewardClearGold = Math.round(spec.clearBonus * caps.dawnGoldMult * lootMult)
+  const rewardTotalGold = Math.round((totalBounty + spec.clearBonus) * caps.dawnGoldMult * lootMult)
   const rewardGems = BALANCE.dawnBaseGems + (spec.hasBoss ? BALANCE.dawnBossBonusGems : 0)
+  const showDifficultyUi = night >= 2 || Boolean(save?.cozyNightOverride === getNightKey(chapterId, night)) || (save?.stats?.bestNight || 0) >= 1
 
   // Honest role coverage check (max 2 plain lines, zero fake power score!)
   const ownedIds = (save?.roster || []).map((h) => h.id)
@@ -1277,12 +1289,74 @@ export function getPreNightScout(save) {
     hasBoss: Boolean(spec.hasBoss),
     bossEntry,
     weather,
+    difficulty: effectiveDiff,
+    difficultyDef: diffDef,
+    isRepeatNight: repeatNight,
+    lootMult,
+    showDifficultyUi,
     rewardClearGold,
     rewardTotalGold,
-    rewardBountyGold: Math.round(totalBounty * caps.dawnGoldMult),
+    rewardBountyGold: Math.round(totalBounty * caps.dawnGoldMult * lootMult),
     rewardGems,
     dawnGoldMult: caps.dawnGoldMult,
     readinessLines: readinessLines.slice(0, 2),
     suggestedAction,
   }
+}
+
+// --- T8 Difficulty Refinement Helpers ---
+
+export function getNightKey(chapterId = 1, night = 1) {
+  return `${Math.max(1, Math.floor(Number(chapterId) || 1))}:${Math.max(1, Math.floor(Number(night) || 1))}`
+}
+
+export function isRepeatNight(save, chapterId = 1, night = 1) {
+  const bestInChapter = save?.bestNightByChapter?.[chapterId] || 0
+  return night <= bestInChapter
+}
+
+export function getEffectiveDifficulty(save, chapterId = save?.chapter || 1, night = save?.night || 1) {
+  const key = getNightKey(chapterId, night)
+  if (save?.cozyNightOverride && save.cozyNightOverride === key) {
+    return 'cozy'
+  }
+  const saved = save?.difficulty
+  return saved && DIFFICULTY_DEFS[saved] ? saved : 'standard'
+}
+
+export function getDifficultyLootMult(diffId, repeat = false) {
+  const def = getDifficultyDef(diffId)
+  return repeat ? def.repeatLootMult : def.firstClearLootMult
+}
+
+export function setDifficulty(save, diffId) {
+  if (!DIFFICULTY_DEFS[diffId]) return save
+  const next = cloneSave(save)
+  next.difficulty = diffId
+  next.cozyNightOverride = null
+  return next
+}
+
+export function setCozyForThisNight(save, chapterId, night) {
+  const key = getNightKey(chapterId, night)
+  const next = cloneSave(save)
+  next.cozyNightOverride = key
+  next.cozyOfferShownFor[key] = true
+  return next
+}
+
+export function dismissCozyRescueOffer(save, chapterId, night) {
+  const key = getNightKey(chapterId, night)
+  const next = cloneSave(save)
+  next.cozyOfferShownFor[key] = true
+  return next
+}
+
+export function shouldOfferCozyRescue(save, summary) {
+  if (!save || !summary || summary.outcome !== 'defeat') return false
+  const key = getNightKey(summary.chapterId, summary.night)
+  const defeats = save.nightDefeats?.[key] || 0
+  const eff = getEffectiveDifficulty(save, summary.chapterId, summary.night)
+  const shown = Boolean(save.cozyOfferShownFor?.[key])
+  return defeats >= STUCK_RESCUE_DEFEATS && eff !== 'cozy' && !shown
 }

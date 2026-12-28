@@ -6,6 +6,7 @@ import {
   BUILDING_DEFS,
   CHAPTERS,
   DAILY_CONFIG,
+  DIFFICULTY_DEFS,
   HERO_DEFS,
   MAX_RANK,
   MAX_TOWN_STAGE,
@@ -16,7 +17,7 @@ import {
 
 export const KEY = 'game2_save_v2'
 export const LEGACY_KEY = 'game2_save_v1'
-export const SAVE_VERSION = 5
+export const SAVE_VERSION = 6
 
 const VALID_DAILY_TASK_IDS = new Set(DAILY_CONFIG.tasks.map((t) => t.id))
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -113,6 +114,10 @@ export const defaultSave = () => ({
   claimedQuests: [],
   stats: defaultStats(),
   daily: defaultDaily(),
+  difficulty: 'standard',
+  nightDefeats: {},
+  cozyOfferShownFor: {},
+  cozyNightOverride: null,
   tutorialSeen: false,
 })
 
@@ -305,6 +310,30 @@ export function migrateSave(parsed) {
   }
   daily.skipScout = rawDaily.skipScout === true
 
+  // Difficulty (v6): explicit player choice ('cozy' | 'standard' | 'brave'), per-night defeat count & rescue tracking
+  const difficulty = typeof parsed.difficulty === 'string' && DIFFICULTY_DEFS[parsed.difficulty]
+    ? parsed.difficulty
+    : 'standard'
+  const NIGHT_KEY_RE = /^\d+:\d+$/
+  const nightDefeats = {}
+  if (parsed.nightDefeats && typeof parsed.nightDefeats === 'object') {
+    for (const [k, v] of Object.entries(parsed.nightDefeats)) {
+      if (NIGHT_KEY_RE.test(k)) {
+        const count = safeInt(v, 0, 0, 999)
+        if (count > 0) nightDefeats[k] = count
+      }
+    }
+  }
+  const cozyOfferShownFor = {}
+  if (parsed.cozyOfferShownFor && typeof parsed.cozyOfferShownFor === 'object') {
+    for (const [k, v] of Object.entries(parsed.cozyOfferShownFor)) {
+      if (NIGHT_KEY_RE.test(k) && v === true) cozyOfferShownFor[k] = true
+    }
+  }
+  const cozyNightOverride = typeof parsed.cozyNightOverride === 'string' && NIGHT_KEY_RE.test(parsed.cozyNightOverride)
+    ? parsed.cozyNightOverride
+    : null
+
   return {
     version: SAVE_VERSION,
     gold,
@@ -326,6 +355,10 @@ export function migrateSave(parsed) {
     claimedQuests: [...claimedSet],
     stats,
     daily,
+    difficulty,
+    nightDefeats,
+    cozyOfferShownFor,
+    cozyNightOverride,
     tutorialSeen: parsed.tutorialSeen === true,
   }
 }

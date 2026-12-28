@@ -3829,7 +3829,7 @@
 }
 .overhaul-main-btn { font-size: 17px; padding: 12px 20px; border-radius: 16px; white-space: nowrap; }
 .phase-banner {
-  position: absolute; left: 50%; transform: translateX(-50%); top: 54px; z-index: 11;
+  position: absolute; left: 12px; top: 54px; z-index: 11;
   display: flex; align-items: center; gap: 14px; max-width: min(760px, 94vw);
   padding: 8px 16px; border-radius: 18px; pointer-events: auto;
   background: rgba(255, 248, 225, 0.94); border: 3px solid #8a5a33;
@@ -3838,7 +3838,7 @@
 }
 .phase-banner.setup { background: rgba(255, 235, 220, 0.97); border-color: #c93a2e;  }
 .phase-banner.battle { background: rgba(43, 30, 52, 0.92); color: #fff3d6; border-color: #ffd93d; }
-@keyframes banner-pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.025); } }
+@keyframes banner-pulse { from { transform: scale(1); } to { transform: scale(1.025); } }
 .phase-banner-text { display: flex; flex-direction: column; line-height: 1.25; }
 .phase-banner-text strong { font-size: 17px; }
 .phase-banner-text span { font-size: 13px; opacity: 0.92; }
@@ -3899,7 +3899,7 @@
 .result-stats { display: flex; flex-direction: column; gap: 7px; font-size: 16px; margin: 12px 0; }
 .result-card .modal-foot { justify-content: center; }
 @media (max-height: 500px) {
-  .phase-banner { top: 48px; padding: 6px 12px; }
+  .phase-banner { top: 46px; padding: 5px 12px; max-width: 520px; }
   .phase-banner-text strong { font-size: 15px; }
   .phase-banner-text span { font-size: 12px; }
   .overhaul-main-btn { font-size: 15px; padding: 9px 14px; }

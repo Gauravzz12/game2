@@ -1,7 +1,11 @@
 // Vite-hashed asset URL lookups for portraits, UI banners & world buildings.
 // Missing PNGs gracefully degrade to null so UI renders crisp storybook badges.
 
-// Overhaul: pixel sprites retired — UI uses smooth badges/avatars.
+// Generated Clash-style sprites (src/assets/clash/*.webp), approved style proof.
+const CLASH = import.meta.glob('../assets/clash/*.webp', { eager: true, query: '?url', import: 'default' })
+const byName = {}
+for (const [path, url] of Object.entries(CLASH)) byName[path.split('/').pop().replace('.webp', '')] = url
+export const clashUrl = (name) => byName[name] || null
 const PORTRAIT_MAP = {}
 const UI_MAP = {}
 const WORLD_MAP = {}
@@ -9,7 +13,7 @@ const UNIT_MAP = {}
 
 export function getHeroPortraitUrl(heroId) {
   if (!heroId) return null
-  return PORTRAIT_MAP[`hero_${heroId}.png`] || null
+  return byName[heroId] || null
 }
 
 // Full unit sprite strip (12 frames); UI shows frame 1 via background-size.
@@ -20,7 +24,7 @@ export function getHeroUnitUrl(heroId) {
 
 export function getEnemyPortraitUrl(enemyId) {
   if (!enemyId) return null
-  return PORTRAIT_MAP[`enemy_${enemyId}.png`] || null
+  return byName[enemyId] || null
 }
 
 export function getUiAssetUrl(name) {
@@ -31,8 +35,8 @@ export function getUiAssetUrl(name) {
 
 export function getBuildingAssetUrl(iconKey) {
   if (!iconKey) return null
-  const file = iconKey.endsWith('.png') ? iconKey : `${iconKey}.png`
-  return WORLD_MAP[file] || null
+  const key = iconKey.replace(/^bldg_/, '').replace(/\.png$/, '')
+  return byName[key] || null
 }
 
 export const HERO_FALLBACK_ICON = {

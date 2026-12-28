@@ -8,7 +8,7 @@ import { setMusicState } from './game/audio.js'
 import { EVENTS, eventBus } from './game/eventBus.js'
 import { initNative } from './services/nativeBridge.js'
 
-function isPortraitViewport() {
+function orientationBlockedViewport() {
   if (typeof window === 'undefined') return false
   return window.innerHeight > window.innerWidth
 }
@@ -16,17 +16,17 @@ function isPortraitViewport() {
 export default function App() {
   const [screen, setScreen] = useState('title') // title | hub
   const [save, setSave] = useState(() => loadSave())
-  const [isPortrait, setIsPortrait] = useState(() => isPortraitViewport())
+  const [isLandscape, setIsLandscape] = useState(() => !orientationBlockedViewport())
 
   useEffect(() => {
     initNative()
   }, [])
 
   useEffect(() => {
-    const handleResize = () => setIsPortrait(isPortraitViewport())
+    const handleResize = () => setIsLandscape(!orientationBlockedViewport())
     window.addEventListener('resize', handleResize)
     window.addEventListener('orientationchange', handleResize)
-    const mq = window.matchMedia?.('(orientation: portrait)')
+    const mq = window.matchMedia?.('(orientation: landscape)')
     if (mq?.addEventListener) {
       mq.addEventListener('change', handleResize)
     }
@@ -39,20 +39,20 @@ export default function App() {
     }
   }, [])
 
-  // Pause simulation/timers cleanly whenever portrait overlay is active without aborting runs
+  // Pause simulation/timers cleanly whenever landscape overlay is active without aborting runs
   useEffect(() => {
-    eventBus.emit(EVENTS.CMD_PAUSE, { paused: isPortrait, source: 'orientation' })
-  }, [isPortrait])
+    eventBus.emit(EVENTS.CMD_PAUSE, { paused: isLandscape, source: 'orientation' })
+  }, [isLandscape])
 
   useEffect(() => {
     persistSave(save)
   }, [save])
 
   useEffect(() => {
-    if (isPortrait || screen === 'title') {
+    if (isLandscape || screen === 'title') {
       setMusicState('off', save.settings)
     }
-  }, [isPortrait, screen, save.settings])
+  }, [isLandscape, screen, save.settings])
 
   const handleSaveChange = useCallback((nextSave) => {
     setSave(nextSave)
@@ -68,21 +68,21 @@ export default function App() {
     <div className="app-root">
       <div
         className="app-game-shell"
-        aria-hidden={isPortrait || undefined}
-        inert={isPortrait ? true : undefined}
+        aria-hidden={isLandscape || undefined}
+        inert={isLandscape ? true : undefined}
       >
         {screen === 'title' ? (
           <TitleScreen save={save} onPlay={() => setScreen('hub')} />
         ) : (
           <HubScreen
             save={save}
-            isPortrait={isPortrait}
+            orientationBlocked={isLandscape}
             onSaveChange={handleSaveChange}
             onResetSave={handleResetSave}
           />
         )}
       </div>
-      {isPortrait && <RotatePrompt />}
+      {isLandscape && <RotatePrompt />}
     </div>
   )
 }

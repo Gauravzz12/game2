@@ -34,7 +34,7 @@
 4. **Gather:** workers surge out to resource nodes and bring back a mix of
    wood/food/stone (6 per worker, workers = population/4 clamped 3–10),
    then peace resumes.
-5. **Grow:** spend resources on Houses (+housing), Market (+income),
+5. **Grow:** spend resources on Expand Town (+12 people cap, new houses/walls), Market (+income),
    Park (+happiness), Gate Walls (+gate/keep HP), Festivals (+happiness),
    gate guard slots, hero buildings, summons. Town stages 1–4 still unlock
    gates W → E → N → S. **Unique heroes:** one of each type; duplicate

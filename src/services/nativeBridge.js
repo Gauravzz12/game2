@@ -5,24 +5,24 @@ import { Capacitor } from '@capacitor/core'
 export const isNative = () => Capacitor.isNativePlatform()
 export const platform = () => Capacitor.getPlatform()
 
-// Native Android landscape locking is enforced by android:screenOrientation="sensorLandscape"
+// Native Android portrait locking is enforced by android:screenOrientation="sensorPortrait"
 // in android/app/src/main/AndroidManifest.xml. On the web, Screen Orientation API lock()
 // only succeeds in supported contexts (e.g. fullscreen / installed PWA) and rejects elsewhere.
-export async function lockLandscapeOrientation() {
+export async function lockPortraitOrientation() {
   try {
     const orientation = window.screen?.orientation
     if (orientation && typeof orientation.lock === 'function') {
-      await orientation.lock('landscape')
+      await orientation.lock('portrait')
       return true
     }
   } catch {
-    // Expected on non-fullscreen browser tabs; RotatePrompt handles portrait viewports.
+    // Expected on non-fullscreen browser tabs; RotatePrompt handles landscape viewports.
   }
   return false
 }
 
 export async function initNative() {
-  await lockLandscapeOrientation()
+  await lockPortraitOrientation()
   if (!isNative()) return
   try {
     const { StatusBar, Style } = await import('@capacitor/status-bar')

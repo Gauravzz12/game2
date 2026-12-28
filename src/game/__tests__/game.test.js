@@ -522,8 +522,8 @@ describe('Night combat simulation', () => {
     // Militia buckler on 3rd attack
     let run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
-    const { unit: militia } = placeHero(run, 'militia', 'W', 460, 460)
-    makeTestEnemy(run, 'goblin_moss', 'W', 440, 460, 9999)
+    const { unit: militia } = placeHero(run, 'militia', 'W', 120, 850)
+    makeTestEnemy(run, 'goblin_moss', 'W', 100, 850, 9999)
     for (let i = 0; i < 70 && militia.attackCount < 3; i++) stepNight(run, 0.05)
     expect(militia.attackCount).toBe(3)
     expect(militia.shieldTimer).toBeGreaterThan(0)
@@ -531,16 +531,16 @@ describe('Night combat simulation', () => {
     // Archer crit (rng = 0.01 < 0.20)
     run = createNightRun(defaultSave(), () => 0.01)
     run.spawnQueue = []
-    placeHero(run, 'slinger', 'W', 460, 460)
-    makeTestEnemy(run, 'goblin_moss', 'W', 320, 460, 500)
+    placeHero(run, 'slinger', 'W', 120, 850)
+    makeTestEnemy(run, 'goblin_moss', 'W', -20, 850, 500)
     const archerEv = runSteps(run, 30, 0.05)
     expect(archerEv.some((e) => e.type === 'damageText' && e.crit)).toBe(true)
 
     // Woodsman cleave up to 4 foes + knockback
     run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
-    placeHero(run, 'woodsman', 'W', 460, 460)
-    const foes = [0, 1, 2, 3, 4].map((i) => makeTestEnemy(run, 'goblin_moss', 'W', 440 - i * 4, 460, 500))
+    placeHero(run, 'woodsman', 'W', 120, 850)
+    const foes = [0, 1, 2, 3, 4].map((i) => makeTestEnemy(run, 'goblin_moss', 'W', 100 - i * 4, 850, 500))
     const startXs = foes.map((f) => f.x)
     const woodEv = runSteps(run, 10, 0.05)
     expect(woodEv.some((e) => e.fxKey === 'heavy_cleave')).toBe(true)
@@ -550,8 +550,8 @@ describe('Night combat simulation', () => {
     // Pike Guard 40% slow
     run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
-    placeHero(run, 'spearman', 'W', 460, 460)
-    const slowed = makeTestEnemy(run, 'goblin_moss', 'W', 410, 460, 500)
+    placeHero(run, 'spearman', 'W', 120, 850)
+    const slowed = makeTestEnemy(run, 'goblin_moss', 'W', 70, 850, 500)
     const pikeEv = runSteps(run, 10, 0.05)
     expect(pikeEv.some((e) => e.fxKey === 'spear_sweep')).toBe(true)
     expect(slowed.slowFactor).toBeCloseTo(0.4, 2)
@@ -562,9 +562,9 @@ describe('Night combat simulation', () => {
     // Pyromancer fireball AoE + burn DoT
     let run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
-    placeHero(run, 'pyro', 'W', 460, 460)
-    const p1 = makeTestEnemy(run, 'goblin_moss', 'W', 320, 460, 500)
-    const p2 = makeTestEnemy(run, 'goblin_moss', 'W', 300, 460, 500)
+    placeHero(run, 'pyro', 'W', 120, 850)
+    const p1 = makeTestEnemy(run, 'goblin_moss', 'W', -20, 850, 500)
+    const p2 = makeTestEnemy(run, 'goblin_moss', 'W', -40, 850, 500)
     runSteps(run, 35, 0.05)
     expect(p1.burnTimer).toBeGreaterThan(0)
     expect(p2.hp).toBeLessThan(500)
@@ -572,8 +572,8 @@ describe('Night combat simulation', () => {
     // Cleric AoE heal wounded ally
     run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
-    placeHero(run, 'herbalist', 'W', 460, 460)
-    const { unit: hurtAlly } = placeHero(run, 'militia', 'W', 450, 460)
+    placeHero(run, 'herbalist', 'W', 120, 850)
+    const { unit: hurtAlly } = placeHero(run, 'militia', 'W', 110, 850)
     hurtAlly.hp = 50
     const healEv = runSteps(run, 15, 0.05)
     expect(hurtAlly.hp).toBeGreaterThan(50)
@@ -582,8 +582,8 @@ describe('Night combat simulation', () => {
     // Frost Mage chill & 3rd cast freeze
     run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
-    const { unit: frost } = placeHero(run, 'frost', 'W', 460, 460)
-    const fe = makeTestEnemy(run, 'goblin_moss', 'W', 320, 460, 9999)
+    const { unit: frost } = placeHero(run, 'frost', 'W', 120, 850)
+    const fe = makeTestEnemy(run, 'goblin_moss', 'W', -20, 850, 9999)
     let froze = false
     for (let i = 0; i < 120; i++) {
       stepNight(run, 0.05)
@@ -595,10 +595,10 @@ describe('Night combat simulation', () => {
     // Storm Bow chain lightning 3 targets + armor pierce vs Ash Raider
     run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
-    placeHero(run, 'storm', 'W', 460, 460)
-    const a1 = makeTestEnemy(run, 'goblin_ash', 'W', 330, 460, 500)
-    const a2 = makeTestEnemy(run, 'goblin_ash', 'W', 280, 460, 500)
-    const a3 = makeTestEnemy(run, 'goblin_ash', 'W', 230, 460, 500)
+    placeHero(run, 'storm', 'W', 120, 850)
+    const a1 = makeTestEnemy(run, 'goblin_ash', 'W', -10, 850, 500)
+    const a2 = makeTestEnemy(run, 'goblin_ash', 'W', -60, 850, 500)
+    const a3 = makeTestEnemy(run, 'goblin_ash', 'W', -110, 850, 500)
     const stormEv = runSteps(run, 10, 0.05)
     expect(stormEv.some((e) => e.fxKey === 'chain_lightning')).toBe(true)
     expect(500 - a1.hp).toBe(HERO_DEFS.storm.dmg) // armor-piercing full damage!
@@ -608,9 +608,9 @@ describe('Night combat simulation', () => {
     // Paladin smite + self-heal
     run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
-    const { unit: pal } = placeHero(run, 'paladin', 'W', 460, 460)
+    const { unit: pal } = placeHero(run, 'paladin', 'W', 120, 850)
     pal.hp = 100
-    makeTestEnemy(run, 'goblin_moss', 'W', 430, 460, 500)
+    makeTestEnemy(run, 'goblin_moss', 'W', 90, 850, 500)
     const palEv = runSteps(run, 10, 0.05)
     expect(pal.hp).toBeGreaterThan(100)
     expect(palEv.some((e) => e.fxKey === 'holy_smite')).toBe(true)
@@ -618,8 +618,8 @@ describe('Night combat simulation', () => {
     // Sun Knight solar spin-slash + knockback
     run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
-    placeHero(run, 'sunknight', 'W', 460, 460)
-    const sk = makeTestEnemy(run, 'goblin_moss', 'W', 430, 460, 500)
+    placeHero(run, 'sunknight', 'W', 120, 850)
+    const sk = makeTestEnemy(run, 'goblin_moss', 'W', 90, 850, 500)
     const skEv = runSteps(run, 10, 0.05)
     expect(skEv.some((e) => e.fxKey === 'holy_pillar')).toBe(true)
     expect(sk.x).toBeLessThan(430)
@@ -627,8 +627,8 @@ describe('Night combat simulation', () => {
     // Dragon Tamer meteor on 3rd cast
     run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
-    const { unit: dragon } = placeHero(run, 'dragon', 'W', 460, 460)
-    makeTestEnemy(run, 'goblin_moss', 'W', 320, 460, 9999)
+    const { unit: dragon } = placeHero(run, 'dragon', 'W', 120, 850)
+    makeTestEnemy(run, 'goblin_moss', 'W', -20, 850, 9999)
     let sawMeteor = false
     for (let i = 0; i < 120; i++) {
       const { events } = stepNight(run, 0.05)
@@ -642,16 +642,16 @@ describe('Night combat simulation', () => {
     // Goblin Bomber ranged projectile
     let run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
-    const { unit: h } = placeHero(run, 'militia', 'W', 460, 460)
-    makeTestEnemy(run, 'goblin_ember', 'W', 350, 460, 500)
+    const { unit: h } = placeHero(run, 'militia', 'W', 120, 850)
+    makeTestEnemy(run, 'goblin_ember', 'W', 10, 850, 500)
     runSteps(run, 15, 0.05)
     expect(run.projectiles.some((p) => p.from === 'enemy') || h.hp < h.maxHp).toBe(true)
 
     // Ash Raider 30% physical resist vs physical hero
     run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
-    placeHero(run, 'militia', 'W', 460, 460)
-    const ash = makeTestEnemy(run, 'goblin_ash', 'W', 440, 460, 500)
+    placeHero(run, 'militia', 'W', 120, 850)
+    const ash = makeTestEnemy(run, 'goblin_ash', 'W', 100, 850, 500)
     runSteps(run, 10, 0.05)
     expect(500 - ash.hp).toBe(Math.round(HERO_DEFS.militia.dmg * 0.7))
 
@@ -661,17 +661,17 @@ describe('Night combat simulation', () => {
     slimeSave.roster[0].artifactId = 'slimebane'
     run = createNightRun(slimeSave, () => 0.5)
     run.spawnQueue = []
-    placeHero(run, 'militia', 'W', 460, 460, slimeSave)
-    const sl = makeTestEnemy(run, 'slime_green', 'W', 440, 460, 500)
+    placeHero(run, 'militia', 'W', 120, 850, slimeSave)
+    const sl = makeTestEnemy(run, 'slime_green', 'W', 100, 850, 500)
     runSteps(run, 10, 0.05)
     expect(500 - sl.hp).toBe(Math.round(HERO_DEFS.militia.dmg * 1.45))
 
     // War Chief AoE slam hits multiple heroes
     run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
-    const { unit: w1 } = placeHero(run, 'militia', 'W', 460, 450)
-    const { unit: w2 } = placeHero(run, 'woodsman', 'W', 460, 470)
-    makeTestEnemy(run, 'boss_warchief', 'W', 430, 460, 9999)
+    const { unit: w1 } = placeHero(run, 'militia', 'W', 120, 850)
+    const { unit: w2 } = placeHero(run, 'woodsman', 'W', 120, 850)
+    makeTestEnemy(run, 'boss_warchief', 'W', 90, 850, 9999)
     runSteps(run, 10, 0.05)
     expect(w1.hp).toBeLessThan(w1.maxHp)
     expect(w2.hp).toBeLessThan(w2.maxHp)
@@ -680,8 +680,8 @@ describe('Night combat simulation', () => {
     run = createNightRun(defaultSave(), () => 0.5)
     run.spawnQueue = []
     run.totalEnemies = 1
-    placeHero(run, 'sunknight', 'E', 980, 460)
-    const king = makeTestEnemy(run, 'boss_kingslime', 'E', 1010, 460, 200)
+    placeHero(run, 'sunknight', 'E', 640, 850)
+    const king = makeTestEnemy(run, 'boss_kingslime', 'E', 670, 850, 200)
     king.hp = 120 // one swing drops below 100 (50%)
     const splitEv = runSteps(run, 10, 0.05)
     expect(splitEv.some((e) => e.type === 'bossSplit')).toBe(true)
@@ -696,7 +696,7 @@ describe('Night combat simulation', () => {
     expect(triggerRallyHorn(run).ok).toBe(false)
 
     run.rallyCharge = 100
-    const { unit } = placeHero(run, 'militia', 'W', 460, 460)
+    const { unit } = placeHero(run, 'militia', 'W', 120, 850)
     unit.hp = 100
     const horn = triggerRallyHorn(run)
     expect(horn.ok).toBe(true)
@@ -849,8 +849,8 @@ describe('Night combat simulation', () => {
     const run = createNightRun(save)
     run.enemies = []
     run.spawns = []
-    placeHero(run, 'militia', 'W', 450, 460, save)
-    makeTestEnemy(run, 'goblin_moss', 'W', 420, 460, 10)
+    placeHero(run, 'militia', 'W', 110, 850, save)
+    makeTestEnemy(run, 'goblin_moss', 'W', 80, 850, 10)
     const evs = runSteps(run, 15, 0.05)
 
     const dmgEv = evs.find((e) => e.type === 'damageText' && e.kind === 'enemy')
@@ -899,26 +899,26 @@ describe('Night combat simulation', () => {
     runClear.enemies = []
     runClear.spawnQueue = []
     runClear.weather = WEATHER_DEFS.clear
-    const { unit: hClear } = placeHero(runClear, 'militia', 'W', 720, 460, saveClear)
-    hClear.postX = 416
+    const { unit: hClear } = placeHero(runClear, 'militia', 'W', 380, 850, saveClear)
+    hClear.postX = 76
     hClear.arrived = false
-    const eClear = makeTestEnemy(runClear, 'goblin_moss', 'W', 100, 460, 500)
+    const eClear = makeTestEnemy(runClear, 'goblin_moss', 'W', -240, 850, 500)
     runSteps(runClear, 10, 0.05)
 
     const runRain = createNightRun(saveClear)
     runRain.enemies = []
     runRain.spawnQueue = []
     runRain.weather = WEATHER_DEFS.rain
-    const { unit: hRain } = placeHero(runRain, 'militia', 'W', 720, 460, saveClear)
-    hRain.postX = 416
+    const { unit: hRain } = placeHero(runRain, 'militia', 'W', 380, 850, saveClear)
+    hRain.postX = 76
     hRain.arrived = false
-    const eRain = makeTestEnemy(runRain, 'goblin_moss', 'W', 100, 460, 500)
+    const eRain = makeTestEnemy(runRain, 'goblin_moss', 'W', -240, 850, 500)
     runSteps(runRain, 10, 0.05)
 
-    const hDistClear = 720 - hClear.x
-    const hDistRain = 720 - hRain.x
-    const eDistClear = eClear.x - 100
-    const eDistRain = eRain.x - 100
+    const hDistClear = 380 - hClear.x
+    const hDistRain = 380 - hRain.x
+    const eDistClear = eClear.x - -240
+    const eDistRain = eRain.x - -240
     expect(hDistRain / hDistClear).toBeCloseTo(0.85, 2)
     expect(eDistRain / eDistClear).toBeCloseTo(0.85, 2)
 
@@ -934,16 +934,16 @@ describe('Night combat simulation', () => {
     runStd.enemies = []
     runStd.spawnQueue = []
     runStd.weather = WEATHER_DEFS.clear
-    placeHero(runStd, 'spearman', 'W', 450, 460, saveClear)
-    const es = makeTestEnemy(runStd, 'goblin_moss', 'W', 410, 460, 500)
+    placeHero(runStd, 'spearman', 'W', 110, 850, saveClear)
+    const es = makeTestEnemy(runStd, 'goblin_moss', 'W', 70, 850, 500)
     runSteps(runStd, 4, 0.05)
 
     const runEmber = createNightRun(saveClear)
     runEmber.enemies = []
     runEmber.spawnQueue = []
     runEmber.weather = WEATHER_DEFS.ember
-    placeHero(runEmber, 'spearman', 'W', 450, 460, saveClear)
-    const ee = makeTestEnemy(runEmber, 'goblin_moss', 'W', 410, 460, 500)
+    placeHero(runEmber, 'spearman', 'W', 110, 850, saveClear)
+    const ee = makeTestEnemy(runEmber, 'goblin_moss', 'W', 70, 850, 500)
     runSteps(runEmber, 4, 0.05)
 
     expect(es.slowTimer).toBeGreaterThan(0)
@@ -973,8 +973,8 @@ describe('Night combat simulation', () => {
     // Two overlapping goblins in W lane separate smoothly
     run.enemies = []
     run.spawnQueue = []
-    const g1 = makeTestEnemy(run, 'goblin_moss', 'W', 250, 460, 500)
-    const g2 = makeTestEnemy(run, 'goblin_moss', 'W', 250, 460, 500)
+    const g1 = makeTestEnemy(run, 'goblin_moss', 'W', -90, 850, 500)
+    const g2 = makeTestEnemy(run, 'goblin_moss', 'W', -90, 850, 500)
     runSteps(run, 10, 0.05)
     expect(Math.hypot(g2.x - g1.x, g2.y - g1.y)).toBeGreaterThan(8)
   })

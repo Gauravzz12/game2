@@ -9,7 +9,7 @@ export default function RotatePrompt() {
       className="rotate-screen"
       role="dialog"
       aria-modal="true"
-      aria-label="Rotate your device to landscape"
+      aria-label="Rotate your device to portrait"
     >
       {bannerUrl && (
         <img
@@ -38,10 +38,10 @@ export default function RotatePrompt() {
             viewBox="0 0 116 116"
           >
             <rect
-              x="16"
-              y="34"
-              width="84"
-              height="48"
+              x="34"
+              y="16"
+              width="48"
+              height="84"
               rx="10"
               fill="rgba(242, 190, 34, 0.14)"
               stroke="#b8840d"
@@ -104,10 +104,10 @@ export default function RotatePrompt() {
 
         <h1 className="rotate-title">Rotate Your Device</h1>
         <p className="rotate-copy">
-          Turn your phone sideways to landscape to defend all four gates!
+          Turn your phone upright — Four Gates! is portrait only, one thumb, whole town in view.
         </p>
 
-        <div className="rotate-pill">Landscape Mode Only</div>
+        <div className="rotate-pill">Portrait Mode Only</div>
       </div>
     </div>
   )

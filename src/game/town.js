@@ -6,8 +6,24 @@ import { getHeroStats } from './meta.js'
 
 const clone = (save) => JSON.parse(JSON.stringify(save))
 
-export function housingCap(save) {
-  return TOWN_LIFE.housingBase + (save.townUpgrades?.houses || 0) * TOWN_LIFE.housingPerLevel
+export function expansionLevel(save) {
+  return Math.max(0, Math.min(TOWN_LIFE.expansionMax, Math.floor(save.townExpansion || 0)))
+}
+// Hard population cap: only Expand Town raises it.
+export function populationCap(save) {
+  return TOWN_LIFE.housingBase + expansionLevel(save) * TOWN_LIFE.housingPerLevel
+}
+export const housingCap = populationCap
+export function isTownFull(save) { return save.population >= populationCap(save) }
+export function expandTown(save) {
+  const level = expansionLevel(save)
+  if (level >= TOWN_LIFE.expansionMax) return { ok: false, reason: 'Town is at max size', save }
+  const cost = TOWN_LIFE.expansionCosts[level]
+  if (!canAfford(save, cost)) return { ok: false, reason: `Need ${costLabel(cost)} to expand`, save }
+  const next = payCost(save, cost)
+  next.townExpansion = level + 1
+  next.stats.upgrades = (next.stats.upgrades || 0) + 1
+  return { ok: true, save: next, cost, cap: populationCap(next) }
 }
 
 export function incomePerMin(save) {
@@ -78,7 +94,7 @@ export function tickTown(save, dtSec) {
     } else if (next.happiness < 35 && next.population > 6) {
       next.population -= 1
       events.push({ type: 'leave', population: next.population })
-    } else if (next.population > cap + 6) {
+    } else if (next.population > cap) {
       next.population -= 1
       events.push({ type: 'leave', population: next.population, reason: 'overcrowded' })
     }

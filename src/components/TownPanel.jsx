@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { TOWN_LIFE, getTownStageDef } from '../game/config.js'
 import { getTownStageInfo, upgradeTownStage } from '../game/meta.js'
 import {
-  costLabel, foodUsePerMin, happinessLabel, happinessTarget, holdFestival, housingCap, incomePerMin, upgradeTown, workerCount,
+  costLabel, expandTown, expansionLevel, foodUsePerMin, happinessLabel, happinessTarget, holdFestival, incomePerMin, isTownFull, populationCap, upgradeTown, workerCount,
 } from '../game/town.js'
 
 // Living town: population, happiness, passive income, resources, upgrades.
@@ -22,7 +22,7 @@ export default function TownPanel({ save, onSaveChange, onClose, onOpenBuildings
           <button type="button" className="btn btn-cream btn-sm" onClick={onClose}>✕</button>
         </div>
         <div className="town-stats">
-          <div className="town-stat"><span>👥 Population</span><strong>{save.population} / {housingCap(save)} housing</strong></div>
+          <div className="town-stat"><span>👥 Population</span><strong>{save.population} / {populationCap(save)} people{isTownFull(save) ? ' · FULL' : ''}</strong></div>
           <div className="town-stat">
             <span>{happy >= 65 ? '😊' : happy >= 50 ? '🙂' : happy >= 35 ? '😟' : '😡'} Happiness</span>
             <strong>{happy}% · {happinessLabel(happy)}</strong>
@@ -35,6 +35,22 @@ export default function TownPanel({ save, onSaveChange, onClose, onOpenBuildings
           <div className="town-stat"><span>🪙 Gold · 💎 Gems</span><strong>{save.gold} gold · {save.gems} gems</strong><small>raid loot + town income</small></div>
         </div>
         {msg && <div className="modal-toast">{msg}</div>}
+        <div className="expand-card">
+          <div className="expand-info">
+            <strong>🏘️ Expand Town · Lv {expansionLevel(save)}/{TOWN_LIFE.expansionMax}</strong>
+            <small>{expansionLevel(save) >= TOWN_LIFE.expansionMax
+              ? 'Max size — the whole valley is yours.'
+              : `+${TOWN_LIFE.housingPerLevel} people (cap ${populationCap(save)} → ${populationCap(save) + TOWN_LIFE.housingPerLevel}), new houses, bigger walls. ${isTownFull(save) ? 'Town is full — expand so newcomers can move in!' : 'Expand before the town fills up.'}`}</small>
+            <div className="meter"><div className="meter-fill happy" style={{ width: `${Math.min(100, (save.population / populationCap(save)) * 100)}%` }} /></div>
+            <small>People {save.population}/{populationCap(save)} · Gates open by Stage below, people cap grows only here.</small>
+          </div>
+          {expansionLevel(save) < TOWN_LIFE.expansionMax && (
+            <button type="button" className="btn btn-green expand-btn"
+              onClick={() => act(expandTown(save), `🏘️ Town expanded! People cap now ${populationCap(save) + TOWN_LIFE.housingPerLevel}.`)}>
+              Expand · {costLabel(TOWN_LIFE.expansionCosts[expansionLevel(save)])}
+            </button>
+          )}
+        </div>
         <h3 className="panel-h3">Workers gather mostly…</h3>
         <div className="gate-tabs">
           {[['balanced','⚖️ Balanced'],['wood','🪵 Wood'],['food','🌾 Food'],['stone','🪨 Stone']].map(([id,label]) => (

@@ -4,7 +4,7 @@ import {
   getDifficultyLootMult, isRepeatNight, recordDailyProgress,
   setCozyForThisNight, setDifficulty,
 } from '../game/meta.js'
-import { applyRaidTownEffects, defenseReadiness, gatherSurge, tickTown } from '../game/town.js'
+import { applyRaidTownEffects, defenseReadiness, gatherSurge, isTownFull, populationCap, tickTown } from '../game/town.js'
 import { playSfx, setMusicState, unlockAudio } from '../game/audio.js'
 import { EVENTS, eventBus } from '../game/eventBus.js'
 import { createFourGatesGame } from '../phaser/createGame.js'
@@ -19,7 +19,7 @@ import HeroAvatar from '../components/HeroAvatar.jsx'
 // Overhaul loop: Peace (living town, raid risk rises) -> horn + setup
 // countdown (adjust pre-assigned defense) -> auto-battle (heroes rush out)
 // -> result -> workers gather -> peace. No on-the-go deployment.
-export default function HubScreen({ save, isPortrait = false, onSaveChange, onResetSave }) {
+export default function HubScreen({ save, orientationBlocked = false, onSaveChange, onResetSave }) {
   const hostRef = useRef(null)
   const saveRef = useRef(save)
   const phaseRef = useRef('peace')
@@ -39,6 +39,21 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
   const [battleSpeed, setBattleSpeed] = useState(1)
   const [extended, setExtended] = useState(false)
   const [explain, setExplain] = useState(null)
+  const [deltas, setDeltas] = useState([])
+  const prevResRef = useRef(null)
+  useEffect(() => {
+    const cur = { gold: save.gold, wood: save.resources.wood, food: save.resources.food, stone: save.resources.stone, pop: save.population }
+    const prev = prevResRef.current
+    prevResRef.current = cur
+    if (!prev) return
+    const icons = { gold: '🪙', wood: '🪵', food: '🌾', stone: '🪨', pop: '👥' }
+    const fresh = Object.keys(cur).filter((k) => cur[k] !== prev[k])
+      .map((k) => ({ id: `${k}-${Date.now()}-${Math.random()}`, text: `${icons[k]} ${cur[k] > prev[k] ? '+' : ''}${cur[k] - prev[k]}`, up: cur[k] > prev[k] }))
+    if (fresh.length) {
+      setDeltas((d) => [...d.slice(-3), ...fresh])
+      setTimeout(() => setDeltas((d) => d.filter((x) => !fresh.includes(x))), 1800)
+    }
+  }, [save.gold, save.resources, save.population])
 
   const riskRef = useRef({ elapsed: 0, total: 90 })
   const countdownRef = useRef(0)
@@ -175,13 +190,13 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
   }, [settleRaid])
 
   useEffect(() => {
-    setMusicState(isPortrait ? 'off' : phase === 'battle' ? 'night' : 'day', save.settings)
-  }, [isPortrait, phase, save.settings])
+    setMusicState(orientationBlocked ? 'off' : phase === 'battle' ? 'night' : 'day', save.settings)
+  }, [orientationBlocked, phase, save.settings])
 
   // Master 1s ticker: town economy in peace/gather, risk, countdowns.
   useEffect(() => {
     timerRef.current = setInterval(() => {
-      if (isPortrait) return
+      if (orientationBlocked) return
       const currentPhase = phaseRef.current
       if (currentPhase === 'peace' || currentPhase === 'gather') {
         const { save: next, events } = tickTown(saveRef.current, 1)
@@ -210,7 +225,7 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
       }
     }, 1000)
     return () => clearInterval(timerRef.current)
-  }, [isPortrait, modal, commitSave, showToast, startSetup, startBattle, startPeace])
+  }, [orientationBlocked, modal, commitSave, showToast, startSetup, startBattle, startPeace])
 
   const openModal = (entry) => {
     unlockAudio()
@@ -248,14 +263,20 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
           <button type="button" className="parch-pill pill-chapter pill-btn" onClick={() => setExplain(`Raid #${save.night} is next. Your town is a ${stage.name} — grow it in Town to open more gates.`)}><strong>Raid #{save.night}</strong><span>{stage.name}</span></button>
           <button type="button" className="parch-pill pill-btn" onClick={() => setExplain('Gold buys gate slots, town upgrades and festivals. Earn it from raid loot and happy townsfolk.')}>🪙<strong>{save.gold}</strong></button>
           <button type="button" className="parch-pill pill-btn" onClick={() => setExplain(`Workers gather these after raids: ${save.resources.wood} wood, ${save.resources.food} food, ${save.resources.stone} stone. Food feeds townsfolk.`)}>🪵{save.resources.wood} 🌾{save.resources.food} 🪨{save.resources.stone}</button>
-          <button type="button" className="parch-pill pill-btn" onClick={() => setExplain(`${save.population} townsfolk, ${happy}% happy. Happy townsfolk pay gold and newcomers move in. Unhappy people leave.`)}>👥{save.population} {happy >= 65 ? '😊' : happy >= 50 ? '🙂' : '😟'}{happy}%</button>
+          <button type="button" className="parch-pill pill-btn" onClick={() => setExplain(`${save.population} of ${populationCap(save)} townsfolk, ${happy}% happy. Happy townsfolk pay gold and newcomers move in — until the town is full. Expand the town in 🏡 Town for +12 people. Unhappy people leave.`)}>👥{save.population}/{populationCap(save)} {happy >= 65 ? '😊' : happy >= 50 ? '🙂' : '😟'}{happy}%{isTownFull(save) ? ' FULL' : ''}</button>
           <span className="overhaul-top-spacer" />
           <button type="button" className="btn btn-cream btn-sm" aria-label="Settings" onClick={() => openModal({ type: 'settings' })}>⚙️</button>
         </div>
         {explain && (
           <div className="explain-bar hud-interactive" onClick={() => setExplain(null)}>{explain} <strong>✕</strong></div>
         )}
+        {deltas.length > 0 && <div className="delta-stack" aria-hidden="true">{deltas.map((d) => <span key={d.id} className={d.up ? 'delta up' : 'delta down'}>{d.text}</span>)}</div>}
         {coach && phase === 'peace' && !modal && <div className="coach-bar hud-interactive">{coach}</div>}
+        {phase === 'peace' && isTownFull(save) && !modal && (
+          <button type="button" className="town-full-chip hud-interactive" onClick={() => openModal({ type: 'town' })}>
+            🏠 Town full {save.population}/{populationCap(save)} — tap to Expand (+12 people)
+          </button>
+        )}
 
         {phase === 'peace' && (
           <div className="phase-banner hud-interactive">
@@ -273,7 +294,7 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
         {phase === 'setup' && (
           <div className="phase-banner setup hud-interactive">
             <div className="phase-banner-text">
-              <strong>📯 Raid in {countdown}s — assign guards!</strong>
+              <strong>📯 RAID IN {countdown}s — assign guards!</strong>
               <span>Everyone is indoors. Heroes rush out when it starts.</span>
             </div>
             <button type="button" className="btn btn-blue btn-sm" onClick={() => openModal({ type: 'defense', gate: raidGates[0] })}>🛡️ Guards</button>
@@ -302,10 +323,11 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
             </div>
             <div className="ability-bar hud-interactive" onPointerDown={(e) => e.stopPropagation()}>
               {(snapshot.heroes || []).map((h) => (
-                <button key={h.heroUid} type="button" className="ability-btn" disabled={h.dead || h.abilityCd > 0}
+                <button key={h.heroUid} type="button" className={`ability-btn ${!h.dead && h.abilityCd <= 0 ? 'ready' : ''}`} disabled={h.dead || h.abilityCd > 0}
+                  style={{ '--cd': `${h.ability?.cd ? Math.min(100, (h.abilityCd / h.ability.cd) * 100) : 0}%` }}
                   title={`${h.name}: ${h.ability?.name} — ${h.ability?.desc}`}
                   onClick={() => { unlockAudio(); eventBus.emit('cmd:ability', { heroUid: h.heroUid }) }}>
-                  <HeroAvatar heroId={h.heroId} size={40} />
+                  <HeroAvatar heroId={h.heroId} size={48} />
                   <span>{h.dead ? '💀' : h.abilityCd > 0 ? `${h.abilityCd}s` : h.ability?.icon}</span>
                 </button>
               ))}
@@ -344,6 +366,12 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
         <div className="modal-backdrop">
           <div className="modal-card result-card">
             <h2>{result.outcome === 'victory' ? '🏆 Raid repelled!' : '💥 The town was raided…'}</h2>
+            {result.outcome === 'victory' && (
+              <div className="result-stars" aria-label="Raid rating">
+                {'★'.repeat(1 + (result.keepHp / result.keepMaxHp > 0.6 ? 1 : 0) + (result.heroesAlive === result.heroesTotal ? 1 : 0))}
+                <span>{'★'.repeat(2 - (result.keepHp / result.keepMaxHp > 0.6 ? 1 : 0) - (result.heroesAlive === result.heroesTotal ? 1 : 0))}</span>
+              </div>
+            )}
             <p className="panel-sub">
               {result.outcome === 'victory'
                 ? `Heroes held the gates. Townsfolk cheer (+happiness). Next: Raid #${save.night}.`
@@ -354,7 +382,7 @@ export default function HubScreen({ save, isPortrait = false, onSaveChange, onRe
               <span>🦸 Heroes standing <strong>{result.heroesAlive}/{result.heroesTotal}</strong></span>
               <span>🏰 Keep HP <strong>{result.keepHp}/{result.keepMaxHp}</strong></span>
               <span>🪙 Loot <strong>+{result.gold} gold</strong>{result.gems ? ` · +${result.gems} 💎` : ''}</span>
-              <span>👥 Population <strong>{save.population}</strong> · 😊 {Math.round(save.happiness)}%</span>
+              <span>👥 Population <strong>{save.population}/{populationCap(save)}</strong> · 😊 {Math.round(save.happiness)}%</span>
             </div>
             {result.outcome === 'defeat' && result.defeats >= 2 && save.difficulty !== 'cozy' && (
               <button

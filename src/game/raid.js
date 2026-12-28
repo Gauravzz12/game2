@@ -2,7 +2,7 @@
 // Heroes are PRE-ASSIGNED to gates; when the horn sounds they rush out and
 // fight on their own. Player verbs during battle: Rally only. Pure ESM.
 import {
-  ENEMY_DEFS, GATES, TOWN_LIFE, generateWaveSpec, getDifficultyDef, getUnlockedGates,
+  ENEMY_DEFS, GATES, TOWN_LIFE, WORLD, generateWaveSpec, getDifficultyDef, getUnlockedGates,
 } from './config.js'
 import { getHeroStats } from './meta.js'
 
@@ -57,7 +57,7 @@ export function createRaid(save, rng = Math.random) {
       const perpY = gate.dx !== 0 ? laneOff : 0
       heroes.push({
         uid: `rh_${seq++}`, heroUid: uid, heroId: hero.id, name: st.name, team: 'hero', gate: gateKey,
-        x: 720 + perpX * 0.3, y: 460 + perpY * 0.3, // start inside keep
+        x: WORLD.CX + perpX * 0.3, y: WORLD.CY + perpY * 0.3, // start inside keep
         postX: gate.postX + perpX, postY: gate.postY + perpY,
         hp: Math.round(st.hp * TOWN_LIFE.heroHpMult), maxHp: Math.round(st.hp * TOWN_LIFE.heroHpMult), dmg: Math.round(st.dmg * TOWN_LIFE.heroDmgMult), rate: st.rate, spd: st.spd * 1.5,
         range: Math.max(46, st.range), splash: st.splash || 0, heal: st.heal || 0,
@@ -249,13 +249,13 @@ export function stepRaid(run, rawDt) {
       }
     } else {
       // Through the gate: march on the keep.
-      const kd = Math.hypot(e.x - 720, e.y - 460)
-      if (kd > 78) moveToward(e, 720, 460, dt)
+      const kd = Math.hypot(e.x - WORLD.CX, e.y - WORLD.CY)
+      if (kd > 78) moveToward(e, WORLD.CX, WORLD.CY, dt)
       else if (e.cd <= 0) {
         e.cd = 1 / e.rate
         e.lunge = 0.18
         run.keepHp = Math.max(0, run.keepHp - e.dmg)
-        run.events.push({ type: 'keepHit', x: 720, y: 400, amount: e.dmg })
+        run.events.push({ type: 'keepHit', x: WORLD.CX, y: WORLD.CY - 60, amount: e.dmg })
       }
     }
   }

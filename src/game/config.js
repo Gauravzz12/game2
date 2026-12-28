@@ -6,125 +6,25 @@ export const GAME = {
   subtitle: 'A living town. Four gates. Raids strike when the horn sounds.',
   version: '1.0.0',
   appId: 'com.game2.game',
-  orientation: 'landscape',
+  orientation: 'portrait',
 }
 
 export const WORLD = {
-  W: 1440,
-  H: 920,
-  CX: 720,
-  CY: 460,
-  THW: 215, // half-width of walled town courtyard
-  THH: 160, // half-height of walled town courtyard
+  W: 920,
+  H: 1700,
+  CX: 460,
+  CY: 850,
+  THW: 290, // half-width of walled town courtyard
+  THH: 370, // half-height of walled town courtyard
 }
 
 export const GATE_KEYS = ['N', 'E', 'S', 'W']
 
 export const GATES = {
-  N: {
-    key: 'N',
-    label: 'North Gate',
-    short: 'N',
-    arrow: '▲',
-    x: 720,
-    y: 292,
-    spawnX: 720,
-    spawnY: 36,
-    postX: 720,
-    postY: 228,
-    keepX: 720,
-    keepY: 422,
-    dx: 0,
-    dy: 1, // inward travel direction (spawn -> keep)
-    outX: 0,
-    outY: -1, // outward direction (keep -> spawn)
-    laneHalfWidth: 46,
-    laneLength: 256,
-    angle: -Math.PI / 2,
-    waypoints: [
-      { x: 720, y: 36 },
-      { x: 720, y: 164 },
-      { x: 720, y: 292 },
-    ],
-  },
-  E: {
-    key: 'E',
-    label: 'East Gate',
-    short: 'E',
-    arrow: '►',
-    x: 943,
-    y: 460,
-    spawnX: 1404,
-    spawnY: 460,
-    postX: 1024,
-    postY: 460,
-    keepX: 760,
-    keepY: 460,
-    dx: -1,
-    dy: 0,
-    outX: 1,
-    outY: 0,
-    laneHalfWidth: 46,
-    laneLength: 461,
-    angle: 0,
-    waypoints: [
-      { x: 1404, y: 460 },
-      { x: 1172, y: 460 },
-      { x: 943, y: 460 },
-    ],
-  },
-  S: {
-    key: 'S',
-    label: 'South Gate',
-    short: 'S',
-    arrow: '▼',
-    x: 720,
-    y: 628,
-    spawnX: 720,
-    spawnY: 884,
-    postX: 720,
-    postY: 688,
-    keepX: 720,
-    keepY: 498,
-    dx: 0,
-    dy: -1,
-    outX: 0,
-    outY: 1,
-    laneHalfWidth: 46,
-    laneLength: 256,
-    angle: Math.PI / 2,
-    waypoints: [
-      { x: 720, y: 884 },
-      { x: 720, y: 756 },
-      { x: 720, y: 628 },
-    ],
-  },
-  W: {
-    key: 'W',
-    label: 'West Gate',
-    short: 'W',
-    arrow: '◄',
-    x: 497,
-    y: 460,
-    spawnX: 36,
-    spawnY: 460,
-    postX: 416,
-    postY: 460,
-    keepX: 680,
-    keepY: 460,
-    dx: 1,
-    dy: 0,
-    outX: -1,
-    outY: 0,
-    laneHalfWidth: 46,
-    laneLength: 461,
-    angle: Math.PI,
-    waypoints: [
-      { x: 36, y: 460 },
-      { x: 268, y: 460 },
-      { x: 497, y: 460 },
-    ],
-  },
+  N: { key:'N', label:'North Gate', short:'N', arrow:'▲', x:460, y:480, spawnX:460, spawnY:70, postX:460, postY:392, keepX:460, keepY:790, dx:0, dy:1, outX:0, outY:-1, laneHalfWidth:52, laneLength:410, angle:-Math.PI/2, waypoints:[{x:460,y:70},{x:460,y:300},{x:460,y:480}] },
+  E: { key:'E', label:'East Gate', short:'E', arrow:'►', x:750, y:850, spawnX:1040, spawnY:850, postX:842, postY:850, keepX:520, keepY:850, dx:-1, dy:0, outX:1, outY:0, laneHalfWidth:52, laneLength:290, angle:0, waypoints:[{x:1040,y:850},{x:900,y:850},{x:750,y:850}] },
+  S: { key:'S', label:'South Gate', short:'S', arrow:'▼', x:460, y:1220, spawnX:460, spawnY:1630, postX:460, postY:1308, keepX:460, keepY:910, dx:0, dy:-1, outX:0, outY:1, laneHalfWidth:52, laneLength:410, angle:Math.PI/2, waypoints:[{x:460,y:1630},{x:460,y:1400},{x:460,y:1220}] },
+  W: { key:'W', label:'West Gate', short:'W', arrow:'◄', x:170, y:850, spawnX:-120, spawnY:850, postX:78, postY:850, keepX:400, keepY:850, dx:1, dy:0, outX:-1, outY:0, laneHalfWidth:52, laneLength:290, angle:Math.PI, waypoints:[{x:-120,y:850},{x:20,y:850},{x:170,y:850}] },
 }
 
 export const RARITY_ORDER = ['common', 'rare', 'mythic', 'legendary']
@@ -894,8 +794,8 @@ export const BUILDING_DEFS = {
   keep: {
     id: 'keep',
     name: 'Town Keep',
-    x: 720,
-    y: 452,
+    x: 460,
+    y: 850,
     maxLevel: 5,
     baseCost: 90,
     costGrowth: 1.55,
@@ -908,8 +808,8 @@ export const BUILDING_DEFS = {
   portal: {
     id: 'portal',
     name: 'Summon Portal',
-    x: 605,
-    y: 392,
+    x: 672,
+    y: 820,
     maxLevel: 5,
     baseCost: 80,
     costGrowth: 1.55,
@@ -921,8 +821,8 @@ export const BUILDING_DEFS = {
   mill: {
     id: 'mill',
     name: 'Grain Mill',
-    x: 835,
-    y: 392,
+    x: 672,
+    y: 980,
     maxLevel: 5,
     baseCost: 75,
     costGrowth: 1.5,
@@ -935,8 +835,8 @@ export const BUILDING_DEFS = {
   barracks: {
     id: 'barracks',
     name: 'Barracks',
-    x: 605,
-    y: 528,
+    x: 252,
+    y: 700,
     maxLevel: 5,
     baseCost: 85,
     costGrowth: 1.55,
@@ -949,8 +849,8 @@ export const BUILDING_DEFS = {
   forge: {
     id: 'forge',
     name: 'Blacksmith Forge',
-    x: 835,
-    y: 528,
+    x: 252,
+    y: 850,
     maxLevel: 5,
     baseCost: 95,
     costGrowth: 1.6,
@@ -1986,14 +1886,21 @@ export const TOWN_LIFE = {
   gatherBonusPerWorker: 6, // post-raid surge, per worker sent out
   // Population & happiness
   startPopulation: 24,
-  housingBase: 30,
-  housingPerLevel: 14,
+  housingBase: 30, // people cap at expansion 0
+  housingPerLevel: 12, // +12 people per Expand Town level
+  expansionMax: 5,
+  expansionCosts: [
+    { gold: 150, wood: 60, stone: 30 },
+    { gold: 320, wood: 110, stone: 70 },
+    { gold: 600, wood: 180, stone: 130 },
+    { gold: 1050, wood: 280, stone: 220 },
+    { gold: 1700, wood: 420, stone: 350 },
+  ],
   incomePerPersonPerMin: 0.55, // gold, scaled by happiness/100
   foodPerPersonPerMin: 0.22,
   happinessStart: 72,
   // Town upgrades (levels in save.townUpgrades)
   townUpgrades: {
-    houses: { id: 'houses', label: 'Houses', icon: '🏠', max: 5, desc: '+14 housing each level', costs: [{ gold: 80, wood: 30 }, { gold: 160, wood: 55 }, { gold: 300, wood: 90, stone: 30 }, { gold: 520, wood: 140, stone: 70 }, { gold: 850, wood: 200, stone: 120 }] },
     market: { id: 'market', label: 'Market', icon: '🏪', max: 5, desc: '+25% town income each level', costs: [{ gold: 100, wood: 25 }, { gold: 200, wood: 50, stone: 20 }, { gold: 360, wood: 80, stone: 45 }, { gold: 600, wood: 120, stone: 80 }, { gold: 950, wood: 180, stone: 130 }] },
     park: { id: 'park', label: 'Park & Playground', icon: '🌳', max: 5, desc: '+6 happiness each level', costs: [{ gold: 60, wood: 35 }, { gold: 130, wood: 60 }, { gold: 240, wood: 95, stone: 25 }, { gold: 420, wood: 140, stone: 55 }, { gold: 700, wood: 200, stone: 95 }] },
     walls: { id: 'walls', label: 'Gate Walls', icon: '🧱', max: 5, desc: '+35% gate & keep HP each level', costs: [{ gold: 90, stone: 35 }, { gold: 190, stone: 65 }, { gold: 340, stone: 105, wood: 40 }, { gold: 580, stone: 160, wood: 70 }, { gold: 920, stone: 240, wood: 110 }] },

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { defaultSave, migrateSave, SAVE_VERSION } from '../save.js'
 import {
   assignHero, autoAssign, defenseReadiness, gatherSurge, happinessTarget,
-  holdFestival, incomePerMin, tickTown, upgradeGateCapacity, upgradeTown,
+  expandTown, holdFestival, incomePerMin, isTownFull, populationCap, tickTown, upgradeGateCapacity, upgradeTown,
 } from '../town.js'
 import { createRaid, stepRaid, triggerRally } from '../raid.js'
 import { rollPortal } from '../meta.js'
@@ -183,5 +183,36 @@ describe('prototype controls', () => {
     const { gained } = gatherSurge(save, () => 0)
     expect(gained.food).toBeGreaterThan(gained.wood)
     expect(gained.food).toBeGreaterThan(0)
+  })
+})
+
+describe('portrait town expansion & population cap', () => {
+  it('population is hard-capped; only Expand Town raises the cap', () => {
+    let save = { ...defaultSave(), population: 30, happiness: 90 }
+    expect(populationCap(save)).toBe(30)
+    expect(isTownFull(save)).toBe(true)
+    for (let i = 0; i < 65; i++) save = tickTown(save, 1).save
+    expect(save.population).toBe(30) // happy but full: nobody moves in
+    const poor = expandTown({ ...save, gold: 0, resources: { wood: 0, food: 60, stone: 0 } })
+    expect(poor.ok).toBe(false)
+    const rich = { ...save, gold: 500, resources: { wood: 200, food: 60, stone: 100 } }
+    const r = expandTown(rich)
+    expect(r.ok).toBe(true)
+    expect(r.save.townExpansion).toBe(1)
+    expect(populationCap(r.save)).toBe(42)
+    expect(r.save.gold).toBe(500 - 150)
+    expect(r.save.resources.wood).toBe(200 - 60)
+    expect(r.save.resources.stone).toBe(100 - 30)
+    let grown = r.save
+    for (let i = 0; i < 45; i++) grown = tickTown(grown, 1).save
+    expect(grown.population).toBeGreaterThan(30) // newcomers again after expanding
+  })
+
+  it('v7 Houses level migrates to townExpansion, save version bumps', () => {
+    const m = migrateSave({ version: 7, population: 44, townUpgrades: { houses: 2, market: 1, park: 0, walls: 0 } })
+    expect(m.version).toBe(SAVE_VERSION)
+    expect(m.townExpansion).toBe(2)
+    expect(populationCap(m)).toBe(54)
+    expect(m.townUpgrades.houses).toBeUndefined()
   })
 })

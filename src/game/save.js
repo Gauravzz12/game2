@@ -20,7 +20,7 @@ import {
 
 export const KEY = 'game2_save_v2'
 export const LEGACY_KEY = 'game2_save_v1'
-export const SAVE_VERSION = 7
+export const SAVE_VERSION = 8
 
 const VALID_DAILY_TASK_IDS = new Set(DAILY_CONFIG.tasks.map((t) => t.id))
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -128,7 +128,8 @@ export const defaultSave = () => ({
   happiness: TOWN_LIFE.happinessStart,
   assignments: { N: [], E: [], S: [], W: ['hero_1', 'hero_2'] },
   gateCapacity: { N: TOWN_LIFE.gateCapacityStart, E: TOWN_LIFE.gateCapacityStart, S: TOWN_LIFE.gateCapacityStart, W: TOWN_LIFE.gateCapacityStart },
-  townUpgrades: { houses: 0, market: 0, park: 0, walls: 0 },
+  townUpgrades: { market: 0, park: 0, walls: 0 },
+  townExpansion: 0,
   workerPriority: 'balanced',
 })
 
@@ -436,6 +437,8 @@ function migrateTownLife(parsed, roster, townStage) {
     })
   }
   return {
+    // v8: Houses upgrade became Expand Town levels (same count, cap +12 each)
+    townExpansion: safeInt(parsed.townExpansion ?? rawUp.houses, 0, 0, TOWN_LIFE.expansionMax),
     resources,
     population: safeInt(parsed.population, TOWN_LIFE.startPopulation, 0, 999),
     happiness: safeInt(parsed.happiness, TOWN_LIFE.happinessStart, 0, 100),

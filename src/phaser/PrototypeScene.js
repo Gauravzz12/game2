@@ -6,13 +6,13 @@
 // raid horn + setup, pre-assigned gate defense, auto-battle with
 // player controls (pause/speed/rally/abilities/focus-fire), gathering.
 import Phaser from 'phaser'
-import { GATES, GATE_KEYS, HERO_DEFS, ENEMY_DEFS, getUnlockedGates } from '../game/config.js'
+import { GATES, GATE_KEYS, HERO_DEFS, ENEMY_DEFS, WORLD, getUnlockedGates } from '../game/config.js'
 import { createRaid, raidSnapshot, stepRaid, triggerRally, triggerAbility, setFocus } from '../game/raid.js'
 import { EVENTS, eventBus } from '../game/eventBus.js'
 import { playSfx } from '../game/audio.js'
 
 const FORGE = import.meta.glob('../assets/sprites/forge/*.png', { eager: true, query: '?url', import: 'default' })
-const WORLD = import.meta.glob('../assets/sprites/world/*.png', { eager: true, query: '?url', import: 'default' })
+const WORLD_MODS = import.meta.glob('../assets/sprites/world/*.png', { eager: true, query: '?url', import: 'default' })
 const UNITS = import.meta.glob('../assets/sprites/units/*.png', { eager: true, query: '?url', import: 'default' })
 const byName = (mods) => {
   const m = {}
@@ -20,17 +20,25 @@ const byName = (mods) => {
   return m
 }
 const FORGE_URLS = byName(FORGE)
-const WORLD_URLS = byName(WORLD)
+const WORLD_URLS = byName(WORLD_MODS)
 const UNIT_URLS = byName(UNITS)
 
 const HOUSES = [
-  { x: 545, y: 385, img: 'house_red' }, { x: 900, y: 385, img: 'house_blue' },
-  { x: 545, y: 600, img: 'house_blue' }, { x: 900, y: 600, img: 'house_red' },
+  { x: 262, y: 612, img: 'house_red' }, { x: 658, y: 612, img: 'house_blue' },
+  { x: 262, y: 1078, img: 'house_blue' }, { x: 658, y: 1078, img: 'house_red' },
+]
+// Expansion houses appear outside the walls, 2 per Expand Town level.
+const EXPANSION_HOUSES = [
+  { x: 118, y: 560, img: 'house_blue' }, { x: 802, y: 560, img: 'house_red' },
+  { x: 118, y: 1140, img: 'house_red' }, { x: 802, y: 1140, img: 'house_blue' },
+  { x: 262, y: 392, img: 'house_red' }, { x: 658, y: 392, img: 'house_blue' },
+  { x: 262, y: 1318, img: 'house_blue' }, { x: 658, y: 1318, img: 'house_red' },
+  { x: 118, y: 850, img: 'house_red' }, { x: 802, y: 850, img: 'house_blue' },
 ]
 const NODES = {
-  wood: { x: 205, y: 215, label: '🪵 Forest', img: 'forest' },
-  food: { x: 215, y: 745, label: '🌾 Fields', img: 'wheat' },
-  stone: { x: 1235, y: 215, label: '🪨 Quarry', img: 'quarry' },
+  wood: { x: 150, y: 230, label: '🪵 Forest', img: 'forest' },
+  food: { x: 150, y: 1470, label: '🌾 Fields', img: 'wheat' },
+  stone: { x: 770, y: 230, label: '🪨 Quarry', img: 'quarry' },
 }
 const CIV_SPRITES = ['villager_man', 'villager_woman', 'villager_elder', 'villager_baker', 'villager_girl', 'villager_kid']
 
@@ -113,80 +121,103 @@ export default class PrototypeScene extends Phaser.Scene {
   }
 
   drawWorld() {
-    const grass = this.add.tileSprite(720, 460, 3040, 2120, 'forge_tex_grass').setDepth(-100)
-    grass.setTileScale(0.5)
-    // Rivers left/right of town
-    for (const x of [330, 1112]) {
-      const bank = this.add.tileSprite(x, 460, 76, 2120, 'forge_tex_road').setDepth(-96); bank.setTileScale(0.4)
-      const water = this.add.tileSprite(x, 460, 56, 2120, 'forge_tex_water').setDepth(-95); water.setTileScale(0.4)
-    }
-    // Roads from gates
+    const grass = this.add.tileSprite(WORLD.CX, WORLD.CY, 2200, 2800, 'forge_tex_grass').setDepth(-100)
+    grass.setTileScale(0.55)
+    // River down the east side, fields/forest west — portrait lanes stay clear
+    const bank = this.add.tileSprite(878, WORLD.CY, 84, 2800, 'forge_tex_road').setDepth(-96); bank.setTileScale(0.45)
+    const water = this.add.tileSprite(878, WORLD.CY, 62, 2800, 'forge_tex_water').setDepth(-95); water.setTileScale(0.45)
     for (const key of GATE_KEYS) {
       const gate = GATES[key]
-      const len = 1150
-      const road = this.add.tileSprite(gate.x + gate.outX * (len / 2 - 40), gate.y + gate.outY * (len / 2 - 40), len, 92, 'forge_tex_road').setDepth(-94)
-      road.setTileScale(0.42)
+      const len = key === 'N' || key === 'S' ? 980 : 760
+      const road = this.add.tileSprite(gate.x + gate.outX * (len / 2 - 30), gate.y + gate.outY * (len / 2 - 30), len, 104, 'forge_tex_road').setDepth(-94)
+      road.setTileScale(0.45)
       road.setRotation(Math.atan2(gate.outY, gate.outX))
     }
-    // Plaza
-    const plaza = this.add.tileSprite(720, 478, 430, 300, 'forge_tex_cobble').setDepth(-93)
-    plaza.setTileScale(0.5)
+    const plaza = this.add.tileSprite(WORLD.CX, WORLD.CY + 90, 470, 540, 'forge_tex_cobble').setDepth(-93)
+    plaza.setTileScale(0.55)
     const mask = this.make.graphics({ x: 0, y: 0 }, false)
-    mask.fillStyle(0xffffff, 1); mask.fillEllipse(720, 478, 430, 300)
+    mask.fillStyle(0xffffff, 1); mask.fillEllipse(WORLD.CX, WORLD.CY + 90, 470, 540)
     plaza.setTint(0xe8dcc0)
     plaza.setMask(mask.createGeometryMask())
-    // Simple stone wall ring (original design language, gaps at gates)
-    const wall = this.add.graphics().setDepth(275)
-    wall.fillStyle(0x9aa3ad, 1); wall.lineStyle(3, 0x6b7280, 1)
-    const seg = (x, y, w, h) => { wall.fillRect(x, y, w, h); wall.strokeRect(x, y, w, h) }
-    seg(505, 300, 150, 18); seg(785, 300, 150, 18)
-    seg(505, 604, 150, 18); seg(785, 604, 150, 18)
-    seg(497, 318, 18, 92); seg(497, 512, 18, 92)
-    seg(927, 318, 18, 92); seg(927, 512, 18, 92)
-    // Resource nodes + sparse trees
-    this.building('forge_forest', NODES.wood.x, NODES.wood.y + 55, 175)
-    this.building('forge_wheat', NODES.food.x, NODES.food.y + 45, 145)
-    this.building('forge_quarry', NODES.stone.x, NODES.stone.y + 50, 155)
-    const trees = [[140, 440, 'forge_tree_round'], [140, 140, 'forge_tree_pine'], [470, 150, 'forge_tree_round'],
-      [975, 150, 'forge_tree_pine'], [1305, 450, 'forge_tree_round'], [1305, 660, 'forge_tree_pine'],
-      [470, 800, 'forge_tree_pine'], [975, 805, 'forge_tree_round'], [120, 850, 'forge_tree_round'], [1330, 150, 'forge_tree_round']]
-    for (const [x, y, t] of trees) this.building(t, x, y + 45, 118)
-    // Town — spread, no overlap: houses corners, keep center, services south
-    for (const h of HOUSES) this.building(`forge_${h.img}`, h.x, h.y + 40, 104)
-    this.building('world_bldg_keep', 720, 518, 225)
-    this.building('forge_stall', 612, 668, 104)
-    this.building('forge_fountain', 724, 692, 92)
-    this.building('forge_playground', 838, 668, 96)
-    this.building('world_bldg_forge', 420, 535, 108)
-    this.building('world_bldg_portal', 1022, 535, 118)
-    this.building('world_bldg_barracks', 420, 365, 100)
-    this.building('world_bldg_mill', 1095, 730, 132)
-    for (const [x, y] of [[640, 448], [802, 448]]) this.building('forge_lamp', x, y + 28, 70)
-    // Gates (original gatehouse)
+    this.drawWalls(0)
+    this.building('forge_forest', NODES.wood.x, NODES.wood.y + 70, 210)
+    this.building('forge_wheat', NODES.food.x, NODES.food.y + 55, 175)
+    this.building('forge_quarry', NODES.stone.x, NODES.stone.y + 60, 185)
+    const trees = [[90, 430, 'forge_tree_round'], [830, 430, 'forge_tree_pine'], [90, 1270, 'forge_tree_pine'],
+      [830, 1270, 'forge_tree_round'], [300, 150, 'forge_tree_pine'], [620, 150, 'forge_tree_round'],
+      [300, 1560, 'forge_tree_round'], [620, 1560, 'forge_tree_pine'], [60, 700, 'forge_tree_round'], [860, 1020, 'forge_tree_round']]
+    for (const [x, y, tr] of trees) this.building(tr, x, y + 55, 140)
+    // Big town, spread inside walls: houses corners, keep center, services south
+    for (const h of HOUSES) this.building(`forge_${h.img}`, h.x, h.y + 48, 138)
+    this.building('world_bldg_keep', WORLD.CX, WORLD.CY + 92, 292)
+    this.building('forge_stall', 318, 1152, 128)
+    this.building('forge_fountain', WORLD.CX, 1184, 112)
+    this.building('forge_playground', 604, 1152, 118)
+    this.building('world_bldg_forge', 252, 880, 132)
+    this.building('world_bldg_portal', 672, 880, 142)
+    this.building('world_bldg_barracks', 252, 742, 124)
+    this.building('world_bldg_mill', 792, 1410, 158)
+    for (const [x, y] of [[368, 760], [552, 760]]) this.building('forge_lamp', x, y + 34, 86)
+    this.expansionGroup = this.add.container(0, 0).setDepth(0)
+    this.drawExpansion()
     this.gateSprites = {}
     for (const key of GATE_KEYS) {
       const gate = GATES[key]
-      this.shadowAt(gate.x, gate.y + 30, 145, 270)
-      this.gateSprites[key] = this.img('world_gatehouse', gate.x, gate.y + 52, 160)
+      this.shadowAt(gate.x, gate.y + 38, 175, 270)
+      this.gateSprites[key] = this.img('world_gatehouse', gate.x, gate.y + 64, 198)
     }
     for (const node of Object.values(NODES)) {
-      this.add.text(node.x, node.y - 88, node.label, {
-        fontFamily: 'Arial, sans-serif', fontSize: '25px', fontStyle: 'bold', color: '#ffffff',
-        stroke: '#2e4a22', strokeThickness: 6,
+      this.add.text(node.x, node.y - 105, node.label, {
+        fontFamily: 'Arial, sans-serif', fontSize: '30px', fontStyle: 'bold', color: '#ffffff',
+        stroke: '#2e4a22', strokeThickness: 7,
       }).setOrigin(0.5).setDepth(900)
     }
-    this.gateGfx = this.add.graphics().setDepth(940)
+    this.gateGfx = this.add.graphics().setDepth(1390)
     this.focusGfx = this.add.graphics().setDepth(1150)
     this.gateLabels = {}
     for (const key of GATE_KEYS) {
       const gate = GATES[key]
-      this.gateLabels[key] = this.add.text(gate.x, gate.y - 122, '', {
-        fontFamily: 'Arial, sans-serif', fontSize: '26px', fontStyle: 'bold', color: '#ffffff',
-        stroke: '#3a2415', strokeThickness: 7, align: 'center',
-        backgroundColor: '#00000055', padding: { x: 10, y: 4 },
-      }).setOrigin(0.5).setDepth(950)
+      const lx = gate.x
+      const ly = gate.y + (key === 'S' ? 122 : -152)
+      this.gateLabels[key] = this.add.text(lx, ly, '', {
+        fontFamily: 'Arial, sans-serif', fontSize: '31px', fontStyle: 'bold', color: '#ffffff',
+        stroke: '#3a2415', strokeThickness: 8, align: 'center',
+        backgroundColor: '#00000066', padding: { x: 12, y: 5 },
+      }).setOrigin(0.5).setDepth(1400)
     }
     this.projGfx = this.add.graphics().setDepth(1100)
+  }
+
+  // Wall ring with gate gaps; expansion adds an outer ring further out.
+  drawWalls(inset) {
+    const wall = this.add.graphics().setDepth(275 - inset)
+    wall.fillStyle(0x9aa3ad, 1); wall.lineStyle(4, 0x6b7280, 1)
+    const x0 = 170 - inset, x1 = 750 + inset, y0 = 480 - inset, y1 = 1220 + inset, th = 30
+    const seg = (x, y, w, h) => { wall.fillRect(x, y, w, h); wall.strokeRect(x, y, w, h) }
+    seg(x0, y0, 460 - 78 - x0, th); seg(460 + 78, y0, x1 - 460 - 78, th)
+    seg(x0, y1 - th, 460 - 78 - x0, th); seg(460 + 78, y1 - th, x1 - 460 - 78, th)
+    seg(x0, y0, th, 850 - 78 - y0); seg(x0, 850 + 78, th, y1 - 850 - 78)
+    seg(x1 - th, y0, th, 850 - 78 - y0); seg(x1 - th, 850 + 78, th, y1 - 850 - 78)
+    wall.fillStyle(0xb8c0ca, 1)
+    for (let x = x0 + 8; x < x1 - 8; x += 44) { if (Math.abs(x - 460) > 92) { wall.fillRect(x, y0 - 9, 24, 12); wall.fillRect(x, y1 - 3, 24, 12) } }
+    for (let y = y0 + 8; y < y1 - 8; y += 44) { if (Math.abs(y - 850) > 92) { wall.fillRect(x0 - 9, y, 12, 24); wall.fillRect(x1 - 3, y, 12, 24) } }
+    return wall
+  }
+
+  // Visual town growth: outer wall ring + new houses per expansion level.
+  drawExpansion() {
+    if (!this.expansionGroup) return
+    this.expansionGroup.removeAll(true)
+    const level = Math.max(0, Math.min(5, this.save?.townExpansion || 0))
+    this.expansionLevel = level
+    if (level === 0) return
+    const wall = this.drawWalls(level * 30)
+    this.expansionGroup.add(wall)
+    EXPANSION_HOUSES.slice(0, level * 2).forEach((h) => {
+      const sh = this.shadowAt(h.x, h.y + 42, 125, 262)
+      const im = this.img(`forge_${h.img}`, h.x, h.y + 48, 132)
+      this.expansionGroup.add([sh, im])
+    })
   }
 
   refreshGateLabels() {
@@ -203,15 +234,15 @@ export default class PrototypeScene extends Phaser.Scene {
       this.gateSprites[key].setTint(isOpen ? 0xffffff : 0x8a8a92)
       if (!isOpen) {
         g.lineStyle(11, 0x8a5a33, 1)
-        g.lineBetween(gate.x - 34, gate.y - 18, gate.x + 34, gate.y + 38)
-        g.lineBetween(gate.x + 34, gate.y - 18, gate.x - 34, gate.y + 38)
+        g.lineBetween(gate.x - 44, gate.y - 26, gate.x + 44, gate.y + 48)
+        g.lineBetween(gate.x + 44, gate.y - 26, gate.x - 44, gate.y + 48)
         this.gateLabels[key].setText(`🔒 ${key}`)
       } else {
         this.gateLabels[key].setText(`🛡️ ${key} ${guards}/${cap}`)
         if (raidGate && this.phase === 'battle') {
-          const w = 112; const frac = Math.max(0, raidGate.hp / raidGate.maxHp)
-          rr(g, gate.x - w / 2, gate.y - 162, w, 16, 8, 0x2b1608, 0.88)
-          rr(g, gate.x - w / 2 + 2, gate.y - 160, (w - 4) * frac, 12, 6, frac > 0.35 ? 0x58c94e : 0xe05252)
+          const w = 132; const frac = Math.max(0, raidGate.hp / raidGate.maxHp)
+          rr(g, gate.x - w / 2, gate.y - 196, w, 18, 9, 0x2b1608, 0.88)
+          rr(g, gate.x - w / 2 + 2, gate.y - 194, (w - 4) * frac, 14, 7, frac > 0.35 ? 0x58c94e : 0xe05252)
         }
       }
     }
@@ -281,11 +312,11 @@ export default class PrototypeScene extends Phaser.Scene {
     this.workers = []
     const pop = this.save?.population || 24
     const count = Math.max(8, Math.min(13, Math.round(pop * 0.5)))
-    const spots = [[655, 560], [790, 560], [612, 625], [828, 625], [720, 640], [600, 500], [845, 500], [678, 525], [768, 525], [650, 690], [800, 690], [720, 585], [565, 440]]
+    const spots = [[400, 1010], [525, 1010], [345, 1085], [580, 1085], [460, 1105], [330, 940], [595, 940], [415, 965], [510, 965], [380, 1140], [545, 1140], [460, 1035], [300, 820]]
     for (let i = 0; i < count; i++) {
       const sprite = CIV_SPRITES[i % CIV_SPRITES.length]
       const kid = sprite.includes('kid') || sprite.includes('girl')
-      const unit = this.makeUnit(`forge_${sprite}`, kid ? 50 : 64)
+      const unit = this.makeUnit(`forge_${sprite}`, kid ? 66 : 84)
       const [x, y] = spots[i % spots.length]
       this.civilians.push({
         unit, x: x + (i % 3) * 14, y, tx: x, ty: y, kid, alpha: 1,
@@ -298,9 +329,9 @@ export default class PrototypeScene extends Phaser.Scene {
       ? [prio, prio, prio, prio, 'wood', 'food', 'stone'].filter((v, i, a) => a.indexOf(v) === i || i < 4)
       : ['wood', 'food', 'stone', 'wood', 'food', 'stone']
     for (let i = 0; i < 6; i++) {
-      const unit = this.makeUnit(i % 2 ? 'forge_worker_logs' : 'forge_worker_sack', 70)
+      const unit = this.makeUnit(i % 2 ? 'forge_worker_logs' : 'forge_worker_sack', 90)
       this.workers.push({
-        unit, x: 720, y: 600, node: nodeKeys[i % nodeKeys.length], state: 'toNode', wait: i * 1.7,
+        unit, x: WORLD.CX, y: 1030, node: nodeKeys[i % nodeKeys.length], state: 'toNode', wait: i * 1.7,
         walkPhase: Math.random() * 6, spd: 80, facing: 1, alpha: 1,
       })
     }
@@ -308,17 +339,19 @@ export default class PrototypeScene extends Phaser.Scene {
 
   updateCivilians(dt) {
     const indoors = this.phase === 'setup' || this.phase === 'battle'
+    this.indoorsTime = indoors ? (this.indoorsTime || 0) + dt : 0
     for (const c of this.civilians) {
       let moving = false
       if (indoors) {
-        const hx = c.home.x; const hy = c.home.y + 44
+        const hx = c.home.x; const hy = c.home.y + 52
         const d = Math.hypot(hx - c.x, hy - c.y)
         if (d > 10) {
-          c.x += ((hx - c.x) / d) * Math.min(d, 170 * dt)
-          c.y += ((hy - c.y) / d) * Math.min(d, 170 * dt)
+          c.x += ((hx - c.x) / d) * Math.min(d, 230 * dt)
+          c.y += ((hy - c.y) / d) * Math.min(d, 230 * dt)
           c.walkPhase += dt * 11; moving = true; c.alpha = 1
           c.facing = hx >= c.x ? 1 : -1
         } else c.alpha = 0
+        if (this.indoorsTime > 2.5) c.alpha = 0
       } else {
         c.alpha = 1
         c.wait -= dt
@@ -329,8 +362,8 @@ export default class PrototypeScene extends Phaser.Scene {
           c.walkPhase += dt * (c.kid ? 12 : 8.5); moving = true
           c.facing = c.tx >= c.x ? 1 : -1
         } else if (c.wait <= 0) {
-          const anchors = c.kid ? [[838, 640], [790, 600], [720, 640]]
-            : [[720, 600], [612, 632], [828, 632], [655, 520], [790, 520], [720, 690]]
+          const anchors = c.kid ? [[604, 1110], [545, 1060], [460, 1105]]
+            : [[460, 1040], [345, 1095], [580, 1095], [400, 960], [525, 960], [460, 1140]]
           const [ax, ay] = anchors[Math.floor(Math.random() * anchors.length)]
           c.tx = ax + (Math.random() - 0.5) * 90
           c.ty = ay + (Math.random() - 0.5) * 56
@@ -345,7 +378,7 @@ export default class PrototypeScene extends Phaser.Scene {
       w.wait -= dt
       if (w.wait > 0) { this.animateUnit(w.unit, w, dt, false); continue }
       const node = NODES[w.node]
-      const dest = w.state === 'toNode' ? { x: node.x, y: node.y + 60 } : { x: 720, y: 610 }
+      const dest = w.state === 'toNode' ? { x: node.x, y: node.y + 72 } : { x: WORLD.CX, y: 1030 }
       const d = Math.hypot(dest.x - w.x, dest.y - w.y)
       let moving = false
       if (d > 16) {
@@ -356,7 +389,7 @@ export default class PrototypeScene extends Phaser.Scene {
         w.facing = dest.x >= w.x ? 1 : -1
       } else if (w.state === 'toNode') {
         w.state = 'chop'; w.wait = 1.6
-        this.popText(node.x, node.y - 55, '+4', '#ffffff')
+        this.popText(node.x, node.y - 70, '+4', '#ffffff')
       } else if (w.state === 'chop') {
         w.state = 'return'
       } else {
@@ -393,18 +426,38 @@ export default class PrototypeScene extends Phaser.Scene {
 
   setupCamera() {
     const cam = this.cameras.main
-    cam.setBounds(-700, -540, 2840, 2000)
+    cam.setBounds(-420, -260, 1760, 2220)
     const fit = () => {
-      const zoom = Phaser.Math.Clamp(Math.min(this.scale.width / 1620, this.scale.height / 900), 0.3, 2.2)
+      // Portrait: whole town + N/S lanes big; E/W spawns just off-edge (pan/zoom).
+      const zoom = Phaser.Math.Clamp(Math.min(this.scale.width / 920, this.scale.height / 1960), 0.25, 2.4)
       cam.setZoom(zoom)
-      cam.centerOn(720, 500)
+      cam.centerOn(WORLD.CX, WORLD.CY)
       this.baseZoom = zoom
     }
     fit()
     this.scale.on('resize', fit)
+    const pointers = new Map()
     let drag = null
-    this.input.on('pointerdown', (p) => { drag = { x: p.x, y: p.y, moved: false } })
+    let pinchDist = 0
+    this.input.on('pointerdown', (p) => {
+      pointers.set(p.id, { x: p.x, y: p.y })
+      drag = { x: p.x, y: p.y, moved: false }
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()]
+        pinchDist = Math.hypot(a.x - b.x, a.y - b.y)
+      }
+    })
     this.input.on('pointermove', (p) => {
+      if (!pointers.has(p.id)) return
+      pointers.set(p.id, { x: p.x, y: p.y })
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()]
+        const d = Math.hypot(a.x - b.x, a.y - b.y)
+        if (pinchDist > 0) cam.setZoom(Phaser.Math.Clamp(cam.zoom * (d / pinchDist), this.baseZoom * 0.55, this.baseZoom * 2.6))
+        pinchDist = d
+        if (drag) drag.moved = true
+        return
+      }
       if (!drag || !p.isDown) return
       const dx = p.x - drag.x; const dy = p.y - drag.y
       if (Math.abs(dx) + Math.abs(dy) > 7) drag.moved = true
@@ -414,26 +467,27 @@ export default class PrototypeScene extends Phaser.Scene {
         drag.x = p.x; drag.y = p.y
       }
     })
+    const endPointer = (p) => { pointers.delete(p.id); pinchDist = 0 }
     this.input.on('pointerup', (p) => {
+      endPointer(p)
       if (drag && !drag.moved) {
         const wp = cam.getWorldPoint(p.x, p.y)
         if (this.phase === 'battle' && this.raid) {
-          // Focus-fire: tap an enemy, all heroes target it. Tap empty ground clears.
           const foe = this.raid.enemies.filter((e) => !e.dead)
             .sort((a, b) => Math.hypot(a.x - wp.x, a.y - wp.y) - Math.hypot(b.x - wp.x, b.y - wp.y))[0]
-          if (foe && Math.hypot(foe.x - wp.x, foe.y - wp.y) < 90) {
+          if (foe && Math.hypot(foe.x - wp.x, foe.y - wp.y) < 110) {
             setFocus(this.raid, foe.uid)
-            this.popText(foe.x, foe.y - 95, '🎯 Focus!', '#ff5a4e', 30)
+            this.popText(foe.x, foe.y - 115, '🎯 Focus!', '#ff5a4e', 36)
             playSfx('click', this.save?.settings)
           } else if (this.raid.focusUid) {
             setFocus(this.raid, null)
-            this.popText(wp.x, wp.y - 30, 'Focus off', '#ffffff', 24)
+            this.popText(wp.x, wp.y - 36, 'Focus off', '#ffffff', 28)
           }
           eventBus.emit(EVENTS.HUD_UPDATE, raidSnapshot(this.raid))
         } else if (this.phase === 'peace' || this.phase === 'setup') {
           for (const key of GATE_KEYS) {
             const gate = GATES[key]
-            if (Math.hypot(wp.x - gate.x, wp.y - gate.y) < 110) {
+            if (Math.hypot(wp.x - gate.x, wp.y - gate.y) < 135) {
               eventBus.emit(EVENTS.GATE_SELECT, { gateKey: key })
               break
             }
@@ -442,8 +496,9 @@ export default class PrototypeScene extends Phaser.Scene {
       }
       drag = null
     })
+    this.input.on('pointerupoutside', endPointer)
     this.input.on('wheel', (p, objs, dx, dy) => {
-      cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.92 : 1.08), 0.3, 1.3))
+      cam.setZoom(Phaser.Math.Clamp(cam.zoom * (dy > 0 ? 0.92 : 1.08), this.baseZoom * 0.55, this.baseZoom * 2.6))
     })
   }
 
@@ -453,6 +508,7 @@ export default class PrototypeScene extends Phaser.Scene {
         const popChanged = Math.abs((save.population || 0) - (this.save?.population || 0)) >= 6
         const prioChanged = save.workerPriority !== this.save?.workerPriority
         this.save = save
+        if ((save.townExpansion || 0) !== (this.expansionLevel || 0)) this.drawExpansion()
         if ((popChanged || prioChanged) && this.phase === 'peace') this.spawnCivilians()
         this.refreshGateLabels()
         if (this.phase === 'setup') this.showSetupHeroes()
@@ -462,8 +518,8 @@ export default class PrototypeScene extends Phaser.Scene {
       eventBus.on(EVENTS.CMD_RALLY_HORN, () => {
         if (this.raid && triggerRally(this.raid)) {
           playSfx('horn', this.save?.settings)
-          this.burst(720, 400, 0xffd93d, 26, 190)
-          this.popText(720, 320, '📯 RALLY!', '#ffd93d', 42)
+          this.burst(WORLD.CX, 700, 0xffd93d, 26, 190)
+          this.popText(WORLD.CX, 620, '📯 RALLY!', '#ffd93d', 50)
           eventBus.emit(EVENTS.HUD_UPDATE, raidSnapshot(this.raid))
         }
       }),
@@ -479,7 +535,7 @@ export default class PrototypeScene extends Phaser.Scene {
         else this.paused = Boolean(paused)
       }),
       eventBus.on(EVENTS.CMD_RECENTER, () => {
-        this.cameras.main.centerOn(720, 500)
+        this.cameras.main.centerOn(WORLD.CX, WORLD.CY)
         if (this.baseZoom) this.cameras.main.setZoom(this.baseZoom)
       }),
     ]
@@ -497,18 +553,18 @@ export default class PrototypeScene extends Phaser.Scene {
     if (phase === 'setup') {
       playSfx('horn', this.save?.settings)
       this.showSetupHeroes()
-      this.popText(720, 215, '📯 RAID INCOMING!', '#ff5a4e', 48)
+      this.popText(WORLD.CX, 330, '📯 RAID INCOMING!', '#ff5a4e', 56)
     }
     if (phase === 'gather') {
       this.clearBattleUnits()
       for (const w of this.workers) { w.state = 'toNode'; w.wait = Math.random() * 0.8 }
-      this.popText(720, 250, '🧺 Workers gather supplies!', '#b6f09c', 36)
+      this.popText(WORLD.CX, 360, '🧺 Workers gather supplies!', '#b6f09c', 42)
     }
     this.refreshGateLabels()
   }
 
   makeHeroUnit(heroId) {
-    return this.makeUnit(null, heroId === 'dragon' || heroId === 'sunknight' ? 96 : 88, 'hero', `hero_${heroId}`)
+    return this.makeUnit(null, heroId === 'dragon' || heroId === 'sunknight' ? 122 : 112, 'hero', `hero_${heroId}`)
   }
 
   showSetupHeroes() {
@@ -521,9 +577,9 @@ export default class PrototypeScene extends Phaser.Scene {
         const hero = this.save.roster.find((h) => h.uid === uid)
         if (!hero) return
         const unit = this.makeHeroUnit(hero.id)
-        const laneOff = (i - (uids.length - 1) / 2) * 62
-        const x = gate.x - gate.outX * 88 + (gate.dy !== 0 ? laneOff : 0)
-        const y = gate.y - gate.outY * 88 + 26 + (gate.dx !== 0 ? laneOff : 0)
+        const laneOff = (i - (uids.length - 1) / 2) * 74
+        const x = gate.x - gate.outX * 104 + (gate.dy !== 0 ? laneOff : 0)
+        const y = gate.y - gate.outY * 104 + 30 + (gate.dx !== 0 ? laneOff : 0)
         const entry = { unit, x, y, walkPhase: i * 1.3, facing: gate.outX < 0 ? -1 : 1, alpha: 1 }
         unit.setPosition(x, y)
         this.heroUnits.set(uid, entry)
@@ -551,7 +607,7 @@ export default class PrototypeScene extends Phaser.Scene {
     for (const h of this.raid.heroes) {
       this.heroUnits.set(h.uid, { unit: this.makeHeroUnit(h.heroId) })
     }
-    this.popText(720, 215, '⚔️ Heroes, to the gates!', '#ffd93d', 44)
+    this.popText(WORLD.CX, 330, '⚔️ Heroes, to the gates!', '#ffd93d', 50)
     this.refreshGateLabels()
     eventBus.emit(EVENTS.HUD_UPDATE, raidSnapshot(this.raid))
   }
@@ -568,7 +624,7 @@ export default class PrototypeScene extends Phaser.Scene {
     for (const e of run.enemies) {
       let entry = this.enemyUnits.get(e.uid)
       if (!entry) {
-        const unit = this.makeUnit(null, e.isBoss ? 124 : e.enemyId.includes('slime') ? 76 : 84, 'enemy', `enemy_${e.enemyId}`)
+        const unit = this.makeUnit(null, e.isBoss ? 152 : e.enemyId.includes('slime') ? 94 : 104, 'enemy', `enemy_${e.enemyId}`)
         entry = { unit }
         this.enemyUnits.set(e.uid, entry)
       }

@@ -7,6 +7,7 @@ import { playSfx, setMusicState } from '../game/audio.js'
 import {
   BALANCE,
   BUILDING_DEFS,
+  BUILDING_VISUALS,
   DAY_CHATTER,
   ENEMY_DEFS,
   GATES,
@@ -29,7 +30,7 @@ import {
   triggerRallyHorn,
 } from '../game/simulation.js'
 import { FX_MANIFEST, getFxTextureKey, getUnitTextureKey, getWorldTextureKey } from './assetUrls.js'
-import { SpriteLoader, getUnitDisplayTextureKey } from './SpriteLoader.js'
+import { SpriteLoader, getUnitDisplayTextureKey, getWorldDisplayTextureKey } from './SpriteLoader.js'
 
 // Expanded surroundings: roads/fields/forest continue well past the town so
 // the camera can pan/zoom out over a bigger map. Combat geometry is unchanged.
@@ -145,6 +146,8 @@ export default class TownBattleScene extends Phaser.Scene {
     this.birds = []
     this.waterRipples = []
     this.lanternPools = []
+    this.buildingGlows = []
+    this.stageNightGlows = []
     this.portalShimmers = []
     this.buildings = new Map()
     this.gates = new Map()
@@ -849,27 +852,56 @@ export default class TownBattleScene extends Phaser.Scene {
     this.stageDecorStage = stage
     const c = this.add.container(0, 0).setDepth(DEPTH.COURTYARD + 1)
     this.stageDecor = c
+    this.stageNightGlows = []
     if (stage < 2) return
 
     const g = this.add.graphics()
     c.add(g)
+    const winGlowTex = this._ensureLanternTexture(0xffbe4d)
 
     const house = (x, y, roof) => {
-      g.fillStyle(0x27351b, 0.25)
-      g.fillEllipse(x, y + 24, 74, 18)
-      g.fillStyle(0x361f0e, 1)
-      g.fillRoundedRect(x - 30, y - 18, 60, 42, 4)
-      g.fillStyle(0xf3e5c3, 1)
-      g.fillRoundedRect(x - 27, y - 15, 54, 36, 3)
+      // Directional bottom-right cast shadow (top-left sun) + contact shadow
+      g.fillStyle(0x18100a, 0.24)
+      g.fillEllipse(x + 12, y + 24, 78, 22)
+      g.fillStyle(0x18100a, 0.34)
+      g.fillEllipse(x, y + 22, 68, 16)
+      // Beveled stone foundation plinth
+      g.fillStyle(0x1b0f08, 1)
+      g.fillRoundedRect(x - 33, y + 14, 66, 12, 4)
+      g.fillStyle(0x6f6556, 1)
+      g.fillRoundedRect(x - 30, y + 18, 60, 6, 2)
+      g.fillStyle(0xa89f8d, 1)
+      g.fillRoundedRect(x - 30, y + 15, 60, 5, 2)
+      // Main plaster front face + shaded isometric right cheek
+      g.fillStyle(0x1b0f08, 1)
+      g.fillRoundedRect(x - 31, y - 18, 62, 37, 4)
+      g.fillStyle(0xf6ead0, 1)
+      g.fillRoundedRect(x - 28, y - 15, 42, 31, 2)
+      g.fillStyle(0xd4be92, 1)
+      g.fillRect(x + 14, y - 15, 14, 31)
+      // Saturated pitched roof with shadowed eave + bright top-left face
       g.fillStyle(roof, 1)
-      g.fillTriangle(x - 36, y - 14, x + 36, y - 14, x, y - 44)
-      g.lineStyle(2.5, 0x361f0e, 1)
-      g.strokeTriangle(x - 36, y - 14, x + 36, y - 14, x, y - 44)
-      g.fillStyle(0x7c5331, 1)
-      g.fillRoundedRect(x - 7, y + 2, 14, 19, 3)
+      g.fillTriangle(x - 38, y - 14, x + 38, y - 14, x, y - 48)
+      g.fillStyle(0x000000, 0.18)
+      g.fillTriangle(x + 2, y - 14, x + 38, y - 14, x, y - 48)
+      g.lineStyle(3, 0x1b0f08, 1)
+      g.strokeTriangle(x - 38, y - 14, x + 38, y - 14, x, y - 48)
+      // Door & framed warm windows
+      g.fillStyle(0x7c4a24, 1)
+      g.fillRoundedRect(x - 11, y + 0, 14, 18, 3)
+      g.lineStyle(1.5, 0x1b0f08, 1)
+      g.strokeRoundedRect(x - 11, y + 0, 14, 18, 3)
       g.fillStyle(0xf7c948, 1)
-      g.fillRect(x - 20, y - 6, 9, 9)
-      g.fillRect(x + 11, y - 6, 9, 9)
+      g.fillRect(x - 23, y - 8, 9, 9)
+      g.strokeRect(x - 23, y - 8, 9, 9)
+      g.fillRect(x + 17, y - 8, 8, 9)
+      g.strokeRect(x + 17, y - 8, 8, 9)
+      if (winGlowTex) {
+        const g1 = this.add.image(x - 18.5, y - 3.5, winGlowTex).setDisplaySize(26, 26).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0)
+        const g2 = this.add.image(x + 21, y - 3.5, winGlowTex).setDisplaySize(24, 24).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0)
+        c.add([g1, g2])
+        this.stageNightGlows.push({ img: g1, power: 0.72, phase: x * 0.02 }, { img: g2, power: 0.65, phase: x * 0.02 + 1.4 })
+      }
     }
     const plot = (x, y, w, h) => {
       g.fillStyle(0x8a6238, 1)
@@ -918,50 +950,110 @@ export default class TownBattleScene extends Phaser.Scene {
     }
   }
 
+  _makeBuildingDepthBase(width, depth, { isTower = false } = {}) {
+    const g = this.add.graphics()
+    const shadowInt = hexToInt(BUILDING_VISUALS.shadowColor, 0x18100a)
+    const ox = BUILDING_VISUALS.shadowOffsetX || 12
+    const oy = BUILDING_VISUALS.shadowOffsetY || 8
+
+    // 1. Directional bottom-right cast drop shadow (sun top-left)
+    g.fillStyle(shadowInt, 0.28)
+    g.fillEllipse(ox, oy + 2, width * 1.18, depth * 1.25)
+    g.fillStyle(shadowInt, 0.36)
+    g.fillEllipse(0, 4, width * 1.06, depth * 1.05)
+
+    // 2. Isometric-leaning 3D stone foundation plinth (visible top rim + shaded front drop face)
+    const pw = width * 0.9
+    const ph = depth * 0.56
+    const lipH = isTower ? 9 : 7
+    const trim = hexToInt(BUILDING_VISUALS.plinthTrim, 0x1b0f08)
+    const front = hexToInt(BUILDING_VISUALS.plinthFront, 0x6f6556)
+    const top = hexToInt(BUILDING_VISUALS.plinthTop, 0xa89f8d)
+
+    g.fillStyle(trim, 1)
+    g.fillRoundedRect(-pw / 2 - 2, -ph / 2 + 2, pw + 4, ph + lipH + 4, 8)
+    g.fillStyle(front, 1)
+    g.fillRoundedRect(-pw / 2, -ph / 2 + lipH + 2, pw, ph, 6)
+    g.fillStyle(top, 1)
+    g.fillRoundedRect(-pw / 2, -ph / 2 + 3, pw, ph, 6)
+    // Subtle sunlit top highlight + stone joint ticks
+    g.fillStyle(0xffffff, 0.16)
+    g.fillRect(-pw / 2 + 6, -ph / 2 + 5, pw - 12, 3)
+    g.fillStyle(0x3a3228, 0.35)
+    for (let sx = -pw / 2 + 16; sx < pw / 2 - 8; sx += 18) {
+      g.fillRect(sx, ph / 2 + 3, 2, lipH)
+    }
+
+    return g
+  }
+
+  _attachNightGlows(container, key, scaleFactor = 1, basePhase = 0) {
+    const specs = BUILDING_VISUALS.glows[key] || []
+    for (let i = 0; i < specs.length; i++) {
+      const s = specs[i]
+      const texKey = this._ensureLanternTexture(hexToInt(s.color, 0xffbe4d))
+      if (!texKey) continue
+      const img = this.add
+        .image(s.x * scaleFactor, s.y * scaleFactor, texKey)
+        .setDisplaySize(s.r * 2 * scaleFactor, s.r * 2 * scaleFactor)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setAlpha(0)
+      container.add(img)
+      this.buildingGlows.push({ img, power: s.power ?? 0.65, phase: basePhase + i * 1.15 })
+    }
+  }
+
   _buildBuildings() {
+    this.buildingGlows = []
     for (const id of BUILDING_IDS) {
       const def = BUILDING_DEFS[id]
+      const isKeep = id === 'keep'
       const container = this.add.container(def.x, def.y).setDepth(DEPTH.BUILDINGS + Math.round(def.y * 0.01))
 
-      // Warm oval ground shadow
-      const shadow = this.add.ellipse(0, 4, id === 'keep' ? 88 : 74, 24, 0x2a2016, 0.28)
-      container.add(shadow)
+      // Grounded directional shadow + 3D stone foundation plinth
+      const base = this._makeBuildingDepthBase(isKeep ? 106 : 92, isKeep ? 32 : 28)
+      container.add(base)
 
-      const texKey = getWorldTextureKey(def.icon)
+      const rawKey = getWorldTextureKey(def.icon)
+      const displayKey = getWorldDisplayTextureKey(this, rawKey)
       let sprite
-      if (this.textures.exists(texKey)) {
-        sprite = this.add.image(0, 8, texKey).setOrigin(0.5, 0.92)
-        const targetSize = id === 'keep' ? 98 : 82
+      const targetSize = isKeep ? BUILDING_VISUALS.keepSize : BUILDING_VISUALS.buildingSize
+      if (this.textures.exists(displayKey)) {
+        sprite = this.add.image(0, 8, displayKey).setOrigin(0.5, 0.92)
         sprite.setScale(targetSize / Math.max(sprite.width, sprite.height, 1))
       } else {
         sprite = this._createBuildingFallback(id)
       }
       container.add(sprite)
 
-      // Floating level badge
+      // Night window/hearth/portal glow overlays (fade in smoothly with this.mood)
+      this._attachNightGlows(container, id, targetSize / 94, BUILDING_IDS.indexOf(id) * 1.4)
+
+      // Chunky oak-rimmed level badge with drop lip
       const lv = this.save?.buildings?.[id] || 1
+      const badgeLip = this.add.rectangle(0, 21, 46, 17, 0x361f0e, 0.92)
       const badgeBg = this.add
-        .rectangle(0, 14, 36, 15, 0xf8efd8, 0.92)
-        .setStrokeStyle(1.5, 0x361f0e, 0.9)
+        .rectangle(0, 19, 44, 17, 0xfcf6e8, 0.98)
+        .setStrokeStyle(2, 0x361f0e, 1)
       const badgeText = this.add
-        .text(0, 14, `Lv ${lv}`, {
+        .text(0, 19, `Lv ${lv}`, {
           fontFamily: FONT_FAMILY,
-          fontSize: '10px',
+          fontSize: '11px',
           fontStyle: 'bold',
           color: '#2f1e12',
         })
         .setOrigin(0.5)
-      container.add([badgeBg, badgeText])
+      container.add([badgeLip, badgeBg, badgeText])
 
       // Upgrade affordable dot (bounces gently during Day)
       const upDot = this.add
-        .container(28, -56)
+        .container(36, isKeep ? -78 : -64)
         .setVisible(false)
-      const dotBg = this.add.circle(0, 0, 9, 0x55a630).setStrokeStyle(2, 0x361f0e, 1)
+      const dotBg = this.add.circle(0, 0, 10, 0x55a630).setStrokeStyle(2.5, 0x24150a, 1)
       const dotTxt = this.add
         .text(0, -1, '▲', {
           fontFamily: FONT_FAMILY,
-          fontSize: '11px',
+          fontSize: '12px',
           fontStyle: 'bold',
           color: '#fff9e6',
         })
@@ -969,20 +1061,23 @@ export default class TownBattleScene extends Phaser.Scene {
       upDot.add([dotBg, dotTxt])
       container.add(upDot)
 
-      // Keep HP bar (only visible during Night when damaged)
+      // Chunky glossy Keep HP bar (visible during Night when damaged)
       let hpBg = null
       let hpFill = null
-      if (id === 'keep') {
-        hpBg = this.add.rectangle(0, -88, 66, 9, 0x361f0e).setVisible(false)
-        hpFill = this.add.rectangle(-31, -88, 62, 5, 0x62b84a).setOrigin(0, 0.5).setVisible(false)
-        container.add([hpBg, hpFill])
+      let hpGloss = null
+      if (isKeep) {
+        const bw = 78
+        hpBg = this.add.rectangle(0, -108, bw + 6, 12, 0x24150a).setStrokeStyle(1.5, 0xf2be22, 0.85).setVisible(false)
+        hpFill = this.add.rectangle(-bw / 2, -108, bw, 7, 0x62b84a).setOrigin(0, 0.5).setVisible(false)
+        hpGloss = this.add.rectangle(-bw / 2, -110, bw, 2.5, 0xffffff, 0.35).setOrigin(0, 0.5).setVisible(false)
+        container.add([hpBg, hpFill, hpGloss])
       }
 
       // Clickable hit zone
-      const hitW = id === 'keep' ? 92 : 78
-      const hitH = id === 'keep' ? 96 : 82
+      const hitW = isKeep ? 112 : 96
+      const hitH = isKeep ? 114 : 98
       const hitZone = this.add
-        .zone(0, -hitH * 0.35, hitW, hitH)
+        .zone(0, -hitH * 0.36, hitW, hitH)
         .setInteractive({ useHandCursor: true })
 
       const baseScale = sprite.scaleX || 1
@@ -1021,9 +1116,11 @@ export default class TownBattleScene extends Phaser.Scene {
         sprite,
         badgeText,
         upDot,
+        upBaseY: isKeep ? -78 : -64,
         hpBg,
         hpFill,
-        hasTexture: this.textures.exists(texKey),
+        hpGloss,
+        hasTexture: this.textures.exists(displayKey),
         bobPhase: BUILDING_IDS.indexOf(id) * 1.1,
         baseScale: sprite.scaleX,
       })
@@ -1072,52 +1169,60 @@ export default class TownBattleScene extends Phaser.Scene {
   }
 
   _buildGatehouses() {
-    const texKey = getWorldTextureKey('gatehouse')
+    const rawKey = getWorldTextureKey('gatehouse')
+    const displayKey = getWorldDisplayTextureKey(this, rawKey)
+    const gateSize = BUILDING_VISUALS.gateSize || 110
     for (const key of GATE_KEYS) {
       const cfg = GATES[key]
       const container = this.add.container(cfg.x, cfg.y).setDepth(DEPTH.GATES + Math.round(cfg.y * 0.005))
 
-      const shadow = this.add.ellipse(0, 6, 94, 26, 0x241d15, 0.3)
-      container.add(shadow)
+      // Heavy defensive bastion plinth + directional cast shadow
+      const base = this._makeBuildingDepthBase(110, 32, { isTower: true })
+      container.add(base)
 
       // Buttercup gold selection ring
       const selRing = this.add.graphics()
       selRing.lineStyle(5, 0xf2be22, 0.96)
-      selRing.strokeEllipse(0, 2, 108, 46)
-      selRing.lineStyle(2, 0x361f0e, 0.9)
-      selRing.strokeEllipse(0, 2, 114, 52)
+      selRing.strokeEllipse(0, 4, 126, 52)
+      selRing.lineStyle(2.5, 0x361f0e, 0.92)
+      selRing.strokeEllipse(0, 4, 134, 58)
       selRing.setVisible(key === this.selectedGate)
       container.add(selRing)
 
       let sprite
-      if (this.textures.exists(texKey)) {
-        sprite = this.add.image(0, 10, texKey).setOrigin(0.5, 0.9)
-        const scale = 88 / Math.max(sprite.width, sprite.height, 1)
-        sprite.setScale(scale)
+      if (this.textures.exists(displayKey)) {
+        sprite = this.add.image(0, 12, displayKey).setOrigin(0.5, 0.9)
+        sprite.setScale(gateSize / Math.max(sprite.width, sprite.height, 1))
       } else {
         sprite = this._createGateFallback()
       }
       container.add(sprite)
 
+      // Glowing arrow-slits & side gate lanterns at Night
+      this._attachNightGlows(container, 'gate', gateSize / 88, GATE_KEYS.indexOf(key) * 1.7)
+
       // Damage cracks overlay on wooden door as HP drops
       const crackGfx = this.add.graphics()
       container.add(crackGfx)
 
-      // Crisp HP bar during Night
-      const hpBg = this.add.rectangle(0, -64, 58, 8, 0x361f0e).setVisible(false)
-      const hpFill = this.add.rectangle(-27, -64, 54, 4, 0x62b84a).setOrigin(0, 0.5).setVisible(false)
-      container.add([hpBg, hpFill])
+      // Chunky glossy defensive-tower HP bar cleanly above battlements
+      const hpBarW = 72
+      const hpY = -90
+      const hpBg = this.add.rectangle(0, hpY, hpBarW + 6, 12, 0x24150a).setStrokeStyle(2, 0x361f0e, 1).setVisible(false)
+      const hpFill = this.add.rectangle(-hpBarW / 2, hpY, hpBarW, 7, 0x62b84a).setOrigin(0, 0.5).setVisible(false)
+      const hpGloss = this.add.rectangle(-hpBarW / 2, hpY - 2, hpBarW, 2.5, 0xffffff, 0.35).setOrigin(0, 0.5).setVisible(false)
+      container.add([hpBg, hpFill, hpGloss])
 
       // Threat / Gate label badge (e.g. "W" or "W · 7" or "BOSS!")
-      const badgeOffsetX = key === 'W' ? -50 : key === 'E' ? 50 : key === 'N' ? 64 : 0
-      const badgeOffsetY = key === 'N' ? -34 : key === 'S' ? 28 : -44
+      const badgeOffsetX = key === 'W' ? -60 : key === 'E' ? 60 : key === 'N' ? 74 : 0
+      const badgeOffsetY = key === 'N' ? -44 : key === 'S' ? 34 : -50
       const badgeBg = this.add
-        .rectangle(badgeOffsetX, badgeOffsetY, 46, 19, 0xf8efd8, 0.95)
-        .setStrokeStyle(2, 0x361f0e, 1)
+        .rectangle(badgeOffsetX, badgeOffsetY, 50, 20, 0xfcf6e8, 0.98)
+        .setStrokeStyle(2.5, 0x361f0e, 1)
       const badgeTxt = this.add
         .text(badgeOffsetX, badgeOffsetY, key, {
           fontFamily: FONT_FAMILY,
-          fontSize: '11px',
+          fontSize: '12px',
           fontStyle: 'bold',
           color: '#2f1e12',
         })
@@ -1126,7 +1231,7 @@ export default class TownBattleScene extends Phaser.Scene {
 
       // Generous forgiving touch hit zone
       const hitZone = this.add
-        .zone(0, -18, 112, 98)
+        .zone(0, -24, 124, 114)
         .setInteractive({ useHandCursor: true })
       hitZone.on('pointerup', (pointer) => {
         const t = pointer?.event?.target
@@ -1145,6 +1250,8 @@ export default class TownBattleScene extends Phaser.Scene {
         crackGfx,
         hpBg,
         hpFill,
+        hpGloss,
+        hpBarW,
         badgeBg,
         badgeTxt,
         baseScale: sprite.scaleX || 1,
@@ -1189,6 +1296,7 @@ export default class TownBattleScene extends Phaser.Scene {
         entry.sprite.setAlpha(0.5)
         entry.hpBg.setVisible(false)
         entry.hpFill.setVisible(false)
+        entry.hpGloss?.setVisible(false)
         entry.badgeTxt.setText(`${key} 🔒`).setColor('#6e5038')
         entry.badgeBg.setFillStyle(0xe5d2a7, 0.9)
         entry.badgeBg.width = 52
@@ -1199,9 +1307,13 @@ export default class TownBattleScene extends Phaser.Scene {
       if (this.phase === 'night' && this.run) {
         const g = this.run.gates[key]
         const ratio = clamp(g.hp / Math.max(1, g.maxHp), 0, 1)
-        entry.hpBg.setVisible(g.active || ratio < 1)
-        entry.hpFill.setVisible(g.active || ratio < 1)
-        entry.hpFill.width = Math.max(0, 54 * ratio)
+        const showHp = g.active || ratio < 1
+        const bw = entry.hpBarW || 72
+        entry.hpBg.setVisible(showHp)
+        entry.hpFill.setVisible(showHp)
+        entry.hpGloss?.setVisible(showHp)
+        entry.hpFill.width = Math.max(0, bw * ratio)
+        if (entry.hpGloss) entry.hpGloss.width = Math.max(0, bw * ratio)
         entry.hpFill.fillColor = ratio > 0.5 ? 0x62b84a : ratio > 0.25 ? 0xf2be22 : 0xd94a3c
 
         // Door damage cracks
@@ -1268,6 +1380,7 @@ export default class TownBattleScene extends Phaser.Scene {
       } else {
         entry.hpBg.setVisible(false)
         entry.hpFill.setVisible(false)
+        entry.hpGloss?.setVisible(false)
         entry.crackGfx.clear()
         if (entry.flashWasOn) {
           entry.sprite.clearTint?.()
@@ -1718,14 +1831,12 @@ export default class TownBattleScene extends Phaser.Scene {
     const isShort = viewH <= 500
 
     if (this.phase === 'night') {
-      // Reserve vertical margin for top bar & bottom dispatch dock so ALL 4 gates + N flag clear HUD.
-      // Short (phone landscape) HUD is compact, so reserve less and zoom in more:
-      // gates/combat fill the space between bars instead of shrinking into it.
-      const topHud = isShort ? 44 : 64
+      // Reserve vertical margin for top bar & bottom dispatch dock so ALL 4 chunky gate towers + N HP bar clear HUD.
+      const topHud = isShort ? 50 : 66
       const botHud = isShort ? 82 : 108
       const safeH = Math.max(180, viewH - topHud - botHud)
       const zoomX = viewW / 1280
-      const zoomY = safeH / (isShort ? 500 : 570)
+      const zoomY = safeH / (isShort ? 565 : 610)
       const zoom = clamp(Math.min(zoomX, zoomY), 0.39, 0.86)
       const offsetY = (botHud - topHud) / (2 * zoom)
 
@@ -2260,8 +2371,10 @@ export default class TownBattleScene extends Phaser.Scene {
       const showKeep = kRatio < 0.99
       keepEntry.hpBg.setVisible(showKeep)
       keepEntry.hpFill.setVisible(showKeep)
+      keepEntry.hpGloss?.setVisible(showKeep)
       if (showKeep) {
-        keepEntry.hpFill.width = Math.max(0, 62 * kRatio)
+        keepEntry.hpFill.width = Math.max(0, 78 * kRatio)
+        if (keepEntry.hpGloss) keepEntry.hpGloss.width = Math.max(0, 78 * kRatio)
         keepEntry.hpFill.fillColor = kRatio > 0.5 ? 0x62b84a : kRatio > 0.25 ? 0xf2be22 : 0xd94a3c
       }
     }
@@ -2318,6 +2431,16 @@ export default class TownBattleScene extends Phaser.Scene {
       lp.gfx.setAlpha(this.mood * (lp.power ?? 0.5) * flicker)
     }
 
+    for (const bg of this.buildingGlows) {
+      const flicker = 0.86 + 0.14 * Math.sin(this.clock * 4.6 + bg.phase)
+      bg.img.setAlpha(this.mood * (bg.power ?? 0.65) * flicker)
+    }
+
+    for (const sg of this.stageNightGlows) {
+      const flicker = 0.88 + 0.12 * Math.sin(this.clock * 3.8 + sg.phase)
+      sg.img.setAlpha(this.mood * (sg.power ?? 0.65) * flicker)
+    }
+
     for (const r of this.waterRipples) {
       r.obj.x = r.baseX + Math.sin(this.clock * 1.4 + r.phase) * 6
       r.obj.alpha = 0.35 + 0.3 * Math.sin(this.clock * 2.6 + r.phase)
@@ -2368,12 +2491,11 @@ export default class TownBattleScene extends Phaser.Scene {
       }
     }
 
-    // Gentle building idle bob + upgrade arrow bounce
+    // Keep buildings firmly planted on their 3D plinths; only bounce the upgrade arrow
     for (const entry of this.buildings.values()) {
-      const bob = Math.sin(this.clock * 2.1 + entry.bobPhase) * 1.4
-      entry.sprite.y = (entry.hasTexture ? 8 : 0) + bob
+      entry.sprite.y = entry.hasTexture ? 8 : 0
       if (entry.upDot.visible) {
-        entry.upDot.y = -56 + Math.sin(this.clock * 5.5 + entry.bobPhase) * 4
+        entry.upDot.y = (entry.upBaseY ?? -64) + Math.sin(this.clock * 5.5 + entry.bobPhase) * 4
       }
     }
 

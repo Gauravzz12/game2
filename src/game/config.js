@@ -1313,6 +1313,55 @@ export const UNIT_VISUALS = {
   },
 }
 
+// Visual depth & grounding settings for T3 (Clash-style buildings & defensive gate towers).
+export const BUILDING_VISUALS = {
+  keepSize: 120,
+  buildingSize: 100,
+  gateSize: 110,
+  outlineColor: '#1b0f08',
+  outlinePad: 3,
+  saturationBoost: 1.22,
+  shadowColor: '#18100a',
+  shadowOffsetX: 12,
+  shadowOffsetY: 8,
+  plinthTop: '#a89f8d',
+  plinthFront: '#6f6556',
+  plinthTrim: '#1b0f08',
+  // Night window/hearth/lantern glow points relative to building bottom-center anchor.
+  glows: {
+    keep: [
+      { x: -17, y: -44, r: 22, color: '#ffbe4d', power: 0.72 },
+      { x: 17, y: -44, r: 22, color: '#ffbe4d', power: 0.72 },
+      { x: 0, y: -74, r: 28, color: '#ffd966', power: 0.42 },
+      { x: -16, y: -22, r: 16, color: '#ffa834', power: 0.58 },
+      { x: 16, y: -22, r: 16, color: '#ffa834', power: 0.58 },
+    ],
+    portal: [
+      { x: 0, y: -38, r: 44, color: '#6fd0ff', power: 0.55 },
+      { x: -24, y: -28, r: 18, color: '#ffb845', power: 0.65 },
+      { x: 24, y: -28, r: 18, color: '#ffb845', power: 0.65 },
+    ],
+    mill: [
+      { x: -2, y: -38, r: 22, color: '#ffc252', power: 0.66 },
+    ],
+    barracks: [
+      { x: 0, y: -62, r: 20, color: '#ffc252', power: 0.68 },
+      { x: -16, y: -22, r: 18, color: '#ffab38', power: 0.62 },
+    ],
+    forge: [
+      { x: -10, y: -18, r: 34, color: '#ff8a2b', power: 0.85 },
+      { x: 18, y: -36, r: 20, color: '#ffc454', power: 0.68 },
+      { x: 28, y: -32, r: 16, color: '#ffae3b', power: 0.55 },
+    ],
+    gate: [
+      { x: -24, y: -26, r: 20, color: '#ffb842', power: 0.75 },
+      { x: 24, y: -26, r: 20, color: '#ffb842', power: 0.75 },
+      { x: -30, y: -48, r: 14, color: '#ffd26b', power: 0.48 },
+      { x: 30, y: -48, r: 14, color: '#ffd26b', power: 0.48 },
+    ],
+  },
+}
+
 // Town Stages: the town grows gate by gate. Stage 1 defends West only;
 // each stage unlocks one more gate, raises the building level cap, and
 // visibly expands the town. Upgrading costs gold + a survived-night milestone.

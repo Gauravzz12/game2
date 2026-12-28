@@ -3,7 +3,7 @@
 
 import Phaser from 'phaser'
 import { getFxAsset, getUnitAsset, getWorldAsset } from './assetUrls.js'
-import { registerFxAnim, registerUnitAnims } from './SpriteLoader.js'
+import { bakeOutlinedWorldTexture, registerFxAnim, registerUnitAnims } from './SpriteLoader.js'
 
 const WORLD_ASSETS = [
   'bldg_portal',
@@ -117,6 +117,12 @@ export default class BootScene extends Phaser.Scene {
   }
 
   create() {
+    for (const name of WORLD_ASSETS) {
+      const asset = getWorldAsset(name)
+      if (this.textures.exists(asset.key)) {
+        bakeOutlinedWorldTexture(this, asset.key)
+      }
+    }
     for (const asset of this._loadedUnits) {
       registerUnitAnims(this, asset.key, asset.json)
     }

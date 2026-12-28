@@ -1,7 +1,7 @@
 // Four Gates! — True lazy-loading Phaser 4.3 spritesheet & animation pipeline.
 // Deduplicates in-flight requests and degrades cleanly when textures are missing.
 
-import { UNIT_VISUALS } from '../game/config.js'
+import { BUILDING_VISUALS, UNIT_VISUALS } from '../game/config.js'
 import {
   getFxAsset,
   getFxTextureKey,
@@ -20,6 +20,89 @@ export function getUnitDisplayTextureKey(scene, baseKey) {
   const outlinedKey = `${baseKey}:cr`
   if (scene?.textures?.exists(outlinedKey)) return outlinedKey
   return baseKey
+}
+
+export function getWorldDisplayTextureKey(scene, baseKey) {
+  const outlinedKey = `${baseKey}:cr`
+  if (scene?.textures?.exists(outlinedKey)) return outlinedKey
+  return baseKey
+}
+
+// One-time bake adding a bold dark outer silhouette + warm roof saturation pop to static world structures.
+export function bakeOutlinedWorldTexture(scene, textureKey) {
+  if (!scene?.textures?.exists(textureKey) || typeof document === 'undefined') return textureKey
+  const outlinedKey = `${textureKey}:cr`
+  if (scene.textures.exists(outlinedKey)) return outlinedKey
+
+  try {
+    const tex = scene.textures.get(textureKey)
+    const src = tex?.getSourceImage?.()
+    if (!src || !src.width || !src.height) return textureKey
+
+    const w = src.width
+    const h = src.height
+    const pad = BUILDING_VISUALS.outlinePad || 3
+    const radius = 2
+    const satBoost = BUILDING_VISUALS.saturationBoost || 1.2
+
+    const outCanvas = document.createElement('canvas')
+    outCanvas.width = w + pad * 2
+    outCanvas.height = h + pad * 2
+    const outCtx = outCanvas.getContext('2d')
+    if (!outCtx) return textureKey
+    outCtx.imageSmoothingEnabled = false
+
+    const maskCanvas = document.createElement('canvas')
+    maskCanvas.width = w
+    maskCanvas.height = h
+    const maskCtx = maskCanvas.getContext('2d')
+    if (!maskCtx) return textureKey
+    maskCtx.drawImage(src, 0, 0)
+    maskCtx.globalCompositeOperation = 'source-in'
+    maskCtx.fillStyle = BUILDING_VISUALS.outlineColor || '#1b0f08'
+    maskCtx.fillRect(0, 0, w, h)
+
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (dx === 0 && dy === 0) continue
+        if (dx * dx + dy * dy <= radius * radius + 1) {
+          outCtx.drawImage(maskCanvas, pad + dx, pad + dy)
+        }
+      }
+    }
+
+    // Subtle saturation & warmth lift on building colors (preserves dark outlines & alpha).
+    const fgCanvas = document.createElement('canvas')
+    fgCanvas.width = w
+    fgCanvas.height = h
+    const fgCtx = fgCanvas.getContext('2d')
+    if (!fgCtx) return textureKey
+    fgCtx.drawImage(src, 0, 0)
+    const img = fgCtx.getImageData(0, 0, w, h)
+    const d = img.data
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 20) continue
+      const r = d[i]
+      const g = d[i + 1]
+      const b = d[i + 2]
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b
+      // Leave very dark outlines crisp and untouched.
+      if (luma < 45) continue
+      const nr = luma + (r - luma) * satBoost
+      const ng = luma + (g - luma) * satBoost
+      const nb = luma + (b - luma) * satBoost
+      d[i] = Math.max(0, Math.min(255, Math.round(nr)))
+      d[i + 1] = Math.max(0, Math.min(255, Math.round(ng)))
+      d[i + 2] = Math.max(0, Math.min(255, Math.round(nb)))
+    }
+    fgCtx.putImageData(img, 0, 0)
+    outCtx.drawImage(fgCanvas, pad, pad)
+
+    scene.textures.addCanvas(outlinedKey, outCanvas)
+    return outlinedKey
+  } catch {
+    return textureKey
+  }
 }
 
 // Bake a bold outer cartoon silhouette outline (#1b0f08) once per loaded unit sheet.

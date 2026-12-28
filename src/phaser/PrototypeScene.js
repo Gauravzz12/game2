@@ -14,6 +14,7 @@ import { playSfx } from '../game/audio.js'
 const FORGE = import.meta.glob('../assets/sprites/forge/*.png', { eager: true, query: '?url', import: 'default' })
 const WORLD_MODS = import.meta.glob('../assets/sprites/world/*.png', { eager: true, query: '?url', import: 'default' })
 const UNITS = import.meta.glob('../assets/sprites/units/*.png', { eager: true, query: '?url', import: 'default' })
+const CIVS = import.meta.glob('../assets/sprites/civilians/*.png', { eager: true, query: '?url', import: 'default' })
 const byName = (mods) => {
   const m = {}
   for (const [p, u] of Object.entries(mods)) m[p.split('/').pop().replace('.png', '')] = u
@@ -22,6 +23,7 @@ const byName = (mods) => {
 const FORGE_URLS = byName(FORGE)
 const WORLD_URLS = byName(WORLD_MODS)
 const UNIT_URLS = byName(UNITS)
+const CIV_URLS = byName(CIVS)
 
 const HOUSES = [
   { x: 252, y: 600, img: 'house_red' }, { x: 668, y: 600, img: 'house_blue' },
@@ -41,6 +43,8 @@ const NODES = {
   stone: { x: 770, y: 230, label: '🪨 Quarry', img: 'quarry' },
 }
 const CIV_SPRITES = ['villager_man', 'villager_woman', 'villager_elder', 'villager_baker', 'villager_girl', 'villager_kid']
+const GATHERER_SPRITES = { wood: 'gatherer_wood', food: 'gatherer_food', stone: 'gatherer_stone' }
+const ROLE_POPUP = { wood: '+4 🪵', food: '+4 🌾', stone: '+4 🪨' }
 
 function rr(g, x, y, w, h, r, color, alpha = 1) {
   g.fillStyle(color, alpha); g.fillRoundedRect(x, y, w, h, r)
@@ -69,6 +73,9 @@ export default class PrototypeScene extends Phaser.Scene {
     for (const id of Object.keys(HERO_DEFS)) {
       const url = UNIT_URLS[`hero_${id}`]
       if (url) this.load.spritesheet(`hero_${id}`, url, { frameWidth: id === 'dragon' || id === 'sunknight' ? 96 : 64, frameHeight: id === 'dragon' || id === 'sunknight' ? 96 : 64 })
+    }
+    for (const [name, url] of Object.entries(CIV_URLS)) {
+      this.load.spritesheet(`civ_${name}`, url, { frameWidth: 96, frameHeight: 96 })
     }
     for (const id of Object.keys(ENEMY_DEFS)) {
       const url = UNIT_URLS[`enemy_${id}`]
@@ -100,6 +107,17 @@ export default class PrototypeScene extends Phaser.Scene {
     }
     for (const id of Object.keys(HERO_DEFS)) mk(`hero_${id}`)
     for (const id of Object.keys(ENEMY_DEFS)) mk(`enemy_${id}`)
+    for (const name of Object.keys(CIV_URLS)) {
+      const key = `civ_${name}`
+      if (!this.textures.exists(key)) continue
+      const defs = { idle: [0, 1, 3, -1], walk: [2, 5, 8, -1], work: [6, 9, 7, -1], carry: [10, 11, 6, -1] }
+      for (const [anim, [start, end, frameRate, repeat]] of Object.entries(defs)) {
+        const animKey = `${key}_${anim}`
+        if (!this.anims.exists(animKey)) {
+          this.anims.create({ key: animKey, frames: this.anims.generateFrameNumbers(key, { start, end }), frameRate, repeat })
+        }
+      }
+    }
   }
 
   img(key, x, y, height, depth = null) {
@@ -348,9 +366,10 @@ export default class PrototypeScene extends Phaser.Scene {
   animateUnit(unit, u, dt, moving) {
     const phase = u.walkPhase || 0
     const bob = unit.userData.sheetKey ? 0 : (moving ? Math.abs(Math.sin(phase)) * 5 : Math.sin(this.timeSec * 2.4 + phase) * 1.6)
-    const lunge = u.lunge > 0 ? Math.sin((0.18 - u.lunge) / 0.18 * Math.PI) * 12 : 0
+    const lunge = u.lunge > 0 ? Math.sin(Math.min(1, (0.18 - u.lunge) / 0.18) * Math.PI) * 12 : 0
     const dir = u.facing || 1
-    unit.setPosition(u.x + lunge * dir, u.y - bob)
+    const hurt = u.flash > 0 ? -dir * 5 * Math.min(1, u.flash / 0.12) : 0
+    unit.setPosition(u.x + lunge * dir + hurt, u.y - bob)
     unit.setDepth(400 + u.y)
     const img = unit.userData.img
     img.setScale(unit.userData.baseScale * dir, unit.userData.baseScale)
@@ -359,9 +378,20 @@ export default class PrototypeScene extends Phaser.Scene {
     unit.setAlpha(u.alpha ?? 1)
     if (unit.userData.sheetKey) {
       if (u.dead) this.setAnim(unit, 'death')
-      else if (u.lunge > 0.05) this.setAnim(unit, 'attack')
-      else if (moving) this.setAnim(unit, 'walk')
-      else this.setAnim(unit, 'idle')
+      else if (u.animState) this.setAnim(unit, u.animState)
+      else if (u.lunge > 0.02) {
+        // Restart the strike each swing so windup->hit->recover reads clean.
+        if (u.lunge > 0.15 && unit.userData.atkMark !== u.atkSeq) {
+          unit.userData.atkMark = u.atkSeq
+          unit.userData.anim = ''
+        }
+        this.setAnim(unit, 'attack')
+      } else if (moving) {
+        this.setAnim(unit, 'walk')
+        // Leg cadence follows ground speed: no sliding, no moonwalk.
+        const spd = u.spd || 90
+        img.anims.timeScale = Phaser.Math.Clamp(spd / 110, 0.75, 1.7)
+      } else this.setAnim(unit, 'idle')
     }
   }
 
@@ -370,30 +400,46 @@ export default class PrototypeScene extends Phaser.Scene {
     for (const w of this.workers) w.unit.destroy()
     this.civilians = []
     this.workers = []
-    const pop = this.save?.population || 24
-    const count = Math.max(7, Math.min(10, Math.round(pop * 0.38)))
-    const spots = [[340, 1010], [585, 1010], [300, 1100], [625, 1100], [460, 1120], [320, 900], [605, 900], [395, 975], [530, 975], [365, 1150], [560, 1150]]
-    for (let i = 0; i < count; i++) {
+    const pop = this.save?.population ?? 10
+    const roles = this.save?.workerRoles || { wood: 2, food: 3, stone: 2 }
+    const roleTotal = (roles.wood || 0) + (roles.food || 0) + (roles.stone || 0)
+    const townsfolk = Math.max(0, pop - roleTotal)
+    // Fresh town (10 people): everyone is visible. Bigger towns show a
+    // lively sample so the plaza never gets congested.
+    const visibleTownsfolk = Math.min(townsfolk, 6)
+    const spots = [[340, 1010], [585, 1010], [300, 1100], [625, 1100], [460, 1120], [320, 900]]
+    for (let i = 0; i < visibleTownsfolk; i++) {
       const sprite = CIV_SPRITES[i % CIV_SPRITES.length]
       const kid = sprite.includes('kid') || sprite.includes('girl')
-      const unit = this.makeUnit(`forge_${sprite}`, kid ? 66 : 84)
+      const sheetKey = CIV_URLS[sprite] ? `civ_${sprite}` : null
+      const unit = sheetKey
+        ? this.makeUnit(null, kid ? 72 : 88, 'civilian', sheetKey)
+        : this.makeUnit(`forge_${sprite}`, kid ? 66 : 84)
       const [x, y] = spots[i % spots.length]
       this.civilians.push({
-        unit, x: x + (i % 3) * 14, y, tx: x, ty: y, kid, alpha: 1,
-        wait: Math.random() * 3, walkPhase: Math.random() * 6, spd: kid ? 70 : 44,
+        unit, x: x + (i % 3) * 14, y, tx: x, ty: y, kid, alpha: 1, animState: 'idle',
+        wait: Math.random() * 3, walkPhase: Math.random() * 6, spd: kid ? 78 : 48,
         home: HOUSES[i % HOUSES.length], facing: 1,
       })
     }
-    const prio = this.save?.workerPriority
-    const nodeKeys = ['wood', 'food', 'stone'].includes(prio)
-      ? [prio, prio, prio, prio, 'wood', 'food', 'stone'].filter((v, i, a) => a.indexOf(v) === i || i < 4)
-      : ['wood', 'food', 'stone', 'wood', 'food', 'stone']
-    for (let i = 0; i < 4; i++) {
-      const unit = this.makeUnit(i % 2 ? 'forge_worker_logs' : 'forge_worker_sack', 90)
-      this.workers.push({
-        unit, x: WORLD.CX, y: 1030, node: nodeKeys[i % nodeKeys.length], state: 'toNode', wait: i * 1.7,
-        walkPhase: Math.random() * 6, spd: 80, facing: 1, alpha: 1,
-      })
+    // Specialized gatherers: each type only works its own node.
+    const visibleCap = 12
+    const scale = roleTotal > visibleCap ? visibleCap / roleTotal : 1
+    let wi = 0
+    for (const role of ['wood', 'food', 'stone']) {
+      const count = Math.round((roles[role] || 0) * scale)
+      for (let i = 0; i < count; i++, wi++) {
+        const sprite = GATHERER_SPRITES[role]
+        const sheetKey = CIV_URLS[sprite] ? `civ_${sprite}` : null
+        const unit = sheetKey
+          ? this.makeUnit(null, 92, 'civilian', sheetKey)
+          : this.makeUnit(role === 'wood' ? 'forge_worker_logs' : 'forge_worker_sack', 90)
+        this.workers.push({
+          unit, role, x: WORLD.CX + (wi % 5 - 2) * 36, y: 1030 + (wi % 3) * 22,
+          node: role, state: 'toNode', wait: wi * 1.3, animState: 'walk',
+          walkPhase: Math.random() * 6, spd: 84, facing: 1, alpha: 1,
+        })
+      }
     }
   }
 
@@ -410,6 +456,7 @@ export default class PrototypeScene extends Phaser.Scene {
           c.y += ((hy - c.y) / d) * Math.min(d, 230 * dt)
           c.walkPhase += dt * 11; moving = true; c.alpha = 1
           c.facing = hx >= c.x ? 1 : -1
+          c.animState = 'walk'
         } else c.alpha = 0
         if (this.indoorsTime > 2.5) c.alpha = 0
       } else {
@@ -421,45 +468,54 @@ export default class PrototypeScene extends Phaser.Scene {
           c.y += ((c.ty - c.y) / d) * Math.min(d, c.spd * dt)
           c.walkPhase += dt * (c.kid ? 12 : 8.5); moving = true
           c.facing = c.tx >= c.x ? 1 : -1
+          c.animState = 'walk'
         } else if (c.wait <= 0) {
           const anchors = c.kid ? [[604, 1110], [545, 1060], [460, 1105]]
             : [[460, 1040], [345, 1095], [580, 1095], [400, 960], [525, 960], [460, 1140]]
           const [ax, ay] = anchors[Math.floor(Math.random() * anchors.length)]
           c.tx = ax + (Math.random() - 0.5) * 90
           c.ty = ay + (Math.random() - 0.5) * 56
-          c.wait = 1 + Math.random() * 3.5
-        }
+          c.wait = 1.6 + Math.random() * 3.5
+          c.animState = Math.random() < 0.45 ? 'work' : 'idle'
+        } else if (c.animState === 'walk') c.animState = 'idle'
       }
       this.animateUnit(c.unit, c, dt, moving)
     }
     for (const w of this.workers) {
       if (indoors) { w.alpha = 0; this.animateUnit(w.unit, w, dt, false); continue }
       w.alpha = 1
-      w.wait -= dt
-      if (w.wait > 0) { this.animateUnit(w.unit, w, dt, false); continue }
-      const node = NODES[w.node]
-      const dest = w.state === 'toNode' ? { x: node.x, y: node.y + 72 } : { x: WORLD.CX, y: 1030 }
-      const d = Math.hypot(dest.x - w.x, dest.y - w.y)
+      const node = NODES[w.role]
       let moving = false
-      if (d > 16) {
-        const spd = this.phase === 'gather' ? 130 : w.spd
-        w.x += ((dest.x - w.x) / d) * Math.min(d, spd * dt)
-        w.y += ((dest.y - w.y) / d) * Math.min(d, spd * dt)
-        w.walkPhase += dt * 10.5; moving = true
-        w.facing = dest.x >= w.x ? 1 : -1
-      } else if (w.state === 'toNode') {
-        w.state = 'chop'; w.wait = 1.6
-        this.popText(node.x, node.y - 70, '+4', '#ffffff')
-      } else if (w.state === 'chop') {
-        w.state = 'return'
+      if (w.state === 'work') {
+        // Chop / mine / harvest at their own node, tool swinging.
+        w.animState = 'work'
+        w.facing = node.x >= w.x ? 1 : -1
+        w.wait -= dt
+        if (w.wait <= 0) {
+          w.state = 'return'
+          this.popText(w.x, w.y - 96, ROLE_POPUP[w.role], '#ffffff', 27)
+        }
       } else {
-        w.state = 'toNode'
-        const prio = this.save?.workerPriority
-        w.node = ['wood', 'food', 'stone'].includes(prio) && Math.random() < 0.8
-          ? prio : Object.keys(NODES)[Math.floor(Math.random() * 3)]
-        w.wait = this.phase === 'gather' ? 0.2 : 1 + Math.random() * 3
+        const dest = w.state === 'toNode'
+          ? { x: node.x + (w.role === 'food' ? 34 : -30), y: node.y + 78 }
+          : { x: WORLD.CX, y: 1046 }
+        const d = Math.hypot(dest.x - w.x, dest.y - w.y)
+        w.animState = w.state === 'return' ? 'carry' : 'walk'
+        if (d > 14) {
+          const spd = this.phase === 'gather' ? 132 : w.spd
+          w.x += ((dest.x - w.x) / d) * Math.min(d, spd * dt)
+          w.y += ((dest.y - w.y) / d) * Math.min(d, spd * dt)
+          w.walkPhase += dt * 10.5; moving = true
+          w.facing = dest.x >= w.x ? 1 : -1
+        } else if (w.state === 'toNode') {
+          w.state = 'work'
+          w.wait = this.phase === 'gather' ? 1.8 : 2.6
+        } else {
+          // Home with the load: drop it off, head back to the same node.
+          this.popText(WORLD.CX, 950, ROLE_POPUP[w.role], '#b6f09c', 27)
+          w.state = 'toNode'
+        }
       }
-      w.lunge = w.state === 'chop' ? 0.15 : 0
       this.animateUnit(w.unit, w, dt, moving)
     }
   }
@@ -566,7 +622,7 @@ export default class PrototypeScene extends Phaser.Scene {
     this.offs = [
       eventBus.on(EVENTS.CMD_SYNC_SAVE, ({ save }) => {
         const popChanged = Math.abs((save.population || 0) - (this.save?.population || 0)) >= 6
-        const prioChanged = save.workerPriority !== this.save?.workerPriority
+        const prioChanged = JSON.stringify(save.workerRoles || {}) !== JSON.stringify(this.save?.workerRoles || {})
         this.save = save
         if ((save.townExpansion || 0) !== (this.expansionLevel || 0)) this.drawExpansion()
         if ((popChanged || prioChanged) && this.phase === 'peace') this.spawnCivilians()
@@ -678,7 +734,10 @@ export default class PrototypeScene extends Phaser.Scene {
       const entry = this.heroUnits.get(h.uid)
       if (!entry) continue
       entry.unit.setVisible(true)
-      this.animateUnit(entry.unit, { ...h, alpha: h.dead ? 0.85 : 1 }, dt, h.state === 'rush' || (h.lunge || 0) <= 0 && false)
+      const hMoved = Math.hypot(h.x - (entry.px ?? h.x), h.y - (entry.py ?? h.y)) > 0.6
+      entry.px = h.x; entry.py = h.y
+      h.alpha = h.dead ? 0.85 : 1
+      this.animateUnit(entry.unit, h, dt, hMoved && !h.dead)
       this.setHpBar(entry.unit, h.hp / h.maxHp)
     }
     for (const e of run.enemies) {
@@ -689,7 +748,10 @@ export default class PrototypeScene extends Phaser.Scene {
         this.enemyUnits.set(e.uid, entry)
       }
       entry.unit.setVisible(true)
-      this.animateUnit(entry.unit, { ...e, alpha: e.dead ? 0.85 : 1 }, dt, !e.dead)
+      const eMoved = Math.hypot(e.x - (entry.px ?? e.x), e.y - (entry.py ?? e.y)) > 0.6
+      entry.px = e.x; entry.py = e.y
+      e.alpha = e.dead ? 0.85 : 1
+      this.animateUnit(entry.unit, e, dt, eMoved && !e.dead)
       this.setHpBar(entry.unit, e.hp / e.maxHp)
     }
     // Focus marker

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { TOWN_LIFE, getTownStageDef } from '../game/config.js'
 import { getTownStageInfo, upgradeTownStage } from '../game/meta.js'
 import {
-  costLabel, expandTown, expansionLevel, foodUsePerMin, happinessLabel, happinessTarget, holdFestival, incomePerMin, isTownFull, populationCap, upgradeTown, workerCount,
+  costLabel, expandTown, expansionLevel, foodUsePerMin, happinessLabel, happinessTarget, holdFestival, incomePerMin, isTownFull, populationCap, townsfolkCount, upgradeTown, workerCount, workerRoles, adjustWorkerRole,
 } from '../game/town.js'
 
 // Living town: population, happiness, passive income, resources, upgrades.
@@ -51,14 +51,32 @@ export default function TownPanel({ save, onSaveChange, onClose, onOpenBuildings
             </button>
           )}
         </div>
-        <h3 className="panel-h3">Workers gather mostly…</h3>
-        <div className="gate-tabs">
-          {[['balanced','⚖️ Balanced'],['wood','🪵 Wood'],['food','🌾 Food'],['stone','🪨 Stone']].map(([id,label]) => (
-            <button key={id} type="button" className={`gate-tab ${(save.workerPriority||'balanced')===id?'active':''}`}
-              onClick={() => { onSaveChange({...save, workerPriority:id}); setMsg(id==='balanced'?'Workers gather a mix.':`Workers will mostly gather ${id}.`) }}>
-              <strong>{label}</strong>
-            </button>
-          ))}
+        <h3 className="panel-h3">Gatherers — each job only does its own work</h3>
+        <div className="role-list">
+          {Object.values(TOWN_LIFE.workerRoles).map((def) => {
+            const roles = workerRoles(save)
+            return (
+              <div key={def.id} className="role-row">
+                <span className="role-icon">{def.icon}</span>
+                <div className="role-info">
+                  <strong>{def.label} × {roles[def.id]}</strong>
+                  <small>{def.id === 'wood' ? 'Chop at the Forest, carry logs home' : def.id === 'food' ? 'Harvest the Fields, carry baskets home' : 'Mine the Quarry, carry stone home'}</small>
+                </div>
+                <button type="button" className="btn btn-cream role-btn" aria-label={`Fewer ${def.label}`}
+                  onClick={() => act(adjustWorkerRole(save, def.id, -1))}>−</button>
+                <button type="button" className="btn btn-green role-btn" aria-label={`More ${def.label}`}
+                  onClick={() => act(adjustWorkerRole(save, def.id, 1))}>+</button>
+              </div>
+            )
+          })}
+          <div className="role-row townsfolk">
+            <span className="role-icon">🏡</span>
+            <div className="role-info">
+              <strong>Townsfolk × {townsfolkCount(save)}</strong>
+              <small>Market, park & home — they pay town income</small>
+            </div>
+          </div>
+          <small className="role-note">{workerCount(save)} of {save.population} people gather. Tap + to give a townsfolk a job.</small>
         </div>
         <h3 className="panel-h3">Town upgrades</h3>
         <div className="upgrade-list">

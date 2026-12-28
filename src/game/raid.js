@@ -25,7 +25,7 @@ export function setFocus(run, enemyUid){ run.focusUid = enemyUid || null; return
 export function triggerAbility(run, heroUid){
   const h=run.heroes.find(x=>x.heroUid===heroUid && !x.dead); if(!h) return false
   const ab=HERO_ABILITIES[h.heroId]; if(!ab || (h.abilityCd||0)>0) return false
-  h.abilityCd=ab.cd; h.lunge=0.25
+  h.abilityCd=ab.cd; h.lunge=0.25; h.atkSeq=(h.atkSeq||0)+1
   const foes=run.enemies.filter(e=>!e.dead)
   const near=foes.filter(e=>dist(h,e)<190); const strongest=[...foes].sort((a,b)=>b.hp-a.hp)[0]
   const hit=(e,mult)=>{ if(e) damage(run,e,h.dmg*mult,{magic:h.magic}) }
@@ -201,7 +201,7 @@ export function stepRaid(run, rawDt) {
       else if (dist(h, { x: h.postX, y: h.postY }) > 24) moveToward(h, h.postX, h.postY, dt)
     } else if (h.cd <= 0) {
       h.cd = 1 / h.rate
-      h.lunge = 0.18
+      h.lunge = 0.18; h.atkSeq = (h.atkSeq || 0) + 1
       const crit = Math.random() < h.critChance
       const amount = h.dmg * rallyMult * (crit ? h.critMult : 1)
       if (h.projectile) {
@@ -233,7 +233,7 @@ export function stepRaid(run, rawDt) {
       if (d > e.range) moveToward(e, target.x, target.y, dt)
       else if (e.cd <= 0) {
         e.cd = 1 / e.rate
-        e.lunge = 0.18
+        e.lunge = 0.18; e.atkSeq = (e.atkSeq || 0) + 1
         if (e.projectile) run.projectiles.push({ x: e.x, y: e.y - 28, targetUid: target.uid, team: 'enemy', dmg: e.dmg, splash: e.splash, spd: 420, enemyId: e.enemyId })
         else damage(run, target, e.dmg, {})
       }
@@ -242,7 +242,7 @@ export function stepRaid(run, rawDt) {
     } else if (gateState && gateState.hp > 0) {
       if (e.cd <= 0) {
         e.cd = 1 / e.rate
-        e.lunge = 0.18
+        e.lunge = 0.18; e.atkSeq = (e.atkSeq || 0) + 1
         gateState.hp = Math.max(0, gateState.hp - e.dmg)
         run.events.push({ type: 'gateHit', gate: e.gate, x: gate.x, y: gate.y - 50, amount: e.dmg })
         if (gateState.hp <= 0) run.events.push({ type: 'gateDown', gate: e.gate, x: gate.x, y: gate.y })
@@ -253,7 +253,7 @@ export function stepRaid(run, rawDt) {
       if (kd > 78) moveToward(e, WORLD.CX, WORLD.CY, dt)
       else if (e.cd <= 0) {
         e.cd = 1 / e.rate
-        e.lunge = 0.18
+        e.lunge = 0.18; e.atkSeq = (e.atkSeq || 0) + 1
         run.keepHp = Math.max(0, run.keepHp - e.dmg)
         run.events.push({ type: 'keepHit', x: WORLD.CX, y: WORLD.CY - 60, amount: e.dmg })
       }

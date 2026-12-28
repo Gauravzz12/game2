@@ -1884,8 +1884,16 @@ export const TOWN_LIFE = {
   startResources: { wood: 40, food: 60, stone: 25 },
   workerCarry: 4, // resource units per trip
   gatherBonusPerWorker: 6, // post-raid surge, per worker sent out
-  // Population & happiness
-  startPopulation: 24,
+  // Population & happiness — fresh town starts with only 10 civilians.
+  startPopulation: 10,
+  // Specialized gatherers among the population; the rest are townsfolk.
+  // Fresh 10 = 2 wood + 3 food + 2 stone gatherers + 3 townsfolk.
+  startWorkerRoles: { wood: 2, food: 3, stone: 2 },
+  workerRoles: {
+    wood: { id: 'wood', label: 'Wood gatherers', icon: '🪓', node: 'Forest' },
+    food: { id: 'food', label: 'Food gatherers', icon: '🌾', node: 'Fields' },
+    stone: { id: 'stone', label: 'Stone gatherers', icon: '⛏️', node: 'Quarry' },
+  },
   housingBase: 30, // people cap at expansion 0
   housingPerLevel: 12, // +12 people per Expand Town level
   expansionMax: 5,

@@ -102,23 +102,84 @@ export function tickTown(save, dtSec) {
   return { save: next, events }
 }
 
-export function workerCount(save) {
-  return Math.max(3, Math.min(10, Math.round(save.population / 4)))
+// ── Specialized gatherers ───────────────────────────────────────────────
+// Each gatherer type only does its own job: wood chops forest, food
+// harvests fields, stone mines quarry. Counts live in save.workerRoles;
+// everyone else in the population is a townsfolk (market/park/home).
+export const WORKER_ROLE_KEYS = ['wood', 'food', 'stone']
+
+export function defaultWorkerRoles(population, priority = 'balanced') {
+  const pop = Math.max(0, Math.floor(population || 0))
+  // ~70% of the town gathers; at least 3 townsfolk stay in town when possible.
+  const gatherers = Math.max(0, Math.min(pop, Math.round(pop * 0.7)))
+  const weights = { wood: 2, food: 3, stone: 2 }
+  if (WORKER_ROLE_KEYS.includes(priority)) weights[priority] += 4
+  const totalW = weights.wood + weights.food + weights.stone
+  const roles = { wood: 0, food: 0, stone: 0 }
+  let assigned = 0
+  for (const k of WORKER_ROLE_KEYS) {
+    roles[k] = Math.floor((gatherers * weights[k]) / totalW)
+    assigned += roles[k]
+  }
+  // Hand out the remainder food-first (town eats), then wood, then stone.
+  for (const k of ['food', 'wood', 'stone']) {
+    if (assigned >= gatherers) break
+    roles[k] += 1; assigned += 1
+  }
+  return roles
 }
 
-// Post-raid gathering surge: workers bring back a mix of resources.
-export function gatherSurge(save, rng = Math.random) {
-  const next = clone(save)
-  const workers = workerCount(next)
-  const gained = { wood: 0, food: 0, stone: 0 }
-  const keys = Object.keys(gained)
-  const prio = ['wood','food','stone'].includes(next.workerPriority) ? next.workerPriority : null
-  for (let i = 0; i < workers; i++) {
-    const key = prio && i % 5 !== 4 ? prio : keys[Math.floor(rng() * keys.length) % keys.length]
-    gained[key] += TOWN_LIFE.gatherBonusPerWorker
+// Clamp role counts to the population (people who left stop gathering).
+export function normalizeWorkerRoles(save) {
+  const pop = Math.max(0, Math.floor(save.population || 0))
+  const raw = save.workerRoles && typeof save.workerRoles === 'object' ? save.workerRoles : null
+  if (!raw) return defaultWorkerRoles(pop, save.workerPriority)
+  const roles = { wood: 0, food: 0, stone: 0 }
+  let total = 0
+  for (const k of WORKER_ROLE_KEYS) {
+    roles[k] = Math.max(0, Math.min(pop, Math.floor(raw[k] || 0)))
+    total += roles[k]
   }
-  for (const k of keys) next.resources[k] += gained[k]
-  return { save: next, gained, workers }
+  // Over-assigned (population shrank): trim stone, then wood, then food.
+  for (const k of ['stone', 'wood', 'food']) {
+    while (total > pop && roles[k] > 0) { roles[k] -= 1; total -= 1 }
+  }
+  return roles
+}
+
+export function workerRoles(save) { return normalizeWorkerRoles(save) }
+export function workerCount(save) {
+  const r = normalizeWorkerRoles(save)
+  return r.wood + r.food + r.stone
+}
+export function townsfolkCount(save) {
+  return Math.max(0, Math.floor(save.population || 0) - workerCount(save))
+}
+
+// Player adjusts one role by +/-1 within the population.
+export function adjustWorkerRole(save, role, delta) {
+  if (!WORKER_ROLE_KEYS.includes(role)) return { ok: false, reason: 'Unknown job', save }
+  const roles = normalizeWorkerRoles(save)
+  const next = clone(save)
+  if (delta > 0 && workerCount(save) >= save.population) {
+    return { ok: false, reason: 'Everyone already has a job — grow the town first', save }
+  }
+  if (delta < 0 && roles[role] <= 0) return { ok: false, reason: `No ${role} gatherers to remove`, save }
+  roles[role] += delta > 0 ? 1 : -1
+  next.workerRoles = roles
+  return { ok: true, save: next, roles }
+}
+
+// Post-raid gathering surge: each specialized gatherer brings back only
+// their own resource.
+export function gatherSurge(save) {
+  const next = clone(save)
+  const roles = normalizeWorkerRoles(next)
+  next.workerRoles = roles
+  const gained = { wood: 0, food: 0, stone: 0 }
+  for (const k of WORKER_ROLE_KEYS) gained[k] = roles[k] * TOWN_LIFE.gatherBonusPerWorker
+  for (const k of WORKER_ROLE_KEYS) next.resources[k] += gained[k]
+  return { save: next, gained, workers: workerCount(next), roles }
 }
 
 // ── Defense assignment ──────────────────────────────────────────────────────

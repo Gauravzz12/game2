@@ -20,7 +20,7 @@ import {
 
 export const KEY = 'game2_save_v2'
 export const LEGACY_KEY = 'game2_save_v1'
-export const SAVE_VERSION = 8
+export const SAVE_VERSION = 9
 
 const VALID_DAILY_TASK_IDS = new Set(DAILY_CONFIG.tasks.map((t) => t.id))
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -131,6 +131,7 @@ export const defaultSave = () => ({
   townUpgrades: { market: 0, park: 0, walls: 0 },
   townExpansion: 0,
   workerPriority: 'balanced',
+  workerRoles: { ...TOWN_LIFE.startWorkerRoles },
 })
 
 function safeInt(value, fallback, min = 0, max = Number.MAX_SAFE_INTEGER) {
@@ -394,6 +395,27 @@ export function migrateSave(parsed) {
   }
 }
 
+function migrateWorkerRoles(parsed) {
+  const pop = safeInt(parsed.population, TOWN_LIFE.startPopulation, 0, 999)
+  const raw = parsed.workerRoles && typeof parsed.workerRoles === 'object' ? parsed.workerRoles : null
+  if (raw) {
+    const roles = { wood: 0, food: 0, stone: 0 }
+    let total = 0
+    for (const k of ['wood', 'food', 'stone']) { roles[k] = safeInt(raw[k], 0, 0, pop); total += roles[k] }
+    for (const k of ['stone', 'wood', 'food']) while (total > pop && roles[k] > 0) { roles[k] -= 1; total -= 1 }
+    return roles
+  }
+  const gatherers = Math.max(0, Math.min(pop, Math.round(pop * 0.7)))
+  const weights = { wood: 2, food: 3, stone: 2 }
+  if (['wood', 'food', 'stone'].includes(parsed.workerPriority)) weights[parsed.workerPriority] += 4
+  const totalW = weights.wood + weights.food + weights.stone
+  const roles = { wood: 0, food: 0, stone: 0 }
+  let assigned = 0
+  for (const k of ['wood', 'food', 'stone']) { roles[k] = Math.floor((gatherers * weights[k]) / totalW); assigned += roles[k] }
+  for (const k of ['food', 'wood', 'stone']) { if (assigned >= gatherers) break; roles[k] += 1; assigned += 1 }
+  return roles
+}
+
 function migrateTownLife(parsed, roster, townStage) {
   const rawRes = parsed.resources && typeof parsed.resources === 'object' ? parsed.resources : {}
   const resources = {
@@ -445,6 +467,9 @@ function migrateTownLife(parsed, roster, townStage) {
     assignments,
     gateCapacity,
     workerPriority: ['wood','food','stone','balanced'].includes(parsed.workerPriority) ? parsed.workerPriority : 'balanced',
+    // v9: specialized gatherers. Existing towns keep their population;
+    // roles are derived from the old priority when not saved yet.
+    workerRoles: migrateWorkerRoles(parsed),
     townUpgrades,
   }
 }

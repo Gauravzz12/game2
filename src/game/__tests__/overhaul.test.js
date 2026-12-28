@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { defaultSave, migrateSave, SAVE_VERSION } from '../save.js'
 import {
   assignHero, autoAssign, defenseReadiness, gatherSurge, happinessTarget,
-  expandTown, holdFestival, incomePerMin, isTownFull, populationCap, tickTown, upgradeGateCapacity, upgradeTown,
+  adjustWorkerRole, expandTown, holdFestival, incomePerMin, isTownFull, populationCap, tickTown, townsfolkCount, workerCount, workerRoles, upgradeGateCapacity, upgradeTown,
 } from '../town.js'
 import { createRaid, stepRaid, triggerRally } from '../raid.js'
 import { rollPortal } from '../meta.js'
@@ -177,12 +177,12 @@ describe('prototype controls', () => {
     }
     expect(raidSnapshot(run).heroes[0].ability.name).toBeTruthy()
   })
-  it('worker priority biases gathering', async () => {
+  it('specialized gatherers only bring their own resource', async () => {
     const { gatherSurge } = await import('../town.js')
-    const save = { ...defaultSave(), workerPriority: 'food' }
-    const { gained } = gatherSurge(save, () => 0)
-    expect(gained.food).toBeGreaterThan(gained.wood)
-    expect(gained.food).toBeGreaterThan(0)
+    const save = { ...defaultSave(), workerRoles: { wood: 0, food: 5, stone: 0 } }
+    const { gained, workers } = gatherSurge(save)
+    expect(workers).toBe(5)
+    expect(gained).toEqual({ wood: 0, food: 30, stone: 0 })
   })
 })
 
@@ -214,5 +214,35 @@ describe('portrait town expansion & population cap', () => {
     expect(m.townExpansion).toBe(2)
     expect(populationCap(m)).toBe(54)
     expect(m.townUpgrades.houses).toBeUndefined()
+  })
+})
+
+describe('civilian roles & start population', () => {
+  it('fresh town starts with only 10 civilians: 7 gatherers + 3 townsfolk', () => {
+    const save = defaultSave()
+    expect(save.population).toBe(10)
+    expect(workerRoles(save)).toEqual({ wood: 2, food: 3, stone: 2 })
+    expect(workerCount(save)).toBe(7)
+    expect(townsfolkCount(save)).toBe(3)
+  })
+  it('role counts adjust within population only', () => {
+    let save = defaultSave()
+    for (let i = 0; i < 3; i++) save = adjustWorkerRole(save, 'wood', 1).save
+    expect(workerRoles(save).wood).toBe(5)
+    expect(townsfolkCount(save)).toBe(0)
+    const over = adjustWorkerRole(save, 'food', 1)
+    expect(over.ok).toBe(false)
+    const under = adjustWorkerRole(defaultSave(), 'stone', -1)
+    expect(under.ok).toBe(true)
+    expect(workerRoles(under.save).stone).toBe(1)
+  })
+  it('migration preserves progressed population and derives roles', () => {
+    const m = migrateSave({ version: 8, population: 39, workerPriority: 'wood' })
+    expect(m.version).toBe(SAVE_VERSION)
+    expect(m.population).toBe(39)
+    expect(workerCount(m)).toBeLessThanOrEqual(39)
+    expect(workerRoles(m).wood).toBeGreaterThan(workerRoles(m).stone)
+    const fresh = migrateSave({ version: 8 })
+    expect(fresh.population).toBe(10)
   })
 })

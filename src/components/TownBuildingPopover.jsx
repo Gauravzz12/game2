@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { BUILDING_DEFS } from '../game/config.js'
 import {
+  getBuildingLevelCap,
   getBuildingUpgradeCost,
   getTownCaps,
+  getTownStageInfo,
   upgradeBuilding,
+  upgradeTownStage,
 } from '../game/meta.js'
 import { playSfx } from '../game/audio.js'
 import {
@@ -36,8 +39,11 @@ export default function TownBuildingPopover({
   const def = BUILDING_DEFS[selectedId] || BUILDING_DEFS.keep
   const level = Math.max(1, save.buildings?.[selectedId] || 1)
   const isMax = level >= def.maxLevel
+  const stageCap = getBuildingLevelCap(save, selectedId)
+  const stageCapped = !isMax && level >= stageCap
   const cost = getBuildingUpgradeCost(save, selectedId)
   const canAfford = cost !== null && save.gold >= cost
+  const stageInfo = getTownStageInfo(save)
 
   const curCaps = getTownCaps(save)
   const nextCaps = isMax
@@ -45,6 +51,21 @@ export default function TownBuildingPopover({
     : getTownCaps(getStatSummaryForBuilding(selectedId, save, level + 1))
 
   const spriteUrl = getBuildingAssetUrl(def.icon)
+
+  function handleStageUpgrade() {
+    const res = upgradeTownStage(save)
+    if (!res.ok) {
+      setFeedback({ type: 'error', text: res.reason })
+      playSfx('click', save.settings)
+      return
+    }
+    onSaveChange(res.save)
+    playSfx('upgrade', save.settings)
+    setFeedback({
+      type: 'ok',
+      text: `Town grew into a ${res.def.name}! ${res.def.unlockLabel} is open — defend it tonight!`,
+    })
+  }
 
   function handleUpgrade() {
     const res = upgradeBuilding(save, selectedId)
@@ -88,6 +109,46 @@ export default function TownBuildingPopover({
           </div>
 
           <div className="modal-body">
+            <div className="town-stage-panel">
+              <div className="town-stage-info">
+                <strong>
+                  🏡 Stage {stageInfo.stage} · {stageInfo.current.name}
+                </strong>
+                <span>
+                  Gates open: {stageInfo.current.gates.join(' · ')} · Buildings to Lv{' '}
+                  {stageInfo.current.buildingCap}
+                </span>
+                {stageInfo.next ? (
+                  <span>
+                    Next: <strong>{stageInfo.next.name}</strong> — opens the{' '}
+                    {stageInfo.next.unlockLabel}, buildings to Lv {stageInfo.next.buildingCap},
+                    bigger town.
+                    {!stageInfo.milestoneMet &&
+                      ` Survive Night ${stageInfo.next.requireBestNight} first (best: Night ${stageInfo.bestNight}).`}
+                  </span>
+                ) : (
+                  <span>All four gates open — the full Four Gates! 🎉</span>
+                )}
+              </div>
+              {stageInfo.next && (
+                <button
+                  type="button"
+                  className="btn btn-gold"
+                  disabled={!stageInfo.canUpgrade}
+                  onClick={handleStageUpgrade}
+                  title={
+                    !stageInfo.milestoneMet
+                      ? `Survive Night ${stageInfo.next.requireBestNight} first`
+                      : !stageInfo.canAfford
+                        ? 'Not enough gold'
+                        : `Grow town to ${stageInfo.next.name}`
+                  }
+                >
+                  ⬆ Grow Town (🪙 {stageInfo.next.cost})
+                </button>
+              )}
+            </div>
+
             <div className="bldg-switcher" role="tablist" aria-label="Choose building">
               {BUILDING_ORDER.map((id) => {
                 const b = BUILDING_DEFS[id]
@@ -158,6 +219,10 @@ export default function TownBuildingPopover({
               <div>
                 {isMax ? (
                   <span className="parch-pill pill-chapter">✨ Max Level</span>
+                ) : stageCapped ? (
+                  <span className="parch-pill" title="Grow your town stage to raise the building cap">
+                    🔒 Lv {stageCap} cap — grow town
+                  </span>
                 ) : (
                   <button
                     type="button"

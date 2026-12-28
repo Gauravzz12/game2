@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Game2</string>
-    <string name="title_activity_main">Game2</string>
+    <string name="app_name">Four Gates!</string>
+    <string name="title_activity_main">Four Gates!</string>
     <string name="package_name">com.game2.game</string>
     <string name="custom_url_scheme">com.game2.game</string>
 </resources>

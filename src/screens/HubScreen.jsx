@@ -22,7 +22,7 @@ export default function HubScreen({ save, onSaveChange, onResetSave }) {
   const pausedRef = useRef(false)
   const [phase, setPhase] = useState('day') // day | night | dawn | defeat
   const [hudSnapshot, setHudSnapshot] = useState(null)
-  const [selectedGate, setSelectedGate] = useState(() => getActiveGatesForNight(save.night)[0] || 'W')
+  const [selectedGate, setSelectedGate] = useState(() => getActiveGatesForNight(save.night, save.townStage || 1)[0] || 'W')
   const [modalStack, setModalStack] = useState([])
   const [resultSummary, setResultSummary] = useState(null)
   const [gatePicked, setGatePicked] = useState(false)
@@ -102,7 +102,7 @@ export default function HubScreen({ save, onSaveChange, onResetSave }) {
       if (!nextPhase) return
 
       if (nextPhase === 'night') {
-        const active = getActiveGatesForNight(payload.night ?? saveRef.current.night)
+        const active = getActiveGatesForNight(payload.night ?? saveRef.current.night, saveRef.current.townStage || 1)
         setPhase('night')
         setResultSummary(null)
         setModalStack([])
@@ -247,6 +247,11 @@ export default function HubScreen({ save, onSaveChange, onResetSave }) {
     eventBus.emit(EVENTS.CMD_PAUSE, { paused })
   }
 
+  const handleRecenter = () => {
+    playSfx('click', saveRef.current.settings)
+    eventBus.emit(EVENTS.CMD_RECENTER, {})
+  }
+
   const handleDismissCoach = () => {
     setCoachDismissed(true)
     if (!saveRef.current.tutorialSeen) {
@@ -288,6 +293,18 @@ export default function HubScreen({ save, onSaveChange, onResetSave }) {
             onOpenSettings={() => openModalWithClick({ type: 'settings' })}
             onStartNight={handleStartNight}
           />
+        )}
+
+        {(phase === 'day' || phase === 'night') && (
+          <button
+            type="button"
+            className="btn btn-cream recenter-btn hud-interactive"
+            onClick={handleRecenter}
+            aria-label="Recenter camera on town"
+            title="Recenter camera (drag map to pan, pinch/scroll to zoom)"
+          >
+            ⌂
+          </button>
         )}
 
         {phase === 'night' && (

@@ -191,10 +191,23 @@ Each chapter saves its own independent `night` counter (`chapterNights`) and `be
 
 ## 12. Difficulty Curve & Onboarding
 
-- **Gate Onboarding:**
-  - **Night 1:** `W`, `E` (2 gates — instant clarity on first play)
-  - **Night 2:** `W`, `E`, `N` (3 gates — adds North urgency)
-  - **Night 3+:** `N`, `E`, `S`, `W` (all 4 gates open!)
+- **Town Stages (gate onboarding):** the town grows gate by gate; waves only
+  attack unlocked gates (locked-gate groups remap, counts preserved).
+  - **Stage 1 · Hamlet** (start): `W` only, buildings to Lv 2.
+  - **Stage 2 · Village** (survive Night 1 + `120g`): + `E`, buildings to Lv 3, houses/plot appear.
+  - **Stage 3 · Town** (survive Night 3 + `320g`): + `N`, buildings to Lv 4, market houses + fence ring.
+  - **Stage 4 · Gatehold** (survive Night 5 + `650g`): + `S` (all 4 gates), buildings to Lv 5.
+  - Existing saves derive their minimum stage from best night survived, so no
+    already-played gate is ever lost (save v3, `townStage`).
+  - **Night 1 pacing:** enemies start `240px` down the West road
+    (`spawnAdvance`, tapering Nights 2–3, 0 from Night 4): first damage ~2.0s,
+    first kill ~3.2s, dawn ~12.8s with starters dispatched immediately.
+- **Camera:** drag to pan, pinch/scroll to zoom (clamped to the expanded map),
+  ⌂ recenter button; selecting a gate at night pans toward it. Taps still work
+  (drag threshold). Map surroundings (roads/fields/forest) extend well past the
+  town; combat geometry is unchanged.
+- **Summoning:** full-screen first-person portal scene — hero emerges toward
+  the camera with rarity glow, stats, odds + pity, ×1/×5 costs.
 - **Validated Economy Curve (Waves 1–9 via `td_curve_check.py --strict`):**
   - Reference: `start_gold = 240` (3 starters + 1 summon), reference hero `60g / 28 DPS`, `efficiency = 0.60`, mean `kill_zone = 360px`.
   - Result: **`0 error(s), 0 warning(s); mean pressure early 0.74, late 0.82`**.
@@ -205,7 +218,7 @@ Each chapter saves its own independent `night` counter (`chapterNights`) and `be
 
 ## 13. Accessibility & Settings
 
-Stored in `save.settings` (`version: 2`, migrated seamlessly from `version: 1` / `game2_save_v1`):
+Stored in `save.settings` (save `version: 3`, migrated seamlessly from v1/v2 / `game2_save_v1`):
 - `music`: toggle procedural medieval lute (Day) / war-drum & brass (Night) loop.
 - `sfx`: toggle ZzFX procedural combat & UI effects.
 - `muted`: master audio mute.

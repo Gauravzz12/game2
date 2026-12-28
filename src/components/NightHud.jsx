@@ -60,9 +60,11 @@ export default function NightHud({
               const damaged = gate && gate.maxHp > 0 && gate.hp < gate.maxHp
               const alert = active && (count > 0 || damaged || gate?.bossPresent)
               const isSelected = selectedGate === key
+              const locked = Boolean(gate?.locked)
               const cls = [
                 'gate-btn',
                 isSelected ? 'selected' : '',
+                locked ? 'locked' : '',
                 !active && count === 0 ? 'inactive' : '',
                 alert ? 'alert' : '',
               ].filter(Boolean).join(' ')
@@ -72,11 +74,12 @@ export default function NightHud({
                   key={key}
                   type="button"
                   className={cls}
+                  disabled={locked}
                   onClick={() => onSelectGate(key)}
-                  title={`${GATES[key].label}${gate ? ` (${gate.hp}/${gate.maxHp} HP)` : ''}`}
+                  title={locked ? `${GATES[key].label} — locked, upgrade your town stage` : `${GATES[key].label}${gate ? ` (${gate.hp}/${gate.maxHp} HP)` : ''}`}
                 >
                   <span>{key}</span>
-                  <span className="gate-btn-count">{gate?.bossPresent ? `👑${count}` : count}</span>
+                  <span className="gate-btn-count">{locked ? '🔒' : gate?.bossPresent ? `👑${count}` : count}</span>
                 </button>
               )
             })}
@@ -194,6 +197,29 @@ export default function NightHud({
               </button>
             )
           })}
+        </div>
+
+        {/* Desktop-only battle info: fills the dock's empty right side.
+            Hidden on short/narrow screens where declutter wins. */}
+        <div className="night-battle-info" aria-label="Battle status">
+          <div className="battle-info-row">
+            <span>👹 {snapshot.enemiesRemaining} left</span>
+            <span>⚔ {snapshot.enemiesKilled} felled</span>
+            <span>🪙 +{snapshot.bountyGold} bounty</span>
+          </div>
+          <div className="battle-info-row battle-info-gate">
+            <span>
+              {GATES[selectedGate]?.label || selectedGate}
+              {snapshot.gates?.[selectedGate]
+                ? ` · ${snapshot.gates[selectedGate].hp}/${snapshot.gates[selectedGate].maxHp} HP`
+                : ''}
+              {snapshot.gates?.[selectedGate]?.breached ? ' · BREACHED!' : ''}
+            </span>
+            <span>
+              🛡 {snapshot.gates?.[selectedGate]?.heroCount || 0} heroes · 👹{' '}
+              {snapshot.gates?.[selectedGate]?.enemyCount || 0} incoming
+            </span>
+          </div>
         </div>
       </div>
 

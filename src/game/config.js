@@ -1273,13 +1273,87 @@ export const BALANCE = {
   speedOptions: [1, 2],
 }
 
-// Onboarding gates: Night 1 uses W/E, Night 2 uses W/E/N, Night 3+ uses N/E/S/W.
-export function getActiveGatesForNight(night) {
-  if (night <= 1) return ['W', 'E']
-  if (night === 2) return ['W', 'E', 'N']
-  return ['N', 'E', 'S', 'W']
+// Town Stages: the town grows gate by gate. Stage 1 defends West only;
+// each stage unlocks one more gate, raises the building level cap, and
+// visibly expands the town. Upgrading costs gold + a survived-night milestone.
+export const TOWN_STAGES = [
+  {
+    stage: 1,
+    name: 'Hamlet',
+    gates: ['W'],
+    cost: 0,
+    requireBestNight: 0,
+    buildingCap: 2,
+    unlockLabel: 'West Gate',
+    desc: 'A cozy hamlet with one gate to guard.',
+  },
+  {
+    stage: 2,
+    name: 'Village',
+    gates: ['W', 'E'],
+    cost: 120,
+    requireBestNight: 1,
+    buildingCap: 3,
+    unlockLabel: 'East Gate',
+    desc: 'Opens the East Gate, new houses, buildings to Lv 3.',
+  },
+  {
+    stage: 3,
+    name: 'Town',
+    gates: ['W', 'E', 'N'],
+    cost: 320,
+    requireBestNight: 3,
+    buildingCap: 4,
+    unlockLabel: 'North Gate',
+    desc: 'Opens the North Gate, market plots, buildings to Lv 4.',
+  },
+  {
+    stage: 4,
+    name: 'Gatehold',
+    gates: ['W', 'E', 'N', 'S'],
+    cost: 650,
+    requireBestNight: 5,
+    buildingCap: 5,
+    unlockLabel: 'South Gate',
+    desc: 'All four gates open. Buildings to Lv 5. The full Four Gates!',
+  },
+]
+
+export const MAX_TOWN_STAGE = TOWN_STAGES.length
+
+export function getTownStageDef(stage) {
+  const s = Math.max(1, Math.min(MAX_TOWN_STAGE, Math.floor(Number(stage) || 1)))
+  return TOWN_STAGES[s - 1]
 }
 
+export function getUnlockedGates(stage) {
+  return [...getTownStageDef(stage).gates]
+}
+
+// Minimum stage implied by past progress, so existing saves never lose
+// gates they have already defended (migration + safety net).
+export function deriveTownStageFromProgress(bestNight) {
+  const n = Math.max(0, Math.floor(Number(bestNight) || 0))
+  // A player who survived Night 1 already played the old 2-gate Night 1,
+  // Night 3+ the 3/4-gate nights — grant those stages for free.
+  if (n >= 5) return 4
+  if (n >= 3) return 3
+  if (n >= 1) return 2
+  return 1
+}
+
+// Gates a night can actually use: the wave's gates, limited to unlocked ones.
+// townStage defaults to max so pure wave queries keep legacy behaviour;
+// save-driven callers always pass the real stage.
+export function getActiveGatesForNight(night, townStage = MAX_TOWN_STAGE) {
+  const legacy = night <= 1 ? ['W', 'E'] : night === 2 ? ['W', 'E', 'N'] : ['N', 'E', 'S', 'W']
+  const legacySet = new Set(legacy)
+  const active = getUnlockedGates(townStage).filter((g) => legacySet.has(g))
+  return active.length > 0 ? active : ['W']
+}
+
+// spawnAdvance (Nights 1–3 only): enemies start that many px down the road so
+// first contact lands in seconds on onboarding nights; tapers to 0 by Night 4.
 // Explicit Waves 1–9 tuned for td_curve_check.py --strict (0 errors, 0 warnings).
 // Early mean pressure ~0.74, late mean pressure ~0.82.
 export const WAVE_DEFS = [
@@ -1289,7 +1363,7 @@ export const WAVE_DEFS = [
     gates: ['W', 'E'],
     clearBonus: 32,
     groups: [
-      { enemyId: 'goblin_moss', count: 10, spacing: 1.3, delay: 0.2, hpScale: 1.0, gates: ['W', 'E'] },
+      { enemyId: 'goblin_moss', count: 10, spacing: 1.2, delay: 0.2, hpScale: 1.0, gates: ['W', 'E'], spawnAdvance: 240 },
     ],
   },
   {
@@ -1298,8 +1372,8 @@ export const WAVE_DEFS = [
     gates: ['W', 'E', 'N'],
     clearBonus: 40,
     groups: [
-      { enemyId: 'goblin_moss', count: 10, spacing: 1.15, delay: 0.2, hpScale: 1.1, gates: ['W', 'E', 'N'] },
-      { enemyId: 'slime_green', count: 4, spacing: 1.3, delay: 4.0, hpScale: 1.05, gates: ['N', 'E'] },
+      { enemyId: 'goblin_moss', count: 10, spacing: 1.15, delay: 0.2, hpScale: 1.1, gates: ['W', 'E', 'N'], spawnAdvance: 170 },
+      { enemyId: 'slime_green', count: 4, spacing: 1.3, delay: 4.0, hpScale: 1.05, gates: ['N', 'E'], spawnAdvance: 120 },
     ],
   },
   {
@@ -1308,8 +1382,8 @@ export const WAVE_DEFS = [
     gates: ['N', 'E', 'S', 'W'],
     clearBonus: 48,
     groups: [
-      { enemyId: 'goblin_moss', count: 12, spacing: 1.0, delay: 0.2, hpScale: 1.25, gates: ['N', 'E', 'S', 'W'] },
-      { enemyId: 'goblin_ember', count: 5, spacing: 1.1, delay: 3.5, hpScale: 1.15, gates: ['S', 'W', 'E'] },
+      { enemyId: 'goblin_moss', count: 12, spacing: 1.0, delay: 0.2, hpScale: 1.25, gates: ['N', 'E', 'S', 'W'], spawnAdvance: 110 },
+      { enemyId: 'goblin_ember', count: 5, spacing: 1.1, delay: 3.5, hpScale: 1.15, gates: ['S', 'W', 'E'], spawnAdvance: 80 },
     ],
   },
   {
@@ -1393,15 +1467,28 @@ export function getChapter(chapterId) {
   return CHAPTERS.find((c) => c.id === chapterId) || CHAPTERS[0]
 }
 
-export function generateWaveSpec(night, chapterId = 1) {
+export function generateWaveSpec(night, chapterId = 1, townStage = MAX_TOWN_STAGE) {
   const safeNight = Math.max(1, Math.floor(Number(night) || 1))
   const chapter = getChapter(chapterId)
   const hpMult = chapter.hpMult
   const goldMult = chapter.goldMult
+  const unlocked = getUnlockedGates(townStage)
+  const unlockedSet = new Set(unlocked)
+  // Only unlocked gates are attacked. Groups aimed at locked gates remap to
+  // unlocked ones (counts preserved, so a 1-gate night stays a real fight).
+  const filterGates = (gates) => {
+    const kept = gates.filter((g) => unlockedSet.has(g))
+    return kept.length > 0 ? kept : [...unlocked]
+  }
+  const applyStage = (spec) => ({
+    ...spec,
+    gates: filterGates(spec.gates),
+    groups: spec.groups.map((g) => ({ ...g, gates: filterGates(g.gates) })),
+  })
 
   if (safeNight <= WAVE_DEFS.length) {
     const base = WAVE_DEFS[safeNight - 1]
-    return {
+    return applyStage({
       night: safeNight,
       chapterId: chapter.id,
       title: base.title,
@@ -1414,7 +1501,7 @@ export function generateWaveSpec(night, chapterId = 1) {
         hpScale: Number((g.hpScale * hpMult).toFixed(3)),
         bountyMult: goldMult,
       })),
-    }
+    })
   }
 
   // Endless scaling (Night 10+)
@@ -1473,7 +1560,7 @@ export function generateWaveSpec(night, chapterId = 1) {
     })
   }
 
-  return {
+  return applyStage({
     night: safeNight,
     chapterId: chapter.id,
     title: `Endless Horde #${safeNight}`,
@@ -1481,7 +1568,7 @@ export function generateWaveSpec(night, chapterId = 1) {
     clearBonus: Math.round((130 + extra * 22) * goldMult),
     hasBoss: true,
     groups,
-  }
+  })
 }
 
 export const TITLE_TAGLINES = [

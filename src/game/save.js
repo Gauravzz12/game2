@@ -7,12 +7,14 @@ import {
   CHAPTERS,
   HERO_DEFS,
   MAX_RANK,
+  MAX_TOWN_STAGE,
   QUEST_DEFS,
+  deriveTownStageFromProgress,
 } from './config.js'
 
 export const KEY = 'game2_save_v2'
 export const LEGACY_KEY = 'game2_save_v1'
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 
 const STARTER_HERO_IDS = ['militia', 'slinger', 'woodsman']
 const VALID_CHAPTER_IDS = new Set(CHAPTERS.map((c) => c.id))
@@ -74,6 +76,7 @@ export const defaultSave = () => ({
   gems: 15,
   chapter: 1,
   night: 1,
+  townStage: 1,
   unlockedChapters: [1],
   chapterNights: { 1: 1, 2: 1, 3: 1 },
   bestNightByChapter: { 1: 0, 2: 0, 3: 0 },
@@ -238,12 +241,24 @@ export function migrateSave(parsed) {
     }
   }
 
+  // Town Stage (v3): keep a valid saved stage; older saves derive the
+  // minimum stage from progress so no already-played gate is ever lost.
+  const bestNightEver = Math.max(
+    stats.bestNight || 0,
+    ...Object.values(bestNightByChapter),
+    Math.max(0, night - 1),
+  )
+  const derivedStage = deriveTownStageFromProgress(bestNightEver)
+  const savedStage = safeInt(parsed.townStage, 0, 0, MAX_TOWN_STAGE)
+  const townStage = Math.max(1, savedStage, rawVersion < 3 ? derivedStage : 1)
+
   return {
     version: SAVE_VERSION,
     gold,
     gems,
     chapter,
     night,
+    townStage,
     unlockedChapters,
     chapterNights,
     bestNightByChapter,

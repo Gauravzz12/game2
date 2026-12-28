@@ -252,23 +252,23 @@ async function runDesktopFlow(browser, baseUrl) {
     // 3. Summon / Portal modal — roll 1× hero + 5× gems to unlock quest and grow roster
     await page.getByRole('button', { name: /Summon/i }).click()
     await page.getByRole('dialog', { name: 'Summon Portal' }).waitFor({ state: 'visible' })
-    await page.getByRole('button', { name: /1× Roll/i }).click()
-    await page.locator('.portal-reveals .reveal-card').first().waitFor({ state: 'visible' })
+    await page.getByRole('button', { name: /Summon ×1/i }).click()
+    await page.locator('.summon-hero-info').first().waitFor({ state: 'visible' })
     await assertNoHorizontalOverflow(page, `${label}/portal`)
     await page.screenshot({ path: path.join(SHOTS_DIR, 'portal.png') })
 
     // Also roll 5× with starting 15 gems so q_summon_3 becomes claimable (+80 gold) and dock is richly populated
-    const roll5Gems = page.getByRole('button', { name: /5× Roll.*15/i })
+    const roll5Gems = page.getByRole('button', { name: /Summon ×5.*15/i })
     if (await roll5Gems.isEnabled()) {
       await roll5Gems.click()
       await page.waitForFunction(
-        () => document.querySelectorAll('.portal-reveals .reveal-card').length === 5,
+        () => document.querySelectorAll('.summon-multi-card').length === 5,
         { timeout: 5000 },
       )
-      const revealsCount = await page.locator('.portal-reveals .reveal-card').count()
+      const revealsCount = await page.locator('.summon-multi-card').count()
       assert.equal(revealsCount, 5, `[${label}] Expected 5 reveals from 5× gem roll`)
     }
-    await page.getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('button', { name: '← Town' }).click()
 
     // 4. Squad modal — Heroes, Merge ★, Fusions tabs
     await page.getByRole('button', { name: /Squad/i }).click()
@@ -379,7 +379,7 @@ async function runDesktopFlow(browser, baseUrl) {
     const rawSave = await page.evaluate(() => localStorage.getItem('game2_save_v2'))
     assert.ok(rawSave, `[${label}] localStorage.getItem('game2_save_v2') missing`)
     const parsedSave = JSON.parse(rawSave)
-    assert.equal(parsedSave.version, 2, `[${label}] Save version mismatch`)
+    assert.equal(parsedSave.version, 3, `[${label}] Save version mismatch`)
     assert.ok(parsedSave.roster.length >= 4, `[${label}] Expected roster growth persisted, got ${parsedSave.roster.length}`)
     assert.ok(parsedSave.buildings.mill >= 2, `[${label}] Expected Mill upgrade persisted`)
 
@@ -446,10 +446,10 @@ async function runMobileFlow(browser, baseUrl) {
     await page.getByRole('button', { name: /Summon/i }).click()
     await page.getByRole('dialog', { name: 'Summon Portal' }).waitFor({ state: 'visible' })
     await assertNoHorizontalOverflow(page, `${label}/portal`)
-    await page.getByRole('button', { name: /1× Roll/i }).click()
-    const roll5Gems = page.getByRole('button', { name: /5× Roll.*15/i })
+    await page.getByRole('button', { name: /Summon ×1/i }).click()
+    const roll5Gems = page.getByRole('button', { name: /Summon ×5.*15/i })
     if (await roll5Gems.isEnabled()) await roll5Gems.click()
-    await page.getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('button', { name: '← Town' }).click()
 
     await page.getByRole('button', { name: /Squad/i }).click()
     await page.getByRole('dialog', { name: 'Squad, Merge and Fusions' }).waitFor({ state: 'visible' })
@@ -517,7 +517,7 @@ async function main() {
   let browser = null
   try {
     await waitForServer(baseUrl)
-    browser = await chromium.launch({ headless: true })
+    browser = await chromium.launch({ headless: true, executablePath: process.env.QA_CHROMIUM || undefined })
     const desktop = await runDesktopFlow(browser, baseUrl)
     const mobile = await runMobileFlow(browser, baseUrl)
     console.log(JSON.stringify({ ok: true, shotsDir: SHOTS_DIR, desktop, mobile }, null, 2))

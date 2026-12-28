@@ -11,7 +11,7 @@
     "rot-js": "^2.2.1",
     "zzfx": "^1.4.0"
   },
-  "description": "Game2 — placeholder name. Fresh Android-ready game project (Vite + React + Capacitor). Design to be decided.",
+  "description": "Four Gates! — cozy town by day, four gates of goblin chaos by night. Vite + React + Phaser + Capacitor.",
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",
     "@playwright/test": "^1.66.1",
@@ -41,5 +41,5 @@
     "test": "vitest run"
   },
   "type": "module",
-  "version": "0.2.0"
+  "version": "1.0.0"
 }

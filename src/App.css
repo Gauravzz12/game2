@@ -496,6 +496,24 @@
   pointer-events: auto;
 }
 
+/* Camera recenter (drag map to pan, pinch/scroll to zoom) */
+.recenter-btn {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 40px;
+  min-height: 40px;
+  padding: 4px;
+  font-size: 18px;
+  border-radius: 12px;
+  opacity: 0.92;
+  z-index: 5;
+}
+.recenter-btn:active {
+  transform: translateY(calc(-50% + 2px));
+}
+
 /* =========================================
    DAY HUD
    ========================================= */
@@ -800,6 +818,32 @@
   border-color: var(--oak-border);
   box-shadow: 0 4px 0 var(--gold-lip), inset 0 2px 0 rgba(255, 255, 255, 0.55);
   animation: rallyBounce 1.15s ease-in-out infinite;
+}
+
+/* Desktop battle-info panel filling the night dock's right side.
+   Hidden on short/narrow screens (see phone media query). */
+.night-battle-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 4px 6px 4px 12px;
+  border-left: 2px solid rgba(245, 193, 86, 0.28);
+  color: #fdf2d4;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.battle-info-row {
+  display: flex;
+  gap: 14px;
+}
+
+.battle-info-gate {
+  color: #f5c156;
 }
 
 /* Scrollable Hero Dispatch Strip */
@@ -1517,6 +1561,40 @@
 /* =========================================
    TOWN BUILDINGS POPOVER
    ========================================= */
+.town-stage-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 11px;
+  margin-bottom: 8px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #fdf3cf 0%, #f7e3a1 100%);
+  border: 2.5px solid var(--oak-border);
+  color: var(--ink);
+}
+
+.town-stage-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  min-width: 220px;
+  flex: 1;
+}
+
+.town-stage-info strong {
+  font-size: 14px;
+}
+
+.gate-btn.locked {
+  opacity: 0.55;
+  filter: grayscale(0.5);
+  cursor: not-allowed;
+}
+
 .bldg-switcher {
   display: flex;
   flex-wrap: wrap;
@@ -1700,129 +1778,454 @@
   flex-wrap: wrap;
 }
 
+
 /* =========================================
-   RESPONSIVE: PHONE LANDSCAPE (844 × 390)
+   SUMMON SCREEN (first-person portal scene)
    ========================================= */
-@media (max-height: 450px) {
+@keyframes summonEmerge {
+  0% { transform: translateY(46px) scale(0.25); opacity: 0; filter: brightness(2.2); }
+  55% { opacity: 1; filter: brightness(1.5); }
+  100% { transform: translateY(0) scale(1); opacity: 1; filter: brightness(1); }
+}
+@keyframes portalPulse {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.09); opacity: 0.9; }
+}
+@keyframes summonCardIn {
+  from { transform: translateY(34px) scale(0.6); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.summon-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background-color: #7fb069;
+  background-size: cover;
+  background-position: center 62%;
+  overflow: hidden;
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(10px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+}
+
+.summon-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 62% 58% at 50% 46%, rgba(255, 244, 200, 0.08) 0%, rgba(30, 24, 48, 0.38) 100%),
+    linear-gradient(180deg, rgba(30, 24, 48, 0.34) 0%, transparent 26%, transparent 68%, rgba(30, 24, 48, 0.42) 100%);
+  pointer-events: none;
+}
+
+.summon-topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.summon-back { min-height: 38px; padding: 4px 14px; }
+
+.summon-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(18px, 3.4vw, 28px);
+  font-weight: 900;
+  color: #ffe066;
+  -webkit-text-stroke: 1.5px var(--oak-border);
+  text-shadow: 0 3px 0 var(--oak-border);
+  white-space: nowrap;
+}
+
+.summon-wallet { display: flex; gap: 5px; }
+
+.summon-stage {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.summon-portal {
+  position: relative;
+  height: min(58vh, 340px);
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.summon-portal-img {
+  height: 100%;
+  width: auto;
+  filter: drop-shadow(0 10px 22px rgba(30, 24, 48, 0.55));
+}
+
+.summon-portal-fallback { font-size: 120px; }
+
+.summon-portal-ring {
+  position: absolute;
+  inset: 6% 12%;
+  border-radius: 50%;
+  border: 4px solid rgba(140, 220, 255, 0.75);
+  box-shadow: 0 0 34px 8px rgba(110, 200, 255, 0.55), inset 0 0 34px rgba(110, 200, 255, 0.5);
+  animation: portalPulse 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.summon-portal.rarity-glow-mythic .summon-portal-ring {
+  border-color: rgba(216, 160, 255, 0.9);
+  box-shadow: 0 0 40px 12px rgba(190, 110, 255, 0.65), inset 0 0 40px rgba(190, 110, 255, 0.55);
+}
+.summon-portal.rarity-glow-legendary .summon-portal-ring {
+  border-color: rgba(255, 220, 110, 0.95);
+  box-shadow: 0 0 46px 14px rgba(255, 196, 40, 0.7), inset 0 0 40px rgba(255, 196, 40, 0.6);
+}
+
+.summon-ground {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 72vw);
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(30, 24, 48, 0.42) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.summon-hint {
+  position: absolute;
+  bottom: 6%;
+  margin: 0;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(248, 239, 216, 0.94);
+  border: 2px solid var(--oak-border);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.summon-hero-wrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  pointer-events: none;
+}
+
+.summon-hero-sprite {
+  width: min(30vh, 190px);
+  height: min(30vh, 190px);
+  background-size: 1200% 100%;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 12px 14px rgba(30, 24, 48, 0.5));
+  animation: summonEmerge 0.65s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 90px;
+}
+
+.summon-hero-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  max-width: 280px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(248, 239, 216, 0.96);
+  border: 2.5px solid var(--oak-border);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 5px 0 rgba(47, 30, 18, 0.45);
+  animation: summonCardIn 0.45s ease-out 0.18s both;
+}
+
+.summon-hero-info strong {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.05;
+}
+
+.summon-hero-ability {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  line-height: 1.3;
+}
+
+.summon-multi {
+  position: absolute;
+  bottom: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  max-width: 98%;
+}
+
+.summon-multi-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 104px;
+  padding: 7px 5px;
+  border-radius: 13px;
+  background: rgba(248, 239, 216, 0.96);
+  border: 2.5px solid var(--oak-border);
+  color: var(--ink);
+  font-size: 12px;
+  animation: summonCardIn 0.45s ease-out both;
+}
+
+.summon-multi-card.rarity-mythic { border-color: #7a3d99; box-shadow: 0 0 18px rgba(170, 90, 230, 0.55); }
+.summon-multi-card.rarity-legendary { border-color: #c98a04; box-shadow: 0 0 20px rgba(255, 196, 40, 0.65); }
+
+.summon-multi-portrait {
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+}
+.summon-multi-portrait img { width: 100%; height: 100%; object-fit: contain; }
+.summon-multi-role { font-size: 10px; font-weight: 800; color: var(--ink-muted); }
+
+.summon-toast {
+  position: relative;
+  z-index: 2;
+  align-self: center;
+  margin-bottom: 6px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(248, 239, 216, 0.95);
+  border: 2px solid var(--oak-border);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 900;
+}
+.summon-toast.error { background: #f9d8d3; }
+
+.summon-bottombar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.summon-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(47, 30, 18, 0.55);
+  color: #fdf2d4;
+}
+
+.summon-pity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.summon-pity .bar-track { width: 110px; }
+
+.summon-actions { display: flex; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+.summon-btn { min-height: 48px; padding: 7px 16px; font-size: 14px; }
+
+@media (max-height: 500px) {
+  .summon-back { min-height: 32px; padding: 3px 10px; font-size: 12px; }
+  .summon-title { font-size: 18px; }
+  .summon-wallet .parch-pill { min-height: 26px; padding: 2px 7px; font-size: 11px; }
+  .summon-portal { height: min(52vh, 240px); }
+  .summon-hero-sprite { width: min(34vh, 150px); height: min(34vh, 150px); }
+  .summon-hero-info { max-width: 240px; padding: 7px 10px; font-size: 11px; gap: 2px; }
+  .summon-hero-info strong { font-size: 19px; }
+  .summon-hero-ability { font-size: 11px; }
+  .summon-multi-card { width: 88px; padding: 5px 4px; font-size: 11px; }
+  .summon-multi-portrait { width: 40px; height: 40px; }
+  .summon-hint { font-size: 11px; padding: 3px 10px; }
+  .summon-bottombar { flex-wrap: nowrap; align-items: flex-end; }
+  .summon-meta { padding: 4px 8px; max-width: 292px; flex-shrink: 1; min-width: 0; }
+  .summon-meta .rarity-pill { font-size: 9px; padding: 1px 6px; }
+  .summon-pity .bar-track { width: 72px; }
+  .summon-actions { flex-wrap: nowrap; }
+  .summon-btn { min-height: 40px; padding: 5px 11px; font-size: 12px; white-space: nowrap; }
+  .summon-toast { margin-bottom: 4px; font-size: 11px; padding: 3px 10px; }
+}
+
+/* =========================================
+   RESPONSIVE: PHONE LANDSCAPE (short screens, e.g. 915 x 412)
+   Declutter: compact bars, one forecast only (gate badges in-world;
+   the duplicate "Tonight" pill is hidden here), town gets the screen.
+   ========================================= */
+@media (max-height: 500px) {
   .title-screen {
     padding:
-      max(8px, env(safe-area-inset-top))
-      max(14px, env(safe-area-inset-right))
-      max(8px, env(safe-area-inset-bottom))
-      max(14px, env(safe-area-inset-left));
+      max(6px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
   }
-  .title-top-group {
-    gap: 5px;
-    margin-top: 0;
-  }
-  .title-crest {
-    padding: 6px 20px 8px;
-  }
-  .title-wordmark {
-    font-size: 32px;
-  }
-  .title-tagline {
-    font-size: 11px;
-    padding: 3px 10px;
-  }
-  .title-bottom-group {
-    gap: 5px;
-    margin-bottom: 0;
-  }
-  .title-play-btn {
-    min-height: 46px;
-    min-width: 174px;
-    font-size: 18px;
-    padding: 6px 24px;
-  }
+  .title-top-group { gap: 4px; margin-top: 0; }
+  .title-crest { padding: 5px 18px 7px; }
+  .title-wordmark { font-size: 30px; }
+  .title-tagline { font-size: 11px; padding: 2px 10px; }
+  .title-bottom-group { gap: 4px; margin-bottom: 0; }
+  .title-play-btn { min-height: 44px; min-width: 168px; font-size: 17px; padding: 5px 22px; }
+  .title-footer-badge { padding: 3px 10px; font-size: 11px; }
 
   .hub-hud-layer {
     padding:
-      max(5px, env(safe-area-inset-top))
-      max(8px, env(safe-area-inset-right))
-      max(5px, env(safe-area-inset-bottom))
-      max(8px, env(safe-area-inset-left));
+      max(4px, env(safe-area-inset-top))
+      max(6px, env(safe-area-inset-right))
+      max(4px, env(safe-area-inset-bottom))
+      max(6px, env(safe-area-inset-left));
   }
 
-  .day-top-left {
-    padding: 3px 6px;
-    gap: 4px;
-  }
+  /* Day top: one slim row */
+  .day-top-row { gap: 5px; flex-wrap: nowrap; }
+  .day-top-left { padding: 2px 5px; gap: 3px; flex-wrap: nowrap; border-radius: 11px; }
   .parch-pill {
+    min-height: 26px;
+    padding: 2px 7px;
+    font-size: 11px;
+    border-radius: 8px;
+    border-width: 1.5px;
+    gap: 3px;
+  }
+  /* Chapter name is decoration on a small screen; Night number is the info. */
+  .pill-chapter > span:first-child,
+  .pill-chapter > span:nth-child(2) { display: none; }
+  .day-top-right { gap: 4px; }
+  .day-top-right .btn {
     min-height: 32px;
+    min-width: 32px;
+    padding: 3px 9px;
+    font-size: 12px;
+    border-radius: 10px;
+    border-width: 2px;
+  }
+  .day-top-right .icon-btn { min-width: 32px; padding: 3px; }
+  .day-top-right .icon-btn svg { width: 17px; height: 17px; }
+  /* Duplicate forecast: gate badges in-world already show W/E counts. */
+  .day-scout-ribbon { display: none; }
+
+  /* Day bottom dock: slim */
+  .day-bottom-dock { padding: 4px 6px; gap: 5px; border-radius: 12px; }
+  .day-bottom-dock .btn {
+    min-height: 38px;
+    padding: 4px 12px;
+    font-size: 13px;
+    border-radius: 11px;
+  }
+  .day-cta-btn { min-width: 140px; font-size: 13px; }
+
+  /* Night top bar: slim */
+  .night-top-bar { padding: 3px 5px; gap: 4px; border-radius: 11px; }
+  .night-top-group { gap: 4px; }
+  .wave-pill { padding: 3px 7px; font-size: 11px; border-radius: 8px; }
+  .keep-hp-wrap { min-width: 86px; padding: 2px 6px; gap: 4px; border-radius: 8px; }
+  .keep-hp-track { min-width: 38px; height: 10px; }
+  .gate-strip { gap: 3px; }
+  .gate-btn {
+    min-width: 44px;
+    min-height: 34px;
+    padding: 2px 6px;
+    font-size: 11px;
+    border-radius: 9px;
+    border-width: 2px;
+  }
+  .night-top-bar .btn-touch-sm {
+    min-height: 34px;
+    min-width: 34px;
     padding: 3px 8px;
     font-size: 12px;
+    border-radius: 9px;
   }
-  .day-scout-ribbon {
-    margin-top: 3px;
-    padding: 2px 10px;
-    font-size: 11px;
-  }
-  .day-bottom-dock {
-    padding: 5px 8px;
-    gap: 6px;
-  }
-  .day-bottom-dock .btn {
-    min-height: 44px;
-    padding: 5px 11px;
-    font-size: 13px;
-  }
-  .day-cta-btn {
-    min-width: 146px;
-  }
-
-  .night-top-bar {
-    padding: 3px 6px;
-    gap: 4px;
-  }
-  .night-bottom-dock {
-    padding: 4px 6px;
-    gap: 6px;
-  }
-  .night-dock-left {
-    min-width: 124px;
-    width: 124px;
-    gap: 4px;
-    padding-right: 6px;
-  }
-  .hero-card {
-    min-width: 72px;
-    width: 72px;
-    min-height: 76px;
-    padding: 3px 3px 4px;
-  }
-  .hero-portrait-box {
-    width: 34px;
-    height: 34px;
-  }
+  .night-top-bar .icon-btn svg { width: 16px; height: 16px; }
   .coach-banner {
     margin-top: 3px;
-    padding: 3px 8px 3px 10px;
-    font-size: 11px;
+    padding: 2px 6px 2px 8px;
+    font-size: 10px;
+    gap: 4px;
+    border-width: 2px;
   }
+  .coach-step { padding: 1px 6px; }
 
-  .modal-header {
-    padding: 6px 10px;
+  /* Night bottom dock: compact cards, no info panel */
+  .night-bottom-dock {
+    padding: 4px 5px;
+    gap: 5px;
+    border-radius: 11px;
+    /* Hug the hero cards instead of a full-width empty dark bar;
+       grows (and scrolls) as the roster grows. */
+    align-self: flex-start;
+    width: fit-content;
+    max-width: 100%;
   }
-  .modal-title {
-    font-size: 16px;
+  .night-bottom-dock .hero-dock-scroll { flex: 0 1 auto; }
+  .night-dock-left {
+    min-width: 104px;
+    width: 104px;
+    gap: 3px;
+    padding-right: 5px;
   }
-  .modal-tabs {
-    padding: 7px 10px 4px;
+  .supply-tank-label { font-size: 10px; }
+  .supply-tank-track { height: 10px; }
+  .rally-btn { min-height: 34px; font-size: 12px; padding: 3px 6px; }
+  .hero-dock-scroll { gap: 5px; padding: 1px 1px 2px; }
+  .hero-card {
+    min-width: 60px;
+    width: 60px;
+    min-height: 64px;
+    padding: 3px 3px 4px;
+    border-radius: 10px;
+    border-width: 2px;
   }
-  .tab-btn {
-    min-height: 34px;
-    font-size: 12px;
-    padding: 3px 11px;
-  }
-  .modal-body {
-    padding: 8px 10px 10px;
-  }
-  .reveal-portrait {
-    width: 46px;
-    height: 46px;
-    font-size: 24px;
-  }
+  .hero-portrait-box { width: 27px; height: 27px; border-radius: 6px; }
+  .hero-card-name { font-size: 9px; }
+  .hero-card-role { display: none; }
+  .hero-card-overlay { font-size: 10px; }
+  .night-battle-info { display: none; }
+
+  .modal-header { padding: 5px 9px; }
+  .modal-title { font-size: 15px; }
+  .modal-tabs { padding: 6px 9px 3px; }
+  .tab-btn { min-height: 32px; font-size: 12px; padding: 3px 10px; }
+  .modal-body { padding: 7px 9px 9px; }
+  .reveal-portrait { width: 44px; height: 44px; font-size: 23px; }
+}
+
+@media (max-width: 980px) {
+  .night-battle-info { display: none; }
 }
 
 /* Narrow phone portrait safety (graceful wrap without horizontal scroll) */

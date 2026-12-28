@@ -17,9 +17,13 @@ import {
   QUEST_DEFS,
   RANK_MERGE_COSTS,
   RANK_SCALING,
+  MAX_TOWN_STAGE,
   SCOUT_TIPS,
+  TOWN_STAGES,
   generateWaveSpec,
   getChapter,
+  getTownStageDef,
+  getUnlockedGates,
 } from './config.js'
 import { makeHeroUid } from './save.js'
 
@@ -364,11 +368,18 @@ export function fuseRecipe(save, recipeId) {
   }
 }
 
+export function getBuildingLevelCap(save, bldgId) {
+  const def = BUILDING_DEFS[bldgId]
+  if (!def) return 0
+  const stageCap = getTownStageDef(save?.townStage || 1).buildingCap
+  return Math.min(def.maxLevel, stageCap)
+}
+
 export function getBuildingUpgradeCost(save, bldgId) {
   const def = BUILDING_DEFS[bldgId]
   if (!def) return null
   const level = Math.max(1, save?.buildings?.[bldgId] || 1)
-  if (level >= def.maxLevel) return null
+  if (level >= getBuildingLevelCap(save, bldgId)) return null
   return Math.round(def.baseCost * Math.pow(def.costGrowth, level - 1))
 }
 
@@ -379,6 +390,16 @@ export function upgradeBuilding(save, bldgId) {
   const level = Math.max(1, save?.buildings?.[bldgId] || 1)
   if (level >= def.maxLevel) {
     return { ok: false, reason: 'Already at max level', save }
+  }
+  if (level >= getBuildingLevelCap(save, bldgId)) {
+    const nextStage = TOWN_STAGES.find((t) => t.buildingCap > level)
+    return {
+      ok: false,
+      reason: nextStage
+        ? `Upgrade town to Stage ${nextStage.stage} (${nextStage.name}) for Lv ${level + 1} buildings`
+        : 'Building capped by town stage',
+      save,
+    }
   }
 
   const cost = getBuildingUpgradeCost(save, bldgId)
@@ -521,8 +542,52 @@ export function claimQuest(save, questId) {
   return { ok: true, save: next, quest: entry, reward }
 }
 
-export function getGateForecast(night, chapterId = 1) {
-  const spec = generateWaveSpec(night, chapterId)
+export function getBestNightEver(save) {
+  return Math.max(
+    save?.stats?.bestNight || 0,
+    ...Object.values(save?.bestNightByChapter || {}),
+    Math.max(0, (save?.night || 1) - 1),
+  )
+}
+
+export function getTownStageInfo(save) {
+  const stage = Math.max(1, Math.min(MAX_TOWN_STAGE, save?.townStage || 1))
+  const current = getTownStageDef(stage)
+  const next = stage < MAX_TOWN_STAGE ? getTownStageDef(stage + 1) : null
+  const bestNight = getBestNightEver(save)
+  return {
+    stage,
+    current,
+    next,
+    bestNight,
+    canUpgrade: Boolean(next) && bestNight >= next.requireBestNight && (save?.gold || 0) >= next.cost,
+    milestoneMet: !next || bestNight >= next.requireBestNight,
+    canAfford: !next || (save?.gold || 0) >= next.cost,
+  }
+}
+
+export function upgradeTownStage(save) {
+  const info = getTownStageInfo(save)
+  if (!info.next) return { ok: false, reason: 'Town is already at max stage', save }
+  if (!info.milestoneMet) {
+    return {
+      ok: false,
+      reason: `Survive Night ${info.next.requireBestNight} first to grow into a ${info.next.name}`,
+      save,
+    }
+  }
+  if (!info.canAfford) {
+    return { ok: false, reason: 'Not enough gold', cost: info.next.cost, save }
+  }
+  const next = cloneSave(save)
+  next.gold -= info.next.cost
+  next.townStage = info.next.stage
+  next.stats.upgrades = (next.stats.upgrades || 0) + 1
+  return { ok: true, save: next, stage: info.next.stage, cost: info.next.cost, def: info.next }
+}
+
+export function getGateForecast(night, chapterId = 1, townStage = MAX_TOWN_STAGE) {
+  const spec = generateWaveSpec(night, chapterId, townStage)
   const byGate = { N: {}, E: {}, S: {}, W: {} }
   let totalEnemies = 0
   let hasAsh = false
@@ -555,6 +620,8 @@ export function getGateForecast(night, chapterId = 1) {
   else if (spec.gates.length === 4) tip = SCOUT_TIPS.allGates
 
   return {
+    townStage,
+    unlockedGates: getUnlockedGates(townStage),
     night: spec.night,
     chapterId: spec.chapterId,
     title: spec.title,

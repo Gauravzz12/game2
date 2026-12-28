@@ -14,6 +14,7 @@
 //   'cmd:pause'       -> { paused: boolean }
 //   'cmd:returnDay'   -> {}
 //   'cmd:syncSave'    -> { save }
+//   'cmd:recenter'    -> {} (camera back to town framing)
 
 export const EVENTS = {
   HUD_UPDATE: 'hud:update',
@@ -28,6 +29,7 @@ export const EVENTS = {
   CMD_PAUSE: 'cmd:pause',
   CMD_RETURN_DAY: 'cmd:returnDay',
   CMD_SYNC_SAVE: 'cmd:syncSave',
+  CMD_RECENTER: 'cmd:recenter',
 }
 
 export function createEventBus() {

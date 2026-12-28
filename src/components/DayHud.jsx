@@ -1,7 +1,8 @@
-import { getChapter } from '../game/config.js'
+import { getChapter, getTownStageDef } from '../game/config.js'
 import {
   getClaimableQuestCount,
   getGateForecast,
+  getTownStageInfo,
   hasAvailableMergeOrFusion,
 } from '../game/meta.js'
 import { GATE_EMOJI, getTownLevel } from './portraitUrls.js'
@@ -20,7 +21,9 @@ export default function DayHud({
   const townLv = getTownLevel(save)
   const claimable = getClaimableQuestCount(save)
   const squadBadge = hasAvailableMergeOrFusion(save)
-  const forecast = getGateForecast(save.night, save.chapter)
+  const forecast = getGateForecast(save.night, save.chapter, save.townStage || 1)
+  const stageDef = getTownStageDef(save.townStage || 1)
+  const stageInfo = getTownStageInfo(save)
 
   const gateSummaries = forecast.gates.map((gk) => {
     const entries = forecast.byGate[gk] || []
@@ -52,6 +55,10 @@ export default function DayHud({
             <span className="parch-pill pill-lv" title="Town Level (1 + building upgrades)">
               <strong>Lv {townLv}</strong>
             </span>
+            <span className="parch-pill pill-stage" title={`Town Stage ${stageDef.stage}: ${stageDef.name} — gates ${stageDef.gates.join('/')}`}>
+              <span aria-hidden="true">🏡</span>
+              <strong>Stage {stageDef.stage}</strong>
+            </span>
           </div>
 
           <div className="day-top-right-col">
@@ -74,6 +81,7 @@ export default function DayHud({
               >
                 <span aria-hidden="true">🏰</span>
                 <span>Town</span>
+                {stageInfo.canUpgrade && <span className="notif-dot" aria-label="Town stage upgrade available" />}
               </button>
               <button
                 type="button"

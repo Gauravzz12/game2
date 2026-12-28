@@ -16,6 +16,7 @@ import {
   RARITIES,
   WORLD,
   getChapter,
+  getUnlockedGates,
 } from '../game/config.js'
 import { EVENTS, eventBus } from '../game/eventBus.js'
 import { getBuildingUpgradeCost, getGateForecast, getTownCaps } from '../game/meta.js'
@@ -29,11 +30,13 @@ import {
 import { FX_MANIFEST, getFxTextureKey, getUnitTextureKey, getWorldTextureKey } from './assetUrls.js'
 import { SpriteLoader } from './SpriteLoader.js'
 
+// Expanded surroundings: roads/fields/forest continue well past the town so
+// the camera can pan/zoom out over a bigger map. Combat geometry is unchanged.
 const OVERSCAN = {
-  minX: -580,
-  maxX: WORLD.W + 580,
-  minY: -420,
-  maxY: WORLD.H + 420,
+  minX: -950,
+  maxX: WORLD.W + 950,
+  minY: -680,
+  maxY: WORLD.H + 680,
 }
 
 const FONT_FAMILY = '"Trebuchet MS", system-ui, sans-serif'
@@ -127,6 +130,11 @@ export default class TownBattleScene extends Phaser.Scene {
     this.camCurX = WORLD.CX
     this.camCurY = WORLD.CY + 14
     this.camCurZoom = 1
+    this.camFree = false // true once the player pans/zooms manually
+    this.camPointers = new Map()
+    this.camPinchDist = 0
+    this.stageDecor = null
+    this.stageDecorStage = 0
 
     this.spriteLoader = null
     this.envObjects = []
@@ -177,7 +185,10 @@ export default class TownBattleScene extends Phaser.Scene {
     // Preload any extra units in player roster silently in background
     this._warmRosterTextures()
 
-    // Wire EventBus, keyboard, resize, and read-only QA getter
+    this._buildStageDecor()
+
+    // Wire EventBus, keyboard, resize, camera pan/zoom, read-only QA getter
+    this._installCameraInput()
     this._bindEvents()
     this._installQaGetter()
 
@@ -210,7 +221,7 @@ export default class TownBattleScene extends Phaser.Scene {
 
     this.starLayer = this.add.graphics().setDepth(DEPTH.GROUND_DUSK + 0.2).setAlpha(0)
     const rng = mulberry32(404)
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 80; i++) {
       const sx = OVERSCAN.minX + 180 + rng() * (OVERSCAN.maxX - OVERSCAN.minX - 360)
       const sy = OVERSCAN.minY + 120 + rng() * (OVERSCAN.maxY - OVERSCAN.minY - 240)
       if (Math.abs(sx - WORLD.CX) < 300 && Math.abs(sy - WORLD.CY) < 220) continue
@@ -256,7 +267,7 @@ export default class TownBattleScene extends Phaser.Scene {
       OVERSCAN.maxX - OVERSCAN.minX,
       OVERSCAN.maxY - OVERSCAN.minY,
     )
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 120; i++) {
       const px = OVERSCAN.minX + rng() * (OVERSCAN.maxX - OVERSCAN.minX)
       const py = OVERSCAN.minY + rng() * (OVERSCAN.maxY - OVERSCAN.minY)
       const rx = 55 + rng() * 140
@@ -442,7 +453,7 @@ export default class TownBattleScene extends Phaser.Scene {
     court.fillCircle(WORLD.CX, WORLD.CY, 78)
 
     // Courtyard paving accents
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 80; i++) {
       const sx = left + 26 + rng() * (WORLD.THW * 2 - 52)
       const sy = top + 26 + rng() * (WORLD.THH * 2 - 52)
       court.fillStyle(rng() > 0.5 ? 0xf2e6c9 : 0xcab286, 0.55)
@@ -561,7 +572,7 @@ export default class TownBattleScene extends Phaser.Scene {
         : chapter.id === 2
           ? [0xf8f1c9, 0x9bd3e6, 0xde9ec4]
           : [0xfff5d4, 0xf2be22, 0xe97160]
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 260; i++) {
       const fx = OVERSCAN.minX + 60 + rng() * (OVERSCAN.maxX - OVERSCAN.minX - 120)
       const fy = OVERSCAN.minY + 60 + rng() * (OVERSCAN.maxY - OVERSCAN.minY - 120)
       if (Math.abs(fx - WORLD.CX) < WORLD.THW + 30 && Math.abs(fy - WORLD.CY) < WORLD.THH + 30) continue
@@ -585,10 +596,10 @@ export default class TownBattleScene extends Phaser.Scene {
     }
 
     // 7. Plump swaying storybook trees & bushes framing the valley perimeter
-    const treeCount = 46
+    const treeCount = 84
     let placed = 0
     let attempts = 0
-    while (placed < treeCount && attempts < 260) {
+    while (placed < treeCount && attempts < 520) {
       attempts++
       const tx = OVERSCAN.minX + 90 + rng() * (OVERSCAN.maxX - OVERSCAN.minX - 180)
       const ty = OVERSCAN.minY + 80 + rng() * (OVERSCAN.maxY - OVERSCAN.minY - 160)
@@ -827,6 +838,84 @@ export default class TownBattleScene extends Phaser.Scene {
     return g
   }
 
+  // Town growth made visible: each stage adds houses, plots and fences
+  // outside the courtyard walls. Rebuilt when the save's stage changes.
+  _buildStageDecor() {
+    const stage = Math.max(1, this.save?.townStage || 1)
+    if (this.stageDecor && this.stageDecorStage === stage) return
+    if (this.stageDecor) this.stageDecor.destroy()
+    this.stageDecorStage = stage
+    const c = this.add.container(0, 0).setDepth(DEPTH.COURTYARD + 1)
+    this.stageDecor = c
+    if (stage < 2) return
+
+    const g = this.add.graphics()
+    c.add(g)
+
+    const house = (x, y, roof) => {
+      g.fillStyle(0x27351b, 0.25)
+      g.fillEllipse(x, y + 24, 74, 18)
+      g.fillStyle(0x361f0e, 1)
+      g.fillRoundedRect(x - 30, y - 18, 60, 42, 4)
+      g.fillStyle(0xf3e5c3, 1)
+      g.fillRoundedRect(x - 27, y - 15, 54, 36, 3)
+      g.fillStyle(roof, 1)
+      g.fillTriangle(x - 36, y - 14, x + 36, y - 14, x, y - 44)
+      g.lineStyle(2.5, 0x361f0e, 1)
+      g.strokeTriangle(x - 36, y - 14, x + 36, y - 14, x, y - 44)
+      g.fillStyle(0x7c5331, 1)
+      g.fillRoundedRect(x - 7, y + 2, 14, 19, 3)
+      g.fillStyle(0xf7c948, 1)
+      g.fillRect(x - 20, y - 6, 9, 9)
+      g.fillRect(x + 11, y - 6, 9, 9)
+    }
+    const plot = (x, y, w, h) => {
+      g.fillStyle(0x8a6238, 1)
+      g.fillRoundedRect(x - w / 2, y - h / 2, w, h, 6)
+      g.lineStyle(2, 0x5d3f22, 1)
+      g.strokeRoundedRect(x - w / 2, y - h / 2, w, h, 6)
+      g.fillStyle(0x6fae4a, 1)
+      for (let ry = y - h / 2 + 9; ry < y + h / 2 - 4; ry += 13) {
+        for (let rx = x - w / 2 + 9; rx < x + w / 2 - 4; rx += 15) {
+          g.fillCircle(rx, ry, 4)
+        }
+      }
+    }
+    const fenceRing = (halfW, halfH) => {
+      g.lineStyle(3, 0x8a6238, 0.9)
+      g.strokeRect(WORLD.CX - halfW, WORLD.CY - halfH, halfW * 2, halfH * 2)
+      g.fillStyle(0x6b4426, 1)
+      for (let x = WORLD.CX - halfW; x <= WORLD.CX + halfW; x += 36) {
+        if (Math.abs(x - WORLD.CX) < 60) continue // road gap
+        g.fillRect(x - 2, WORLD.CY - halfH - 6, 4, 12)
+        g.fillRect(x - 2, WORLD.CY + halfH - 6, 4, 12)
+      }
+      for (let y = WORLD.CY - halfH; y <= WORLD.CY + halfH; y += 36) {
+        if (Math.abs(y - WORLD.CY) < 60) continue
+        g.fillRect(WORLD.CX - halfW - 2, y - 6, 4, 12)
+        g.fillRect(WORLD.CX + halfW - 2, y - 6, 4, 12)
+      }
+    }
+
+    if (stage >= 2) {
+      house(1265, 295, 0xb84a32)
+      house(1265, 645, 0x8a5a2b)
+      plot(240, 640, 130, 74)
+    }
+    if (stage >= 3) {
+      house(265, 185, 0x7a4a8a)
+      house(1185, 130, 0xb84a32)
+      plot(1185, 800, 140, 78)
+      fenceRing(315, 238)
+    }
+    if (stage >= 4) {
+      house(255, 800, 0x3f6e8a)
+      house(1285, 815, 0x8a5a2b)
+      plot(250, 300, 120, 70)
+      fenceRing(385, 292)
+    }
+  }
+
   _buildBuildings() {
     for (const id of BUILDING_IDS) {
       const def = BUILDING_DEFS[id]
@@ -850,12 +939,12 @@ export default class TownBattleScene extends Phaser.Scene {
       // Floating level badge
       const lv = this.save?.buildings?.[id] || 1
       const badgeBg = this.add
-        .rectangle(0, 16, 44, 18, 0xf8efd8, 0.96)
-        .setStrokeStyle(2, 0x361f0e, 1)
+        .rectangle(0, 14, 36, 15, 0xf8efd8, 0.92)
+        .setStrokeStyle(1.5, 0x361f0e, 0.9)
       const badgeText = this.add
-        .text(0, 16, `Lv ${lv}`, {
+        .text(0, 14, `Lv ${lv}`, {
           fontFamily: FONT_FAMILY,
-          fontSize: '11px',
+          fontSize: '10px',
           fontStyle: 'bold',
           color: '#2f1e12',
         })
@@ -866,7 +955,7 @@ export default class TownBattleScene extends Phaser.Scene {
       const upDot = this.add
         .container(28, -56)
         .setVisible(false)
-      const dotBg = this.add.circle(0, 0, 11, 0x55a630).setStrokeStyle(2, 0x361f0e, 1)
+      const dotBg = this.add.circle(0, 0, 9, 0x55a630).setStrokeStyle(2, 0x361f0e, 1)
       const dotTxt = this.add
         .text(0, -1, '▲', {
           fontFamily: FONT_FAMILY,
@@ -913,8 +1002,10 @@ export default class TownBattleScene extends Phaser.Scene {
         this.tweens.killTweensOf(sprite)
         this.tweens.add({ targets: sprite, scaleX: bs, scaleY: bs, duration: 110, ease: 'Sine.easeOut' })
       })
-      hitZone.on('pointerdown', (pointer) => {
+      hitZone.on('pointerup', (pointer) => {
         if (this.phase === 'night' || !isCanvasEvent(pointer)) return
+        // Ignore drags (camera pan) — only real taps open the building.
+        if (Math.hypot(pointer.x - pointer.downX, pointer.y - pointer.downY) > 10) return
         playSfx('click', this.save?.settings)
         this._bounceObject(sprite)
         eventBus.emit(EVENTS.BUILDING_SELECT, { id, buildingId: id })
@@ -1019,12 +1110,12 @@ export default class TownBattleScene extends Phaser.Scene {
       const badgeOffsetX = key === 'W' ? -50 : key === 'E' ? 50 : key === 'N' ? 64 : 0
       const badgeOffsetY = key === 'N' ? -34 : key === 'S' ? 28 : -44
       const badgeBg = this.add
-        .rectangle(badgeOffsetX, badgeOffsetY, 54, 22, 0xf8efd8, 0.97)
-        .setStrokeStyle(2.5, 0x361f0e, 1)
+        .rectangle(badgeOffsetX, badgeOffsetY, 46, 19, 0xf8efd8, 0.95)
+        .setStrokeStyle(2, 0x361f0e, 1)
       const badgeTxt = this.add
         .text(badgeOffsetX, badgeOffsetY, key, {
           fontFamily: FONT_FAMILY,
-          fontSize: '12px',
+          fontSize: '11px',
           fontStyle: 'bold',
           color: '#2f1e12',
         })
@@ -1035,9 +1126,10 @@ export default class TownBattleScene extends Phaser.Scene {
       const hitZone = this.add
         .zone(0, -18, 112, 98)
         .setInteractive({ useHandCursor: true })
-      hitZone.on('pointerdown', (pointer) => {
+      hitZone.on('pointerup', (pointer) => {
         const t = pointer?.event?.target
         if (t && t !== this.sys.game.canvas) return
+        if (Math.hypot(pointer.x - pointer.downX, pointer.y - pointer.downY) > 10) return
         this._selectGate(key, true)
       })
       container.add(hitZone)
@@ -1066,6 +1158,7 @@ export default class TownBattleScene extends Phaser.Scene {
       this.selectedGate = gateKey
       eventBus.emit(EVENTS.GATE_SELECT, { gateKey })
     }
+    if (playClick && this.phase === 'night') this._panTowardGate(gateKey)
     if (playClick) {
       playSfx('click', this.save?.settings)
       const entry = this.gates.get(gateKey)
@@ -1077,8 +1170,10 @@ export default class TownBattleScene extends Phaser.Scene {
   _refreshGateVisuals() {
     const forecast =
       this.phase === 'day'
-        ? getGateForecast(this.save?.night || 1, this.chapterId)
+        ? getGateForecast(this.save?.night || 1, this.chapterId, this.save?.townStage || 1)
         : null
+
+    const unlockedSet = new Set(getUnlockedGates(this.save?.townStage || 1))
 
     for (const key of GATE_KEYS) {
       const entry = this.gates.get(key)
@@ -1086,6 +1181,18 @@ export default class TownBattleScene extends Phaser.Scene {
 
       const isSelected = key === this.selectedGate
       entry.selRing.setVisible(this.phase === 'night' && isSelected)
+
+      // Locked gate (town stage too low): dimmed gatehouse + lock badge.
+      if (!unlockedSet.has(key)) {
+        entry.sprite.setAlpha(0.5)
+        entry.hpBg.setVisible(false)
+        entry.hpFill.setVisible(false)
+        entry.badgeTxt.setText(`${key} 🔒`).setColor('#6e5038')
+        entry.badgeBg.setFillStyle(0xe5d2a7, 0.9)
+        entry.badgeBg.width = 52
+        continue
+      }
+      entry.sprite.setAlpha(1)
 
       if (this.phase === 'night' && this.run) {
         const g = this.run.gates[key]
@@ -1138,19 +1245,19 @@ export default class TownBattleScene extends Phaser.Scene {
         if (g.bossPresent) {
           entry.badgeTxt.setText(`${key} · BOSS`).setColor('#fff7e8')
           entry.badgeBg.setFillStyle(0xc93a2e, 0.98)
-          entry.badgeBg.width = 68
+          entry.badgeBg.width = 60
         } else if (g.enemyCount > 0) {
           entry.badgeTxt.setText(`${key} · ${g.enemyCount}`).setColor('#2f1e12')
           entry.badgeBg.setFillStyle(0xf5b841, 0.98)
-          entry.badgeBg.width = 56
+          entry.badgeBg.width = 48
         } else if (g.breached) {
           entry.badgeTxt.setText(`${key} · !`).setColor('#fff7e8')
           entry.badgeBg.setFillStyle(0x9e3226, 0.95)
-          entry.badgeBg.width = 50
+          entry.badgeBg.width = 44
         } else if (g.active) {
           entry.badgeTxt.setText(key).setColor('#2f1e12')
           entry.badgeBg.setFillStyle(isSelected ? 0xf2be22 : 0xf8efd8, 0.96)
-          entry.badgeBg.width = 36
+          entry.badgeBg.width = 32
         } else {
           entry.badgeTxt.setText(key).setColor('#6e5038')
           entry.badgeBg.setFillStyle(0xe5d2a7, 0.72)
@@ -1170,11 +1277,11 @@ export default class TownBattleScene extends Phaser.Scene {
         if (totalIncoming > 0) {
           entry.badgeTxt.setText(`${key} · ${totalIncoming}`).setColor('#2f1e12')
           entry.badgeBg.setFillStyle(isSelected ? 0xf2be22 : 0xf8efd8, 0.96)
-          entry.badgeBg.width = 54
+          entry.badgeBg.width = 48
         } else {
           entry.badgeTxt.setText(key).setColor('#6e5038')
           entry.badgeBg.setFillStyle(isSelected ? 0xf2be22 : 0xe5d2a7, 0.85)
-          entry.badgeBg.width = 34
+          entry.badgeBg.width = 30
         }
       }
     }
@@ -1398,6 +1505,7 @@ export default class TownBattleScene extends Phaser.Scene {
 
     const firstGate = this.run.waveSpec?.gates?.[0] || 'W'
     this.selectedGate = firstGate
+    this.camFree = false
     this._computeCameraTargets(false)
     this._warmNightTextures(this.run)
     this._refreshBuildingBadges()
@@ -1423,6 +1531,7 @@ export default class TownBattleScene extends Phaser.Scene {
     this.moodTarget = 0
     this._tweenMood(0, 900)
     this._syncDayUnits()
+    this.camFree = false
     this._computeCameraTargets(false)
     this._refreshBuildingBadges()
     this._refreshGateVisuals()
@@ -1445,18 +1554,108 @@ export default class TownBattleScene extends Phaser.Scene {
     })
   }
 
+  _clampCamTarget() {
+    this.camTargetZoom = clamp(this.camTargetZoom, 0.32, 1.6)
+    this.camTargetX = clamp(this.camTargetX, OVERSCAN.minX + 260, OVERSCAN.maxX - 260)
+    this.camTargetY = clamp(this.camTargetY, OVERSCAN.minY + 200, OVERSCAN.maxY - 200)
+  }
+
+  _recenterCamera() {
+    this.camFree = false
+    this._computeCameraTargets(false)
+  }
+
+  _panTowardGate(gateKey) {
+    const gate = GATES[gateKey]
+    if (!gate) return
+    // Blend town center -> gate so the gate and its road come into view
+    // without losing the town entirely.
+    this.camFree = true
+    this.camTargetX = WORLD.CX + (gate.postX - WORLD.CX) * 0.55
+    this.camTargetY = WORLD.CY + (gate.postY - WORLD.CY) * 0.55
+    this._clampCamTarget()
+  }
+
+  _installCameraInput() {
+    // Extra pointers so pinch-zoom works on touch devices.
+    this.input.addPointer(2)
+
+    this.input.on('pointerdown', (pointer) => {
+      const t = pointer?.event?.target
+      if (t && t !== this.sys.game.canvas) return
+      this.camPointers.set(pointer.id, { x: pointer.x, y: pointer.y, startX: pointer.x, startY: pointer.y })
+      if (this.camPointers.size === 2) {
+        const [a, b] = [...this.camPointers.values()]
+        this.camPinchDist = Math.hypot(a.x - b.x, a.y - b.y)
+      }
+    })
+
+    this.input.on('pointermove', (pointer) => {
+      const prev = this.camPointers.get(pointer.id)
+      if (!prev || !pointer.isDown) return
+      const dx = pointer.x - prev.x
+      const dy = pointer.y - prev.y
+      const totalDrag = Math.hypot(pointer.x - prev.startX, pointer.y - prev.startY)
+      this.camPointers.set(pointer.id, { ...prev, x: pointer.x, y: pointer.y })
+
+      if (this.camPointers.size >= 2) {
+        const [a, b] = [...this.camPointers.values()]
+        const distNow = Math.hypot(a.x - b.x, a.y - b.y)
+        if (this.camPinchDist > 0 && distNow > 0) {
+          this.camFree = true
+          this.camTargetZoom *= distNow / this.camPinchDist
+          this._clampCamTarget()
+        }
+        this.camPinchDist = distNow
+        return
+      }
+
+      // Drag threshold: taps (buildings/gates) still register as taps.
+      if (totalDrag > 9) {
+        this.camFree = true
+        const zoom = Math.max(0.2, this.camCurZoom)
+        this.camTargetX -= dx / zoom
+        this.camTargetY -= dy / zoom
+        this._clampCamTarget()
+      }
+    })
+
+    const release = (pointer) => {
+      this.camPointers.delete(pointer.id)
+      if (this.camPointers.size < 2) this.camPinchDist = 0
+    }
+    this.input.on('pointerup', release)
+    this.input.on('pointerupoutside', release)
+
+    this.input.on('wheel', (pointer, _objects, _deltaX, deltaY) => {
+      const t = pointer?.event?.target
+      if (t && t !== this.sys.game.canvas) return
+      this.camFree = true
+      this.camTargetZoom *= deltaY > 0 ? 0.9 : 1.11
+      this._clampCamTarget()
+    })
+  }
+
   _computeCameraTargets(snap = false) {
+    // Player has taken the camera: keep their framing (just clamp it),
+    // unless this is a hard snap (initial load).
+    if (this.camFree && !snap) {
+      this._clampCamTarget()
+      return
+    }
     const viewW = Math.max(320, this.scale.width || 1024)
     const viewH = Math.max(240, this.scale.height || 576)
-    const isShort = viewH <= 440
+    const isShort = viewH <= 500
 
     if (this.phase === 'night') {
-      // Reserve vertical margin for top bar & bottom dispatch dock so ALL 4 gates + N flag clear HUD
-      const topHud = isShort ? 50 : 64
-      const botHud = isShort ? 92 : 108
+      // Reserve vertical margin for top bar & bottom dispatch dock so ALL 4 gates + N flag clear HUD.
+      // Short (phone landscape) HUD is compact, so reserve less and zoom in more:
+      // gates/combat fill the space between bars instead of shrinking into it.
+      const topHud = isShort ? 44 : 64
+      const botHud = isShort ? 82 : 108
       const safeH = Math.max(180, viewH - topHud - botHud)
       const zoomX = viewW / 1280
-      const zoomY = safeH / (isShort ? 620 : 570)
+      const zoomY = safeH / (isShort ? 500 : 570)
       const zoom = clamp(Math.min(zoomX, zoomY), 0.39, 0.86)
       const offsetY = (botHud - topHud) / (2 * zoom)
 
@@ -1465,10 +1664,10 @@ export default class TownBattleScene extends Phaser.Scene {
       this.camTargetY = WORLD.CY + offsetY
     } else {
       // Cozy sunlit courtyard framing showing all 5 buildings & 4 gates with clean top margin
-      const topHud = isShort ? 48 : 62
-      const botHud = isShort ? 68 : 84
+      const topHud = isShort ? 42 : 62
+      const botHud = isShort ? 56 : 84
       const safeH = Math.max(180, viewH - topHud - botHud)
-      const zoom = clamp(Math.min(viewW / 800, safeH / 465), 0.56, 1.18)
+      const zoom = clamp(Math.min(viewW / 800, safeH / (isShort ? 430 : 465)), 0.56, 1.18)
       const offsetY = (botHud - topHud) / (2 * zoom)
 
       this.camTargetZoom = zoom
@@ -1595,21 +1794,24 @@ export default class TownBattleScene extends Phaser.Scene {
   }
 
   _spawnChatter(x, y, text, duration = 3200) {
-    const maxChars = 42
+    // Short phone-landscape screens: much smaller, shorter-lived bubbles so
+    // chatter never blankets the town.
+    const isShort = (this.scale.height || 576) <= 500
+    const maxChars = isShort ? 30 : 42
     const display = text.length > maxChars ? `${text.slice(0, maxChars - 1)}…` : text
-    const bubble = this.add.container(x, y - 54).setDepth(DEPTH.BADGES)
+    const bubble = this.add.container(x, y - (isShort ? 42 : 54)).setDepth(DEPTH.BADGES)
     const label = this.add
       .text(0, 0, display, {
         fontFamily: FONT_FAMILY,
-        fontSize: '12px',
+        fontSize: isShort ? '10px' : '12px',
         fontStyle: 'bold',
         color: '#2f1e12',
         align: 'center',
-        wordWrap: { width: 170 },
+        wordWrap: { width: isShort ? 112 : 170 },
       })
       .setOrigin(0.5)
-    const padX = 12
-    const padY = 8
+    const padX = isShort ? 8 : 12
+    const padY = isShort ? 5 : 8
     const w = Math.max(58, label.width + padX * 2)
     const h = Math.max(26, label.height + padY * 2)
 
@@ -1628,11 +1830,11 @@ export default class TownBattleScene extends Phaser.Scene {
     bubble.setScale(0.6)
     this.tweens.add({
       targets: bubble,
-      scale: 1,
+      scale: isShort ? 0.85 : 1,
       duration: 180,
       ease: 'Back.easeOut',
     })
-    this.chatterBubbles.push({ container: bubble, life: duration / 1000 })
+    this.chatterBubbles.push({ container: bubble, life: (isShort ? Math.min(duration, 2100) : duration) / 1000 })
   }
 
   _clearChatter() {
@@ -2128,9 +2330,24 @@ export default class TownBattleScene extends Phaser.Scene {
       this._updateDayStroll(rawDt)
     }
 
-    // 4. Night combat simulation step
+    // 4. Night combat simulation step.
+    // Substep by real elapsed time so a slow phone (e.g. 250ms frames) keeps
+    // combat at real speed instead of slow-motion; cap total catch-up at
+    // 0.3s per frame to avoid a spiral after a long stall/tab switch.
     if (this.phase === 'night' && this.run) {
-      const { events, hudChanged, snapshot } = stepNight(this.run, rawDt)
+      let remaining = Math.min(0.3, (Number(delta) || 16) / 1000)
+      const events = []
+      let hudChanged = false
+      let snapshot = null
+      while (remaining > 0) {
+        const step = Math.min(remaining, 1 / 30)
+        const res = stepNight(this.run, step)
+        events.push(...res.events)
+        hudChanged = hudChanged || res.hudChanged
+        snapshot = res.snapshot
+        remaining -= step
+        if (this.run.phase !== 'night') break
+      }
       if (events.length > 0) {
         this._handleCombatEvents(events)
       }
@@ -2186,7 +2403,9 @@ export default class TownBattleScene extends Phaser.Scene {
 
     this.chatterTimer -= dt
     if (this.chatterTimer <= 0 && this.dayUnits.size > 0 && DAY_CHATTER.length > 0) {
-      this.chatterTimer = 5.4 + Math.random() * 3.2
+      // Rarer chatter on short phone screens — town first, jokes second.
+      const isShort = (this.scale.height || 576) <= 500
+      this.chatterTimer = isShort ? 9 + Math.random() * 5 : 5.4 + Math.random() * 3.2
       if (this.chatterBubbles.length < 1) {
         const list = [...this.dayUnits.values()]
         const pick = list[Math.floor(Math.random() * list.length)]
@@ -2250,6 +2469,7 @@ export default class TownBattleScene extends Phaser.Scene {
         }
         this._refreshBuildingBadges()
         this._refreshGateVisuals()
+        this._buildStageDecor()
         this._warmRosterTextures()
         if (this.phase === 'day') {
           this._syncDayUnits()
@@ -2260,7 +2480,13 @@ export default class TownBattleScene extends Phaser.Scene {
         if (payload?.gateKey && payload.gateKey !== this.selectedGate && GATES[payload.gateKey]) {
           this.selectedGate = payload.gateKey
           this._refreshGateVisuals()
+          if (this.phase === 'night' && this.run && this.run.time > 0.5) {
+            this._panTowardGate(payload.gateKey)
+          }
         }
+      }),
+      eventBus.on(EVENTS.CMD_RECENTER, () => {
+        this._recenterCamera()
       }),
     )
 
@@ -2336,6 +2562,13 @@ export default class TownBattleScene extends Phaser.Scene {
             speed: r ? r.speed : 1,
             paused: r ? r.paused : false,
             selectedGate: sceneRef.selectedGate,
+            townStage: sceneRef.save?.townStage || 1,
+            cam: Object.freeze({
+              x: Math.round(sceneRef.camCurX),
+              y: Math.round(sceneRef.camCurY),
+              zoom: Number(sceneRef.camCurZoom.toFixed(3)),
+              free: sceneRef.camFree,
+            }),
             activeHeroes: r ? r.heroes.length : sceneRef.dayUnits.size,
             activeEnemies: r ? r.enemies.length : 0,
             remainingEnemies: r ? r.enemies.length + r.spawnQueue.length : 0,

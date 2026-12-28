@@ -16,8 +16,11 @@ import {
   QUEST_DEFS,
   RANK_MERGE_COSTS,
   WORLD,
+  TOWN_STAGES,
+  deriveTownStageFromProgress,
   generateWaveSpec,
   getActiveGatesForNight,
+  getUnlockedGates,
 } from '../config.js'
 import { EVENTS, createEventBus } from '../eventBus.js'
 import {
@@ -34,12 +37,14 @@ import {
   getPortalOdds,
   getQuestProgress,
   getTownCaps,
+  getTownStageInfo,
   hasAvailableMergeOrFusion,
   mergeHeroes,
   rollPortal,
   selectChapter,
   unlockChapter,
   upgradeBuilding,
+  upgradeTownStage,
 } from '../meta.js'
 import {
   KEY,
@@ -189,13 +194,34 @@ describe('Config contract integrity', () => {
     }
   })
 
-  it('onboards gates W/E -> W/E/N -> N/E/S/W and generates Night 10+ endless waves', () => {
-    expect(getActiveGatesForNight(1)).toEqual(['W', 'E'])
-    expect(getActiveGatesForNight(2)).toEqual(['W', 'E', 'N'])
-    expect(getActiveGatesForNight(3)).toEqual(['N', 'E', 'S', 'W'])
-    expect(generateWaveSpec(1, 1).gates).toEqual(['W', 'E'])
-    expect(generateWaveSpec(2, 1).gates).toEqual(['W', 'E', 'N'])
-    expect(generateWaveSpec(3, 1).gates).toEqual(['N', 'E', 'S', 'W'])
+  it('town stages unlock gates 1 -> 2 -> 3 -> 4 and waves respect locked gates', () => {
+    expect(TOWN_STAGES.map((t) => t.gates)).toEqual([
+      ['W'],
+      ['W', 'E'],
+      ['W', 'E', 'N'],
+      ['W', 'E', 'N', 'S'],
+    ])
+    expect(getUnlockedGates(1)).toEqual(['W'])
+    expect(getActiveGatesForNight(1, 1)).toEqual(['W'])
+    expect(getActiveGatesForNight(3, 2)).toEqual(['W', 'E'])
+    expect(getActiveGatesForNight(3, 4)).toEqual(['W', 'E', 'N', 'S'])
+    // Night 1 at Stage 1: all 10 goblins come down the West road.
+    const n1 = generateWaveSpec(1, 1, 1)
+    expect(n1.gates).toEqual(['W'])
+    expect(n1.groups[0].gates).toEqual(['W'])
+    expect(n1.groups[0].count).toBe(10)
+    // Later waves remap locked-gate groups instead of dropping enemies.
+    const n9s1 = generateWaveSpec(9, 1, 1)
+    expect(n9s1.groups.every((g) => g.gates.every((k) => k === 'W'))).toBe(true)
+    const total = (spec) => spec.groups.reduce((a, g) => a + g.count, 0)
+    expect(total(n9s1)).toBe(total(generateWaveSpec(9, 1, 4)))
+    expect(generateWaveSpec(2, 1, 2).gates).toEqual(['W', 'E'])
+    expect(generateWaveSpec(3, 1, 4).gates).toEqual(['N', 'E', 'S', 'W'])
+    // Existing progress derives a stage so no played gate is lost.
+    expect(deriveTownStageFromProgress(0)).toBe(1)
+    expect(deriveTownStageFromProgress(1)).toBe(2)
+    expect(deriveTownStageFromProgress(3)).toBe(3)
+    expect(deriveTownStageFromProgress(5)).toBe(4)
 
     const endless10 = generateWaveSpec(10, 1)
     const endless11 = generateWaveSpec(11, 2)
@@ -206,8 +232,8 @@ describe('Config contract integrity', () => {
   })
 })
 
-describe('Save v2 & v1 migration', () => {
-  it('migrates blank v1 save into playable v2 starter state', () => {
+describe('Save v3 & legacy migration', () => {
+  it('migrates blank v1 save into playable starter state', () => {
     const v1 = {
       version: 1,
       gold: 0,
@@ -239,7 +265,7 @@ describe('Save v2 & v1 migration', () => {
     })
   })
 
-  it('falls back to legacy localStorage key game2_save_v1 and persists v2', () => {
+  it('falls back to legacy localStorage key game2_save_v1 and persists current version', () => {
     const store = new Map()
     store.set(
       LEGACY_KEY,
@@ -258,7 +284,7 @@ describe('Save v2 & v1 migration', () => {
     })
 
     const loaded = loadSave()
-    expect(loaded.version).toBe(2)
+    expect(loaded.version).toBe(SAVE_VERSION)
     expect(loaded.gold).toBe(250)
     expect(loaded.gems).toBe(22)
     expect(loaded.night).toBe(3)
@@ -367,15 +393,23 @@ describe('Meta progression', () => {
     expect(save.stats.fusions).toBe(5)
   })
 
-  it('upgrades buildings, enforces max level, equips/swaps artifacts', () => {
+  it('upgrades buildings, enforces stage cap + max level, equips/swaps artifacts', () => {
     let save = defaultSave()
     save.gold = 5000
+    // Stage 1 caps buildings at Lv 2; upgrading the town raises the cap.
+    save = upgradeBuilding(save, 'keep').save
+    expect(save.buildings.keep).toBe(2)
+    const capped = upgradeBuilding(save, 'keep')
+    expect(capped.ok).toBe(false)
+    expect(capped.reason).toMatch(/Stage 2/)
+    save.townStage = 4
+    save.buildings.keep = 1
     const keepCost = getBuildingUpgradeCost(save, 'keep')
     const capsBefore = getTownCaps(save)
     const up = upgradeBuilding(save, 'keep')
     expect(up.ok).toBe(true)
     expect(up.cost).toBe(keepCost)
-    expect(up.save.stats.upgrades).toBe(1)
+    expect(up.save.stats.upgrades).toBe(2) // cap-check upgrade + this one
     expect(getTownCaps(up.save).maxKeepHp).toBe(capsBefore.maxKeepHp + BUILDING_DEFS.keep.keepHpPerLevel)
 
     save = up.save
@@ -682,6 +716,60 @@ describe('Night combat simulation', () => {
     const loseSettle = applyNightResult(defaultSave(), loseRun)
     expect(loseSettle.save.night).toBe(1)
     expect(loseSettle.save.stats.nightsLost).toBe(1)
+  })
+
+  it('town stage upgrade needs milestone + gold, migration keeps played gates', () => {
+    let save = defaultSave()
+    save.gold = 5000
+    // No milestone yet (bestNight 0): cannot buy Stage 2.
+    expect(getTownStageInfo(save).milestoneMet).toBe(false)
+    expect(upgradeTownStage(save).ok).toBe(false)
+    save.stats.bestNight = 1
+    const up = upgradeTownStage(save)
+    expect(up.ok).toBe(true)
+    expect(up.save.townStage).toBe(2)
+    expect(up.save.gold).toBe(5000 - TOWN_STAGES[1].cost)
+    // Stage 3 needs Night 3 survived.
+    expect(upgradeTownStage(up.save).ok).toBe(false)
+    up.save.stats.bestNight = 5
+    save = upgradeTownStage(up.save).save
+    save = upgradeTownStage(save).save
+    expect(save.townStage).toBe(4)
+    expect(upgradeTownStage(save).ok).toBe(false)
+    // v2 save that already survived Night 4 migrates to Stage 3 for free.
+    const v2 = { ...defaultSave(), version: 2, townStage: undefined, night: 5, stats: { ...defaultSave().stats, bestNight: 4 } }
+    expect(migrateSave(v2).townStage).toBe(3)
+    const fresh = migrateSave({ ...defaultSave(), version: 2, townStage: undefined })
+    expect(fresh.townStage).toBe(1)
+    expect(fresh.version).toBe(SAVE_VERSION)
+  })
+
+  it('Night 1 pacing: first contact and first kill land in seconds, night is clearable', () => {
+    const run = createNightRun(defaultSave(), () => 0.5)
+    // Dispatch the 3 starters immediately, like a first-time player would.
+    // Stage 1: West gate only — all three starters defend it.
+    for (const [id, gate] of [['militia', 'W'], ['woodsman', 'W'], ['slinger', 'W']]) {
+      const slot = run.roster.find((h) => h.id === id)
+      expect(dispatchHero(run, slot.uid, gate).ok).toBe(true)
+    }
+    let firstDamageAt = null
+    let firstKillAt = null
+    let t = 0
+    while (run.phase === 'night' && t < 120) {
+      stepNight(run, 1 / 30)
+      t += 1 / 30
+      if (firstDamageAt === null && run.enemies.some((e) => e.hp < e.maxHp)) firstDamageAt = t
+      if (firstKillAt === null && run.enemiesKilled > 0) firstKillAt = t
+    }
+    // Measured (Stage 1, 1 gate, spawnAdvance): damage ~2.0s, kill ~3.2s, dawn ~12.8s.
+    expect(firstDamageAt).not.toBeNull()
+    expect(firstDamageAt).toBeLessThanOrEqual(5)
+    expect(firstKillAt).not.toBeNull()
+    expect(firstKillAt).toBeLessThanOrEqual(8)
+    expect(run.phase).toBe('dawn')
+    expect(run.enemiesKilled).toBe(10)
+    expect(run.keepHp).toBe(run.maxKeepHp)
+    expect(t).toBeLessThanOrEqual(40)
   })
 
   it('supports eventBus subscribe, unsubscribe, emit, and clear', () => {

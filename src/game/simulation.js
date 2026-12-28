@@ -10,6 +10,7 @@ import {
   RALLY_QUIPS,
   WORLD,
   generateWaveSpec,
+  getUnlockedGates,
 } from './config.js'
 import { getHeroStats, getTownCaps } from './meta.js'
 
@@ -41,6 +42,7 @@ function buildSpawnQueue(waveSpec) {
         spawnTime: Number((group.delay + i * group.spacing).toFixed(3)),
         hpScale: group.hpScale || 1,
         bountyMult: group.bountyMult || 1,
+        spawnAdvance: group.spawnAdvance || 0,
       })
     }
   }
@@ -48,7 +50,7 @@ function buildSpawnQueue(waveSpec) {
   return queue
 }
 
-function makeGateState(gateKey, maxGateHp, active) {
+function makeGateState(gateKey, maxGateHp, active, locked = false) {
   const cfg = GATES[gateKey]
   return {
     key: gateKey,
@@ -58,6 +60,7 @@ function makeGateState(gateKey, maxGateHp, active) {
     hp: maxGateHp,
     maxHp: maxGateHp,
     active,
+    locked,
     breached: false,
     hitFlash: 0,
     enemyCount: 0,
@@ -70,12 +73,15 @@ export function createNightRun(save, rng = Math.random) {
   const chapterId = save?.chapter || 1
   const night = save?.night || 1
   const caps = getTownCaps(save)
-  const waveSpec = generateWaveSpec(night, chapterId)
+  const townStage = Math.max(1, save?.townStage || 1)
+  const unlockedGates = getUnlockedGates(townStage)
+  const unlockedSet = new Set(unlockedGates)
+  const waveSpec = generateWaveSpec(night, chapterId, townStage)
   const activeSet = new Set(waveSpec.gates)
 
   const gates = {}
   for (const key of GATE_KEYS) {
-    gates[key] = makeGateState(key, caps.maxGateHp, activeSet.has(key))
+    gates[key] = makeGateState(key, caps.maxGateHp, activeSet.has(key), !unlockedSet.has(key))
   }
 
   const roster = (save?.roster || [])
@@ -107,6 +113,8 @@ export function createNightRun(save, rng = Math.random) {
     phase: 'night', // night | dawn | defeat
     chapterId,
     night,
+    townStage,
+    unlockedGates,
     waveSpec,
     caps,
     rng,
@@ -146,6 +154,7 @@ export function createNightRun(save, rng = Math.random) {
 export function dispatchHero(run, heroUid, gateKey) {
   if (!run || run.phase !== 'night') return { ok: false, reason: 'Night is not active' }
   if (!GATES[gateKey]) return { ok: false, reason: 'Invalid gate' }
+  if (run.gates[gateKey]?.locked) return { ok: false, reason: 'Gate locked — upgrade your town stage' }
 
   const slot = run.roster.find((h) => h.uid === heroUid)
   if (!slot) return { ok: false, reason: 'Hero not found' }
@@ -237,14 +246,17 @@ export function triggerRallyHorn(run) {
   return { ok: true, duration: BALANCE.rallyDuration, events }
 }
 
-function spawnEnemy(run, enemyId, gateKey, hpScale = 1, bountyMult = 1, customPos = null) {
+function spawnEnemy(run, enemyId, gateKey, hpScale = 1, bountyMult = 1, customPos = null, spawnAdvance = 0) {
   const def = ENEMY_DEFS[enemyId]
   const gateCfg = GATES[gateKey]
   if (!def || !gateCfg) return null
 
+  // Onboarding nights: start partway down the road (config spawnAdvance, px)
+  // so first contact happens in seconds instead of after a long empty walk.
+  const advance = Math.max(0, Math.min(spawnAdvance || 0, gateCfg.laneLength - 60))
   const spread = (run.rng() - 0.5) * 44
-  const x = customPos ? customPos.x : gateCfg.spawnX + (gateCfg.dx === 0 ? spread : 0)
-  const y = customPos ? customPos.y : gateCfg.spawnY + (gateCfg.dy === 0 ? spread : 0)
+  const x = customPos ? customPos.x : gateCfg.spawnX + gateCfg.dx * advance + (gateCfg.dx === 0 ? spread : 0)
+  const y = customPos ? customPos.y : gateCfg.spawnY + gateCfg.dy * advance + (gateCfg.dy === 0 ? spread : 0)
 
   const maxHp = Math.max(1, Math.round(def.hp * hpScale))
   const dmg = Math.max(1, Math.round(def.dmg * (1 + (hpScale - 1) * 0.25)))
@@ -840,7 +852,7 @@ export function stepNight(run, rawDt) {
   // Spawn enemies from queue
   while (run.spawnQueue.length > 0 && run.spawnQueue[0].spawnTime <= run.time) {
     const next = run.spawnQueue.shift()
-    const enemy = spawnEnemy(run, next.enemyId, next.gateKey, next.hpScale, next.bountyMult)
+    const enemy = spawnEnemy(run, next.enemyId, next.gateKey, next.hpScale, next.bountyMult, null, next.spawnAdvance)
     if (enemy) {
       run.enemiesSpawned += 1
       run.hudDirty = true
@@ -1125,6 +1137,7 @@ export function getNightSnapshot(run) {
       hp: g.hp,
       maxHp: g.maxHp,
       active: g.active,
+      locked: Boolean(g.locked),
       breached: g.breached,
       enemyCount: g.enemyCount,
       heroCount: g.heroCount,
@@ -1136,6 +1149,7 @@ export function getNightSnapshot(run) {
     phase: run.phase,
     chapterId: run.chapterId,
     night: run.night,
+    townStage: run.townStage || 1,
     time: Number(run.time.toFixed(1)),
     speed: run.speed,
     paused: run.paused,

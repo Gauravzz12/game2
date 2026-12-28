@@ -19,6 +19,12 @@ const worldModules = import.meta.glob('../assets/sprites/world/*.png', {
   eager: true,
 })
 
+const unitModules = import.meta.glob('../assets/sprites/units/*.png', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+
 function buildLookup(modules) {
   const map = {}
   for (const [path, url] of Object.entries(modules)) {
@@ -31,10 +37,17 @@ function buildLookup(modules) {
 const PORTRAIT_MAP = buildLookup(portraitModules)
 const UI_MAP = buildLookup(uiModules)
 const WORLD_MAP = buildLookup(worldModules)
+const UNIT_MAP = buildLookup(unitModules)
 
 export function getHeroPortraitUrl(heroId) {
   if (!heroId) return null
   return PORTRAIT_MAP[`hero_${heroId}.png`] || null
+}
+
+// Full unit sprite strip (12 frames); UI shows frame 1 via background-size.
+export function getHeroUnitUrl(heroId) {
+  if (!heroId) return null
+  return UNIT_MAP[`hero_${heroId}.png`] || null
 }
 
 export function getEnemyPortraitUrl(enemyId) {

@@ -9,8 +9,11 @@ export function createFourGatesGame({ parent, initialSave } = {}) {
     throw new Error('createFourGatesGame requires a DOM parent element')
   }
 
-  const width = Math.max(320, parent.clientWidth || window.innerWidth || 1024)
-  const height = Math.max(240, parent.clientHeight || window.innerHeight || 576)
+  // HD crisp: render at device-pixel resolution so retina phones never
+  // upscale a CSS-size canvas (the blur Gaurav flagged). Cap DPR at 2.
+  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  const width = Math.max(320, (parent.clientWidth || window.innerWidth || 1024) * dpr)
+  const height = Math.max(240, (parent.clientHeight || window.innerHeight || 576) * dpr)
 
   const config = {
     type: Phaser.AUTO,
@@ -18,16 +21,17 @@ export function createFourGatesGame({ parent, initialSave } = {}) {
     width,
     height,
     backgroundColor: '#79c25f',
-    pixelArt: false,
-    roundPixels: false,
-    antialias: true,
+    pixelArt: true,
+    roundPixels: true,
+    antialias: false,
     render: {
-      pixelArt: false,
-      roundPixels: false,
-      antialias: true,
+      pixelArt: true,
+      roundPixels: true,
+      antialias: false,
+      antialiasGL: false,
     },
     scale: {
-      mode: Phaser.Scale.RESIZE,
+      mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
     input: {

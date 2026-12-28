@@ -1,8 +1,8 @@
 // Vite-hashed asset URL lookups for portraits, UI banners & world buildings.
 // Missing PNGs gracefully degrade to null so UI renders crisp storybook badges.
 
-// Generated Clash-style sprites (src/assets/clash/*.webp), approved style proof.
-const CLASH = import.meta.glob('../assets/clash/*.webp', { eager: true, query: '?url', import: 'default' })
+// HD detailed pixel-art sprites (src/assets/pixelhd/*.webp), approved HD proof.
+const CLASH = import.meta.glob('../assets/pixelhd/*.webp', { eager: true, query: '?url', import: 'default' })
 const byName = {}
 for (const [path, url] of Object.entries(CLASH)) byName[path.split('/').pop().replace('.webp', '')] = url
 export const clashUrl = (name) => byName[name] || null

@@ -1,6 +1,7 @@
-// Four Gates! — generated Clash-style sprite diorama (approved style proof).
-// All units/buildings/trees are generated glossy sprites (src/assets/clash);
-// only ground/roads/river are smooth shapes underneath. Gameplay unchanged:
+// Four Gates! — HD detailed pixel-art diorama (approved HD pixel proof).
+// All units/buildings/trees/terrain are generated HD pixel sprites/textures
+// (src/assets/pixelhd), nearest-neighbor + DPR rendering for crisp edges.
+// Gameplay unchanged:
 // peace civilians/workers, raid horn + setup, pre-assigned gate defense,
 // auto-battle + Rally, gathering.
 import Phaser from 'phaser'
@@ -9,7 +10,7 @@ import { createRaid, raidSnapshot, stepRaid, triggerRally } from '../game/raid.j
 import { EVENTS, eventBus } from '../game/eventBus.js'
 import { playSfx } from '../game/audio.js'
 
-const CLASH = import.meta.glob('../assets/clash/*.webp', { eager: true, query: '?url', import: 'default' })
+const CLASH = import.meta.glob('../assets/pixelhd/*.webp', { eager: true, query: '?url', import: 'default' })
 const SPRITES = {}
 for (const [path, url] of Object.entries(CLASH)) SPRITES[path.split('/').pop().replace('.webp', '')] = url
 
@@ -46,7 +47,7 @@ export default class SmoothTownScene extends Phaser.Scene {
   }
 
   preload() {
-    for (const [name, url] of Object.entries(SPRITES)) this.load.image(`clash_${name}`, url)
+    for (const [name, url] of Object.entries(SPRITES)) this.load.image(`px_${name}`, url)
   }
 
   create() {
@@ -60,7 +61,7 @@ export default class SmoothTownScene extends Phaser.Scene {
   }
 
   img(name, x, y, height, depth = null) {
-    const s = this.add.image(x, y, `clash_${name}`).setOrigin(0.5, 1)
+    const s = this.add.image(x, y, `px_${name}`).setOrigin(0.5, 1)
     s.setScale(height / s.height)
     s.setDepth(depth ?? (300 + y))
     return s
@@ -78,36 +79,37 @@ export default class SmoothTownScene extends Phaser.Scene {
   }
 
   drawWorld() {
-    const g = this.add.graphics().setDepth(-100)
-    g.fillStyle(0x79c25f, 1); g.fillRect(-800, -600, 3040, 2120)
-    for (let i = -7; i < 19; i++) {
-      if (i % 2 === 0) continue
-      g.fillStyle(0x84cb68, 0.5); g.fillRect(i * 150, -600, 150, 2120)
+    // Detailed HD pixel terrain textures (mirror-tiled, seamless)
+    const grass = this.add.tileSprite(720, 460, 3040, 2120, 'px_tex_grass').setDepth(-100)
+    grass.setTileScale(0.42)
+    const g = this.add.graphics().setDepth(-90)
+    // Rivers: water texture strips with sandy banks
+    const riverStrip = (x) => {
+      const bank = this.add.tileSprite(x, 460, 74, 2120, 'px_tex_road').setDepth(-95)
+      bank.setTileScale(0.3)
+      const water = this.add.tileSprite(x, 460, 54, 2120, 'px_tex_water').setDepth(-94)
+      water.setTileScale(0.3)
     }
-    for (let i = 0; i < 40; i++) {
-      const x = -550 + ((i * 397) % 2550); const y = -420 + ((i * 271) % 1780)
-      g.fillStyle(i % 3 ? 0x8fd475 : 0x6db454, 0.30)
-      g.fillEllipse(x, y, 170 + (i % 5) * 45, 66 + (i % 4) * 24)
-    }
-    const river = (pts) => {
-      for (const [w, c] of [[52, 0x3f97d6], [38, 0x57b6ef], [12, 0xa8ddff]]) {
-        g.lineStyle(w, c, 1); g.beginPath(); g.moveTo(pts[0][0], pts[0][1])
-        for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1])
-        g.strokePath()
-      }
-    }
-    river([[318, -600], [352, -140], [312, 220], [348, 540], [316, 920], [346, 1520]])
-    river([[1128, -600], [1096, -90], [1134, 300], [1102, 660], [1130, 1520]])
+    riverStrip(332)
+    riverStrip(1112)
+    // Dirt roads from each gate outward + town cross roads
     for (const key of GATE_KEYS) {
       const gate = GATES[key]
-      g.lineStyle(118, 0xd9b380, 1); g.lineBetween(gate.x, gate.y, gate.spawnX + gate.outX * 560, gate.spawnY + gate.outY * 560)
-      g.lineStyle(100, 0xeccf9a, 1); g.lineBetween(gate.x, gate.y, gate.spawnX + gate.outX * 560, gate.spawnY + gate.outY * 560)
+      const len = 1180
+      const cx = gate.x + gate.outX * (len / 2 - 60)
+      const cy = gate.y + gate.outY * (len / 2 - 60)
+      const road = this.add.tileSprite(cx, cy, len, 96, 'px_tex_road').setDepth(-93)
+      road.setTileScale(0.32)
+      road.setRotation(Math.atan2(gate.outY, gate.outX))
     }
-    // Plaza
-    g.fillStyle(0xead9ae, 1); g.fillEllipse(720, 478, 520, 360)
-    g.fillStyle(0xf4e6c0, 1); g.fillEllipse(720, 470, 465, 318)
-    g.lineStyle(36, 0xeccf9a, 1)
-    g.lineBetween(500, 460, 940, 460); g.lineBetween(720, 300, 720, 625)
+    // Cobblestone plaza
+    const plaza = this.add.tileSprite(720, 478, 520, 360, 'px_tex_cobble')
+    plaza.setTint(0xf2e2bc).setDepth(-92)
+    plaza.setTileScale(0.46)
+    const plazaMask = this.make.graphics({ x: 0, y: 0 }, false)
+    plazaMask.fillStyle(0xffffff, 1); plazaMask.fillEllipse(720, 478, 520, 360)
+    plaza.setMask(plazaMask.createGeometryMask())
+    g.lineStyle(7, 0x9a7b4f, 0.55); g.strokeEllipse(720, 478, 520, 360)
     // Wall ring from generated wall segments
     const wallSeg = (x, y, rot) => {
       const s = this.img('wall', x, y, 62, 280 + y * 0.1)
@@ -125,6 +127,8 @@ export default class SmoothTownScene extends Phaser.Scene {
       [1305, 430, 'tree_round'], [1305, 650, 'tree_pine'], [455, 800, 'tree_pine'], [985, 805, 'tree_round'],
       [120, 850, 'tree_round'], [1330, 140, 'tree_round'], [610, 155, 'tree_pine'], [835, 155, 'tree_round']]
     for (const [x, y, t] of trees) this.building(t, x, y + 45, 125)
+    for (const [x, y] of [[565, 705], [885, 705], [540, 255], [905, 255], [180, 590], [1265, 590]]) this.building('bush', x, y, 62)
+    for (const [x, y] of [[150, 760], [1290, 760], [150, 300], [1290, 300]]) this.building('fence', x, y, 56)
     // Town buildings — spread out
     for (const h of HOUSES) this.building(h.img, h.x, h.y + 42, 112)
     this.building('keep', 720, 512, 222)
@@ -203,7 +207,7 @@ export default class SmoothTownScene extends Phaser.Scene {
       ring.lineStyle(5, kind === 'hero' ? 0xffc93d : 0xe03a6a, 0.95)
       ring.strokeEllipse(0, 2, height * 0.72, height * 0.24)
     }
-    const img = this.add.image(0, 0, `clash_${sprite}`).setOrigin(0.5, 1)
+    const img = this.add.image(0, 0, `px_${sprite}`).setOrigin(0.5, 1)
     img.setScale(height / img.height)
     const hpBar = this.add.graphics()
     c.add([shadowG, ring, img, hpBar])
@@ -358,9 +362,9 @@ export default class SmoothTownScene extends Phaser.Scene {
     cam.setBounds(-700, -540, 2840, 2000)
     const fit = () => {
       const w = this.scale.width; const h = this.scale.height
-      const zoom = Phaser.Math.Clamp(Math.min(w / 1460, h / 800), 0.3, 1.05)
+      const zoom = Phaser.Math.Clamp(Math.min(w / 1600, h / 880), 0.3, 2.2)
       cam.setZoom(zoom)
-      cam.centerOn(720, 488)
+      cam.centerOn(720, 515)
       this.baseZoom = zoom
     }
     fit()

@@ -8,11 +8,20 @@ import {
   GATES,
   GATE_KEYS,
   RALLY_QUIPS,
+  WEATHER_RANGED_THRESHOLD,
   WORLD,
   generateWaveSpec,
+  getNightWeather,
   getUnlockedGates,
 } from './config.js'
 import { getHeroStats, getTownCaps } from './meta.js'
+
+export function getEffectiveRange(run, baseRange) {
+  const r = Number(baseRange) || 0
+  if (r <= WEATHER_RANGED_THRESHOLD) return r
+  const mult = run?.weather?.rangedRangeMult ?? 1
+  return Math.round(r * mult)
+}
 
 function dist(ax, ay, bx, by) {
   return Math.hypot(bx - ax, by - ay)
@@ -116,6 +125,7 @@ export function createNightRun(save, rng = Math.random) {
     townStage,
     unlockedGates,
     waveSpec,
+    weather: getNightWeather(chapterId, night, waveSpec),
     caps,
     rng,
     time: 0,
@@ -331,15 +341,16 @@ function applyDamageToEnemy(run, enemy, rawDmg, opts, events) {
     color: opts.color || (opts.crit ? '#ffd54a' : isMagic ? '#7dc0ef' : '#fff7e8'),
   })
 
+  const frostMult = run.weather?.frostDurationMult ?? 1
   if (opts.slow && opts.slow > 0) {
     if (opts.slow >= enemy.slowFactor || enemy.slowTimer <= 0) {
       enemy.slowFactor = opts.slow
     }
-    enemy.slowTimer = Math.max(enemy.slowTimer, opts.slowDur || 2.0)
+    enemy.slowTimer = Math.max(enemy.slowTimer, (opts.slowDur || 2.0) * frostMult)
   }
 
   if (opts.freezeDur && opts.freezeDur > 0) {
-    enemy.freezeTimer = Math.max(enemy.freezeTimer, opts.freezeDur)
+    enemy.freezeTimer = Math.max(enemy.freezeTimer, opts.freezeDur * frostMult)
     events.push({ type: 'fx', fxKey: 'ice_spikes', x: enemy.x, y: enemy.y, scale: 0.72 })
   }
 
@@ -931,7 +942,8 @@ export function stepNight(run, rawDt) {
     }
 
     const target = findHeroTarget(run, hero)
-    const inRange = target && dist(hero.x, hero.y, target.x, target.y) <= hero.stats.range
+    const heroRange = getEffectiveRange(run, hero.stats.range)
+    const inRange = target && dist(hero.x, hero.y, target.x, target.y) <= heroRange
 
     if (inRange) {
       hero.arrived = true
@@ -952,7 +964,8 @@ export function stepNight(run, rawDt) {
       }
       const d = dist(hero.x, hero.y, goalX, goalY)
       if (d > 4) {
-        const move = Math.min(d, hero.stats.spd * dt)
+        const moveMult = run.weather?.moveSpeedMult ?? 1
+        const move = Math.min(d, hero.stats.spd * moveMult * dt)
         hero.x += ((goalX - hero.x) / d) * move
         hero.y += ((goalY - hero.y) / d) * move
         hero.facing = goalX < hero.x ? -1 : 1
@@ -1034,12 +1047,13 @@ export function stepNight(run, rawDt) {
     const gateCfg = GATES[enemy.gateKey]
 
     // Find closest hero within enemy engage range
+    const enemyRange = getEffectiveRange(run, enemy.range)
     let heroTarget = null
     let heroDist = Infinity
     for (const h of run.heroes) {
       if (h.hp <= 0) continue
       const d = dist(enemy.x, enemy.y, h.x, h.y)
-      if (d <= enemy.range + 10 && d < heroDist) {
+      if (d <= enemyRange + 10 && d < heroDist) {
         heroDist = d
         heroTarget = h
       }
@@ -1048,8 +1062,8 @@ export function stepNight(run, rawDt) {
     // Check gate barricade vs Town Keep target
     const distToGate = dist(enemy.x, enemy.y, gate.x, gate.y)
     const distToKeep = dist(enemy.x, enemy.y, gateCfg.keepX, gateCfg.keepY)
-    const attackingGate = !heroTarget && gate.hp > 0 && distToGate <= enemy.range + 14
-    const attackingKeep = !heroTarget && gate.hp <= 0 && distToKeep <= enemy.range + 16
+    const attackingGate = !heroTarget && gate.hp > 0 && distToGate <= enemyRange + 14
+    const attackingKeep = !heroTarget && gate.hp <= 0 && distToKeep <= enemyRange + 16
 
     if (heroTarget || attackingGate || attackingKeep) {
       enemy.attackTimer -= dt
@@ -1107,7 +1121,8 @@ export function stepNight(run, rawDt) {
       const d = dist(enemy.x, enemy.y, destX, destY)
       if (gate.hp <= 0) enemy.passedGate = true
       if (d > 2) {
-        const effSpd = enemy.spd * (1 - enemy.slowFactor)
+        const moveMult = run.weather?.moveSpeedMult ?? 1
+        const effSpd = enemy.spd * moveMult * (1 - enemy.slowFactor)
         const move = Math.min(d, effSpd * dt)
         enemy.x += ((destX - enemy.x) / d) * move
         enemy.y += ((destY - enemy.y) / d) * move
@@ -1197,6 +1212,7 @@ export function getNightSnapshot(run) {
     enemiesKilled: run.enemiesKilled,
     totalEnemies: run.totalEnemies,
     hasBoss: Boolean(run.waveSpec?.hasBoss),
+    weather: run.weather || null,
     bountyGold: run.bountyGold,
     gates,
     roster: run.roster.map((h) => ({

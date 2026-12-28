@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { BALANCE, GATES, GATE_KEYS } from '../game/config.js'
 import { HERO_FALLBACK_ICON, getHeroPortraitUrl } from './portraitUrls.js'
 import CoachOverlay from './CoachOverlay.jsx'
+import WeatherIcon from './WeatherIcon.jsx'
 
 export default function NightHud({
   snapshot,
@@ -146,6 +147,16 @@ export default function NightHud({
           </div>
 
           <div className="night-top-group">
+            {snapshot.weather && snapshot.weather.id !== 'clear' && (
+              <span
+                className={`weather-pill weather-${snapshot.weather.id}`}
+                title={`${snapshot.weather.label}: ${snapshot.weather.effect}`}
+                aria-label={`${snapshot.weather.label}: ${snapshot.weather.effect}`}
+              >
+                <WeatherIcon icon={snapshot.weather.icon} size={15} />
+                <span>{snapshot.weather.shortLabel}</span>
+              </span>
+            )}
             <button
               type="button"
               className="btn btn-cream btn-touch-sm"
@@ -180,6 +191,12 @@ export default function NightHud({
               <span className="wave-banner-title">
                 {snapshot.hasBoss ? '👑 ' : '⚔ '}NIGHT {snapshot.night} — {waveGateText}
               </span>
+              {snapshot.weather && snapshot.weather.id !== 'clear' && (
+                <span className="wave-banner-weather">
+                  <WeatherIcon icon={snapshot.weather.icon} size={14} />
+                  <span>{snapshot.weather.label}: {snapshot.weather.effect}</span>
+                </span>
+              )}
             </div>
           </div>
         )}

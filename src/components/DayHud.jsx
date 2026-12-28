@@ -6,6 +6,7 @@ import {
   hasAvailableMergeOrFusion,
 } from '../game/meta.js'
 import { GATE_EMOJI, getTownLevel } from './portraitUrls.js'
+import WeatherIcon from './WeatherIcon.jsx'
 
 export default function DayHud({
   save,
@@ -59,6 +60,16 @@ export default function DayHud({
               <span aria-hidden="true">🏡</span>
               <strong>Stage {stageDef.stage}</strong>
             </span>
+            {forecast.weather && forecast.weather.id !== 'clear' && (
+              <span
+                className={`weather-chip weather-${forecast.weather.id}`}
+                title={`${forecast.weather.label}: ${forecast.weather.effect}`}
+                aria-label={`Tonight's weather: ${forecast.weather.label}. ${forecast.weather.effect}`}
+              >
+                <WeatherIcon icon={forecast.weather.icon} size={14} />
+                <span>{forecast.weather.shortLabel}</span>
+              </span>
+            )}
           </div>
 
           <div className="day-top-right-col">

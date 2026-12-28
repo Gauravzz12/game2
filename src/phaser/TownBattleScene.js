@@ -171,6 +171,12 @@ export default class TownBattleScene extends Phaser.Scene {
       active: false, x: 0, y: 0, r0: 12, r1: 60, color: 0xf2be22,
       strokeWidth: 4, life: 0, maxLife: 0.35, alpha: 0.9, staticCue: false,
     }))
+    this.weatherGraphics = null
+    this.puddleGraphics = null
+    this.weatherTintRect = null
+    this.weatherRain = []
+    this.weatherEmbers = []
+    this.weatherFog = []
     this.unsubs = []
     this._onKeyDown = null
     this._onResize = null
@@ -193,6 +199,7 @@ export default class TownBattleScene extends Phaser.Scene {
     this.fxGraphics = this.add.graphics().setDepth(DEPTH.PROJECTILES)
     this.shieldGraphics = this.add.graphics().setDepth(DEPTH.UNITS_BASE + 16)
     this.juiceGraphics = this.add.graphics().setDepth(DEPTH.FX + 2)
+    this._initWeatherPools()
 
     // Initial camera frame for cozy Day view
     this._computeCameraTargets(true)
@@ -277,7 +284,7 @@ export default class TownBattleScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor(pal.grass)
 
-    // 1. Overscan meadow ground + soft rolling grass patches
+    // 1. Overscan meadow ground + Clash-style subtle checker mow stripes + soft grass patches
     const ground = this._trackEnv(this.add.graphics().setDepth(DEPTH.GROUND))
     ground.fillStyle(grass, 1)
     ground.fillRect(
@@ -286,20 +293,33 @@ export default class TownBattleScene extends Phaser.Scene {
       OVERSCAN.maxX - OVERSCAN.minX,
       OVERSCAN.maxY - OVERSCAN.minY,
     )
-    for (let i = 0; i < 120; i++) {
+    const tileSz = 96
+    for (let tx = Math.floor(OVERSCAN.minX / tileSz) * tileSz; tx < OVERSCAN.maxX; tx += tileSz) {
+      for (let ty = Math.floor(OVERSCAN.minY / tileSz) * tileSz; ty < OVERSCAN.maxY; ty += tileSz) {
+        const checker = ((Math.round(tx / tileSz) + Math.round(ty / tileSz)) & 1) === 0
+        if (checker) {
+          ground.fillStyle(grassAlt, 0.28)
+          ground.fillRect(tx, ty, tileSz, tileSz)
+        } else {
+          ground.fillStyle(0xfff4c2, 0.065)
+          ground.fillRect(tx, ty, tileSz, tileSz)
+        }
+      }
+    }
+    for (let i = 0; i < 64; i++) {
       const px = OVERSCAN.minX + rng() * (OVERSCAN.maxX - OVERSCAN.minX)
       const py = OVERSCAN.minY + rng() * (OVERSCAN.maxY - OVERSCAN.minY)
-      const rx = 55 + rng() * 140
-      const ry = 35 + rng() * 85
-      ground.fillStyle(grassAlt, 0.36 + rng() * 0.25)
+      const rx = 55 + rng() * 120
+      const ry = 35 + rng() * 75
+      ground.fillStyle(grassAlt, 0.2 + rng() * 0.14)
       ground.fillEllipse(px, py, rx, ry)
     }
 
-    // Gentle sunlit courtyard lawn halo
-    ground.fillStyle(0xfdf0c6, 0.1)
+    // Gentle sunlit courtyard lawn halo so the central arena pops
+    ground.fillStyle(0xfdf0c6, 0.14)
     ground.fillEllipse(WORLD.CX, WORLD.CY, 760, 560)
 
-    // 2. Winding creek across the eastern-north & western-south valley bends
+    // 2. Winding creek with defined dark-outlined earthen banks, pebbles & foam flecks
     const creek = this._trackEnv(this.add.graphics().setDepth(DEPTH.WATER))
     const upperBrook = [
       { x: -560, y: 120 },
@@ -322,27 +342,40 @@ export default class TownBattleScene extends Phaser.Scene {
       { x: 1260, y: 1320 },
     ]
     const drawStream = (pts, width) => {
-      // Sandy pebbled bank
-      creek.lineStyle(width + 18, roadEdge, 0.65)
-      creek.beginPath()
-      creek.moveTo(pts[0].x, pts[0].y)
-      for (let i = 1; i < pts.length; i++) creek.lineTo(pts[i].x, pts[i].y)
-      creek.strokePath()
-      // Deep bank shadow
-      creek.lineStyle(width + 4, 0x3b6e87, 0.72)
-      creek.beginPath()
-      creek.moveTo(pts[0].x, pts[0].y)
-      for (let i = 1; i < pts.length; i++) creek.lineTo(pts[i].x, pts[i].y)
-      creek.strokePath()
-      // Main clear creek water
+      const trace = () => {
+        creek.beginPath()
+        creek.moveTo(pts[0].x, pts[0].y)
+        for (let i = 1; i < pts.length; i++) creek.lineTo(pts[i].x, pts[i].y)
+        creek.strokePath()
+      }
+      // Subtle grassy lip shadow
+      creek.lineStyle(width + 30, 0x355024, 0.34)
+      trace()
+      // Sandy pebbled bank + crisp dark earthen edge
+      creek.lineStyle(width + 20, 0x2b1e16, 0.62)
+      trace()
+      creek.lineStyle(width + 16, roadEdge, 0.92)
+      trace()
+      // Deep bank water shadow
+      creek.lineStyle(width + 4, 0x2f5f78, 0.88)
+      trace()
+      // Main clear creek water + sunlit center ribbon
       creek.lineStyle(width, water, 1)
-      creek.beginPath()
-      creek.moveTo(pts[0].x, pts[0].y)
-      for (let i = 1; i < pts.length; i++) creek.lineTo(pts[i].x, pts[i].y)
-      creek.strokePath()
+      trace()
+      creek.lineStyle(Math.max(8, width * 0.44), 0x8fd2ed, 0.34)
+      trace()
+      // Shoreline pebbles along bends
+      for (let i = 1; i < pts.length - 1; i++) {
+        const px = pts[i].x
+        const py = pts[i].y
+        creek.fillStyle(0x9a9380, 0.85)
+        creek.fillEllipse(px - width * 0.62, py - 18, 10, 6)
+        creek.fillStyle(0xc9bfa8, 0.8)
+        creek.fillEllipse(px + width * 0.62, py + 14, 8, 5)
+      }
     }
-    drawStream(upperBrook, 34)
-    drawStream(eastBrook, 36)
+    drawStream(upperBrook, 36)
+    drawStream(eastBrook, 38)
 
     // Animated water shimmer dashes
     const rippleCoords = [
@@ -352,15 +385,17 @@ export default class TownBattleScene extends Phaser.Scene {
     for (let i = 0; i < rippleCoords.length; i++) {
       const [rx, ry] = rippleCoords[i]
       const r = this._trackEnv(
-        this.add.rectangle(rx, ry, 18, 3, 0xe8f8ff, 0.65).setDepth(DEPTH.WATER + 1),
+        this.add.rectangle(rx, ry, 20, 3.5, 0xf2fbff, 0.72).setDepth(DEPTH.WATER + 1),
       )
       this.waterRipples.push({ obj: r, baseX: rx, phase: i * 1.15 })
     }
 
-    // 3. Four cardinal stone roads extending well past viewport edges
+    // 3. Four cardinal dirt/cobble roads with crisp borders, wheel ruts & curb edge stones
     const roads = this._trackEnv(this.add.graphics().setDepth(DEPTH.ROADS))
     const roadW = 92
     const drawRoadBand = (x, y, w, h) => {
+      roads.fillStyle(0x2b1e16, 0.48)
+      roads.fillRect(x - 9, y - 9, w + 18, h + 18)
       roads.fillStyle(roadEdge, 1)
       roads.fillRect(x - 6, y - 6, w + 12, h + 12)
       roads.fillStyle(road, 1)
@@ -371,17 +406,47 @@ export default class TownBattleScene extends Phaser.Scene {
     // Vertical N-S road
     drawRoadBand(WORLD.CX - roadW / 2, OVERSCAN.minY, roadW, OVERSCAN.maxY - OVERSCAN.minY)
 
+    // Subtle cart wheel ruts down the center of each fighting lane
+    roads.fillStyle(0xb0905f, 0.34)
+    roads.fillRect(OVERSCAN.minX, WORLD.CY - 22, OVERSCAN.maxX - OVERSCAN.minX, 8)
+    roads.fillRect(OVERSCAN.minX, WORLD.CY + 14, OVERSCAN.maxX - OVERSCAN.minX, 8)
+    roads.fillRect(WORLD.CX - 22, OVERSCAN.minY, 8, OVERSCAN.maxY - OVERSCAN.minY)
+    roads.fillRect(WORLD.CX + 14, OVERSCAN.minY, 8, OVERSCAN.maxY - OVERSCAN.minY)
+
+    // Alternating curb edge stones framing W-E and N-S lanes (instant lane readability!)
+    for (let x = OVERSCAN.minX + 20; x < OVERSCAN.maxX; x += 28) {
+      if (Math.abs(x - WORLD.CX) < WORLD.THW + 14) continue
+      if (Math.abs(x - 390) < 48 || Math.abs(x - 1110) < 48) continue // bridges
+      const col = Math.round(x / 28) % 2 === 0 ? 0xcab895 : 0xa38e69
+      roads.fillStyle(0x2b1e16, 0.65)
+      roads.fillRoundedRect(x - 1, WORLD.CY - roadW / 2 - 8, 22, 8, 2)
+      roads.fillRoundedRect(x - 1, WORLD.CY + roadW / 2 + 1, 22, 8, 2)
+      roads.fillStyle(col, 0.96)
+      roads.fillRoundedRect(x, WORLD.CY - roadW / 2 - 7, 20, 6, 2)
+      roads.fillRoundedRect(x, WORLD.CY + roadW / 2 + 2, 20, 6, 2)
+    }
+    for (let y = OVERSCAN.minY + 20; y < OVERSCAN.maxY; y += 28) {
+      if (Math.abs(y - WORLD.CY) < WORLD.THH + 14) continue
+      const col = Math.round(y / 28) % 2 === 0 ? 0xcab895 : 0xa38e69
+      roads.fillStyle(0x2b1e16, 0.65)
+      roads.fillRoundedRect(WORLD.CX - roadW / 2 - 8, y - 1, 8, 22, 2)
+      roads.fillRoundedRect(WORLD.CX + roadW / 2 + 1, y - 1, 8, 22, 2)
+      roads.fillStyle(col, 0.96)
+      roads.fillRoundedRect(WORLD.CX - roadW / 2 - 7, y, 6, 20, 2)
+      roads.fillRoundedRect(WORLD.CX + roadW / 2 + 2, y, 6, 20, 2)
+    }
+
     // Subtle cobblestone pavers along roads
-    for (let x = OVERSCAN.minX + 30; x < OVERSCAN.maxX; x += 40) {
+    for (let x = OVERSCAN.minX + 30; x < OVERSCAN.maxX; x += 38) {
       if (Math.abs(x - WORLD.CX) < WORLD.THW + 10) continue
       const yOff = (rng() - 0.5) * 58
-      roads.fillStyle(rng() > 0.45 ? 0xe7d3aa : 0xc5a875, 0.55)
+      roads.fillStyle(rng() > 0.45 ? 0xe7d3aa : 0xc5a875, 0.58)
       roads.fillRoundedRect(x, WORLD.CY + yOff - 8, 22 + rng() * 10, 14, 4)
     }
-    for (let y = OVERSCAN.minY + 30; y < OVERSCAN.maxY; y += 38) {
+    for (let y = OVERSCAN.minY + 30; y < OVERSCAN.maxY; y += 36) {
       if (Math.abs(y - WORLD.CY) < WORLD.THH + 10) continue
       const xOff = (rng() - 0.5) * 58
-      roads.fillStyle(rng() > 0.45 ? 0xe7d3aa : 0xc5a875, 0.55)
+      roads.fillStyle(rng() > 0.45 ? 0xe7d3aa : 0xc5a875, 0.58)
       roads.fillRoundedRect(WORLD.CX + xOff - 10, y, 18, 18 + rng() * 8, 4)
     }
 
@@ -568,12 +633,32 @@ export default class TownBattleScene extends Phaser.Scene {
     drawFenceH(1165, 1320, WORLD.CY - 62)
     drawFenceH(1165, 1320, WORLD.CY + 60)
 
-    // Small wooden signposts & lantern braziers near the 4 gate approaches
+    const drawFenceV = (x, y1, y2) => {
+      decor.fillStyle(0x52341b, 1)
+      decor.fillRect(x - 3, y1, 6, y2 - y1)
+      for (let fy = y1; fy <= y2; fy += 24) {
+        decor.fillStyle(0x361f0e, 1)
+        decor.fillRect(x - 5, fy - 4, 10, 9)
+        decor.fillStyle(0x9a6d3c, 1)
+        decor.fillRect(x - 4, fy - 3, 8, 7)
+      }
+    }
+    drawFenceV(WORLD.CX - 62, 136, 250)
+    drawFenceV(WORLD.CX + 62, 136, 250)
+    drawFenceV(WORLD.CX - 62, 668, 764)
+    drawFenceV(WORLD.CX + 62, 668, 764)
+
+    // Small wooden signposts & lantern braziers near the 4 gate approaches + outer road lanterns
     const brazierSpots = [
       [GATES.N.x - 52, GATES.N.y - 26], [GATES.N.x + 52, GATES.N.y - 26],
       [GATES.S.x - 52, GATES.S.y + 26], [GATES.S.x + 52, GATES.S.y + 26],
       [GATES.W.x - 36, GATES.W.y - 54], [GATES.W.x - 36, GATES.W.y + 54],
       [GATES.E.x + 36, GATES.E.y - 54], [GATES.E.x + 36, GATES.E.y + 54],
+      // Outer road lantern posts lighting the fighting approaches at night
+      [255, WORLD.CY - 62], [255, WORLD.CY + 60],
+      [1225, WORLD.CY - 62], [1225, WORLD.CY + 60],
+      [WORLD.CX - 62, 186], [WORLD.CX + 62, 186],
+      [WORLD.CX - 62, 718], [WORLD.CX + 62, 718],
     ]
     for (const [bx, by] of brazierSpots) {
       decor.fillStyle(0x2b1e16, 1)
@@ -582,7 +667,129 @@ export default class TownBattleScene extends Phaser.Scene {
       decor.fillRect(bx - 5, by - 14, 10, 5)
       decor.fillStyle(0xf5b449, 1)
       decor.fillCircle(bx, by - 16, 4)
+      decor.fillStyle(0xfff5c0, 0.9)
+      decor.fillCircle(bx - 1, by - 17, 1.8)
     }
+
+    // Cozy roadside crates, barrels, hay bales & plump hedgerow bushes flanking the lanes
+    const drawCrate = (x, y) => {
+      decor.fillStyle(0x1b0f08, 0.32)
+      decor.fillEllipse(x + 2, y + 6, 20, 8)
+      decor.fillStyle(0x2b1e16, 1)
+      decor.fillRoundedRect(x - 8, y - 8, 16, 15, 2)
+      decor.fillStyle(0xb07c48, 1)
+      decor.fillRect(x - 6, y - 6, 12, 11)
+      decor.lineStyle(1.4, 0x6b4426, 0.95)
+      decor.lineBetween(x - 6, y - 6, x + 6, y + 5)
+      decor.strokeRect(x - 6, y - 6, 12, 11)
+    }
+    const drawBarrel = (x, y) => {
+      decor.fillStyle(0x1b0f08, 0.32)
+      decor.fillEllipse(x + 2, y + 6, 16, 7)
+      decor.fillStyle(0x2b1e16, 1)
+      decor.fillCircle(x, y, 8)
+      decor.fillStyle(0x9a6435, 1)
+      decor.fillCircle(x, y, 6)
+      decor.fillStyle(0x5f5a52, 1)
+      decor.strokeCircle(x, y, 5)
+      decor.fillStyle(0xc8955e, 0.65)
+      decor.fillCircle(x - 1.5, y - 1.5, 2.2)
+    }
+    const drawBush = (x, y, s = 1, hasBerries = false) => {
+      decor.fillStyle(0x25331a, 0.28)
+      decor.fillEllipse(x + 2, y + 7 * s, 36 * s, 12 * s)
+      decor.fillStyle(0x2b1e16, 1)
+      decor.fillCircle(x - 8 * s, y, 11 * s)
+      decor.fillCircle(x + 8 * s, y + 1 * s, 10 * s)
+      decor.fillCircle(x, y - 6 * s, 12 * s)
+      decor.fillStyle(foliage, 1)
+      decor.fillCircle(x - 8 * s, y, 8.5 * s)
+      decor.fillCircle(x + 8 * s, y + 1 * s, 7.5 * s)
+      decor.fillCircle(x, y - 6 * s, 9.5 * s)
+      decor.fillStyle(chapter.id === 3 ? 0xd98645 : 0x7ec252, 0.9)
+      decor.fillCircle(x - 2 * s, y - 9 * s, 5.2 * s)
+      if (hasBerries) {
+        decor.fillStyle(0xe25b4e, 1)
+        decor.fillCircle(x - 6 * s, y - 1 * s, 2.2 * s)
+        decor.fillCircle(x + 6 * s, y - 2 * s, 2.1 * s)
+        decor.fillCircle(x + 1 * s, y - 9 * s, 2 * s)
+      }
+    }
+    // Bridge-side props & bushes framing W, E, N, S lanes
+    drawCrate(326, WORLD.CY - 72)
+    drawBarrel(308, WORLD.CY - 72)
+    drawCrate(1168, WORLD.CY + 74)
+    drawBarrel(1188, WORLD.CY + 72)
+    drawBush(310, WORLD.CY + 78, 0.95, true)
+    drawBush(192, WORLD.CY - 82, 1.05, false)
+    drawBush(202, WORLD.CY + 84, 1.0, true)
+    drawBush(1196, WORLD.CY - 84, 1.05, true)
+    drawBush(1290, WORLD.CY + 82, 0.95, false)
+    drawBush(1295, WORLD.CY - 80, 1.0, false)
+    drawBush(WORLD.CX - 86, 200, 0.95, true)
+    drawBush(WORLD.CX + 86, 210, 0.9, false)
+    drawBush(WORLD.CX - 86, 706, 0.95, false)
+    drawBush(WORLD.CX + 86, 700, 0.9, true)
+
+    // Goblin camp / forest edge spawn archways at all 4 lane ends (no spawning from empty void!)
+    const drawSpawnArch = (x, y, orient) => {
+      const a = this._trackEnv(this.add.graphics().setDepth(DEPTH.TREES_HIGH + 2))
+      const drawPost = (px, py) => {
+        // Mossy flanking boulder
+        a.fillStyle(0x1b0f08, 0.34)
+        a.fillEllipse(px + 3, py + 9, 32, 12)
+        a.fillStyle(0x2b1e16, 1)
+        a.fillCircle(px, py + 2, 14)
+        a.fillStyle(0x6d6860, 1)
+        a.fillCircle(px, py + 1, 11)
+        a.fillStyle(0x8e897f, 1)
+        a.fillCircle(px - 3, py - 2, 6)
+        a.fillStyle(foliage, 0.9)
+        a.fillEllipse(px + 3, py - 6, 11, 6)
+        // Spiked timber camp post
+        a.fillStyle(0x2b1e16, 1)
+        a.fillRect(px - 7, py - 34, 14, 34)
+        a.fillStyle(0x6b4121, 1)
+        a.fillRect(px - 5, py - 32, 10, 30)
+        // Pointed stake tip
+        a.fillStyle(0x2b1e16, 1)
+        a.fillTriangle(px - 7, py - 34, px + 7, py - 34, px, py - 46)
+        a.fillStyle(0x9a6435, 1)
+        a.fillTriangle(px - 4, py - 34, px + 4, py - 34, px, py - 42)
+        // Torn crimson camp pennant
+        a.fillStyle(0x2b1e16, 1)
+        a.fillTriangle(px + 4, py - 31, px + 4, py - 18, px + 18, py - 25)
+        a.fillStyle(0xc93a2e, 1)
+        a.fillTriangle(px + 5, py - 29, px + 5, py - 20, px + 15, py - 25)
+      }
+      if (orient === 'v') {
+        // Horizontal approach road (W / E): posts sit above & below the road so enemies pass cleanly between
+        drawPost(x, y - 56)
+        drawPost(x, y + 54)
+        // Overhead subtle shadow banner bar framing the spawn edge
+        a.fillStyle(0x2b1e16, 0.25)
+        a.fillRect(x - 10, y - 50, 20, 102)
+      } else {
+        // Vertical approach road (N / S): posts sit left & right of the road with timber cross-beam
+        drawPost(x - 56, y)
+        drawPost(x + 56, y)
+        a.fillStyle(0x2b1e16, 1)
+        a.fillRoundedRect(x - 62, y - 34, 124, 13, 3)
+        a.fillStyle(0x7c4c26, 1)
+        a.fillRect(x - 58, y - 31, 116, 7)
+        // Warning skull-gem shield in center of arch beam
+        a.fillStyle(0xc93a2e, 1)
+        a.fillCircle(x, y - 27, 7)
+        a.lineStyle(2, 0x2b1e16, 1)
+        a.strokeCircle(x, y - 27, 7)
+        a.fillStyle(0xfff3d4, 1)
+        a.fillCircle(x, y - 27, 2.8)
+      }
+    }
+    drawSpawnArch(88, WORLD.CY, 'v')
+    drawSpawnArch(1352, WORLD.CY, 'v')
+    drawSpawnArch(WORLD.CX, 118, 'h')
+    drawSpawnArch(WORLD.CX, 790, 'h')
 
     // 6. Grass tufts, wildflowers & pebbles scattered across the meadow
     const flowerColors =
@@ -762,6 +969,13 @@ export default class TownBattleScene extends Phaser.Scene {
       { x: BUILDING_DEFS.mill.x, y: BUILDING_DEFS.mill.y + 2, r: 80, power: 0.38 },
       { x: BUILDING_DEFS.barracks.x, y: BUILDING_DEFS.barracks.y + 2, r: 80, power: 0.38 },
       { x: BUILDING_DEFS.forge.x, y: BUILDING_DEFS.forge.y + 2, r: 96, power: 0.54 },
+      // Approach lane ground pools so active fighting lanes glow bright at night!
+      { x: 255, y: WORLD.CY + 2, r: 112, power: 0.44, gateKey: 'W' },
+      { x: 390, y: WORLD.CY + 2, r: 94, power: 0.36, gateKey: 'W' },
+      { x: 1225, y: WORLD.CY + 2, r: 112, power: 0.44, gateKey: 'E' },
+      { x: 1110, y: WORLD.CY + 2, r: 94, power: 0.36, gateKey: 'E' },
+      { x: WORLD.CX, y: 186, r: 98, power: 0.42, gateKey: 'N' },
+      { x: WORLD.CX, y: 718, r: 98, power: 0.42, gateKey: 'S' },
     ]
     for (let i = 0; i < spots.length; i++) {
       const s = spots[i]
@@ -775,12 +989,16 @@ export default class TownBattleScene extends Phaser.Scene {
       this.lanternPools.push({ gfx: img, phase: i * 0.9, power: s.power, gateKey: s.gateKey || null })
     }
 
-    // Small glowing brazier flame halos flanking the 4 gates
+    // Small glowing brazier flame halos flanking the 4 gates + outer road lantern posts
     const brazierSpots = [
       [GATES.N.x - 52, GATES.N.y - 42, 'N'], [GATES.N.x + 52, GATES.N.y - 42, 'N'],
       [GATES.S.x - 52, GATES.S.y + 10, 'S'], [GATES.S.x + 52, GATES.S.y + 10, 'S'],
       [GATES.W.x - 36, GATES.W.y - 70, 'W'], [GATES.W.x - 36, GATES.W.y + 38, 'W'],
       [GATES.E.x + 36, GATES.E.y - 70, 'E'], [GATES.E.x + 36, GATES.E.y + 38, 'E'],
+      [255, WORLD.CY - 78, 'W'], [255, WORLD.CY + 44, 'W'],
+      [1225, WORLD.CY - 78, 'E'], [1225, WORLD.CY + 44, 'E'],
+      [WORLD.CX - 62, 170, 'N'], [WORLD.CX + 62, 170, 'N'],
+      [WORLD.CX - 62, 702, 'S'], [WORLD.CX + 62, 702, 'S'],
     ]
     if (texKey) {
       for (let i = 0; i < brazierSpots.length; i++) {
@@ -792,6 +1010,124 @@ export default class TownBattleScene extends Phaser.Scene {
           .setDisplaySize(44, 44)
           .setAlpha(0)
         this.lanternPools.push({ gfx: halo, phase: i * 1.4 + 0.5, power: 0.7, gateKey })
+      }
+    }
+  }
+
+  _initWeatherPools() {
+    const rng = mulberry32(4242)
+    this.puddleGraphics = this.add.graphics().setDepth(DEPTH.ROADS + 1)
+    this.puddleGraphics.setVisible(false)
+    // Glossy road puddles strictly visible during Rain nights
+    const puddles = [
+      [190, WORLD.CY - 12, 34, 13], [278, WORLD.CY + 18, 40, 14], [462, WORLD.CY + 24, 28, 10],
+      [980, WORLD.CY - 18, 32, 12], [1195, WORLD.CY + 14, 38, 14], [1295, WORLD.CY - 12, 30, 11],
+      [WORLD.CX - 16, 172, 26, 14], [WORLD.CX + 18, 224, 22, 12],
+      [WORLD.CX - 14, 708, 28, 13], [WORLD.CX + 16, 756, 24, 11],
+    ]
+    for (const [px, py, rw, rh] of puddles) {
+      this.puddleGraphics.fillStyle(0x5288a8, 0.34)
+      this.puddleGraphics.fillEllipse(px, py, rw, rh)
+      this.puddleGraphics.fillStyle(0xbfe8ff, 0.35)
+      this.puddleGraphics.fillEllipse(px - rw * 0.14, py - rh * 0.18, rw * 0.48, rh * 0.34)
+    }
+
+    this.weatherTintRect = this.add
+      .rectangle(WORLD.CX, WORLD.CY, OVERSCAN.maxX - OVERSCAN.minX, OVERSCAN.maxY - OVERSCAN.minY, 0x000000, 0)
+      .setDepth(DEPTH.DUSK + 1)
+
+    this.weatherGraphics = this.add.graphics().setDepth(DEPTH.DUSK + 2)
+
+    this.weatherRain = Array.from({ length: 72 }, () => ({
+      x: rng() * WORLD.W,
+      y: rng() * WORLD.H,
+      len: 16 + rng() * 14,
+      spd: 520 + rng() * 160,
+    }))
+
+    this.weatherEmbers = Array.from({ length: 32 }, () => ({
+      x: rng() * WORLD.W,
+      y: rng() * WORLD.H,
+      vx: -38 - rng() * 34,
+      vy: -26 - rng() * 24,
+      r: 2 + rng() * 2.2,
+      phase: rng() * Phaser.Math.TAU,
+    }))
+
+    // Fog banks strictly parked in outer meadow margins so center lanes, gates & units stay razor sharp
+    const fogSpots = [
+      [170, 235, 190, 62], [310, 175, 160, 56], [175, 685, 200, 64], [320, 745, 150, 52],
+      [1270, 225, 200, 62], [1160, 165, 150, 52], [1265, 695, 195, 64], [1170, 755, 155, 52],
+      [525, 150, 145, 50], [925, 145, 145, 50], [520, 765, 150, 52], [930, 770, 150, 52],
+      [85, 310, 130, 48], [1355, 610, 130, 48],
+    ]
+    this.weatherFog = fogSpots.map(([x, y, w, h], idx) => ({
+      baseX: x, y, w, h, phase: idx * 0.85,
+    }))
+  }
+
+  _updateWeather(rawDt) {
+    if (!this.weatherGraphics || !this.weatherTintRect) return
+    const weatherId = this.phase === 'night' && this.run?.weather?.id ? this.run.weather.id : 'clear'
+    const reduced = Boolean(this.save?.settings?.reduceFlash || this.save?.settings?.reduceShake)
+    this.weatherGraphics.clear()
+
+    if (this.puddleGraphics) {
+      this.puddleGraphics.setVisible(weatherId === 'rain')
+    }
+
+    if (weatherId === 'clear') {
+      this.weatherTintRect.setAlpha(0)
+      return
+    }
+
+    if (weatherId === 'rain') {
+      this.weatherTintRect.setFillStyle(0x2a5473, reduced ? 0.04 : 0.07)
+      const count = reduced ? 24 : this.weatherRain.length
+      this.weatherGraphics.lineStyle(1.8, 0xd8f1ff, reduced ? 0.28 : 0.44)
+      for (let i = 0; i < count; i++) {
+        const d = this.weatherRain[i]
+        d.x -= d.spd * 0.28 * rawDt
+        d.y += d.spd * rawDt
+        if (d.y > WORLD.H + 40) {
+          d.y = -40
+          d.x = ((d.x + WORLD.W + 260) % (WORLD.W + 260)) - 60
+        }
+        if (d.x < -80) d.x += WORLD.W + 200
+        this.weatherGraphics.lineBetween(d.x, d.y, d.x - d.len * 0.28, d.y + d.len)
+      }
+      return
+    }
+
+    if (weatherId === 'fog') {
+      this.weatherTintRect.setFillStyle(0xcfdcd6, 0.05)
+      const alpha = reduced ? 0.1 : 0.16
+      for (const f of this.weatherFog) {
+        const drift = Math.sin(this.clock * 0.55 + f.phase) * 18
+        this.weatherGraphics.fillStyle(0xe8f0ec, alpha * 0.65)
+        this.weatherGraphics.fillEllipse(f.baseX + drift, f.y, f.w * 1.18, f.h * 1.18)
+        this.weatherGraphics.fillStyle(0xf0f6f3, alpha * 0.85)
+        this.weatherGraphics.fillEllipse(f.baseX + drift - f.w * 0.18, f.y - f.h * 0.1, f.w * 0.72, f.h * 0.78)
+        this.weatherGraphics.fillStyle(0xf7fbf9, alpha * 0.7)
+        this.weatherGraphics.fillEllipse(f.baseX + drift + f.w * 0.22, f.y + f.h * 0.08, f.w * 0.58, f.h * 0.62)
+      }
+      return
+    }
+
+    if (weatherId === 'ember') {
+      this.weatherTintRect.setFillStyle(0xd96e27, reduced ? 0.035 : 0.065)
+      const count = reduced ? 14 : this.weatherEmbers.length
+      for (let i = 0; i < count; i++) {
+        const e = this.weatherEmbers[i]
+        e.x += e.vx * rawDt
+        e.y += e.vy * rawDt + Math.sin(this.clock * 2.8 + e.phase) * 14 * rawDt
+        if (e.x < -40) e.x = WORLD.W + 40
+        if (e.y < -40) e.y = WORLD.H + 40
+        const pulse = 0.58 + 0.38 * Math.sin(this.clock * 6 + e.phase)
+        this.weatherGraphics.fillStyle(0xff8c2b, pulse * (reduced ? 0.6 : 0.85))
+        this.weatherGraphics.fillCircle(e.x, e.y, e.r * 1.3)
+        this.weatherGraphics.fillStyle(0xffe999, pulse)
+        this.weatherGraphics.fillCircle(e.x, e.y, e.r * 0.65)
       }
     }
   }
@@ -3125,6 +3461,7 @@ export default class TownBattleScene extends Phaser.Scene {
 
     // Update & render pooled combat juice (particles, homing coins/gems, shock rings)
     this._updateAndRenderJuice(rawDt)
+    this._updateWeather(rawDt)
 
     // 3. Day courtyard strolling + funny chatter
     if (this.phase === 'day') {

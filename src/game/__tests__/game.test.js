@@ -18,11 +18,13 @@ import {
   QUEST_DEFS,
   RANK_MERGE_COSTS,
   UNIT_VISUALS,
+  WEATHER_DEFS,
   WORLD,
   TOWN_STAGES,
   deriveTownStageFromProgress,
   generateWaveSpec,
   getActiveGatesForNight,
+  getNightWeather,
   getUnlockedGates,
 } from '../config.js'
 import { EVENTS, createEventBus } from '../eventBus.js'
@@ -63,6 +65,7 @@ import {
   applyNightResult,
   createNightRun,
   dispatchHero,
+  getEffectiveRange,
   getNightSnapshot,
   stepNight,
   triggerRallyHorn,
@@ -854,5 +857,78 @@ describe('Night combat simulation', () => {
     expect(gateEv).toBeTruthy()
     expect(gateEv.gateKey).toBe('W')
     expect(gateEv.dmg).toBeGreaterThan(0)
+  })
+
+  it('T6 weather schedule avoids FTUE/new-gate/first-boss nights and applies exact modifier math', () => {
+    // Scripted pacing: N1, N2, N3 (new gate), N5 (War Chief boss), N9 (King Slime boss) = clear
+    for (const n of [1, 2, 3, 5, 9]) {
+      expect(getNightWeather(1, n).id).toBe('clear')
+    }
+    // First weather night is scripted gentle Rain on Ch.1 Night 4
+    expect(getNightWeather(1, 4).id).toBe('rain')
+    expect(getNightWeather(1, 6).id).toBe('fog')
+    expect(getNightWeather(1, 7).id).toBe('ember')
+
+    // Forecast matches simulation weather
+    expect(getGateForecast(4, 1, 2).weather.id).toBe('rain')
+    expect(getGateForecast(6, 1, 3).weather.id).toBe('fog')
+    expect(getGateForecast(7, 1, 3).weather.id).toBe('ember')
+
+    // Rain: exact 15% slower on BOTH hero and enemy
+    const saveClear = { ...defaultSave(), night: 1, townStage: 1 }
+    const runClear = createNightRun(saveClear)
+    runClear.enemies = []
+    runClear.spawnQueue = []
+    runClear.weather = WEATHER_DEFS.clear
+    const { unit: hClear } = placeHero(runClear, 'militia', 'W', 720, 460, saveClear)
+    hClear.postX = 416
+    hClear.arrived = false
+    const eClear = makeTestEnemy(runClear, 'goblin_moss', 'W', 100, 460, 500)
+    runSteps(runClear, 10, 0.05)
+
+    const runRain = createNightRun(saveClear)
+    runRain.enemies = []
+    runRain.spawnQueue = []
+    runRain.weather = WEATHER_DEFS.rain
+    const { unit: hRain } = placeHero(runRain, 'militia', 'W', 720, 460, saveClear)
+    hRain.postX = 416
+    hRain.arrived = false
+    const eRain = makeTestEnemy(runRain, 'goblin_moss', 'W', 100, 460, 500)
+    runSteps(runRain, 10, 0.05)
+
+    const hDistClear = 720 - hClear.x
+    const hDistRain = 720 - hRain.x
+    const eDistClear = eClear.x - 100
+    const eDistRain = eRain.x - 100
+    expect(hDistRain / hDistClear).toBeCloseTo(0.85, 2)
+    expect(eDistRain / eDistClear).toBeCloseTo(0.85, 2)
+
+    // Fog: ranged range -20%, melee unchanged
+    const fogRun = { weather: WEATHER_DEFS.fog }
+    expect(getEffectiveRange(fogRun, HERO_DEFS.slinger.range)).toBe(Math.round(HERO_DEFS.slinger.range * 0.8))
+    expect(getEffectiveRange(fogRun, ENEMY_DEFS.goblin_ember.range)).toBe(Math.round(ENEMY_DEFS.goblin_ember.range * 0.8))
+    expect(getEffectiveRange(fogRun, HERO_DEFS.militia.range)).toBe(HERO_DEFS.militia.range)
+    expect(getEffectiveRange(fogRun, HERO_DEFS.spearman.range)).toBe(HERO_DEFS.spearman.range)
+
+    // Ember Wind: chill/freeze duration exactly 50% shorter
+    const runStd = createNightRun(saveClear)
+    runStd.enemies = []
+    runStd.spawnQueue = []
+    runStd.weather = WEATHER_DEFS.clear
+    placeHero(runStd, 'spearman', 'W', 450, 460, saveClear)
+    const es = makeTestEnemy(runStd, 'goblin_moss', 'W', 410, 460, 500)
+    runSteps(runStd, 4, 0.05)
+
+    const runEmber = createNightRun(saveClear)
+    runEmber.enemies = []
+    runEmber.spawnQueue = []
+    runEmber.weather = WEATHER_DEFS.ember
+    placeHero(runEmber, 'spearman', 'W', 450, 460, saveClear)
+    const ee = makeTestEnemy(runEmber, 'goblin_moss', 'W', 410, 460, 500)
+    runSteps(runEmber, 4, 0.05)
+
+    expect(es.slowTimer).toBeGreaterThan(0)
+    expect(ee.slowTimer).toBeGreaterThan(0)
+    expect(ee.slowTimer / es.slowTimer).toBeCloseTo(0.5, 1)
   })
 })

@@ -22,6 +22,7 @@ import {
   TOWN_STAGES,
   generateWaveSpec,
   getChapter,
+  getNightWeather,
   getTownStageDef,
   getUnlockedGates,
 } from './config.js'
@@ -627,6 +628,7 @@ export function getGateForecast(night, chapterId = 1, townStage = MAX_TOWN_STAGE
     title: spec.title,
     gates: spec.gates,
     hasBoss: spec.hasBoss,
+    weather: getNightWeather(spec.chapterId, spec.night, spec),
     clearBonus: spec.clearBonus,
     totalEnemies,
     tip,

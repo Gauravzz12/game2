@@ -1713,6 +1713,81 @@ export function generateWaveSpec(night, chapterId = 1, townStage = MAX_TOWN_STAG
   })
 }
 
+export const WEATHER_RANGED_THRESHOLD = 100
+
+export const WEATHER_DEFS = {
+  clear: {
+    id: 'clear',
+    label: 'Clear Sky',
+    shortLabel: 'Clear',
+    icon: 'sun',
+    effect: 'Standard visibility and footing',
+    moveSpeedMult: 1,
+    rangedRangeMult: 1,
+    frostDurationMult: 1,
+    tint: '#fff7e8',
+  },
+  rain: {
+    id: 'rain',
+    label: 'Rain',
+    shortLabel: 'Rain',
+    icon: 'rain',
+    effect: 'All units 15% slower',
+    moveSpeedMult: 0.85,
+    rangedRangeMult: 1,
+    frostDurationMult: 1,
+    tint: '#bfe6ff',
+  },
+  fog: {
+    id: 'fog',
+    label: 'Fog',
+    shortLabel: 'Fog',
+    icon: 'fog',
+    effect: 'Ranged range -20%, melee unchanged',
+    moveSpeedMult: 1,
+    rangedRangeMult: 0.8,
+    frostDurationMult: 1,
+    tint: '#dce6e0',
+  },
+  ember: {
+    id: 'ember',
+    label: 'Ember Wind',
+    shortLabel: 'Ember',
+    icon: 'ember',
+    effect: 'Chill & freeze 50% shorter',
+    moveSpeedMult: 1,
+    rangedRangeMult: 1,
+    frostDurationMult: 0.5,
+    tint: '#ffcf91',
+  },
+}
+
+export const WEATHER_ROTATION = ['rain', 'fog', 'ember']
+
+// Deterministic night weather (zero hidden RNG rolls).
+// FTUE / pacing rule: never stacks with Nights 1-2, first new-gate unlock (N3),
+// or first boss encounters (Ch.1 N5 War Chief & N9 King Slime).
+// First weather night is scripted gentle Rain on Ch.1 Night 4.
+export function getNightWeather(chapterId = 1, night = 1, waveSpec = null) {
+  const ch = Number(chapterId) || 1
+  const n = Math.max(1, Math.floor(Number(night) || 1))
+  if (n <= 2) return WEATHER_DEFS.clear
+  if (ch === 1) {
+    if (n === 3 || n === 5 || n === 9) return WEATHER_DEFS.clear
+    if (n === 4) return WEATHER_DEFS.rain
+    if (n === 6) return WEATHER_DEFS.fog
+    if (n === 7) return WEATHER_DEFS.ember
+    if (n === 8) return WEATHER_DEFS.rain
+    // Endless (N10+): every 3rd night rotates weather so endless waves keep variety
+    if (n % 3 === 1) {
+      return WEATHER_DEFS[WEATHER_ROTATION[Math.floor((n - 10) / 3) % WEATHER_ROTATION.length]]
+    }
+    return WEATHER_DEFS.clear
+  }
+  if (waveSpec?.hasBoss && n <= 9) return WEATHER_DEFS.clear
+  return WEATHER_DEFS[WEATHER_ROTATION[(n + ch) % WEATHER_ROTATION.length]]
+}
+
 export const TITLE_TAGLINES = [
   'Cozy town by day. Four gates of goblin chaos by night.',
   'Polish your buckler. The stew-pot raiders are coming.',

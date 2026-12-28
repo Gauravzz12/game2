@@ -2203,15 +2203,15 @@
   .rally-btn { min-height: 34px; font-size: 12px; padding: 3px 6px; }
   .hero-dock-scroll { gap: 5px; padding: 1px 1px 2px; }
   .hero-card {
-    min-width: 60px;
-    width: 60px;
-    min-height: 64px;
-    padding: 3px 3px 4px;
+    min-width: 80px;
+    width: 80px;
+    min-height: 70px;
+    padding: 3px 2px 4px;
     border-radius: 10px;
     border-width: 2px;
   }
-  .hero-portrait-box { width: 27px; height: 27px; border-radius: 6px; }
-  .hero-card-name { font-size: 9px; }
+  .hero-portrait-box { width: 34px; height: 34px; border-radius: 7px; }
+  .hero-card-name { font-size: 9.5px; letter-spacing: -0.15px; }
   .hero-card-role { display: none; }
   .hero-card-overlay { font-size: 10px; }
   .night-battle-info { display: none; }

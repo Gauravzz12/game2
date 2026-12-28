@@ -14,6 +14,7 @@ import {
   HERO_DEFS,
   RALLY_QUIPS,
   RARITIES,
+  UNIT_VISUALS,
   WORLD,
   getChapter,
   getUnlockedGates,
@@ -28,7 +29,7 @@ import {
   triggerRallyHorn,
 } from '../game/simulation.js'
 import { FX_MANIFEST, getFxTextureKey, getUnitTextureKey, getWorldTextureKey } from './assetUrls.js'
-import { SpriteLoader } from './SpriteLoader.js'
+import { SpriteLoader, getUnitDisplayTextureKey } from './SpriteLoader.js'
 
 // Expanded surroundings: roads/fields/forest continue well past the town so
 // the camera can pan/zoom out over a bigger map. Combat geometry is unchanged.
@@ -1303,12 +1304,80 @@ export default class TownBattleScene extends Phaser.Scene {
     })
   }
 
-  _makeUnitVisual(kind, id, tall = false) {
+  _getUnitScale(kind, id, tall = false, isBoss = false) {
+    if (kind === 'hero') {
+      return tall ? UNIT_VISUALS.heroTallScale : UNIT_VISUALS.heroScale
+    }
+    if (isBoss) return UNIT_VISUALS.bossScale
+    if (id === 'slime_green') return UNIT_VISUALS.enemySlimeScale
+    return tall ? UNIT_VISUALS.bossScale : UNIT_VISUALS.enemyScale
+  }
+
+  _makeUnitBaseFoot(kind, id, { tall = false, isBoss = false, isDay = false } = {}) {
+    const g = this.add.graphics()
+    const accentHex =
+      kind === 'hero'
+        ? UNIT_VISUALS.heroAccent[id] || UNIT_VISUALS.heroRingColor
+        : UNIT_VISUALS.enemyAccent[id] || UNIT_VISUALS.enemyRingColor
+    const accentInt = hexToInt(accentHex, 0xf5b832)
+    const shadowInt = hexToInt(UNIT_VISUALS.shadowColor, 0x17100a)
+
+    const rx = isBoss ? 44 : tall ? 31 : 25
+    const ry = isBoss ? 15 : tall ? 11 : 9
+
+    // 1. Soft grounded drop shadow ellipse
+    g.fillStyle(shadowInt, isDay ? 0.34 : isBoss ? 0.5 : 0.44)
+    g.fillEllipse(0, 4, rx * 2.15, ry * 2.1)
+    g.fillStyle(shadowInt, isDay ? 0.16 : 0.22)
+    g.fillEllipse(0, 5, rx * 2.45, ry * 2.4)
+
+    // 2. Team-colored base ring (warm gold for heroes, red-purple for enemies, double royal ring for bosses)
+    const ringAlpha = isDay ? 0.72 : 0.96
+    const outerColor =
+      kind === 'hero'
+        ? hexToInt(UNIT_VISUALS.heroRingColor, 0xf5b832)
+        : isBoss
+          ? hexToInt(UNIT_VISUALS.bossRingOuter, 0xff3b5c)
+          : hexToInt(UNIT_VISUALS.enemyRingColor, 0xe03a6a)
+    const darkRim =
+      kind === 'hero'
+        ? hexToInt(UNIT_VISUALS.heroRingDark, 0x2b1608)
+        : hexToInt(UNIT_VISUALS.enemyRingDark, 0x2a0916)
+
+    // Subtle color-blocked ground fill tinted with the unit's dominant color
+    g.fillStyle(accentInt, isDay ? 0.22 : isBoss ? 0.34 : 0.28)
+    g.fillEllipse(0, 1, rx * 1.9, ry * 1.85)
+
+    // Dark outer rim for crisp contrast on grass AND twilight roads
+    g.lineStyle(isBoss ? 5.5 : 4.2, darkRim, ringAlpha * 0.9)
+    g.strokeEllipse(0, 1, rx * 1.96, ry * 1.9)
+
+    // Bright team stroke
+    g.lineStyle(isBoss ? 3.2 : 2.4, outerColor, ringAlpha)
+    g.strokeEllipse(0, 1, rx * 1.96, ry * 1.9)
+
+    if (isBoss) {
+      const innerColor = hexToInt(UNIT_VISUALS.bossRingInner, 0xf7c948)
+      g.lineStyle(2.2, innerColor, 0.95)
+      g.strokeEllipse(0, 1, rx * 1.56, ry * 1.5)
+    }
+
+    // Small front-arc dominant color swatch dot for instant arm's-length hero/enemy identity
+    g.fillStyle(accentInt, isDay ? 0.75 : 0.95)
+    g.lineStyle(1.5, darkRim, 0.9)
+    g.fillCircle(0, ry + 1, isBoss ? 4.5 : 3.2)
+    g.strokeCircle(0, ry + 1, isBoss ? 4.5 : 3.2)
+
+    return g
+  }
+
+  _makeUnitVisual(kind, id, tall = false, isBoss = false) {
     const texKey = getUnitTextureKey(kind, id)
     if (this.textures.exists(texKey)) {
-      const sp = this.add.sprite(0, 0, texKey, 0)
-      sp.setOrigin(0.5, 0.92)
-      const scale = tall ? 0.95 : 0.88
+      const displayKey = getUnitDisplayTextureKey(this, texKey)
+      const sp = this.add.sprite(0, 0, displayKey, 0)
+      sp.setOrigin(0.5, 0.93)
+      const scale = this._getUnitScale(kind, id, tall, isBoss)
       sp.setScale(scale)
       sp.setData('isSheet', true)
       sp.setData('texKey', texKey)
@@ -1323,24 +1392,22 @@ export default class TownBattleScene extends Phaser.Scene {
     const def = kind === 'hero' ? HERO_DEFS[id] : ENEMY_DEFS[id]
     const bodyColor =
       kind === 'hero'
-        ? hexToInt(RARITIES[def?.rarity || 'common']?.color, 0x55a630)
-        : def?.isSlime
-          ? 0x62b84a
-          : 0x6a8a3d
-    const r = tall ? 20 : 14
+        ? hexToInt(UNIT_VISUALS.heroAccent[id] || RARITIES[def?.rarity || 'common']?.color, 0x55a630)
+        : hexToInt(UNIT_VISUALS.enemyAccent[id], def?.isSlime ? 0x2cc269 : 0x7db838)
+    const r = isBoss ? 28 : tall ? 22 : 18
     const g = this.add.graphics()
-    g.fillStyle(0x2b1e16, 1)
-    g.fillCircle(0, -r * 0.95, r + 3)
+    g.fillStyle(0x1b0f08, 1)
+    g.fillCircle(0, -r * 0.95, r + 4)
     g.fillStyle(bodyColor, 1)
     g.fillCircle(0, -r * 0.95, r)
     g.fillStyle(kind === 'hero' ? 0xf6dfc2 : 0x8cc665, 1)
     g.fillCircle(0, -r * 1.45, r * 0.72)
-    g.lineStyle(2.5, 0x2b1e16, 1)
+    g.lineStyle(3.2, 0x1b0f08, 1)
     g.strokeCircle(0, -r * 1.45, r * 0.72)
     // Cute eyes facing right
-    g.fillStyle(0x2b1e16, 1)
-    g.fillCircle(4, -r * 1.5, 2)
-    g.fillCircle(10, -r * 1.5, 2)
+    g.fillStyle(0x1b0f08, 1)
+    g.fillCircle(5, -r * 1.5, 2.4)
+    g.fillCircle(12, -r * 1.5, 2.4)
     g.setData('isSheet', false)
     g.setData('texKey', texKey)
     g.setData('baseScale', 1)
@@ -1352,10 +1419,12 @@ export default class TownBattleScene extends Phaser.Scene {
     const texKey = getUnitTextureKey(kind, id)
     if (!this.textures.exists(texKey)) return
     const oldFlip = Boolean(entry.sprite.flipX)
+    const idx = entry.container.getIndex(entry.sprite)
     entry.sprite.destroy()
-    const sp = this._makeUnitVisual(kind, id, tall)
+    const sp = this._makeUnitVisual(kind, id, tall, Boolean(entry.isBoss))
     sp.setFlipX(oldFlip)
-    entry.container.addAt(sp, 1)
+    if (idx >= 0) entry.container.addAt(sp, idx)
+    else entry.container.add(sp)
     entry.sprite = sp
     entry.hasSheet = true
     entry.anim = ''
@@ -1454,9 +1523,9 @@ export default class TownBattleScene extends Phaser.Scene {
       const y = WORLD.CY + 44 + Math.sin(angle) * 44
       const def = HERO_DEFS[hero.id]
       const container = this.add.container(x, y).setDepth(DEPTH.UNITS_BASE + Math.round(y * 0.02))
-      const shadow = this.add.ellipse(0, 2, 30, 11, 0x2a2016, 0.25)
+      const foot = this._makeUnitBaseFoot('hero', hero.id, { tall: Boolean(def?.tall), isDay: true })
       const sprite = this._makeUnitVisual('hero', hero.id, Boolean(def?.tall))
-      container.add([shadow, sprite])
+      container.add([foot, sprite])
 
       this.dayUnits.set(hero.uid, {
         uid: hero.uid,
@@ -1947,25 +2016,27 @@ export default class TownBattleScene extends Phaser.Scene {
       let entry = this.heroSprites.get(h.entityId)
       if (!entry) {
         const def = HERO_DEFS[h.id]
+        const tall = Boolean(def?.tall)
         const container = this.add.container(h.x, h.y)
-        const shadow = this.add.ellipse(0, 2, def?.tall ? 40 : 30, 11, 0x1b1510, 0.32)
-        const sprite = this._makeUnitVisual('hero', h.id, Boolean(def?.tall))
-        const hpBg = this.add.rectangle(0, def?.tall ? -72 : -54, 34, 6, 0x2f1e12).setVisible(false)
-        const hpFill = this.add.rectangle(-15, def?.tall ? -72 : -54, 30, 3, 0x5ec24e).setOrigin(0, 0.5).setVisible(false)
+        const foot = this._makeUnitBaseFoot('hero', h.id, { tall })
+        const sprite = this._makeUnitVisual('hero', h.id, tall)
+        const hpY = tall ? -104 : -76
+        const hpBg = this.add.rectangle(0, hpY, 40, 7, 0x24150b).setVisible(false)
+        const hpFill = this.add.rectangle(-18, hpY, 36, 4, 0x5ec24e).setOrigin(0, 0.5).setVisible(false)
         const rankTxt =
           h.rank >= 2
             ? this.add
-                .text(0, def?.tall ? -84 : -66, '★'.repeat(Math.min(4, h.rank)), {
+                .text(0, hpY - 13, '★'.repeat(Math.min(4, h.rank)), {
                   fontFamily: FONT_FAMILY,
-                  fontSize: '10px',
+                  fontSize: '12px',
                   fontStyle: 'bold',
-                  color: '#f2be22',
-                  stroke: '#2f1e12',
+                  color: '#f7c948',
+                  stroke: '#24150b',
                   strokeThickness: 3,
                 })
                 .setOrigin(0.5)
             : null
-        container.add([shadow, sprite, hpBg, hpFill])
+        container.add([foot, sprite, hpBg, hpFill])
         if (rankTxt) container.add(rankTxt)
 
         // Deploy squash-and-stretch pop
@@ -1983,9 +2054,11 @@ export default class TownBattleScene extends Phaser.Scene {
           entityId: h.entityId,
           id: h.id,
           container,
+          foot,
           sprite,
           hpBg,
           hpFill,
+          hpBarW: 36,
           hasSheet: Boolean(sprite.getData('isSheet')),
           anim: '',
           flashed: false,
@@ -1994,7 +2067,7 @@ export default class TownBattleScene extends Phaser.Scene {
         if (!entry.hasSheet) {
           this.spriteLoader?.ensureUnit(h.id, 'hero').then((ok) => {
             if (ok && this.heroSprites.has(h.entityId)) {
-              this._swapUnitToLoadedSheet(entry, 'hero', h.id, Boolean(def?.tall))
+              this._swapUnitToLoadedSheet(entry, 'hero', h.id, tall)
             }
           })
         }
@@ -2024,7 +2097,7 @@ export default class TownBattleScene extends Phaser.Scene {
       entry.hpBg.setVisible(showHp)
       entry.hpFill.setVisible(showHp)
       if (showHp) {
-        entry.hpFill.width = Math.max(0, 30 * ratio)
+        entry.hpFill.width = Math.max(0, (entry.hpBarW || 36) * ratio)
         entry.hpFill.fillColor = ratio > 0.5 ? 0x5ec24e : ratio > 0.25 ? 0xf2be22 : 0xd94a3c
       }
     }
@@ -2042,18 +2115,21 @@ export default class TownBattleScene extends Phaser.Scene {
       liveEnemyIds.add(e.entityId)
       let entry = this.enemySprites.get(e.entityId)
       if (!entry) {
+        const isBoss = Boolean(e.isBoss)
+        const tall = Boolean(e.tall)
         const container = this.add.container(e.x, e.y)
-        const shadow = this.add.ellipse(0, 2, e.tall ? 44 : 28, e.tall ? 14 : 10, 0x1a1510, 0.3)
-        const sprite = this._makeUnitVisual('enemy', e.id, Boolean(e.tall))
-        const barW = e.isBoss ? 52 : 30
-        const barY = e.tall ? -76 : -48
-        const hpBg = this.add.rectangle(0, barY, barW + 4, 7, 0x2f1e12).setVisible(e.isBoss)
-        const hpFill = this.add.rectangle(-barW / 2, barY, barW, 4, e.isBoss ? 0xe0533c : 0xd96045).setOrigin(0, 0.5).setVisible(e.isBoss)
-        container.add([shadow, sprite, hpBg, hpFill])
+        const foot = this._makeUnitBaseFoot('enemy', e.id, { tall, isBoss })
+        const sprite = this._makeUnitVisual('enemy', e.id, tall, isBoss)
+        const barW = isBoss ? 68 : 36
+        const barH = isBoss ? 9 : 7
+        const barY = isBoss ? -120 : e.id === 'slime_green' ? -52 : tall ? -96 : -70
+        const hpBg = this.add.rectangle(0, barY, barW + 4, barH, 0x24120c).setVisible(isBoss)
+        const hpFill = this.add.rectangle(-barW / 2, barY, barW, barH - 3, isBoss ? 0xff475e : 0xe64d58).setOrigin(0, 0.5).setVisible(isBoss)
+        container.add([foot, sprite, hpBg, hpFill])
 
-        if (e.isBoss) {
+        if (isBoss) {
           const crown = this.add
-            .text(0, barY - 12, '👑', { fontSize: '14px' })
+            .text(0, barY - 15, '👑', { fontSize: '18px' })
             .setOrigin(0.5)
           container.add(crown)
         }
@@ -2062,11 +2138,12 @@ export default class TownBattleScene extends Phaser.Scene {
           entityId: e.entityId,
           id: e.id,
           container,
+          foot,
           sprite,
           hpBg,
           hpFill,
           barW,
-          isBoss: Boolean(e.isBoss),
+          isBoss,
           hasSheet: Boolean(sprite.getData('isSheet')),
           anim: '',
           tintState: '',
@@ -2075,7 +2152,7 @@ export default class TownBattleScene extends Phaser.Scene {
         if (!entry.hasSheet) {
           this.spriteLoader?.ensureUnit(e.id, 'enemy').then((ok) => {
             if (ok && this.enemySprites.has(e.entityId)) {
-              this._swapUnitToLoadedSheet(entry, 'enemy', e.id, Boolean(e.tall))
+              this._swapUnitToLoadedSheet(entry, 'enemy', e.id, tall)
             }
           })
         }
@@ -2224,10 +2301,10 @@ export default class TownBattleScene extends Phaser.Scene {
     cam.setZoom(this.camCurZoom)
     cam.centerOn(this.camCurX + shakeX, this.camCurY + shakeY)
 
-    // 2. Smooth Dusk ground wash, subtle atmospheric night tint, Stars & Radial Lantern pools
+    // 2. Smooth Dusk ground wash, very light atmospheric tint (keeps units popping!), Stars & Radial Lantern pools
     const duskColor = hexToInt(getChapter(this.chapterId).nightPalette.ambientTint, 0x16263d)
-    const groundAlpha = this.mood * 0.56
-    const upperAlpha = this.mood * 0.14
+    const groundAlpha = this.mood * 0.44
+    const upperAlpha = this.mood * 0.05
     if (duskColor !== this._lastDuskColor || Math.abs(groundAlpha - this._lastDuskAlpha) > 0.002) {
       this._lastDuskColor = duskColor
       this._lastDuskAlpha = groundAlpha

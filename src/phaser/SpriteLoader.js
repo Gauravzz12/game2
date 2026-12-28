@@ -1,6 +1,7 @@
 // Four Gates! — True lazy-loading Phaser 4.3 spritesheet & animation pipeline.
 // Deduplicates in-flight requests and degrades cleanly when textures are missing.
 
+import { UNIT_VISUALS } from '../game/config.js'
 import {
   getFxAsset,
   getFxTextureKey,
@@ -15,8 +16,92 @@ const DEFAULT_ANIMS = {
   death: { start: 10, end: 11, frameRate: 6, repeat: 0 },
 }
 
+export function getUnitDisplayTextureKey(scene, baseKey) {
+  const outlinedKey = `${baseKey}:cr`
+  if (scene?.textures?.exists(outlinedKey)) return outlinedKey
+  return baseKey
+}
+
+// Bake a bold outer cartoon silhouette outline (#1b0f08) once per loaded unit sheet.
+// Uses a padded offscreen canvas so zero outline pixels clip, with zero per-frame shader cost.
+export function bakeOutlinedUnitSheet(scene, textureKey, descriptor) {
+  if (!scene?.textures?.exists(textureKey) || typeof document === 'undefined') return textureKey
+  const outlinedKey = `${textureKey}:cr`
+  if (scene.textures.exists(outlinedKey)) return outlinedKey
+
+  try {
+    const tex = scene.textures.get(textureKey)
+    const src = tex?.getSourceImage?.()
+    if (!src || !src.width || !src.height) return textureKey
+
+    const fw = descriptor?.frameWidth || 64
+    const fh = descriptor?.frameHeight || 64
+    const cols = Math.max(1, Math.floor(src.width / fw))
+    const rows = Math.max(1, Math.floor(src.height / fh))
+    const frameCount = Math.min(cols * rows, descriptor?.frameCount || cols * rows)
+    const pad = UNIT_VISUALS.outlinePad || 3
+    const radius = fw >= 90 ? 2 : 1
+    const outFw = fw + pad * 2
+    const outFh = fh + pad * 2
+
+    const outCanvas = document.createElement('canvas')
+    outCanvas.width = outFw * cols
+    outCanvas.height = outFh * rows
+    const outCtx = outCanvas.getContext('2d')
+    if (!outCtx) return textureKey
+    outCtx.imageSmoothingEnabled = false
+
+    const maskCanvas = document.createElement('canvas')
+    maskCanvas.width = fw
+    maskCanvas.height = fh
+    const maskCtx = maskCanvas.getContext('2d')
+    if (!maskCtx) return textureKey
+    maskCtx.imageSmoothingEnabled = false
+
+    const offsets = []
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (dx === 0 && dy === 0) continue
+        if (dx * dx + dy * dy <= radius * radius + 1) offsets.push([dx, dy])
+      }
+    }
+
+    for (let i = 0; i < frameCount; i++) {
+      const col = i % cols
+      const row = Math.floor(i / cols)
+      const sx = col * fw
+      const sy = row * fh
+      const ox = col * outFw + pad
+      const oy = row * outFh + pad
+
+      // Build solid dark silhouette mask for this frame
+      maskCtx.globalCompositeOperation = 'source-over'
+      maskCtx.clearRect(0, 0, fw, fh)
+      maskCtx.drawImage(src, sx, sy, fw, fh, 0, 0, fw, fh)
+      maskCtx.globalCompositeOperation = 'source-in'
+      maskCtx.fillStyle = UNIT_VISUALS.outlineColor || '#1b0f08'
+      maskCtx.fillRect(0, 0, fw, fh)
+
+      // Stamp bold silhouette rim behind the crisp original pixels
+      for (const [dx, dy] of offsets) {
+        outCtx.drawImage(maskCanvas, ox + dx, oy + dy)
+      }
+      outCtx.drawImage(src, sx, sy, fw, fh, ox, oy, fw, fh)
+    }
+
+    scene.textures.addSpriteSheet(outlinedKey, outCanvas, {
+      frameWidth: outFw,
+      frameHeight: outFh,
+    })
+    return outlinedKey
+  } catch {
+    return textureKey
+  }
+}
+
 export function registerUnitAnims(scene, textureKey, descriptor) {
   if (!scene?.anims || !scene.textures?.exists(textureKey)) return false
+  const displayKey = bakeOutlinedUnitSheet(scene, textureKey, descriptor)
   const anims = descriptor?.anims || DEFAULT_ANIMS
   const maxFrame = Math.max(0, (descriptor?.frameCount || 12) - 1)
 
@@ -29,7 +114,7 @@ export function registerUnitAnims(scene, textureKey, descriptor) {
     const end = Math.max(start, Math.min(maxFrame, spec.end ?? start))
     scene.anims.create({
       key: animKey,
-      frames: scene.anims.generateFrameNumbers(textureKey, { start, end }),
+      frames: scene.anims.generateFrameNumbers(displayKey, { start, end }),
       frameRate: spec.frameRate || (name === 'walk' ? 9 : name === 'attack' ? 12 : 5),
       repeat: spec.repeat ?? (name === 'idle' || name === 'walk' ? -1 : 0),
     })

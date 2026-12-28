@@ -1273,6 +1273,46 @@ export const BALANCE = {
   speedOptions: [1, 2],
 }
 
+// Visual readability settings for T2 (Clash Royale-grade silhouettes, scale & team rings).
+export const UNIT_VISUALS = {
+  heroScale: 1.22,
+  heroTallScale: 1.16,
+  enemyScale: 1.22,
+  enemySlimeScale: 1.30,
+  bossScale: 1.38,
+  outlineColor: '#1b0f08',
+  outlinePad: 3,
+  shadowColor: '#17100a',
+  heroRingColor: '#f5b832',
+  heroRingDark: '#2b1608',
+  enemyRingColor: '#e03a6a',
+  enemyRingDark: '#2a0916',
+  bossRingOuter: '#ff3b5c',
+  bossRingInner: '#f7c948',
+  // One dominant saturated color per unit for instant arm's-length recognition.
+  heroAccent: {
+    militia: '#3d85d6',
+    slinger: '#44a832',
+    woodsman: '#c95d28',
+    spearman: '#2f6fc4',
+    pyro: '#e84824',
+    herbalist: '#5ec24e',
+    frost: '#3db4e8',
+    storm: '#8e4fd4',
+    paladin: '#e8b828',
+    sunknight: '#ffaa1d',
+    dragon: '#d93829',
+  },
+  enemyAccent: {
+    goblin_moss: '#7db838',
+    goblin_ember: '#e85626',
+    goblin_ash: '#7b6b94',
+    slime_green: '#2cc269',
+    boss_warchief: '#b82c3e',
+    boss_kingslime: '#1eb858',
+  },
+}
+
 // Town Stages: the town grows gate by gate. Stage 1 defends West only;
 // each stage unlocks one more gate, raises the building level cap, and
 // visibly expands the town. Upgrading costs gold + a survived-night milestone.

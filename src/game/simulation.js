@@ -170,8 +170,8 @@ export function dispatchHero(run, heroUid, gateKey) {
 
   const gateCfg = GATES[gateKey]
   const onGateCount = run.heroes.filter((h) => h.gateKey === gateKey).length
-  const lateralOffset = ((onGateCount % 3) - 1) * 26 * (onGateCount >= 3 ? 0.7 : 1)
-  const depthOffset = Math.floor(onGateCount / 3) * 22
+  const lateralOffset = ((onGateCount % 3) - 1) * 28 * (onGateCount >= 3 ? 0.8 : 1)
+  const depthOffset = Math.floor(onGateCount / 3) * 28
 
   // Position heroes along gate exterior facing outward (vertical spread on E/W, horizontal on N/S)
   const postX = gateCfg.postX + gateCfg.outX * depthOffset + (gateCfg.dx === 0 ? lateralOffset : 0)

@@ -4,6 +4,7 @@ import {
   BALANCE,
   BUILDING_DEFS,
   CHAPTERS,
+  DAY_HERO_SPOTS,
   ENEMY_DEFS,
   ENEMY_IDS,
   FUSION_RECIPES,
@@ -15,6 +16,7 @@ import {
   PORTAL_CONFIG,
   QUEST_DEFS,
   RANK_MERGE_COSTS,
+  UNIT_VISUALS,
   WORLD,
   TOWN_STAGES,
   deriveTownStageFromProgress,
@@ -783,5 +785,32 @@ describe('Night combat simulation', () => {
     bus.on(EVENTS.CMD_RALLY_HORN, () => seen.push('horn'))
     bus.clear()
     expect(bus.emit(EVENTS.CMD_RALLY_HORN, {})).toBe(0)
+  })
+
+  it('enforces T2b readability invariants (outline radius, distinct accents, scale, clear posts & day spots)', () => {
+    expect(UNIT_VISUALS.outlineRadius).toBeGreaterThanOrEqual(2)
+    expect(UNIT_VISUALS.outlinePad).toBeGreaterThanOrEqual(UNIT_VISUALS.outlineRadius + 2)
+    expect(UNIT_VISUALS.enemyTallScale).toBeLessThan(UNIT_VISUALS.bossScale)
+
+    const heroColors = HERO_IDS.map((id) => UNIT_VISUALS.heroAccent[id])
+    expect(heroColors.every(Boolean)).toBe(true)
+    expect(new Set(heroColors).size).toBe(HERO_IDS.length)
+
+    // Gate hero posts sit cleanly outside gatehouse centers (>= 58px outward).
+    for (const key of GATE_KEYS) {
+      const g = GATES[key]
+      expect(Math.hypot(g.postX - g.x, g.postY - g.y)).toBeGreaterThanOrEqual(58)
+    }
+
+    // Every Day hero spot stays strictly off all 5 building core footprints.
+    expect(DAY_HERO_SPOTS.length).toBeGreaterThanOrEqual(11)
+    for (const spot of DAY_HERO_SPOTS) {
+      for (const b of Object.values(BUILDING_DEFS)) {
+        const dx = Math.abs(spot.x - b.x)
+        const dy = spot.y - b.y
+        const onBuilding = dx < 56 && dy > -72 && dy < 28
+        expect(onBuilding).toBe(false)
+      }
+    }
   })
 })

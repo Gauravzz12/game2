@@ -31,7 +31,7 @@ export const GATES = {
     spawnX: 720,
     spawnY: 36,
     postX: 720,
-    postY: 256,
+    postY: 228,
     keepX: 720,
     keepY: 422,
     dx: 0,
@@ -56,7 +56,7 @@ export const GATES = {
     y: 460,
     spawnX: 1404,
     spawnY: 460,
-    postX: 980,
+    postX: 1024,
     postY: 460,
     keepX: 760,
     keepY: 460,
@@ -83,7 +83,7 @@ export const GATES = {
     spawnX: 720,
     spawnY: 884,
     postX: 720,
-    postY: 664,
+    postY: 688,
     keepX: 720,
     keepY: 498,
     dx: 0,
@@ -108,7 +108,7 @@ export const GATES = {
     y: 460,
     spawnX: 36,
     spawnY: 460,
-    postX: 460,
+    postX: 416,
     postY: 460,
     keepX: 680,
     keepY: 460,
@@ -1273,15 +1273,17 @@ export const BALANCE = {
   speedOptions: [1, 2],
 }
 
-// Visual readability settings for T2 (Clash Royale-grade silhouettes, scale & team rings).
+// Visual readability settings for T2/T2b (Clash Royale-grade silhouettes, scale & team rings).
 export const UNIT_VISUALS = {
   heroScale: 1.22,
   heroTallScale: 1.16,
   enemyScale: 1.22,
+  enemyTallScale: 1.16,
   enemySlimeScale: 1.30,
   bossScale: 1.38,
   outlineColor: '#1b0f08',
-  outlinePad: 3,
+  outlineRadius: 2,
+  outlinePad: 4,
   shadowColor: '#17100a',
   heroRingColor: '#f5b832',
   heroRingDark: '#2b1608',
@@ -1289,19 +1291,19 @@ export const UNIT_VISUALS = {
   enemyRingDark: '#2a0916',
   bossRingOuter: '#ff3b5c',
   bossRingInner: '#f7c948',
-  // One dominant saturated color per unit for instant arm's-length recognition.
+  // Distinct sprite-matched dominant hues for arm's-length unit recognition (zero pair collisions).
   heroAccent: {
-    militia: '#3d85d6',
-    slinger: '#44a832',
-    woodsman: '#c95d28',
-    spearman: '#2f6fc4',
-    pyro: '#e84824',
-    herbalist: '#5ec24e',
-    frost: '#3db4e8',
-    storm: '#8e4fd4',
-    paladin: '#e8b828',
-    sunknight: '#ffaa1d',
-    dragon: '#d93829',
+    militia: '#c9303e',   // crimson plume & tunic
+    slinger: '#48962c',   // forest olive hood
+    woodsman: '#9c562c',  // chestnut bark plaid
+    spearman: '#3078cf',  // steel cobalt blue
+    pyro: '#f26d1d',      // flame orange
+    herbalist: '#15b09a', // healing teal-mint
+    frost: '#38c4f4',     // glacier ice cyan
+    storm: '#8d48d9',     // storm violet
+    paladin: '#eef3fa',   // holy ivory-silver
+    sunknight: '#ffbe14', // blazing solar gold
+    dragon: '#ff3b6b',    // ruby dragon crimson
   },
   enemyAccent: {
     goblin_moss: '#7db838',
@@ -1309,9 +1311,25 @@ export const UNIT_VISUALS = {
     goblin_ash: '#7b6b94',
     slime_green: '#2cc269',
     boss_warchief: '#b82c3e',
-    boss_kingslime: '#1eb858',
+    boss_kingslime: '#0ea89a',
   },
 }
+
+// Clear plaza & wall-side meadow spots for Day heroes (strictly off building & gatehouse footprints).
+export const DAY_HERO_SPOTS = [
+  { x: 720, y: 550 }, // front center of Keep plaza (clears Keep Lv badge)
+  { x: 676, y: 558 }, // south-west plaza
+  { x: 764, y: 558 }, // south-east plaza
+  { x: 584, y: 676 }, // south-west garden lawn outside wall
+  { x: 856, y: 676 }, // south-east garden lawn outside wall
+  { x: 446, y: 566 }, // west meadow south of W gate
+  { x: 994, y: 566 }, // east meadow south of E gate
+  { x: 446, y: 368 }, // west meadow north of W gate
+  { x: 994, y: 368 }, // east meadow north of E gate
+  { x: 584, y: 268 }, // north-west meadow outside wall
+  { x: 856, y: 268 }, // north-east meadow outside wall
+  { x: 720, y: 722 }, // south gate road approach
+]
 
 // Visual depth & grounding settings for T3 (Clash-style buildings & defensive gate towers).
 export const BUILDING_VISUALS = {

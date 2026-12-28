@@ -9,6 +9,7 @@ import {
   BUILDING_DEFS,
   BUILDING_VISUALS,
   DAY_CHATTER,
+  DAY_HERO_SPOTS,
   ENEMY_DEFS,
   GATES,
   GATE_KEYS,
@@ -1045,9 +1046,9 @@ export default class TownBattleScene extends Phaser.Scene {
         .setOrigin(0.5)
       container.add([badgeLip, badgeBg, badgeText])
 
-      // Upgrade affordable dot (bounces gently during Day)
+      // Upgrade affordable dot (pulses gently on roof shoulder during Day)
       const upDot = this.add
-        .container(36, isKeep ? -78 : -64)
+        .container(28, isKeep ? -74 : -56)
         .setVisible(false)
       const dotBg = this.add.circle(0, 0, 10, 0x55a630).setStrokeStyle(2.5, 0x24150a, 1)
       const dotTxt = this.add
@@ -1116,7 +1117,7 @@ export default class TownBattleScene extends Phaser.Scene {
         sprite,
         badgeText,
         upDot,
-        upBaseY: isKeep ? -78 : -64,
+        upBaseY: isKeep ? -74 : -56,
         hpBg,
         hpFill,
         hpGloss,
@@ -1180,12 +1181,12 @@ export default class TownBattleScene extends Phaser.Scene {
       const base = this._makeBuildingDepthBase(110, 32, { isTower: true })
       container.add(base)
 
-      // Buttercup gold selection ring
+      // Buttercup gold selection ring (snug to bastion plinth)
       const selRing = this.add.graphics()
-      selRing.lineStyle(5, 0xf2be22, 0.96)
-      selRing.strokeEllipse(0, 4, 126, 52)
-      selRing.lineStyle(2.5, 0x361f0e, 0.92)
-      selRing.strokeEllipse(0, 4, 134, 58)
+      selRing.lineStyle(3.5, 0xf2be22, 0.94)
+      selRing.strokeEllipse(0, 5, 114, 42)
+      selRing.lineStyle(2, 0x361f0e, 0.9)
+      selRing.strokeEllipse(0, 5, 120, 46)
       selRing.setVisible(key === this.selectedGate)
       container.add(selRing)
 
@@ -1423,7 +1424,7 @@ export default class TownBattleScene extends Phaser.Scene {
     }
     if (isBoss) return UNIT_VISUALS.bossScale
     if (id === 'slime_green') return UNIT_VISUALS.enemySlimeScale
-    return tall ? UNIT_VISUALS.bossScale : UNIT_VISUALS.enemyScale
+    return tall ? UNIT_VISUALS.enemyTallScale : UNIT_VISUALS.enemyScale
   }
 
   _makeUnitBaseFoot(kind, id, { tall = false, isBoss = false, isDay = false } = {}) {
@@ -1435,17 +1436,18 @@ export default class TownBattleScene extends Phaser.Scene {
     const accentInt = hexToInt(accentHex, 0xf5b832)
     const shadowInt = hexToInt(UNIT_VISUALS.shadowColor, 0x17100a)
 
-    const rx = isBoss ? 44 : tall ? 31 : 25
-    const ry = isBoss ? 15 : tall ? 11 : 9
+    // Snug Clash-style base ring hugging boots (never a giant halo swallowing nearby towers).
+    const rx = isBoss ? 32 : tall ? 20 : 16
+    const ry = isBoss ? 11 : tall ? 7.5 : 6
 
     // 1. Soft grounded drop shadow ellipse
     g.fillStyle(shadowInt, isDay ? 0.34 : isBoss ? 0.5 : 0.44)
-    g.fillEllipse(0, 4, rx * 2.15, ry * 2.1)
-    g.fillStyle(shadowInt, isDay ? 0.16 : 0.22)
-    g.fillEllipse(0, 5, rx * 2.45, ry * 2.4)
+    g.fillEllipse(0, 3, rx * 2.15, ry * 2.05)
+    g.fillStyle(shadowInt, isDay ? 0.14 : 0.2)
+    g.fillEllipse(0, 4, rx * 2.4, ry * 2.3)
 
     // 2. Team-colored base ring (warm gold for heroes, red-purple for enemies, double royal ring for bosses)
-    const ringAlpha = isDay ? 0.72 : 0.96
+    const ringAlpha = isDay ? 0.78 : 0.96
     const outerColor =
       kind === 'hero'
         ? hexToInt(UNIT_VISUALS.heroRingColor, 0xf5b832)
@@ -1457,29 +1459,29 @@ export default class TownBattleScene extends Phaser.Scene {
         ? hexToInt(UNIT_VISUALS.heroRingDark, 0x2b1608)
         : hexToInt(UNIT_VISUALS.enemyRingDark, 0x2a0916)
 
-    // Subtle color-blocked ground fill tinted with the unit's dominant color
-    g.fillStyle(accentInt, isDay ? 0.22 : isBoss ? 0.34 : 0.28)
+    // Saturated dominant-color base disc for arm's-length hero/enemy identity
+    g.fillStyle(accentInt, isDay ? 0.34 : isBoss ? 0.42 : 0.38)
     g.fillEllipse(0, 1, rx * 1.9, ry * 1.85)
 
     // Dark outer rim for crisp contrast on grass AND twilight roads
-    g.lineStyle(isBoss ? 5.5 : 4.2, darkRim, ringAlpha * 0.9)
+    g.lineStyle(isBoss ? 5 : 3.8, darkRim, ringAlpha * 0.92)
     g.strokeEllipse(0, 1, rx * 1.96, ry * 1.9)
 
     // Bright team stroke
-    g.lineStyle(isBoss ? 3.2 : 2.4, outerColor, ringAlpha)
+    g.lineStyle(isBoss ? 3 : 2.1, outerColor, ringAlpha)
     g.strokeEllipse(0, 1, rx * 1.96, ry * 1.9)
 
     if (isBoss) {
       const innerColor = hexToInt(UNIT_VISUALS.bossRingInner, 0xf7c948)
-      g.lineStyle(2.2, innerColor, 0.95)
+      g.lineStyle(2, innerColor, 0.95)
       g.strokeEllipse(0, 1, rx * 1.56, ry * 1.5)
     }
 
-    // Small front-arc dominant color swatch dot for instant arm's-length hero/enemy identity
-    g.fillStyle(accentInt, isDay ? 0.75 : 0.95)
-    g.lineStyle(1.5, darkRim, 0.9)
-    g.fillCircle(0, ry + 1, isBoss ? 4.5 : 3.2)
-    g.strokeCircle(0, ry + 1, isBoss ? 4.5 : 3.2)
+    // Crisp dominant-hue front marker embedded directly on the ring arc (never floating detached)
+    g.fillStyle(accentInt, isDay ? 0.92 : 1)
+    g.lineStyle(1.4, darkRim, 0.95)
+    g.fillCircle(0, ry * 0.92 + 0.5, isBoss ? 3.8 : 2.6)
+    g.strokeCircle(0, ry * 0.92 + 0.5, isBoss ? 3.8 : 2.6)
 
     return g
   }
@@ -1631,9 +1633,9 @@ export default class TownBattleScene extends Phaser.Scene {
 
     roster.forEach((hero, idx) => {
       if (this.dayUnits.has(hero.uid)) return
-      const angle = (idx / Math.max(1, roster.length)) * Phaser.Math.TAU
-      const x = WORLD.CX + Math.cos(angle) * 92
-      const y = WORLD.CY + 44 + Math.sin(angle) * 44
+      const spot = DAY_HERO_SPOTS[idx % DAY_HERO_SPOTS.length]
+      const x = spot.x
+      const y = spot.y
       const def = HERO_DEFS[hero.id]
       const container = this.add.container(x, y).setDepth(DEPTH.UNITS_BASE + Math.round(y * 0.02))
       const foot = this._makeUnitBaseFoot('hero', hero.id, { tall: Boolean(def?.tall), isDay: true })
@@ -1650,7 +1652,8 @@ export default class TownBattleScene extends Phaser.Scene {
         y,
         goalX: x,
         goalY: y,
-        waitTimer: 0.8 + (idx % 4) * 0.9,
+        spotIdx: idx % DAY_HERO_SPOTS.length,
+        waitTimer: 2.2 + (idx % 4) * 1.1,
         anim: 'idle',
       })
     })
@@ -2495,7 +2498,7 @@ export default class TownBattleScene extends Phaser.Scene {
     for (const entry of this.buildings.values()) {
       entry.sprite.y = entry.hasTexture ? 8 : 0
       if (entry.upDot.visible) {
-        entry.upDot.y = (entry.upBaseY ?? -64) + Math.sin(this.clock * 5.5 + entry.bobPhase) * 4
+        entry.upDot.y = (entry.upBaseY ?? -56) + Math.sin(this.clock * 4.5 + entry.bobPhase) * 2
       }
     }
 
@@ -2563,24 +2566,15 @@ export default class TownBattleScene extends Phaser.Scene {
   }
 
   _updateDayStroll(dt) {
-    const left = WORLD.CX - WORLD.THW + 46
-    const right = WORLD.CX + WORLD.THW - 46
-    const top = WORLD.CY - WORLD.THH + 46
-    const bottom = WORLD.CY + WORLD.THH - 36
-
     for (const u of this.dayUnits.values()) {
       if (u.waitTimer > 0) {
         u.waitTimer -= dt
         this._playUnitAnim(u, 'hero', u.id, 'idle')
         if (u.waitTimer <= 0) {
-          // Pick a strolling spot near the courtyard cross-path or plaza
-          if (Math.random() < 0.5) {
-            u.goalX = WORLD.CX + (Math.random() - 0.5) * 180
-            u.goalY = WORLD.CY + 24 + (Math.random() - 0.5) * 80
-          } else {
-            u.goalX = left + Math.random() * (right - left)
-            u.goalY = top + Math.random() * (bottom - top)
-          }
+          // Gentle patrol step near this hero's clear plaza/meadow spot (never walks through buildings).
+          const home = DAY_HERO_SPOTS[u.spotIdx ?? 0] || { x: u.x, y: u.y }
+          u.goalX = home.x + (Math.random() - 0.5) * 24
+          u.goalY = home.y + (Math.random() - 0.5) * 14
         }
         continue
       }

@@ -122,8 +122,8 @@ export function bakeOutlinedUnitSheet(scene, textureKey, descriptor) {
     const cols = Math.max(1, Math.floor(src.width / fw))
     const rows = Math.max(1, Math.floor(src.height / fh))
     const frameCount = Math.min(cols * rows, descriptor?.frameCount || cols * rows)
-    const pad = UNIT_VISUALS.outlinePad || 3
-    const radius = fw >= 90 ? 2 : 1
+    const pad = UNIT_VISUALS.outlinePad || 4
+    const radius = Math.max(2, UNIT_VISUALS.outlineRadius || 2)
     const outFw = fw + pad * 2
     const outFh = fh + pad * 2
 

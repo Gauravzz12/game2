@@ -1,0 +1,17 @@
+{
+  "name": "Four Gates!",
+  "short_name": "Four Gates!",
+  "description": "Cozy town by day. Four gates of goblin chaos by night.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#5c9c45",
+  "theme_color": "#5c9c45",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

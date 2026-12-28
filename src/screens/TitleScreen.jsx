@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { GAME, TITLE_TAGLINES, getChapter } from '../game/config.js'
 import { playSfx, unlockAudio } from '../game/audio.js'
+import { lockLandscapeOrientation } from '../services/nativeBridge.js'
 import { getUiAssetUrl } from '../components/portraitUrls.js'
 
 export default function TitleScreen({ save, onPlay }) {
@@ -18,6 +19,7 @@ export default function TitleScreen({ save, onPlay }) {
 
   function handlePlay() {
     unlockAudio()
+    lockLandscapeOrientation()
     playSfx('click', save?.settings)
     onPlay()
   }

@@ -5,7 +5,28 @@ import { Capacitor } from '@capacitor/core'
 export const isNative = () => Capacitor.isNativePlatform()
 export const platform = () => Capacitor.getPlatform()
 
+export async function lockLandscapeOrientation() {
+  try {
+    if (isNative() && Capacitor.isPluginAvailable?.('ScreenOrientation')) {
+      const plugin = Capacitor.Plugins?.ScreenOrientation
+      if (plugin?.lock) {
+        await plugin.lock({ orientation: 'landscape' })
+        return true
+      }
+    }
+  } catch {}
+  try {
+    const orientation = window.screen?.orientation
+    if (orientation && typeof orientation.lock === 'function') {
+      await orientation.lock('landscape')
+      return true
+    }
+  } catch {}
+  return false
+}
+
 export async function initNative() {
+  await lockLandscapeOrientation()
   if (!isNative()) return
   try {
     const { StatusBar, Style } = await import('@capacitor/status-bar')

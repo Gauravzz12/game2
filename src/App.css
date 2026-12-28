@@ -4002,3 +4002,34 @@
   .ability-bar{left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px)}
   .recenter-btn{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 100px)}
 }
+
+/* ── Decongestion 2026-12-28: slim HUD, airy town ── */
+@media (orientation:portrait){
+  .overhaul-top{flex-wrap:nowrap;gap:5px;left:6px;right:6px}
+  .overhaul-top .parch-pill{font-size:12.5px;padding:5px 8px;min-height:36px;white-space:nowrap}
+  .overhaul-top .pill-chapter span{display:none}
+  .overhaul-top .btn-sm{min-height:36px;padding:5px 9px;margin-left:auto}
+  .phase-banner{top:50px;left:8px;right:8px;padding:6px 10px;gap:8px;flex-wrap:nowrap;align-items:center;border-width:2px;border-radius:14px}
+  .phase-banner-text{flex:1 1 auto;min-width:0;flex-direction:row;align-items:baseline;gap:7px;flex-wrap:wrap}
+  .phase-banner-text strong{font-size:15px;white-space:nowrap}
+  .phase-banner-text span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .phase-banner.setup .phase-banner-text strong{font-size:16px}
+  .risk-meter,.keep-meter{flex:0 1 auto;font-size:12px;gap:5px}
+  .risk-meter>span,.keep-meter>span{display:none}
+  .meter{width:64px;height:11px;flex:none}
+  .phase-banner .btn{flex:none;min-height:40px;padding:7px 12px;font-size:14px}
+  .explain-bar{top:50px}
+  .delta-stack{top:96px}
+  .overhaul-bottom{gap:7px;padding:8px}
+  .overhaul-main-btn{min-height:54px;font-size:13.5px;padding:8px 2px;white-space:nowrap;overflow:hidden}
+  .coach-bar{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 86px);font-size:13px;padding:7px 12px}
+}
+@media (orientation:portrait){
+  .overhaul-top .parch-pill{font-size:11.5px;padding:4px 7px}
+  .phase-banner-text span{overflow:visible;text-overflow:clip}
+  .overhaul-main-btn{font-size:12.5px}
+}
+@media (orientation:portrait){
+  .phase-banner-text span{white-space:normal;line-height:1.2}
+  .phase-banner .meter{display:none}
+}

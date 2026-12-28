@@ -281,11 +281,11 @@ export default function HubScreen({ save, orientationBlocked = false, onSaveChan
         {phase === 'peace' && (
           <div className="phase-banner hud-interactive">
             <div className="phase-banner-text">
-              <strong>☀️ Peaceful town</strong>
-              <span>Raid #{save.night}: {raidTotal} foes from {raidGates.join('+')}{spec.hasBoss ? ' · 👑 boss' : ''}{readiness.empty.length > 0 ? ` · ⚠️ ${readiness.empty.join(', ')} unguarded!` : ' · ✅ guards ready'}</span>
+              <strong>☀️ Peace</strong>
+              <span>{raidTotal} foes · {raidGates.join('+')}{spec.hasBoss ? ' · 👑 boss' : ''}{readiness.empty.length > 0 ? ` · ⚠️ ${readiness.empty.join(',')} unguarded!` : ' · ✅ ready'}</span>
             </div>
             <div className="risk-meter">
-              <span>📯 Raid coming</span>
+              <span>📯</span>
               <div className="meter risk"><div className="meter-fill risk-fill" style={{ width: `${Math.round(risk * 100)}%` }} /></div>
             </div>
             <button type="button" className="btn btn-red btn-sm" onClick={startSetup}>📯 Raid now</button>
@@ -295,7 +295,7 @@ export default function HubScreen({ save, orientationBlocked = false, onSaveChan
           <div className="phase-banner setup hud-interactive">
             <div className="phase-banner-text">
               <strong>📯 RAID IN {countdown}s — assign guards!</strong>
-              <span>Everyone is indoors. Heroes rush out when it starts.</span>
+              <span>Heroes rush out at zero.</span>
             </div>
             <button type="button" className="btn btn-blue btn-sm" onClick={() => openModal({ type: 'defense', gate: raidGates[0] })}>🛡️ Guards</button>
             {!extended && <button type="button" className="btn btn-cream btn-sm" onClick={() => { setExtended(true); countdownRef.current += 10; setCountdown(countdownRef.current) }}>⏳ +10s</button>}
@@ -307,7 +307,7 @@ export default function HubScreen({ save, orientationBlocked = false, onSaveChan
             <div className="phase-banner battle hud-interactive">
               <div className="phase-banner-text">
                 <strong>⚔️ Raid #{snapshot.raidNo}</strong>
-                <span>Foes left {snapshot.enemiesLeft} · Heroes {snapshot.heroesAlive}/{snapshot.heroesTotal}{snapshot.focusUid ? ' · 🎯 focusing' : ' · tap a foe to focus'}</span>
+                <span>Foes {snapshot.enemiesLeft} · Heroes {snapshot.heroesAlive}/{snapshot.heroesTotal}{snapshot.focusUid ? ' · 🎯' : ''}</span>
               </div>
               <div className="keep-meter">
                 <span>🏰 Keep</span>

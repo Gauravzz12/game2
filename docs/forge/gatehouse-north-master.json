@@ -1,0 +1,169 @@
+{
+  "schema": "generate2dsprite.master.v1",
+  "tool": {
+    "name": "master_still",
+    "version": "1.0.2"
+  },
+  "created": "2026-12-28T09:16:25.648Z",
+  "name": "gatehouse_north",
+  "subject": "a medieval stone gatehouse seen from BEHIND (back view), its arched gateway tunnel opening away from the viewer toward the north",
+  "identity_recap": "medieval stone gatehouse seen from BEHIND (back view), its arched gateway tunnel opening away from the viewer toward the north (grey stone block walls matching the reference gatehouse exactly: crenellated battlements across the top, two round side turrets, small dark arrow-slit windows, a tall central archway seen from the inside/back with the brown wooden double doors visible recessed deep inside the dark tunnel at the far end, moss at the base, red pennant flag on top; NO front facade, NO shield crest facing viewer, the opening clearly leads away from viewer)",
+  "facing": "back",
+  "view": "three-quarter view",
+  "finish": "pixel",
+  "class": "prop",
+  "framing": {
+    "canvas": [
+      1024,
+      1024
+    ],
+    "subject_height_px": 614,
+    "top_margin_px": 205,
+    "lead_px": 0,
+    "preset": "prop",
+    "subject_bbox": [
+      206,
+      205,
+      818,
+      819
+    ],
+    "anchor": [
+      512.0,
+      819.0
+    ],
+    "opaque_area_px": 298204,
+    "width_limited": false
+  },
+  "key": "#FF00FF",
+  "files": {
+    "master": {
+      "path": "master.png",
+      "sha256": "5bb73656bdcebd9f5afd8a01dd6d0a3fdf54064218740cd8030820fe8275abf9",
+      "bytes": 426277,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "cutout": {
+      "path": "master_rgba.png",
+      "sha256": "08f98553ea5ecd235dbcb02a87a5133f23af7aa01006d8ae5abf7f4bfb8a3f2f",
+      "bytes": 482238,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "source": {
+      "path": "source.webp",
+      "sha256": "99d4aaa3e199d486c94aca3628a47a82f238e2c4041f581fb4430b6d0ef9606b",
+      "bytes": 364316,
+      "size": [
+        1600,
+        1600
+      ]
+    },
+    "spec": {
+      "path": "spec.json",
+      "sha256": "d367cad067da8b83f65ebe48c4d7245f9e372e16a2c22e28d1c5606c632f042c",
+      "bytes": 1915
+    },
+    "prompt": {
+      "path": "prompt.txt",
+      "sha256": "08a12d274a084015b4bc653470d27acb5a30d6832dc2c833f72c848b9f324c91",
+      "bytes": 1914
+    }
+  },
+  "references": [
+    {
+      "role": "identity",
+      "path": "../../../home/hatch/workspace/game2/src/assets/sprites/world/gatehouse.png",
+      "sha256": "33dcad292b20606fc79984f932e34d7ee670cebbad73391c81d75c56e51435a4",
+      "bytes": 5694,
+      "what": "the front view of this exact gatehouse"
+    }
+  ],
+  "transform": {
+    "mapping": "master = scale * source + offset (continuous pixel coordinates: pixel i spans [i, i + 1))",
+    "source_size": [
+      1600,
+      1600
+    ],
+    "source_subject_bbox": [
+      134,
+      121,
+      1465,
+      1458
+    ],
+    "crop_box": [
+      128,
+      115,
+      1471,
+      1464
+    ],
+    "crop_margin_px": 6,
+    "scale": 0.45923709798055345,
+    "offset": [
+      144.8399401645475,
+      149.43231114435304
+    ],
+    "canvas": [
+      1024,
+      1024
+    ],
+    "resampler": "box",
+    "premultiplied": true,
+    "alpha_floor_px": 1,
+    "subject_parts": 1,
+    "ignored_parts": 0,
+    "ignored_px": 0,
+    "source_touches": [],
+    "key_rgb": [
+      255,
+      0,
+      255
+    ]
+  },
+  "route": "host-image_gen",
+  "provenance": {
+    "command": "prompt",
+    "run": "../north-prompt",
+    "take": null,
+    "source_name": "media-generation-create-exactly-one-square-imag-0-a4b5ce52-9b50-4b6d-a44d-ed810d7c1e58.webp",
+    "source_sha256": "99d4aaa3e199d486c94aca3628a47a82f238e2c4041f581fb4430b6d0ef9606b",
+    "media": null,
+    "media_cli_source": null,
+    "edit": null
+  },
+  "matte": {
+    "requested": "soft",
+    "key_estimate": {
+      "key": [
+        248.0,
+        1.0,
+        249.0
+      ],
+      "source": "border_median",
+      "valid": true,
+      "ring_share": 1.0,
+      "coverage": 0.445328515625,
+      "distance_from_declared": 9.27
+    },
+    "quality": "soft",
+    "interior_despill": false,
+    "qa": {
+      "opaque_key_px": 0,
+      "outer_ring_spill_fraction": 0.0,
+      "semitransparent_fraction": 0.011580405017893335,
+      "enclosed_key_pockets": 0,
+      "key_hued_px": 1,
+      "visible_px": 1417567
+    },
+    "key_choice": {
+      "status": "ok",
+      "overlap_share": 8e-06,
+      "rule": "reject a key when more than 0.5% of subject pixels have key dominance >= 40; first acceptable candidate wins"
+    }
+  },
+  "warnings": []
+}

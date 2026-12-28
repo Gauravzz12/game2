@@ -24,8 +24,8 @@ const WORLD_URLS = byName(WORLD_MODS)
 const UNIT_URLS = byName(UNITS)
 
 const HOUSES = [
-  { x: 262, y: 612, img: 'house_red' }, { x: 658, y: 612, img: 'house_blue' },
-  { x: 262, y: 1078, img: 'house_blue' }, { x: 658, y: 1078, img: 'house_red' },
+  { x: 252, y: 600, img: 'house_red' }, { x: 668, y: 600, img: 'house_blue' },
+  { x: 252, y: 1092, img: 'house_blue' }, { x: 668, y: 1092, img: 'house_red' },
 ]
 // Expansion houses appear outside the walls, 2 per Expand Town level.
 const EXPANSION_HOUSES = [
@@ -133,11 +133,11 @@ export default class PrototypeScene extends Phaser.Scene {
       road.setTileScale(0.45)
       road.setRotation(Math.atan2(gate.outY, gate.outX))
     }
-    const plaza = this.add.tileSprite(WORLD.CX, WORLD.CY + 90, 470, 540, 'forge_tex_cobble').setDepth(-93)
+    const plaza = this.add.tileSprite(WORLD.CX, WORLD.CY + 90, 318, 384, 'forge_tex_cobble').setDepth(-93)
     plaza.setTileScale(0.55)
     const mask = this.make.graphics({ x: 0, y: 0 }, false)
-    mask.fillStyle(0xffffff, 1); mask.fillEllipse(WORLD.CX, WORLD.CY + 90, 470, 540)
-    plaza.setTint(0xe8dcc0)
+    mask.fillStyle(0xffffff, 1); mask.fillEllipse(WORLD.CX, WORLD.CY + 90, 318, 384)
+    plaza.setTint(0xf6e8c8)
     plaza.setMask(mask.createGeometryMask())
     this.drawWalls(0)
     this.building('forge_forest', NODES.wood.x, NODES.wood.y + 70, 210)
@@ -148,23 +148,34 @@ export default class PrototypeScene extends Phaser.Scene {
       [300, 1560, 'forge_tree_round'], [620, 1560, 'forge_tree_pine'], [60, 700, 'forge_tree_round'], [860, 1020, 'forge_tree_round']]
     for (const [x, y, tr] of trees) this.building(tr, x, y + 55, 140)
     // Big town, spread inside walls: houses corners, keep center, services south
-    for (const h of HOUSES) this.building(`forge_${h.img}`, h.x, h.y + 48, 138)
-    this.building('world_bldg_keep', WORLD.CX, WORLD.CY + 92, 292)
-    this.building('forge_stall', 318, 1152, 128)
-    this.building('forge_fountain', WORLD.CX, 1184, 112)
-    this.building('forge_playground', 604, 1152, 118)
-    this.building('world_bldg_forge', 252, 880, 132)
-    this.building('world_bldg_portal', 672, 880, 142)
-    this.building('world_bldg_barracks', 252, 742, 124)
+    for (const h of HOUSES) this.building(`forge_${h.img}`, h.x, h.y + 48, 124)
+    this.building('world_bldg_keep', WORLD.CX, WORLD.CY + 78, 248)
+    this.building('forge_stall', 292, 1168, 116)
+    this.building('forge_fountain', WORLD.CX, 1196, 100)
+    this.building('forge_playground', 630, 1168, 108)
+    this.building('world_bldg_forge', 276, 972, 108)
+    this.building('world_bldg_portal', 618, 988, 112)
+    this.building('world_bldg_barracks', 276, 716, 104)
     this.building('world_bldg_mill', 792, 1410, 158)
-    for (const [x, y] of [[368, 760], [552, 760]]) this.building('forge_lamp', x, y + 34, 86)
+    for (const [x, y] of [[356, 742], [564, 742]]) this.building('forge_lamp', x, y + 34, 86)
     this.expansionGroup = this.add.container(0, 0).setDepth(0)
     this.drawExpansion()
     this.gateSprites = {}
+    // Each gate faces outward: N = back view (tunnel leads north),
+    // S = front view, W = side profile arch west, E = mirrored profile.
+    const GATE_ART = {
+      N: { key: 'world_gatehouse_north', dx: 0, dy: 72, h: 188 },
+      S: { key: 'world_gatehouse', dx: 0, dy: 64, h: 188 },
+      W: { key: 'world_gatehouse_west', dx: 46, dy: 66, h: 176 },
+      E: { key: 'world_gatehouse_west', dx: -46, dy: 66, h: 176, flip: true },
+    }
     for (const key of GATE_KEYS) {
       const gate = GATES[key]
-      this.shadowAt(gate.x, gate.y + 38, 175, 270)
-      this.gateSprites[key] = this.img('world_gatehouse', gate.x, gate.y + 64, 198)
+      const art = GATE_ART[key]
+      this.shadowAt(gate.x + art.dx * 0.5, gate.y + 38, 165, 270)
+      const spr = this.img(art.key, gate.x + art.dx, gate.y + art.dy, art.h)
+      if (art.flip) spr.setFlipX(true)
+      this.gateSprites[key] = spr
     }
     for (const node of Object.values(NODES)) {
       this.add.text(node.x, node.y - 105, node.label, {
@@ -177,8 +188,8 @@ export default class PrototypeScene extends Phaser.Scene {
     this.gateLabels = {}
     for (const key of GATE_KEYS) {
       const gate = GATES[key]
-      const lx = gate.x
-      const ly = gate.y + (key === 'S' ? 122 : -152)
+      const lx = gate.x + (key === 'W' ? -6 : key === 'E' ? 6 : 0)
+      const ly = gate.y + (key === 'S' ? 118 : key === 'N' ? -138 : -128)
       this.gateLabels[key] = this.add.text(lx, ly, '', {
         fontFamily: 'Arial, sans-serif', fontSize: '31px', fontStyle: 'bold', color: '#ffffff',
         stroke: '#3a2415', strokeThickness: 8, align: 'center',
@@ -191,14 +202,15 @@ export default class PrototypeScene extends Phaser.Scene {
   // Wall ring with gate gaps; expansion adds an outer ring further out.
   drawWalls(inset) {
     const wall = this.add.graphics().setDepth(275 - inset)
-    wall.fillStyle(0x9aa3ad, 1); wall.lineStyle(4, 0x6b7280, 1)
-    const x0 = 170 - inset, x1 = 750 + inset, y0 = 480 - inset, y1 = 1220 + inset, th = 30
+    const hedge = inset > 0
+    wall.fillStyle(hedge ? 0x5d9c4a : 0xb5a98f, hedge ? 0.92 : 1); wall.lineStyle(3, hedge ? 0x3f7031 : 0x8a7a5c, 1)
+    const x0 = 170 - inset, x1 = 750 + inset, y0 = 480 - inset, y1 = 1220 + inset, th = hedge ? 14 : 17
     const seg = (x, y, w, h) => { wall.fillRect(x, y, w, h); wall.strokeRect(x, y, w, h) }
     seg(x0, y0, 460 - 78 - x0, th); seg(460 + 78, y0, x1 - 460 - 78, th)
     seg(x0, y1 - th, 460 - 78 - x0, th); seg(460 + 78, y1 - th, x1 - 460 - 78, th)
     seg(x0, y0, th, 850 - 78 - y0); seg(x0, 850 + 78, th, y1 - 850 - 78)
     seg(x1 - th, y0, th, 850 - 78 - y0); seg(x1 - th, 850 + 78, th, y1 - 850 - 78)
-    wall.fillStyle(0xb8c0ca, 1)
+    wall.fillStyle(hedge ? 0x74b45c : 0xcabfa4, 1)
     for (let x = x0 + 8; x < x1 - 8; x += 44) { if (Math.abs(x - 460) > 92) { wall.fillRect(x, y0 - 9, 24, 12); wall.fillRect(x, y1 - 3, 24, 12) } }
     for (let y = y0 + 8; y < y1 - 8; y += 44) { if (Math.abs(y - 850) > 92) { wall.fillRect(x0 - 9, y, 12, 24); wall.fillRect(x1 - 3, y, 12, 24) } }
     return wall
@@ -215,7 +227,7 @@ export default class PrototypeScene extends Phaser.Scene {
     this.expansionGroup.add(wall)
     EXPANSION_HOUSES.slice(0, level * 2).forEach((h) => {
       const sh = this.shadowAt(h.x, h.y + 42, 125, 262)
-      const im = this.img(`forge_${h.img}`, h.x, h.y + 48, 132)
+      const im = this.img(`forge_${h.img}`, h.x, h.y + 48, 116)
       this.expansionGroup.add([sh, im])
     })
   }
@@ -234,8 +246,10 @@ export default class PrototypeScene extends Phaser.Scene {
       this.gateSprites[key].setTint(isOpen ? 0xffffff : 0x8a8a92)
       if (!isOpen) {
         g.lineStyle(11, 0x8a5a33, 1)
-        g.lineBetween(gate.x - 44, gate.y - 26, gate.x + 44, gate.y + 48)
-        g.lineBetween(gate.x + 44, gate.y - 26, gate.x - 44, gate.y + 48)
+        const bx = gate.x + (key === 'W' ? -34 : key === 'E' ? 34 : 0)
+        const bw = key === 'W' || key === 'E' ? 30 : 44
+        g.lineBetween(bx - bw, gate.y - 26, bx + bw, gate.y + 48)
+        g.lineBetween(bx + bw, gate.y - 26, bx - bw, gate.y + 48)
         this.gateLabels[key].setText(`🔒 ${key}`)
       } else {
         this.gateLabels[key].setText(`🛡️ ${key} ${guards}/${cap}`)
@@ -311,8 +325,8 @@ export default class PrototypeScene extends Phaser.Scene {
     this.civilians = []
     this.workers = []
     const pop = this.save?.population || 24
-    const count = Math.max(8, Math.min(13, Math.round(pop * 0.5)))
-    const spots = [[400, 1010], [525, 1010], [345, 1085], [580, 1085], [460, 1105], [330, 940], [595, 940], [415, 965], [510, 965], [380, 1140], [545, 1140], [460, 1035], [300, 820]]
+    const count = Math.max(7, Math.min(10, Math.round(pop * 0.38)))
+    const spots = [[340, 1010], [585, 1010], [300, 1100], [625, 1100], [460, 1120], [320, 900], [605, 900], [395, 975], [530, 975], [365, 1150], [560, 1150]]
     for (let i = 0; i < count; i++) {
       const sprite = CIV_SPRITES[i % CIV_SPRITES.length]
       const kid = sprite.includes('kid') || sprite.includes('girl')
@@ -328,7 +342,7 @@ export default class PrototypeScene extends Phaser.Scene {
     const nodeKeys = ['wood', 'food', 'stone'].includes(prio)
       ? [prio, prio, prio, prio, 'wood', 'food', 'stone'].filter((v, i, a) => a.indexOf(v) === i || i < 4)
       : ['wood', 'food', 'stone', 'wood', 'food', 'stone']
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 4; i++) {
       const unit = this.makeUnit(i % 2 ? 'forge_worker_logs' : 'forge_worker_sack', 90)
       this.workers.push({
         unit, x: WORLD.CX, y: 1030, node: nodeKeys[i % nodeKeys.length], state: 'toNode', wait: i * 1.7,

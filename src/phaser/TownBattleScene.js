@@ -1648,9 +1648,9 @@ export default class TownBattleScene extends Phaser.Scene {
         .setVisible(false)
       container.add([hpLip, hpBg, hpFill, hpGloss, hpTicks, hpTxt])
 
-      // Threat / Gate label badge (e.g. "W" or "W · 7" or "BOSS!")
-      const badgeOffsetX = key === 'W' ? -60 : key === 'E' ? 60 : key === 'N' ? 74 : 0
-      const badgeOffsetY = key === 'N' ? -44 : key === 'S' ? 34 : -50
+      // Threat / Gate label badge anchored uniformly ON the gatehouse front threshold (no detached signposts)
+      const badgeOffsetX = 0
+      const badgeOffsetY = 10
       const badgeBg = this.add
         .rectangle(badgeOffsetX, badgeOffsetY, 50, 20, 0xfcf6e8, 0.98)
         .setStrokeStyle(2.5, 0x361f0e, 1)
@@ -1736,7 +1736,7 @@ export default class TownBattleScene extends Phaser.Scene {
       entry.selRing.setVisible(this.phase === 'night' && isSelected)
 
       // Locked gate (town stage too low): smaller, dimmed, cool-tinted, boarded up, unlit at Night.
-      const baseBadgeY = key === 'N' ? -44 : key === 'S' ? 34 : -50
+      const baseBadgeY = 10
       if (!unlockedSet.has(key)) {
         entry.sprite.setAlpha(lockAlpha)
         entry.sprite.setScale(entry.baseScale * lockScale)
@@ -1753,10 +1753,10 @@ export default class TownBattleScene extends Phaser.Scene {
         entry.hpTicks?.setVisible(false)
         entry.hpTxt?.setVisible(false)
         entry.badgeTxt.setText(`${key} 🔒`).setColor('#6e5d4a').setFontSize(10)
-        entry.badgeBg.setFillStyle(0xd8ccb5, 0.72)
+        entry.badgeBg.setFillStyle(0xd8ccb5, 0.82)
         entry.badgeBg.setSize(44, 20)
         entry.badgeBg.updateDisplayOrigin?.()
-        const lockBadgeY = key === 'S' ? -4 : baseBadgeY
+        const lockBadgeY = -4
         entry.badgeBg.y = lockBadgeY
         entry.badgeTxt.y = lockBadgeY
         continue

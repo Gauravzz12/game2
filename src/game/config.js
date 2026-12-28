@@ -1297,8 +1297,36 @@ export const COMBAT_JUICE = {
   resistPopupSize: 12,
   hitRecoilPx: 7,
   critRecoilPx: 11,
-  rallyBannerText: '⚔ RALLY! +35% ATK',
+  rallyBannerText: `⚔ RALLY! +${Math.round((BALANCE.rallyAtkMult - 1) * 100)}% ATK`,
   rallyBannerMs: 1450,
+}
+
+// Shared hero job tags (coordinates with T12 — single vocabulary across cards, squad & tray).
+// Derived strictly from actual hero kits in HERO_DEFS.
+export const HERO_JOB_DEFS = {
+  blocker: { id: 'blocker', label: 'Blocker', icon: 'shield' },
+  splash: { id: 'splash', label: 'Splash', icon: 'splash' },
+  ranged: { id: 'ranged', label: 'Ranged', icon: 'ranged' },
+  support: { id: 'support', label: 'Support', icon: 'support' },
+}
+
+export const HERO_JOB_MAP = {
+  militia: 'blocker',
+  paladin: 'blocker',
+  sunknight: 'blocker',
+  woodsman: 'splash',
+  spearman: 'splash',
+  pyro: 'splash',
+  frost: 'splash',
+  dragon: 'splash',
+  slinger: 'ranged',
+  storm: 'ranged',
+  herbalist: 'support',
+}
+
+export function getHeroJob(heroId) {
+  const jobId = HERO_JOB_MAP[heroId] || 'blocker'
+  return HERO_JOB_DEFS[jobId] || HERO_JOB_DEFS.blocker
 }
 
 // Visual readability settings for T2/T2b (Clash Royale-grade silhouettes, scale & team rings).

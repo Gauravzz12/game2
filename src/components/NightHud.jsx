@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { BALANCE, GATES, GATE_KEYS } from '../game/config.js'
 import { HERO_FALLBACK_ICON, getHeroPortraitUrl } from './portraitUrls.js'
 import CoachOverlay from './CoachOverlay.jsx'
+import JobIcon from './JobIcon.jsx'
 import WeatherIcon from './WeatherIcon.jsx'
 
 export default function NightHud({
@@ -137,10 +138,11 @@ export default function NightHud({
                   className={cls}
                   disabled={locked}
                   onClick={() => onSelectGate(key)}
-                  title={locked ? `${GATES[key].label} — locked, upgrade your town stage` : `${GATES[key].label}${gate ? ` (${gate.hp}/${gate.maxHp} HP)` : ''}`}
+                  aria-label={locked ? `${GATES[key].label} locked` : `${GATES[key].label}: ${count} ${count === 1 ? 'enemy' : 'enemies'}${gate?.bossPresent ? ', boss present' : ''}`}
+                  title={locked ? `${GATES[key].label} — locked, upgrade your town stage` : `${GATES[key].label}: ${count} ${count === 1 ? 'enemy' : 'enemies'}${gate ? ` · Gate ${gate.hp}/${gate.maxHp} HP` : ''}`}
                 >
                   <span>{key}</span>
-                  <span className="gate-btn-count">{locked ? '🔒' : gate?.bossPresent ? `👑${count}` : count}</span>
+                  <span className="gate-btn-count">{locked ? '🔒' : gate?.bossPresent ? `👑${count}` : `⚔${count}`}</span>
                 </button>
               )
             })}
@@ -269,7 +271,7 @@ export default function NightHud({
                 className={cardCls}
                 disabled={disabled}
                 onClick={() => onDispatch(hero.uid, selectedGate)}
-                title={`${hero.name} (${hero.role}) — Send to ${GATES[selectedGate]?.label || selectedGate}`}
+                title={`${hero.name} (${hero.job?.label || hero.role}) — Send to ${GATES[selectedGate]?.label || selectedGate}`}
               >
                 {/* Clash-style top-left glossy cost badge + top-right stars */}
                 <span className={`hero-cost-badge${isUnaffordable ? ' short' : ''}`} aria-label={`Cost ${hero.supply} Supply`}>
@@ -285,7 +287,10 @@ export default function NightHud({
                   )}
                 </div>
                 <span className="hero-card-name">{hero.name}</span>
-                <span className="hero-card-role">{hero.role}</span>
+                <span className="hero-card-role">
+                  <JobIcon icon={hero.job?.icon || 'shield'} size={10} />
+                  <span>{hero.job?.label || hero.role}</span>
+                </span>
 
                 {isUnaffordable && (
                   <span

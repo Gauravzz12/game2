@@ -825,9 +825,11 @@
   background-image: repeating-linear-gradient(
     90deg,
     transparent 0,
-    transparent calc(10% - 1.5px),
-    rgba(27, 15, 8, 0.55) calc(10% - 1.5px),
-    rgba(27, 15, 8, 0.55) 10%
+    transparent calc(20% - 2.5px),
+    rgba(27, 15, 8, 0.88) calc(20% - 2.5px),
+    rgba(27, 15, 8, 0.88) 20%,
+    rgba(255, 255, 255, 0.28) 20%,
+    rgba(255, 255, 255, 0.28) calc(20% + 1px)
   );
   pointer-events: none;
 }
@@ -963,16 +965,22 @@
   padding: 4px 10px;
   font-size: 13px;
   overflow: hidden;
-  background: linear-gradient(180deg, #615043 0%, #44372d 100%);
-  color: #f4e6ca;
+  background: linear-gradient(180deg, #433a35 0%, #2a2420 100%);
+  color: #fffdf2;
   border-color: var(--night-border);
-  box-shadow: 0 4px 0 #1f1712, inset 0 2px 0 rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 0 #16110e, inset 0 2px 0 rgba(255, 255, 255, 0.2);
+}
+
+.rally-btn:disabled {
+  opacity: 1;
+  color: #fffdf2;
 }
 
 .rally-btn-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  background: linear-gradient(180deg, rgba(242, 190, 34, 0.48) 0%, rgba(184, 132, 13, 0.48) 100%);
+  background: linear-gradient(180deg, rgba(247, 198, 56, 0.72) 0%, rgba(191, 136, 12, 0.72) 100%);
+  border-right: 2px solid rgba(255, 244, 196, 0.75);
   pointer-events: none;
   transition: width 0.18s linear;
 }
@@ -983,6 +991,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  text-shadow: 0 1px 0 #1b0f08, 0 -1px 0 #1b0f08, 1px 0 0 #1b0f08, -1px 0 0 #1b0f08, 0 2px 3px rgba(0, 0, 0, 0.65);
 }
 
 .rally-btn.ready {
@@ -1043,12 +1052,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 2px;
-  min-width: 78px;
-  width: 78px;
-  min-height: 82px;
-  padding: 12px 4px 5px;
+  min-width: 88px;
+  width: 88px;
+  min-height: 92px;
+  padding: 3px 3px 4px;
   border-radius: 12px;
   border: 2.5px solid #47321d;
   background: linear-gradient(180deg, #fffdf4 0%, var(--parchment-light) 55%, var(--parchment-mid) 100%);
@@ -1128,34 +1137,35 @@
 .hero-rank-stars {
   position: absolute;
   top: 2px;
-  right: 4px;
-  z-index: 3;
-  font-size: 9px;
+  right: 3px;
+  z-index: 4;
+  font-size: 10.5px;
   font-weight: 900;
-  color: #d48a06;
-  text-shadow: 0 1px 0 rgba(255, 250, 224, 0.85);
-  letter-spacing: -1px;
+  color: #ffd94a;
+  text-shadow: 0 1px 0 #1b0f08, 0 -1px 0 #1b0f08, 1px 0 0 #1b0f08, -1px 0 0 #1b0f08;
+  letter-spacing: -1.5px;
   line-height: 1;
 }
 
 .hero-portrait-box {
-  width: 38px;
-  height: 38px;
+  width: 100%;
+  height: 52px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.62);
-  border: 1.5px solid rgba(54, 31, 14, 0.28);
-  box-shadow: inset 0 1px 3px rgba(54, 31, 14, 0.14);
+  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.88) 0%, rgba(235, 218, 184, 0.55) 100%);
+  border: 1.5px solid rgba(27, 15, 8, 0.35);
+  box-shadow: inset 0 2px 4px rgba(54, 31, 14, 0.14);
   overflow: hidden;
-  font-size: 22px;
+  font-size: 28px;
 }
 
 .hero-portrait-box img {
-  width: 100%;
-  height: 100%;
+  width: 96%;
+  height: 96%;
   object-fit: contain;
+  transform: scale(1.06);
 }
 
 .hero-card-name {
@@ -1170,10 +1180,24 @@
 }
 
 .hero-card-role {
-  font-size: 9px;
-  font-weight: 800;
-  color: var(--ink-muted);
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(43, 30, 22, 0.12);
+  border: 1px solid rgba(43, 30, 22, 0.28);
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #2b1e16;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.job-svg {
+  flex: 0 0 auto;
+  display: block;
 }
 
 /* Unaffordable bottom-up grey sweep curtain showing exact supply progress */
@@ -2467,16 +2491,17 @@
   .hero-card {
     min-width: 88px;
     width: 88px;
-    min-height: 70px;
-    padding: 10px 2px 4px;
+    min-height: 78px;
+    padding: 3px 3px 4px;
+    gap: 1px;
     border-radius: 10px;
     border-width: 2.5px;
   }
   .hero-cost-badge { top: -5px; left: -4px; min-width: 19px; height: 18px; line-height: 14px; font-size: 9.5px; }
-  .hero-rank-stars { top: 2px; right: 3px; font-size: 8.5px; }
-  .hero-portrait-box { width: 32px; height: 32px; border-radius: 7px; }
-  .hero-card-name { font-size: 9.5px; letter-spacing: -0.15px; }
-  .hero-card-role { display: none; }
+  .hero-rank-stars { top: 2px; right: 3px; font-size: 9.5px; }
+  .hero-portrait-box { width: 100%; height: 46px; border-radius: 7px; font-size: 24px; }
+  .hero-card-name { font-size: 9.5px; letter-spacing: -0.2px; }
+  .hero-card-role { font-size: 8px; padding: 1px 4px; gap: 2.5px; }
   .hero-card-overlay { font-size: 10px; }
   .night-battle-info { display: none; }
 

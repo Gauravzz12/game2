@@ -11,6 +11,7 @@ import {
   WEATHER_RANGED_THRESHOLD,
   WORLD,
   generateWaveSpec,
+  getHeroJob,
   getNightWeather,
   getUnlockedGates,
 } from './config.js'
@@ -1134,6 +1135,35 @@ export function stepNight(run, rawDt) {
 
   // Cleanup defeated enemies & update per-gate enemy/hero counters
   run.enemies = run.enemies.filter((e) => e.hp > 0)
+
+  // Gentle same-lane separation steering so enemies read as distinct silhouettes instead of one blob
+  const minSep = 24
+  for (let i = 0; i < run.enemies.length; i++) {
+    const a = run.enemies[i]
+    for (let j = i + 1; j < run.enemies.length; j++) {
+      const b = run.enemies[j]
+      if (a.gateKey !== b.gateKey) continue
+      const dx = b.x - a.x
+      const dy = b.y - a.y
+      const d = Math.hypot(dx, dy)
+      if (d >= minSep) continue
+      const push = (minSep - d) * 0.18
+      // Deterministic perpendicular tie-break when two enemies spawn on the exact same pixel
+      const nx = d > 0.01 ? dx / d : (i % 2 === 0 ? 0.6 : -0.6)
+      const ny = d > 0.01 ? dy / d : (i % 2 === 0 ? 0.8 : -0.8)
+      a.x -= nx * push
+      a.y -= ny * push
+      b.x += nx * push
+      b.y += ny * push
+    }
+    // Keep nudged enemies cleanly inside the road corridor
+    if (a.gateKey === 'W' || a.gateKey === 'E') {
+      a.y = clamp(a.y, WORLD.CY - 30, WORLD.CY + 30)
+    } else {
+      a.x = clamp(a.x, WORLD.CX - 30, WORLD.CX + 30)
+    }
+  }
+
   for (const key of GATE_KEYS) {
     const g = run.gates[key]
     g.enemyCount = 0
@@ -1221,6 +1251,7 @@ export function getNightSnapshot(run) {
       name: h.name,
       rarity: h.rarity,
       role: h.role,
+      job: getHeroJob(h.id),
       rank: h.rank,
       supply: h.supply,
       state: h.state,

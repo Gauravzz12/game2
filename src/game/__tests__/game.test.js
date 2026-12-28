@@ -13,6 +13,7 @@ import {
   GATE_KEYS,
   HERO_DEFS,
   HERO_IDS,
+  HERO_JOB_DEFS,
   MAX_RANK,
   PORTAL_CONFIG,
   QUEST_DEFS,
@@ -24,6 +25,7 @@ import {
   deriveTownStageFromProgress,
   generateWaveSpec,
   getActiveGatesForNight,
+  getHeroJob,
   getNightWeather,
   getUnlockedGates,
 } from '../config.js'
@@ -930,5 +932,33 @@ describe('Night combat simulation', () => {
     expect(es.slowTimer).toBeGreaterThan(0)
     expect(ee.slowTimer).toBeGreaterThan(0)
     expect(ee.slowTimer / es.slowTimer).toBeCloseTo(0.5, 1)
+  })
+
+  it('T5b derives Rally banner text from config, maps all heroes to T12 job tags, and separates stacked enemies', () => {
+    const expectedPct = Math.round((BALANCE.rallyAtkMult - 1) * 100)
+    expect(COMBAT_JUICE.rallyBannerText).toContain(`+${expectedPct}% ATK`)
+
+    const validJobs = new Set(Object.keys(HERO_JOB_DEFS))
+    for (const id of HERO_IDS) {
+      const job = getHeroJob(id)
+      expect(validJobs.has(job.id)).toBe(true)
+      expect(job.label.length).toBeGreaterThan(0)
+      expect(job.icon.length).toBeGreaterThan(0)
+    }
+
+    const save = defaultSave()
+    const run = createNightRun(save)
+    const snap = getNightSnapshot(run)
+    for (const r of snap.roster) {
+      expect(validJobs.has(r.job?.id)).toBe(true)
+    }
+
+    // Two overlapping goblins in W lane separate smoothly
+    run.enemies = []
+    run.spawnQueue = []
+    const g1 = makeTestEnemy(run, 'goblin_moss', 'W', 250, 460, 500)
+    const g2 = makeTestEnemy(run, 'goblin_moss', 'W', 250, 460, 500)
+    runSteps(run, 10, 0.05)
+    expect(Math.hypot(g2.x - g1.x, g2.y - g1.y)).toBeGreaterThan(8)
   })
 })

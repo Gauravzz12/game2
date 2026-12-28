@@ -25,7 +25,6 @@ export default function HubScreen({ save, orientationBlocked = false, onSaveChan
   const phaseRef = useRef('peace')
   const timerRef = useRef(null)
   const toastTimerRef = useRef(null)
-  const dailyOpenedRef = useRef(false)
 
   const [phase, setPhase] = useState('peace') // peace | setup | battle | result | gather
   const [modal, setModal] = useState(null) // {type, gate?}
@@ -257,15 +256,34 @@ export default function HubScreen({ save, orientationBlocked = false, onSaveChan
   return (
     <div className="hub-root">
       <div ref={hostRef} className="hub-canvas-host" />
-      <div className="hub-hud-layer">
-        {/* Top bar: 5 grouped pills max, tap any number for plain meaning */}
+      <div className={`hub-hud-layer${coach && phase === 'peace' && !modal ? ' has-coach' : ''}`}>
+        {/* Top bar: crisp compact pills + dark-outlined gear icon (never clips at 360px) */}
         <div className="overhaul-top hud-interactive" onPointerDown={(e) => e.stopPropagation()}>
-          <button type="button" className="parch-pill pill-chapter pill-btn" onClick={() => setExplain(`Raid #${save.night} is next. Your town is a ${stage.name} — grow it in Town to open more gates.`)}><strong>Raid #{save.night}</strong><span>{stage.name}</span></button>
-          <button type="button" className="parch-pill pill-btn" onClick={() => setExplain('Gold buys gate slots, town upgrades and festivals. Earn it from raid loot and happy townsfolk.')}>🪙<strong>{save.gold}</strong></button>
-          <button type="button" className="parch-pill pill-btn" onClick={() => setExplain(`Workers gather these after raids: ${save.resources.wood} wood, ${save.resources.food} food, ${save.resources.stone} stone. Food feeds townsfolk.`)}>🪵{save.resources.wood} 🌾{save.resources.food} 🪨{save.resources.stone}</button>
-          <button type="button" className="parch-pill pill-btn" onClick={() => setExplain(`${save.population} of ${populationCap(save)} townsfolk, ${happy}% happy. Happy townsfolk pay gold and newcomers move in — until the town is full. Expand the town in 🏡 Town for +12 people. Unhappy people leave.`)}>👥{save.population}/{populationCap(save)} {happy >= 65 ? '😊' : happy >= 50 ? '🙂' : '😟'}{happy}%{isTownFull(save) ? ' FULL' : ''}</button>
-          <span className="overhaul-top-spacer" />
-          <button type="button" className="btn btn-cream btn-sm" aria-label="Settings" onClick={() => openModal({ type: 'settings' })}>⚙️</button>
+          <button type="button" className="parch-pill pill-chapter pill-btn" onClick={() => setExplain(`Raid #${save.night} is next. Your town is a ${stage.name} — grow it in Town to open more gates.`)}>
+            <strong>Raid #{save.night}</strong>
+          </button>
+          <button type="button" className="parch-pill pill-btn" onClick={() => setExplain('Gold buys gate slots, town upgrades and festivals. Earn it from raid loot and happy townsfolk.')}>
+            <span aria-hidden="true">🪙</span><strong>{save.gold}</strong>
+          </button>
+          <button type="button" className="parch-pill pill-btn res-pill" onClick={() => setExplain(`Workers gather these after raids: ${save.resources.wood} wood, ${save.resources.food} food, ${save.resources.stone} stone. Food feeds townsfolk.`)}>
+            <span>🪵{save.resources.wood}</span><span>🌾{save.resources.food}</span><span>🪨{save.resources.stone}</span>
+          </button>
+          <button type="button" className="parch-pill pill-btn" onClick={() => setExplain(`${save.population} of ${populationCap(save)} townsfolk, ${happy}% happy. Happy townsfolk pay gold and newcomers move in — until the town is full. Expand the town in 🏡 Town for +12 people. Unhappy people leave.`)}>
+            <span>👥{save.population}/{populationCap(save)}</span>
+            <span className="pill-happy">{happy >= 65 ? '😊' : happy >= 50 ? '🙂' : '😟'}{happy}%</span>
+            {isTownFull(save) && <span className="pill-full-tag">FULL</span>}
+          </button>
+          <button type="button" className="btn btn-cream icon-gear-btn" aria-label="Settings" onClick={() => openModal({ type: 'settings' })}>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.1 7.1 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.49-.42h-3.84a.5.5 0 0 0-.49.42l-.36 2.54c-.58.23-1.13.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.7 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.4 1.05.71 1.63.94l.36 2.54c.04.24.25.42.49.42h3.84c.24 0 .45-.18.49-.42l.36-2.54c.58-.23 1.13-.54 1.63-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"
+                fill="#4a3118"
+                stroke="#1f1106"
+                strokeWidth="1.2"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
         </div>
         {explain && (
           <div className="explain-bar hud-interactive" onClick={() => setExplain(null)}>{explain} <strong>✕</strong></div>
@@ -279,47 +297,56 @@ export default function HubScreen({ save, orientationBlocked = false, onSaveChan
         )}
 
         {phase === 'peace' && (
-          <div className="phase-banner hud-interactive">
-            <div className="phase-banner-text">
-              <strong>☀️ Peace</strong>
-              <span>{raidTotal} foes · {raidGates.join('+')}{spec.hasBoss ? ' · 👑 boss' : ''}{readiness.empty.length > 0 ? ` · ⚠️ ${readiness.empty.join(',')} unguarded!` : ' · ✅ ready'}</span>
+          <div className="phase-banner peace hud-interactive">
+            <div className="phase-banner-main">
+              <div className="phase-banner-text">
+                <strong>☀️ Peace · {stage.name}</strong>
+                <span>{raidTotal} foes · {raidGates.join('+')}{spec.hasBoss ? ' · 👑 boss' : ''}{readiness.empty.length > 0 ? ` · ⚠️ ${readiness.empty.join(',')} open!` : ' · ✅ Ready'}</span>
+              </div>
+              <button type="button" className="btn btn-red btn-sm banner-cta" onClick={startSetup}>📯 Raid now</button>
             </div>
-            <div className="risk-meter">
-              <span>📯</span>
+            <div className="risk-meter" aria-label="Next raid timer">
+              <span aria-hidden="true">📯</span>
               <div className="meter risk"><div className="meter-fill risk-fill" style={{ width: `${Math.round(risk * 100)}%` }} /></div>
+              <span className="risk-pct">{Math.round(risk * 100)}%</span>
             </div>
-            <button type="button" className="btn btn-red btn-sm" onClick={startSetup}>📯 Raid now</button>
           </div>
         )}
         {phase === 'setup' && (
           <div className="phase-banner setup hud-interactive">
             <div className="phase-banner-text">
-              <strong>📯 RAID IN {countdown}s — assign guards!</strong>
-              <span>Heroes rush out at zero.</span>
+              <strong>📯 RAID IN {countdown}s — Assign guards!</strong>
+              <span>Heroes rush out automatically at zero.</span>
             </div>
-            <button type="button" className="btn btn-blue btn-sm" onClick={() => openModal({ type: 'defense', gate: raidGates[0] })}>🛡️ Guards</button>
-            {!extended && <button type="button" className="btn btn-cream btn-sm" onClick={() => { setExtended(true); countdownRef.current += 10; setCountdown(countdownRef.current) }}>⏳ +10s</button>}
-            <button type="button" className="btn btn-red btn-sm" onClick={startBattle}>⚔️ Fight now</button>
+            <div className="setup-actions">
+              <button type="button" className="btn btn-blue btn-sm" onClick={() => openModal({ type: 'defense', gate: raidGates[0] })}>🛡️ Guards</button>
+              {!extended && <button type="button" className="btn btn-cream btn-sm" onClick={() => { setExtended(true); countdownRef.current += 10; setCountdown(countdownRef.current) }}>⏳ +10s</button>}
+              <button type="button" className="btn btn-red btn-sm" onClick={startBattle}>⚔️ Fight!</button>
+            </div>
           </div>
         )}
         {phase === 'battle' && snapshot && (
           <>
             <div className="phase-banner battle hud-interactive">
-              <div className="phase-banner-text">
-                <strong>⚔️ Raid #{snapshot.raidNo}</strong>
-                <span>Foes {snapshot.enemiesLeft} · Heroes {snapshot.heroesAlive}/{snapshot.heroesTotal}{snapshot.focusUid ? ' · 🎯' : ''}</span>
+              <div className="battle-top-row">
+                <div className="phase-banner-text">
+                  <strong>⚔️ Raid #{snapshot.raidNo}</strong>
+                  <span>Foes {snapshot.enemiesLeft} · Heroes {snapshot.heroesAlive}/{snapshot.heroesTotal}{snapshot.focusUid ? ' · 🎯' : ''}</span>
+                </div>
+                <div className="battle-controls">
+                  <button type="button" className="btn btn-cream btn-sm battle-ctrl-btn" aria-label={battlePaused ? 'Resume' : 'Pause'} onClick={() => { const v = !battlePaused; setBattlePaused(v); eventBus.emit(EVENTS.CMD_PAUSE, { paused: v, source: 'user' }) }}>{battlePaused ? '▶️' : '⏸️'}</button>
+                  <button type="button" className="btn btn-cream btn-sm battle-ctrl-btn" onClick={() => { const v = battleSpeed === 1 ? 2 : 1; setBattleSpeed(v); eventBus.emit('cmd:speed', { speed: v }) }}>{battleSpeed}×</button>
+                  <button type="button" className="btn btn-gold btn-sm rally-chip-btn" disabled={snapshot.rallyCd > 0}
+                    onClick={() => { unlockAudio(); eventBus.emit(EVENTS.CMD_RALLY_HORN, {}) }}>
+                    📯 {snapshot.rallyCd > 0 ? `${Math.ceil(snapshot.rallyCd)}s` : 'Rally'}
+                  </button>
+                </div>
               </div>
-              <div className="keep-meter">
+              <div className="keep-meter" aria-label="Keep health">
                 <span>🏰 Keep</span>
-                <div className="meter"><div className="meter-fill keep-fill" style={{ width: `${Math.max(0, (snapshot.keepHp / snapshot.keepMaxHp) * 100)}%` }} /></div>
-                <strong>{snapshot.keepHp}</strong>
+                <div className="meter keep-track"><div className="meter-fill keep-fill" style={{ width: `${Math.max(0, (snapshot.keepHp / snapshot.keepMaxHp) * 100)}%` }} /></div>
+                <strong>{snapshot.keepHp}/{snapshot.keepMaxHp}</strong>
               </div>
-              <button type="button" className="btn btn-cream btn-sm" onClick={() => { const v = !battlePaused; setBattlePaused(v); eventBus.emit(EVENTS.CMD_PAUSE, { paused: v, source: 'user' }) }}>{battlePaused ? '▶️' : '⏸️'}</button>
-              <button type="button" className="btn btn-cream btn-sm" onClick={() => { const v = battleSpeed === 1 ? 2 : 1; setBattleSpeed(v); eventBus.emit('cmd:speed', { speed: v }) }}>{battleSpeed}×</button>
-              <button type="button" className="btn btn-gold btn-sm" disabled={snapshot.rallyCd > 0}
-                onClick={() => { unlockAudio(); eventBus.emit(EVENTS.CMD_RALLY_HORN, {}) }}>
-                📯 Rally{snapshot.rallyCd > 0 ? ` ${Math.ceil(snapshot.rallyCd)}s` : ''}
-              </button>
             </div>
             <div className="ability-bar hud-interactive" onPointerDown={(e) => e.stopPropagation()}>
               {(snapshot.heroes || []).map((h) => (
@@ -327,7 +354,7 @@ export default function HubScreen({ save, orientationBlocked = false, onSaveChan
                   style={{ '--cd': `${h.ability?.cd ? Math.min(100, (h.abilityCd / h.ability.cd) * 100) : 0}%` }}
                   title={`${h.name}: ${h.ability?.name} — ${h.ability?.desc}`}
                   onClick={() => { unlockAudio(); eventBus.emit('cmd:ability', { heroUid: h.heroUid }) }}>
-                  <HeroAvatar heroId={h.heroId} size={48} />
+                  <HeroAvatar heroId={h.heroId} size={46} />
                   <span>{h.dead ? '💀' : h.abilityCd > 0 ? `${h.abilityCd}s` : h.ability?.icon}</span>
                 </button>
               ))}
@@ -337,8 +364,8 @@ export default function HubScreen({ save, orientationBlocked = false, onSaveChan
         {phase === 'gather' && gatherInfo && (
           <div className="phase-banner gather hud-interactive">
             <div className="phase-banner-text">
-              <strong>🧺 Workers gather supplies</strong>
-              <span>Brought 🪵{gatherInfo.gained.wood} 🌾{gatherInfo.gained.food} 🪨{gatherInfo.gained.stone} · peace in {countdown}s</span>
+              <strong>🧺 Workers gathering</strong>
+              <span>+{gatherInfo.gained.wood}🪵 +{gatherInfo.gained.food}🌾 +{gatherInfo.gained.stone}🪨 · peace in {countdown}s</span>
             </div>
           </div>
         )}
@@ -348,12 +375,23 @@ export default function HubScreen({ save, orientationBlocked = false, onSaveChan
 
         {(phase === 'peace' || phase === 'gather') && (
           <div className="overhaul-bottom hud-interactive" onPointerDown={(e) => e.stopPropagation()}>
-            <button type="button" className="btn btn-red overhaul-main-btn" onClick={() => openModal({ type: 'defense', gate: getUnlockedGates(save.townStage)[0] })}>
-              🛡️ Defense{readiness.empty.length > 0 ? ' ⚠️' : ''}
+            <button type="button" className="btn btn-red overhaul-nav-btn" onClick={() => openModal({ type: 'defense', gate: getUnlockedGates(save.townStage)[0] })}>
+              <span className="nav-ico" aria-hidden="true">🛡️</span>
+              <span className="nav-lbl">Defense</span>
+              {readiness.empty.length > 0 && <span className="notif-dot nav-warn" aria-label="Unguarded gate" />}
             </button>
-            <button type="button" className="btn btn-purple overhaul-main-btn" onClick={() => openModal({ type: 'portal' })}>🌀 Summon</button>
-            <button type="button" className="btn btn-blue overhaul-main-btn" onClick={() => openModal({ type: 'squad' })}>⚔️ Heroes</button>
-            <button type="button" className="btn btn-gold overhaul-main-btn" onClick={() => openModal({ type: 'town' })}>🏡 Town</button>
+            <button type="button" className="btn btn-purple overhaul-nav-btn" onClick={() => openModal({ type: 'portal' })}>
+              <span className="nav-ico" aria-hidden="true">🌀</span>
+              <span className="nav-lbl">Summon</span>
+            </button>
+            <button type="button" className="btn btn-blue overhaul-nav-btn" onClick={() => openModal({ type: 'squad' })}>
+              <span className="nav-ico" aria-hidden="true">⚔️</span>
+              <span className="nav-lbl">Heroes</span>
+            </button>
+            <button type="button" className="btn btn-gold overhaul-nav-btn" onClick={() => openModal({ type: 'town' })}>
+              <span className="nav-ico" aria-hidden="true">🏡</span>
+              <span className="nav-lbl">Town</span>
+            </button>
           </div>
         )}
 

@@ -309,11 +309,16 @@ export default class PrototypeScene extends Phaser.Scene {
       const raidGate = this.raid?.gates?.[key]
       this.gateSprites[key].setTint(isOpen ? 0xffffff : 0x8a8a92)
       if (!isOpen) {
-        g.lineStyle(11, 0x8a5a33, 1)
-        const bx = gate.x + (key === 'W' ? -34 : key === 'E' ? 34 : 0)
-        const bw = key === 'W' || key === 'E' ? 30 : 44
-        g.lineBetween(bx - bw, gate.y - 26, bx + bw, gate.y + 48)
-        g.lineBetween(bx + bw, gate.y - 26, bx - bw, gate.y + 48)
+        const bx = gate.x + (key === 'W' ? 28 : key === 'E' ? -28 : 0)
+        const by = gate.y + (key === 'N' ? 16 : key === 'S' ? 10 : 12)
+        const bw = key === 'W' || key === 'E' ? 22 : 34
+        const bh = 28
+        g.lineStyle(14, 0x2b1608, 0.92)
+        g.lineBetween(bx - bw, by - bh, bx + bw, by + bh)
+        g.lineBetween(bx + bw, by - bh, bx - bw, by + bh)
+        g.lineStyle(8, 0xb07c48, 1)
+        g.lineBetween(bx - bw, by - bh, bx + bw, by + bh)
+        g.lineBetween(bx + bw, by - bh, bx - bw, by + bh)
         this.gateLabels[key].setText(`🔒 ${key}`)
       } else {
         this.gateLabels[key].setText(`🛡️ ${key} ${guards}/${cap}`)

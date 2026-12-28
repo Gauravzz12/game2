@@ -27,66 +27,73 @@ export default function DefensePanel({ save, initialGate = 'W', setup = false, o
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card defense-panel" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h2>🛡️ Gate Defense {setup ? '— raid incoming!' : ''}</h2>
-          <button type="button" className="btn btn-cream btn-sm" onClick={onClose}>✕</button>
+          <h2>🛡️ Gate Defense{setup ? ' — Raid!' : ''}</h2>
+          <button type="button" className="btn btn-red modal-close" aria-label="Close" onClick={onClose}>✕</button>
         </div>
-        <p className="panel-sub">
-          Assign heroes to gates <strong>before</strong> the raid. When the horn sounds they rush out and fight on their own.
-          {readiness.empty.length > 0
-            ? ` ⚠️ No guards at ${readiness.empty.join(', ')} gate!`
-            : ` ✅ Every gate guarded · Total power ${readiness.totalPower}`}
-        </p>
-        <div className="gate-tabs">
-          {unlocked.map((g) => (
-            <button
-              key={g} type="button"
-              className={`gate-tab ${g === gate ? 'active' : ''} ${(save.assignments[g] || []).length === 0 ? 'empty' : ''}`}
-              onClick={() => setGate(g)}
-            >
-              <strong>{GATES[g].label}</strong>
-              <span>{(save.assignments[g] || []).length}/{save.gateCapacity[g]} guards · ⚔{gatePower(save, g)}</span>
+        <div className="modal-scroll-body">
+          <p className="panel-sub">
+            Assign heroes to gates <strong>before</strong> the raid — they rush out and fight automatically.
+            {readiness.empty.length > 0
+              ? ` ⚠️ No guards at ${readiness.empty.join(', ')} gate!`
+              : ` ✅ Ready · Total power ${readiness.totalPower}`}
+          </p>
+          <div className="gate-tabs">
+            <div className="gate-tabs-list">
+              {unlocked.map((g) => (
+                <button
+                  key={g} type="button"
+                  className={`gate-tab ${g === gate ? 'active' : ''} ${(save.assignments[g] || []).length === 0 ? 'empty' : ''}`}
+                  onClick={() => setGate(g)}
+                >
+                  <strong>{GATES[g].label}</strong>
+                  <span>{(save.assignments[g] || []).length}/{save.gateCapacity[g]} · ⚔{gatePower(save, g)}</span>
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn btn-blue btn-sm gate-auto-btn" onClick={() => { onSaveChange(autoAssign(save)); setMsg('Auto-assigned strongest heroes evenly.') }}>
+              ✨ Auto
             </button>
-          ))}
-          <button type="button" className="btn btn-blue btn-sm" onClick={() => { onSaveChange(autoAssign(save)); setMsg('Auto-assigned strongest heroes evenly.') }}>
-            ✨ Auto-assign
-          </button>
-        </div>
-        <div className="capacity-row">
-          <span><strong>{GATES[gate].label} capacity: {cap} guards</strong> (max {TOWN_LIFE.gateCapacityMax})</span>
-          {nextCost ? (
-            <button type="button" className="btn btn-gold btn-sm" onClick={() => act(upgradeGateCapacity(save, gate))}>
-              +1 guard slot · {costLabel(nextCost)}
-            </button>
-          ) : <span className="stat-chip">MAX</span>}
-        </div>
-        {msg && <div className="modal-toast">{msg}</div>}
-        <div className="defense-grid">
-          {save.roster.map((hero) => {
-            const st = getHeroStats(save, hero)
-            const at = assignedGateOf(save, hero.uid)
-            const job = getHeroJob(hero.id)
-            return (
-              <button
-                key={hero.uid} type="button"
-                className={`defense-hero ${at === gate ? 'assigned' : ''} ${at && at !== gate ? 'elsewhere' : ''}`}
-                onClick={() => tapHero(hero)}
-              >
-                <HeroAvatar heroId={hero.id} size={46} />
-                <span className="defense-hero-name">{st.name} {'★'.repeat(hero.rank)}</span>
-                <span className="defense-hero-sub">{job.label} · ❤{st.maxHp} ⚔{st.dmg}</span>
-                <span className={`defense-hero-at ${at ? '' : 'bench'}`}>
-                  {at === gate ? `✅ Guarding ${gate} — tap to remove` : at ? `At ${at} gate — tap to move` : 'Bench — tap to assign'}
-                </span>
-                {hero.shards > 0 && <span className="defense-hero-sub">🔷 {hero.shards}/{TOWN_LIFE.dupShardsPerRank} shards to rank up</span>}
+          </div>
+          <div className="capacity-row">
+            <div className="capacity-meta">
+              <strong>{GATES[gate].label}: {cap} slots</strong>
+              <span>max {TOWN_LIFE.gateCapacityMax} guards</span>
+            </div>
+            {nextCost ? (
+              <button type="button" className="btn btn-gold btn-sm capacity-buy-btn" onClick={() => act(upgradeGateCapacity(save, gate))}>
+                +1 Slot · {costLabel(nextCost)}
               </button>
-            )
-          })}
+            ) : <span className="stat-chip">MAX</span>}
+          </div>
+          {msg && <div className="modal-toast">{msg}</div>}
+          <div className="defense-grid">
+            {save.roster.map((hero) => {
+              const st = getHeroStats(save, hero)
+              const at = assignedGateOf(save, hero.uid)
+              const job = getHeroJob(hero.id)
+              return (
+                <button
+                  key={hero.uid} type="button"
+                  className={`defense-hero ${at === gate ? 'assigned' : ''} ${at && at !== gate ? 'elsewhere' : ''}`}
+                  onClick={() => tapHero(hero)}
+                >
+                  <HeroAvatar heroId={hero.id} size={46} />
+                  <span className="defense-hero-name">{st.name} {'★'.repeat(hero.rank)}</span>
+                  <span className="defense-hero-sub">{job.label} · ❤{st.maxHp} ⚔{st.dmg}</span>
+                  <span className={`defense-hero-at ${at ? '' : 'bench'}`}>
+                    {at === gate ? `✅ Guarding ${gate}` : at ? `At ${at} — move` : 'Bench — assign'}
+                  </span>
+                  {hero.shards > 0 && <span className="defense-hero-sub">🔷 {hero.shards}/{TOWN_LIFE.dupShardsPerRank} shards</span>}
+                </button>
+              )
+            })}
+          </div>
         </div>
         <div className="modal-foot">
           {!setup && onRaidNow && (
-            <button type="button" className="btn btn-red" onClick={onRaidNow}>📯 Sound the horn (raid now)</button>
+            <button type="button" className="btn btn-red foot-btn" onClick={onRaidNow}>📯 Raid Now</button>
           )}
-          <button type="button" className="btn btn-green" onClick={onClose}>{setup ? 'Done — back to countdown' : 'Done'}</button>
+          <button type="button" className="btn btn-green foot-btn" onClick={onClose}>{setup ? 'Back to Timer' : 'Done'}</button>
         </div>
       </div>
     </div>

@@ -178,7 +178,7 @@ export default function SquadModal({ save, onSaveChange, onClose }) {
                         <span className="stat-chip">❤ {stats.maxHp}</span>
                         <span className="stat-chip">⚔ {stats.dmg}</span>
                         <span className="stat-chip">DPS {stats.dps}</span>
-                        <span className="stat-chip">🩹 {stats.woundedCooldown}s</span>
+                        <span className="stat-chip">⏱ {stats.woundedCooldown}s</span>
                       </div>
 
                       <p className="ability-text">{stats.abilityDesc}</p>

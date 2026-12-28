@@ -4,6 +4,7 @@ import {
   BALANCE,
   BUILDING_DEFS,
   CHAPTERS,
+  COMBAT_JUICE,
   DAY_HERO_SPOTS,
   ENEMY_DEFS,
   ENEMY_IDS,
@@ -812,5 +813,46 @@ describe('Night combat simulation', () => {
         expect(onBuilding).toBe(false)
       }
     }
+  })
+
+  it('emits T4 combat juice events (kill, hitStop 40-70ms, damageText uid/kind, gateHit) with valid pool bounds', () => {
+    expect(COMBAT_JUICE.maxParticles).toBeGreaterThanOrEqual(64)
+    expect(COMBAT_JUICE.maxRings).toBeGreaterThanOrEqual(16)
+    expect(BALANCE.hitStopKill).toBeGreaterThanOrEqual(0.04)
+    expect(BALANCE.hitStopKill).toBeLessThanOrEqual(0.07)
+    expect(BALANCE.hitStopBoss).toBeGreaterThanOrEqual(BALANCE.hitStopKill)
+    expect(BALANCE.hitStopBoss).toBeLessThanOrEqual(0.07)
+
+    const save = defaultSave()
+    const run = createNightRun(save)
+    run.enemies = []
+    run.spawns = []
+    placeHero(run, 'militia', 'W', 450, 460, save)
+    makeTestEnemy(run, 'goblin_moss', 'W', 420, 460, 10)
+    const evs = runSteps(run, 15, 0.05)
+
+    const dmgEv = evs.find((e) => e.type === 'damageText' && e.kind === 'enemy')
+    expect(dmgEv).toBeTruthy()
+    expect(dmgEv.uid).toMatch(/^e_/)
+
+    const killEv = evs.find((e) => e.type === 'kill')
+    expect(killEv).toBeTruthy()
+    expect(killEv.bounty).toBeGreaterThan(0)
+
+    const hsEv = evs.find((e) => e.type === 'hitStop')
+    expect(hsEv).toBeTruthy()
+    expect(hsEv.duration).toBeGreaterThanOrEqual(0.04)
+    expect(hsEv.duration).toBeLessThanOrEqual(0.07)
+
+    // Verify gateHit event fires when an enemy strikes the W gatehouse
+    const run2 = createNightRun(save)
+    run2.enemies = []
+    run2.spawns = []
+    makeTestEnemy(run2, 'goblin_moss', 'W', GATES.W.x - 16, GATES.W.y, 100)
+    const evs2 = runSteps(run2, 30, 0.05)
+    const gateEv = evs2.find((e) => e.type === 'gateHit')
+    expect(gateEv).toBeTruthy()
+    expect(gateEv.gateKey).toBe('W')
+    expect(gateEv.dmg).toBeGreaterThan(0)
   })
 })

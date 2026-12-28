@@ -120,6 +120,7 @@ export function createNightRun(save, rng = Math.random) {
     rng,
     time: 0,
     hitStopTimer: 0,
+    hitStopCooldown: 0,
     speed: 1,
     paused: false,
     keepHp: caps.maxKeepHp,
@@ -319,12 +320,15 @@ function applyDamageToEnemy(run, enemy, rawDmg, opts, events) {
 
   events.push({
     type: 'damageText',
+    kind: 'enemy',
+    uid: enemy.entityId,
+    gateKey: enemy.gateKey,
     x: enemy.x + (run.rng() - 0.5) * 14,
-    y: enemy.y - (enemy.tall ? 38 : 22),
+    y: enemy.y - (enemy.tall ? 44 : 26),
     amount: finalDmg,
     crit: Boolean(opts.crit),
     resist: !isMagic && !armorPierce && enemy.armor > 0,
-    color: opts.color || (opts.crit ? '#f0a630' : isMagic ? '#7dc0ef' : '#fff7e8'),
+    color: opts.color || (opts.crit ? '#ffd54a' : isMagic ? '#7dc0ef' : '#fff7e8'),
   })
 
   if (opts.slow && opts.slow > 0) {
@@ -411,12 +415,30 @@ function handleEnemyDeath(run, enemy, events) {
   run.hudDirty = true
 
   events.push({ type: 'unitAnim', kind: 'enemy', uid: enemy.entityId, anim: 'death' })
+  events.push({
+    type: 'kill',
+    uid: enemy.entityId,
+    x: enemy.x,
+    y: enemy.y,
+    bounty: enemy.bounty,
+    isBoss: Boolean(enemy.isBoss),
+    isSlime: Boolean(enemy.isSlime),
+    gateKey: enemy.gateKey,
+  })
   events.push({ type: 'fx', fxKey: enemy.isSlime ? 'acid_splash' : 'poof', x: enemy.x, y: enemy.y, scale: enemy.isBoss ? 1.35 : 0.72 })
   events.push({ type: 'sfx', sfxKey: enemy.isSlime ? 'slime' : 'goblin_hit' })
+
   if (enemy.isBoss) {
+    const hs = Math.min(BALANCE.hitStopMax || 0.07, BALANCE.hitStopBoss || 0.068)
     events.push({ type: 'shake', trauma: 0.65 })
-    events.push({ type: 'hitStop', duration: BALANCE.hitStopBoss })
-    run.hitStopTimer = Math.max(run.hitStopTimer, BALANCE.hitStopBoss)
+    events.push({ type: 'hitStop', duration: hs })
+    run.hitStopTimer = Math.max(run.hitStopTimer, hs)
+    run.hitStopCooldown = BALANCE.hitStopCooldown || 0.16
+  } else if ((run.hitStopCooldown || 0) <= 0) {
+    const hs = Math.min(BALANCE.hitStopMax || 0.07, BALANCE.hitStopKill || 0.046)
+    events.push({ type: 'hitStop', duration: hs })
+    run.hitStopTimer = Math.max(run.hitStopTimer, hs)
+    run.hitStopCooldown = BALANCE.hitStopCooldown || 0.16
   }
 }
 
@@ -429,8 +451,11 @@ function applyDamageToHero(run, hero, rawDmg, events) {
 
   events.push({
     type: 'damageText',
+    kind: 'hero',
+    uid: hero.entityId,
+    gateKey: hero.gateKey,
     x: hero.x + (run.rng() - 0.5) * 10,
-    y: hero.y - 26,
+    y: hero.y - 30,
     amount: dmg,
     color: hero.shieldTimer > 0 ? '#a8d5f5' : '#ff9478',
   })
@@ -728,9 +753,11 @@ function damageGate(run, gateKey, dmg, events) {
   gate.hp = Math.max(0, gate.hp - dmg)
   gate.hitFlash = 0.2
   run.hudDirty = true
+  const breached = gate.hp === 0 && !gate.breached
   events.push({ type: 'sfx', sfxKey: 'gate_hit' })
+  events.push({ type: 'gateHit', gateKey, x: gate.x, y: gate.y, dmg, breached })
   events.push({ type: 'damageText', x: gate.x, y: gate.y - 26, amount: dmg, color: '#ffad73' })
-  if (gate.hp === 0 && !gate.breached) {
+  if (breached) {
     gate.breached = true
     events.push({ type: 'fx', fxKey: 'quake', x: gate.x, y: gate.y, scale: 1.0 })
     events.push({ type: 'shake', trauma: 0.65 })
@@ -807,6 +834,10 @@ export function stepNight(run, rawDt) {
   const dtBase = clamp(Number(rawDt) || 0, 0, 0.1)
   if (dtBase <= 0) {
     return { events, hudChanged: false, snapshot: getNightSnapshot(run) }
+  }
+
+  if (run.hitStopCooldown > 0) {
+    run.hitStopCooldown = Math.max(0, run.hitStopCooldown - dtBase)
   }
 
   // Real-time safe hit-stop pause (counts down in real dt so combat always resumes cleanly)

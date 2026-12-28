@@ -8,6 +8,7 @@ import {
   BALANCE,
   BUILDING_DEFS,
   BUILDING_VISUALS,
+  COMBAT_JUICE,
   DAY_CHATTER,
   DAY_HERO_SPOTS,
   ENEMY_DEFS,
@@ -159,6 +160,17 @@ export default class TownBattleScene extends Phaser.Scene {
     this.chatterBubbles = []
     this.chatterTimer = 3.2
     this.portalShimmerTimer = 0
+    this.activePopups = 0
+    this.rallyBanner = null
+    this.juiceParticles = Array.from({ length: COMBAT_JUICE.maxParticles }, () => ({
+      active: false, kind: 'dust', x: 0, y: 0, vx: 0, vy: 0, r: 4,
+      color: 0xffffff, stroke: 0x1b0f08, life: 0, maxLife: 0.4,
+      grav: 0, phase: 0, homeDelay: 0,
+    }))
+    this.juiceRings = Array.from({ length: COMBAT_JUICE.maxRings }, () => ({
+      active: false, x: 0, y: 0, r0: 12, r1: 60, color: 0xf2be22,
+      strokeWidth: 4, life: 0, maxLife: 0.35, alpha: 0.9, staticCue: false,
+    }))
     this.unsubs = []
     this._onKeyDown = null
     this._onResize = null
@@ -177,9 +189,10 @@ export default class TownBattleScene extends Phaser.Scene {
     this._buildGatehouses()
     this._syncDayUnits()
 
-    // Dynamic projectile + chain-lightning graphics layer
+    // Dynamic projectile + chain-lightning + pooled combat juice graphics layers
     this.fxGraphics = this.add.graphics().setDepth(DEPTH.PROJECTILES)
     this.shieldGraphics = this.add.graphics().setDepth(DEPTH.UNITS_BASE + 16)
+    this.juiceGraphics = this.add.graphics().setDepth(DEPTH.FX + 2)
 
     // Initial camera frame for cozy Day view
     this._computeCameraTargets(true)
@@ -1738,8 +1751,15 @@ export default class TownBattleScene extends Phaser.Scene {
     this.enemySprites.clear()
     for (const d of this.dyingSprites) d.container.destroy()
     this.dyingSprites = []
+    for (const p of this.juiceParticles) p.active = false
+    for (const r of this.juiceRings) r.active = false
+    if (this.rallyBanner) {
+      this.rallyBanner.destroy()
+      this.rallyBanner = null
+    }
     this.fxGraphics.clear()
     this.shieldGraphics.clear()
+    this.juiceGraphics?.clear()
   }
 
   _startNight() {
@@ -2026,26 +2046,356 @@ export default class TownBattleScene extends Phaser.Scene {
     })
   }
 
-  _spawnPopup(x, y, label, color = '#fff7e8', size = 14) {
+  _spawnParticle(spec) {
+    const pool = this.juiceParticles
+    for (let i = 0; i < pool.length; i++) {
+      const p = pool[i]
+      if (p.active) continue
+      p.active = true
+      p.kind = spec.kind || 'dust'
+      p.x = spec.x
+      p.y = spec.y
+      p.vx = spec.vx || 0
+      p.vy = spec.vy || 0
+      p.r = spec.r || 4
+      p.color = spec.color ?? 0xffffff
+      p.stroke = spec.stroke ?? 0x1b0f08
+      p.life = 0
+      p.maxLife = spec.life || 0.4
+      p.grav = spec.grav || 0
+      p.phase = spec.phase ?? Math.random() * Phaser.Math.TAU
+      p.homeDelay = spec.homeDelay ?? 0.22
+      return p
+    }
+    return null
+  }
+
+  _spawnRing(spec) {
+    const pool = this.juiceRings
+    for (let i = 0; i < pool.length; i++) {
+      const r = pool[i]
+      if (r.active) continue
+      r.active = true
+      r.x = spec.x
+      r.y = spec.y
+      r.r0 = spec.r0 ?? 12
+      r.r1 = spec.r1 ?? 56
+      r.color = spec.color ?? 0xf2be22
+      r.strokeWidth = spec.strokeWidth ?? 4
+      r.life = 0
+      r.maxLife = spec.life ?? 0.34
+      r.alpha = spec.alpha ?? 0.92
+      r.staticCue = Boolean(spec.staticCue)
+      return r
+    }
+    return null
+  }
+
+  _burstDust(x, y, count, color = 0xe8dcc4, speed = 82, kind = 'dust') {
+    for (let i = 0; i < count; i++) {
+      const a = (i / Math.max(1, count)) * Phaser.Math.TAU + (Math.random() - 0.5) * 0.45
+      const spd = speed * (0.55 + Math.random() * 0.7)
+      this._spawnParticle({
+        kind,
+        x: x + Math.cos(a) * 4,
+        y: y + Math.sin(a) * 3 - 4,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd * 0.65 - (kind === 'chip' ? 58 : 22),
+        r: kind === 'chip' ? 3.5 + Math.random() * 2.5 : 4.5 + Math.random() * 3.5,
+        color,
+        stroke: 0x2b1e16,
+        life: kind === 'chip' ? 0.46 + Math.random() * 0.16 : 0.36 + Math.random() * 0.18,
+        grav: kind === 'chip' ? 240 : -20,
+      })
+    }
+  }
+
+  _burstLoot(x, y, coinCount = 3, gemCount = 0) {
+    for (let i = 0; i < coinCount; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.9
+      const spd = 70 + Math.random() * 65
+      this._spawnParticle({
+        kind: 'coin',
+        x,
+        y: y - 16,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 45,
+        r: 5.5,
+        color: 0xffd54a,
+        stroke: 0x361f0e,
+        life: 0.78 + Math.random() * 0.18,
+        grav: 260,
+        homeDelay: 0.24 + i * 0.04,
+      })
+    }
+    for (let i = 0; i < gemCount; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.5
+      const spd = 85 + Math.random() * 55
+      this._spawnParticle({
+        kind: 'gem',
+        x,
+        y: y - 22,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 55,
+        r: 6.5,
+        color: 0x6fd0ff,
+        stroke: 0x1b3552,
+        life: 0.88 + i * 0.06,
+        grav: 220,
+        homeDelay: 0.28 + i * 0.06,
+      })
+    }
+  }
+
+  _updateAndRenderJuice(dt) {
+    const g = this.juiceGraphics
+    if (!g) return
+    g.clear()
+
+    // Compute world-space HUD target once per frame (zero DOM reads!)
+    const cam = this.cameras?.main
+    const hudTarget = cam
+      ? cam.getWorldPoint(COMBAT_JUICE.coinTargetScreenX, COMBAT_JUICE.coinTargetScreenY)
+      : { x: 240, y: 120 }
+
+    // 1. Pooled expanding rings (deploy, Rally shockwaves, reduceShake gate-hit alerts)
+    const rings = this.juiceRings
+    for (let i = 0; i < rings.length; i++) {
+      const r = rings[i]
+      if (!r.active) continue
+      r.life += dt
+      if (r.life >= r.maxLife) {
+        r.active = false
+        continue
+      }
+      const t = r.life / r.maxLife
+      const eased = 1 - Math.pow(1 - t, 3)
+      const rad = r.staticCue ? r.r0 : r.r0 + (r.r1 - r.r0) * eased
+      const a = r.alpha * (1 - t)
+      g.lineStyle(r.strokeWidth * (1 - t * 0.45), r.color, a)
+      g.strokeEllipse(r.x, r.y, rad * 2, rad * (r.staticCue ? 1.0 : 0.62))
+    }
+
+    // 2. Pooled particles (dust, wood/stone chips, homing coins/gems, rally sparkles)
+    const pool = this.juiceParticles
+    for (let i = 0; i < pool.length; i++) {
+      const p = pool[i]
+      if (!p.active) continue
+      p.life += dt
+      if (p.life >= p.maxLife) {
+        p.active = false
+        continue
+      }
+      const t = p.life / p.maxLife
+      if ((p.kind === 'coin' || p.kind === 'gem') && p.life >= p.homeDelay) {
+        // Smooth homing arc straight into the top-left HUD Gold/Wave counter
+        const dx = hudTarget.x - p.x
+        const dy = hudTarget.y - p.y
+        const pull = Math.min(1, dt * 9.5)
+        p.x += dx * pull
+        p.y += dy * pull
+        if (dx * dx + dy * dy < 320) {
+          p.active = false
+          continue
+        }
+      } else {
+        p.vy += p.grav * dt
+        p.x += p.vx * dt
+        p.y += p.vy * dt
+      }
+
+      const alpha = p.kind === 'coin' || p.kind === 'gem' ? 1 - Math.max(0, t - 0.72) / 0.28 : 1 - t
+      if (p.kind === 'dust') {
+        const rad = p.r * (0.85 + t * 0.95)
+        g.fillStyle(p.color, alpha * 0.85)
+        g.fillCircle(p.x, p.y, rad)
+      } else if (p.kind === 'chip') {
+        const sz = p.r * (1 - t * 0.25)
+        g.fillStyle(p.stroke, alpha)
+        g.fillRect(p.x - sz / 2 - 1, p.y - sz / 2 - 1, sz + 2, sz + 2)
+        g.fillStyle(p.color, alpha)
+        g.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz)
+      } else if (p.kind === 'coin') {
+        const spin = Math.max(0.32, Math.abs(Math.cos(this.clock * 14 + p.phase)))
+        g.fillStyle(p.stroke, alpha)
+        g.fillEllipse(p.x, p.y, p.r * 2.2 * spin + 2.5, p.r * 2.2 + 2.5)
+        g.fillStyle(p.color, alpha)
+        g.fillEllipse(p.x, p.y, p.r * 2 * spin, p.r * 2)
+        g.fillStyle(0xfff8d6, alpha * 0.9)
+        g.fillEllipse(p.x - 0.5, p.y - 1.2, p.r * 0.9 * spin, p.r * 0.75)
+      } else if (p.kind === 'gem') {
+        const s = p.r
+        g.fillStyle(p.stroke, alpha)
+        g.fillTriangle(p.x, p.y - s - 2, p.x + s + 2, p.y, p.x, p.y + s + 2)
+        g.fillTriangle(p.x, p.y - s - 2, p.x - s - 2, p.y, p.x, p.y + s + 2)
+        g.fillStyle(p.color, alpha)
+        g.fillTriangle(p.x, p.y - s, p.x + s, p.y, p.x, p.y + s)
+        g.fillTriangle(p.x, p.y - s, p.x - s, p.y, p.x, p.y + s)
+        g.fillStyle(0xe8f9ff, alpha * 0.95)
+        g.fillCircle(p.x - 1.5, p.y - 1.5, 2)
+      } else if (p.kind === 'spark') {
+        const s = p.r * (1 - t * 0.35)
+        g.fillStyle(p.color, alpha)
+        g.fillCircle(p.x, p.y, s)
+        g.fillStyle(0xffffff, alpha * 0.85)
+        g.fillCircle(p.x, p.y, s * 0.45)
+      }
+    }
+  }
+
+  _punchUnitHit(kind, uid, isCrit = false, gateKey = null) {
+    const map = kind === 'hero' ? this.heroSprites : this.enemySprites
+    const entry = map?.get(uid)
+    if (!entry || !entry.sprite?.active) return
+    const reduceShake = Boolean(this.save?.settings?.reduceShake)
+    if (reduceShake) return
+
+    // Impact squash-and-stretch punch
+    const baseScale = entry.sprite.getData('baseScale') || 1
+    this.tweens.killTweensOf(entry.sprite)
+    entry.sprite.setScale(
+      baseScale * (isCrit ? 1.34 : 1.22),
+      baseScale * (isCrit ? 0.70 : 0.80),
+    )
+    this.tweens.add({
+      targets: entry.sprite,
+      scaleX: baseScale,
+      scaleY: baseScale,
+      duration: isCrit ? 160 : 120,
+      ease: 'Back.easeOut',
+    })
+
+    // Visual knockback recoil pop (damped fast back to 0 in _syncBattleSprites — zero sim desync)
+    const gateCfg = GATES[gateKey]
+    if (gateCfg) {
+      const mag = isCrit ? COMBAT_JUICE.critRecoilPx : COMBAT_JUICE.hitRecoilPx
+      const dir = kind === 'enemy' ? 1 : -1
+      entry.recoilX = (entry.recoilX || 0) + gateCfg.outX * mag * dir
+      entry.recoilY = (entry.recoilY || 0) + gateCfg.outY * mag * dir
+    }
+  }
+
+  _showRallyBanner() {
+    if (this.rallyBanner) {
+      this.rallyBanner.destroy()
+      this.rallyBanner = null
+    }
+    const cam = this.cameras?.main
+    const viewW = this.scale.width || 915
+    const isShort = (this.scale.height || 412) <= 500
+    const reduceShake = Boolean(this.save?.settings?.reduceShake)
+    const topPos = cam
+      ? cam.getWorldPoint(viewW / 2, isShort ? 78 : 102)
+      : { x: WORLD.CX, y: WORLD.CY - 120 }
+    const invZoom = cam ? 1 / Math.max(0.4, cam.zoom) : 1
+
+    const c = this.add.container(topPos.x, topPos.y).setDepth(DEPTH.BADGES + 2)
+    const bg = this.add.graphics()
+    const w = isShort ? 210 : 250
+    const h = isShort ? 34 : 42
+    bg.fillStyle(0x361f0e, 1)
+    bg.fillRoundedRect(-w / 2 - 3, -h / 2 - 1, w + 6, h + 7, 13)
+    bg.fillStyle(0xf5b832, 1)
+    bg.fillRoundedRect(-w / 2, -h / 2, w, h, 11)
+    bg.fillStyle(0xffe07d, 0.7)
+    bg.fillRoundedRect(-w / 2 + 5, -h / 2 + 4, w - 10, h * 0.36, 7)
+
+    const txt = this.add
+      .text(0, 0, COMBAT_JUICE.rallyBannerText, {
+        fontFamily: FONT_FAMILY,
+        fontSize: isShort ? '16px' : '19px',
+        fontStyle: 'bold',
+        color: '#2b1608',
+        stroke: '#fff7dc',
+        strokeThickness: 2,
+      })
+      .setOrigin(0.5)
+    c.add([bg, txt])
+    c.setScale(reduceShake ? invZoom : invZoom * 0.45)
+    c.setAlpha(reduceShake ? 0 : 1)
+    this.rallyBanner = c
+
+    if (reduceShake) {
+      this.tweens.add({
+        targets: c,
+        alpha: 1,
+        duration: 180,
+        hold: COMBAT_JUICE.rallyBannerMs - 400,
+        onComplete: () => {
+          this.tweens.add({
+            targets: c,
+            alpha: 0,
+            duration: 240,
+            onComplete: () => {
+              if (this.rallyBanner === c) this.rallyBanner = null
+              c.destroy()
+            },
+          })
+        },
+      })
+    } else {
+      this.tweens.add({
+        targets: c,
+        scaleX: invZoom,
+        scaleY: invZoom,
+        duration: 210,
+        ease: 'Back.easeOut',
+        onComplete: () => {
+          this.tweens.add({
+            targets: c,
+            y: topPos.y - 24 * invZoom,
+            alpha: 0,
+            delay: COMBAT_JUICE.rallyBannerMs - 480,
+            duration: 260,
+            ease: 'Sine.easeIn',
+            onComplete: () => {
+              if (this.rallyBanner === c) this.rallyBanner = null
+              c.destroy()
+            },
+          })
+        },
+      })
+    }
+  }
+
+  _spawnPopup(x, y, label, color = '#fff7e8', size = 14, opts = {}) {
+    if (this.activePopups >= (COMBAT_JUICE.maxPopups || 28)) return
+    this.activePopups += 1
+    const isCrit = Boolean(opts.crit)
+    const reduceShake = Boolean(this.save?.settings?.reduceShake)
     const txt = this.add
       .text(x, y, label, {
         fontFamily: FONT_FAMILY,
         fontSize: `${size}px`,
         fontStyle: 'bold',
         color,
-        stroke: '#2f1e12',
-        strokeThickness: 4,
+        stroke: '#1b0f08',
+        strokeThickness: isCrit ? 5.5 : 4,
       })
       .setOrigin(0.5)
-      .setDepth(DEPTH.POPUPS)
+      .setDepth(isCrit ? DEPTH.POPUPS + 1 : DEPTH.POPUPS)
+
+    if (!reduceShake) {
+      txt.setScale(isCrit ? 1.72 : 1.34)
+      this.tweens.add({
+        targets: txt,
+        scaleX: isCrit ? 1.08 : 1.0,
+        scaleY: isCrit ? 1.08 : 1.0,
+        duration: isCrit ? 150 : 110,
+        ease: 'Back.easeOut',
+      })
+    }
 
     this.tweens.add({
       targets: txt,
-      y: y - 34,
+      y: y - (isCrit ? 48 : 34),
       alpha: 0,
-      duration: 680,
+      duration: isCrit ? 880 : 660,
       ease: 'Cubic.easeOut',
-      onComplete: () => txt.destroy(),
+      onComplete: () => {
+        this.activePopups = Math.max(0, this.activePopups - 1)
+        txt.destroy()
+      },
     })
   }
 
@@ -2099,6 +2449,7 @@ export default class TownBattleScene extends Phaser.Scene {
   }
 
   _handleCombatEvents(events) {
+    const reduceShake = Boolean(this.save?.settings?.reduceShake)
     for (const ev of events) {
       if (ev.type === 'sfx') {
         playSfx(ev.sfxKey, this.save?.settings)
@@ -2107,15 +2458,56 @@ export default class TownBattleScene extends Phaser.Scene {
       } else if (ev.type === 'fx') {
         this._spawnFx(ev.fxKey, ev.x, ev.y, ev)
       } else if (ev.type === 'damageText') {
-        if (ev.heal) {
-          this._spawnPopup(ev.x, ev.y, `+${ev.amount}`, '#8ee86d', 14)
-        } else if (ev.crit) {
-          this._spawnPopup(ev.x, ev.y - 6, `CRIT ${ev.amount}!`, '#f7c948', 17)
-        } else if (ev.resist) {
-          this._spawnPopup(ev.x, ev.y, `${ev.amount}`, '#d4d8df', 12)
-        } else {
-          this._spawnPopup(ev.x, ev.y, `${ev.amount}`, ev.color || '#fff7e8', 14)
+        if (ev.kind && ev.uid) {
+          this._punchUnitHit(ev.kind, ev.uid, Boolean(ev.crit), ev.gateKey)
         }
+        if (ev.heal) {
+          this._spawnPopup(ev.x, ev.y, `+${ev.amount}`, '#7ef070', COMBAT_JUICE.healPopupSize)
+        } else if (ev.crit) {
+          this._spawnPopup(ev.x, ev.y - 8, `★ ${ev.amount}!`, '#ffd54a', COMBAT_JUICE.critPopupSize, { crit: true })
+          this._spawnRing({ x: ev.x, y: ev.y + 12, r0: 8, r1: 34, color: 0xffd54a, strokeWidth: 3.5, life: 0.24 })
+        } else if (ev.resist) {
+          this._spawnPopup(ev.x, ev.y, `${ev.amount}`, '#c9ced8', COMBAT_JUICE.resistPopupSize)
+        } else {
+          this._spawnPopup(ev.x, ev.y, `${ev.amount}`, ev.color || '#fff7e8', COMBAT_JUICE.normalPopupSize)
+        }
+      } else if (ev.type === 'kill') {
+        const poofColor = ev.isSlime ? 0x6be068 : 0xe9ddc7
+        this._burstDust(
+          ev.x,
+          ev.y,
+          ev.isBoss ? COMBAT_JUICE.bossPoofCount : COMBAT_JUICE.killPoofCount,
+          poofColor,
+          ev.isBoss ? 128 : 82,
+        )
+        this._burstLoot(
+          ev.x,
+          ev.y,
+          ev.isBoss ? COMBAT_JUICE.bossCoinCount : COMBAT_JUICE.killCoinCount,
+          ev.isBoss ? COMBAT_JUICE.bossGemCount : 0,
+        )
+        if (ev.isBoss) {
+          this._spawnRing({ x: ev.x, y: ev.y, r0: 18, r1: 112, color: 0xffd54a, strokeWidth: 5, life: 0.48 })
+        }
+      } else if (ev.type === 'gateHit') {
+        if (!reduceShake) {
+          this._addTrauma(ev.breached ? 0.65 : COMBAT_JUICE.gateHitTrauma)
+        } else {
+          // Accessible visual twin when screen shake is disabled
+          this._spawnRing({
+            x: ev.x, y: ev.y - 24, r0: 54, r1: 54,
+            color: ev.breached ? 0xff4b4b : 0xffaa38,
+            strokeWidth: ev.breached ? 6 : 4, life: 0.34, alpha: 0.9, staticCue: true,
+          })
+        }
+        this._burstDust(
+          ev.x,
+          ev.y - 12,
+          ev.breached ? COMBAT_JUICE.gateBreachDustCount : COMBAT_JUICE.gateDustCount,
+          ev.breached ? 0x8a5b32 : 0xc5b89d,
+          ev.breached ? 150 : 92,
+          'chip',
+        )
       } else if (ev.type === 'unitAnim') {
         const map = ev.kind === 'hero' ? this.heroSprites : this.enemySprites
         const entry = map.get(ev.uid)
@@ -2127,7 +2519,8 @@ export default class TownBattleScene extends Phaser.Scene {
           this._spawnChatter(anchor ? anchor.container.x : WORLD.CX, anchor ? anchor.container.y : WORLD.CY - 40, ev.text, 2800)
         }
       } else if (ev.type === 'bossSplit') {
-        this._spawnPopup(ev.x, ev.y - 44, 'SPLIT!', '#9ae66e', 18)
+        this._spawnPopup(ev.x, ev.y - 44, 'SPLIT!', '#9ae66e', 19, { crit: true })
+        this._burstDust(ev.x, ev.y, 12, 0x74e26c, 108)
       } else if (ev.type === 'phase') {
         this._handleNightFinished(ev.phase, ev.summary)
       }
@@ -2156,21 +2549,22 @@ export default class TownBattleScene extends Phaser.Scene {
   }
 
   _triggerRallyVisuals(events) {
-    // Golden expanding courtyard ring
-    const ring = this.add.circle(WORLD.CX, WORLD.CY, 38, 0xf2be22, 0.25).setDepth(DEPTH.FX)
-    ring.setStrokeStyle(6, 0xf2be22, 0.95)
-    this.tweens.add({
-      targets: ring,
-      scale: 9.5,
-      alpha: 0,
-      duration: 680,
-      ease: 'Cubic.easeOut',
-      onComplete: () => ring.destroy(),
-    })
+    // Double golden pooled shockwave rings expanding from the Keep
+    this._spawnRing({ x: WORLD.CX, y: WORLD.CY, r0: 32, r1: 420, color: 0xf2be22, strokeWidth: 7, life: 0.65, alpha: 0.95 })
+    this._spawnRing({ x: WORLD.CX, y: WORLD.CY, r0: 18, r1: 300, color: 0xfff3c4, strokeWidth: 4, life: 0.50, alpha: 0.9 })
 
-    // Extra funny rally cheer bubble over a deployed hero
+    // Golden morale sparkles around every deployed hero's feet
+    for (const h of this.heroSprites.values()) {
+      this._burstDust(h.container.x, h.container.y, 6, 0xffe066, 74, 'spark')
+    }
+
+    // Chunky Rally Horn slam banner
+    this._showRallyBanner()
+
+    // Extra funny rally cheer bubble over a deployed hero (skip if events already include a quip)
     const active = [...this.heroSprites.values()]
-    if (active.length > 0 && RALLY_QUIPS.length > 0) {
+    const hasQuip = events.some((e) => e.type === 'quip')
+    if (!hasQuip && active.length > 0 && RALLY_QUIPS.length > 0) {
       const target = active[0]
       const quip = RALLY_QUIPS[Math.floor(Math.random() * RALLY_QUIPS.length)]
       this._spawnChatter(target.container.x, target.container.y, quip, 2500)
@@ -2225,16 +2619,23 @@ export default class TownBattleScene extends Phaser.Scene {
         container.add([foot, sprite, hpBg, hpFill])
         if (rankTxt) container.add(rankTxt)
 
-        // Deploy squash-and-stretch pop
+        // Deploy ring + dust poof + landing hop-bounce (respects reduceShake)
         const baseScale = sprite.getData('baseScale') || 1
-        sprite.setScale(baseScale * 1.32, baseScale * 0.72)
-        this.tweens.add({
-          targets: sprite,
-          scaleX: baseScale,
-          scaleY: baseScale,
-          duration: 240,
-          ease: 'Back.easeOut',
-        })
+        const rarityHex = RARITIES[def?.rarity || 'common']?.color || '#f5b832'
+        this._spawnRing({ x: h.x, y: h.y + 2, r0: 10, r1: 48, color: hexToInt(rarityHex, 0xf5b832), strokeWidth: 4, life: 0.36 })
+        this._burstDust(h.x, h.y + 2, COMBAT_JUICE.deployDustCount, 0xeadbc0, 74)
+        if (!this.save?.settings?.reduceShake) {
+          sprite.setScale(baseScale * 1.38, baseScale * 0.66)
+          sprite.y = -18
+          this.tweens.add({
+            targets: sprite,
+            scaleX: baseScale,
+            scaleY: baseScale,
+            y: 0,
+            duration: 240,
+            ease: 'Bounce.easeOut',
+          })
+        }
 
         entry = {
           entityId: h.entityId,
@@ -2248,6 +2649,8 @@ export default class TownBattleScene extends Phaser.Scene {
           hasSheet: Boolean(sprite.getData('isSheet')),
           anim: '',
           flashed: false,
+          recoilX: 0,
+          recoilY: 0,
         }
         this.heroSprites.set(h.entityId, entry)
         if (!entry.hasSheet) {
@@ -2259,7 +2662,11 @@ export default class TownBattleScene extends Phaser.Scene {
         }
       }
 
-      entry.container.setPosition(Math.round(h.x), Math.round(h.y))
+      entry.recoilX *= 0.78
+      entry.recoilY *= 0.78
+      if (Math.abs(entry.recoilX) < 0.25) entry.recoilX = 0
+      if (Math.abs(entry.recoilY) < 0.25) entry.recoilY = 0
+      entry.container.setPosition(Math.round(h.x + entry.recoilX), Math.round(h.y + entry.recoilY))
       entry.container.setDepth(DEPTH.UNITS_BASE + Math.round(h.y * 0.02))
       if (entry.sprite.setFlipX) entry.sprite.setFlipX(h.facing < 0)
 
@@ -2333,6 +2740,8 @@ export default class TownBattleScene extends Phaser.Scene {
           hasSheet: Boolean(sprite.getData('isSheet')),
           anim: '',
           tintState: '',
+          recoilX: 0,
+          recoilY: 0,
         }
         this.enemySprites.set(e.entityId, entry)
         if (!entry.hasSheet) {
@@ -2344,7 +2753,11 @@ export default class TownBattleScene extends Phaser.Scene {
         }
       }
 
-      entry.container.setPosition(Math.round(e.x), Math.round(e.y))
+      entry.recoilX *= 0.78
+      entry.recoilY *= 0.78
+      if (Math.abs(entry.recoilX) < 0.25) entry.recoilX = 0
+      if (Math.abs(entry.recoilY) < 0.25) entry.recoilY = 0
+      entry.container.setPosition(Math.round(e.x + entry.recoilX), Math.round(e.y + entry.recoilY))
       entry.container.setDepth(DEPTH.UNITS_BASE + Math.round(e.y * 0.02))
       if (entry.sprite.setFlipX) entry.sprite.setFlipX(e.facing < 0)
 
@@ -2609,6 +3022,9 @@ export default class TownBattleScene extends Phaser.Scene {
         this.dyingSprites.splice(i, 1)
       }
     }
+
+    // Update & render pooled combat juice (particles, homing coins/gems, shock rings)
+    this._updateAndRenderJuice(rawDt)
 
     // 3. Day courtyard strolling + funny chatter
     if (this.phase === 'day') {

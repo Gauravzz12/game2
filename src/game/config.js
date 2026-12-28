@@ -1264,13 +1264,41 @@ export const BALANCE = {
   rallyChargePerSec: 2.2,
   rallyChargeMax: 100,
   rallyStartCharge: 40,
-  hitStopBoss: 0.048,
+  hitStopKill: 0.046,
+  hitStopBoss: 0.068,
   hitStopCrit: 0.025,
-  hitStopMax: 0.06,
+  hitStopMax: 0.07,
+  hitStopCooldown: 0.16, // prevents back-to-back AoE kills from chain-stuttering
   defeatConsolationGoldRatio: 0.5,
   dawnBaseGems: 3,
   dawnBossBonusGems: 4,
   speedOptions: [1, 2],
+}
+
+// Pooled combat juice visual parameters for T4 (respects reduceShake / reduceFlash).
+export const COMBAT_JUICE = {
+  maxParticles: 120,
+  maxRings: 24,
+  maxPopups: 28,
+  coinTargetScreenX: 112, // top-left wave/gold pill area
+  coinTargetScreenY: 26,
+  killPoofCount: 7,
+  bossPoofCount: 16,
+  killCoinCount: 3,
+  bossCoinCount: 8,
+  bossGemCount: 2,
+  deployDustCount: 7,
+  gateDustCount: 8,
+  gateBreachDustCount: 22,
+  gateHitTrauma: 0.14,
+  critPopupSize: 22,
+  normalPopupSize: 14,
+  healPopupSize: 15,
+  resistPopupSize: 12,
+  hitRecoilPx: 7,
+  critRecoilPx: 11,
+  rallyBannerText: '⚔ RALLY! +35% ATK',
+  rallyBannerMs: 1450,
 }
 
 // Visual readability settings for T2/T2b (Clash Royale-grade silhouettes, scale & team rings).

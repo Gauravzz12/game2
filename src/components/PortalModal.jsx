@@ -6,7 +6,7 @@ import {
   RARITY_ORDER,
   getHeroJob,
 } from '../game/config.js'
-import { getPortalFairness, rollPortal } from '../game/meta.js'
+import { getPortalFairness, recordDailyProgress, rollPortal } from '../game/meta.js'
 import { playSfx } from '../game/audio.js'
 import JobIcon from './JobIcon.jsx'
 import {
@@ -97,7 +97,7 @@ export default function PortalModal({ save, onSaveChange, onClose }) {
       playSfx('click', save.settings)
       return
     }
-    onSaveChange(res.save)
+    onSaveChange(recordDailyProgress(res.save, { townAction: true }))
     setRevealed(res.pulled)
     setRollSeq((n) => n + 1)
     setPhase('charging')

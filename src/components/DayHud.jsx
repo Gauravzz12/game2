@@ -1,6 +1,7 @@
 import { getChapter, getTownStageDef } from '../game/config.js'
 import {
   getClaimableQuestCount,
+  getDailyStatus,
   getGateForecast,
   getTownStageInfo,
   hasAvailableMergeOrFusion,
@@ -10,6 +11,8 @@ import WeatherIcon from './WeatherIcon.jsx'
 
 export default function DayHud({
   save,
+  highlightAction = null,
+  onOpenDaily,
   onOpenPortal,
   onOpenSquad,
   onOpenChapters,
@@ -21,6 +24,7 @@ export default function DayHud({
   const chapter = getChapter(save.chapter)
   const townLv = getTownLevel(save)
   const claimable = getClaimableQuestCount(save)
+  const dailyUnclaimed = getDailyStatus(save).unclaimedCount
   const squadBadge = hasAvailableMergeOrFusion(save)
   const forecast = getGateForecast(save.night, save.chapter, save.townStage || 1)
   const stageDef = getTownStageDef(save.townStage || 1)
@@ -76,6 +80,16 @@ export default function DayHud({
             <div className="day-top-right hud-interactive" onPointerDown={stopHudPointer}>
               <button
                 type="button"
+                className="btn btn-gold btn-touch-sm"
+                onClick={onOpenDaily}
+                aria-label="Open Daily Rewards"
+              >
+                <span aria-hidden="true">🎁</span>
+                <span>Daily</span>
+                {dailyUnclaimed > 0 && <span className="notif-badge">{dailyUnclaimed}</span>}
+              </button>
+              <button
+                type="button"
                 className="btn btn-cream btn-touch-sm"
                 onClick={onOpenQuests}
                 aria-label="Open Quests"
@@ -86,7 +100,7 @@ export default function DayHud({
               </button>
               <button
                 type="button"
-                className="btn btn-cream btn-touch-sm"
+                className={`btn btn-cream btn-touch-sm${highlightAction?.type === 'building' ? ' hud-suggest-pulse' : ''}`}
                 onClick={onOpenTown}
                 aria-label="Open Town Upgrades"
               >
@@ -130,7 +144,11 @@ export default function DayHud({
       </div>
 
       <div className="day-bottom-dock wood-bar hud-interactive" onPointerDown={stopHudPointer}>
-        <button type="button" className="btn btn-plum" onClick={onOpenPortal}>
+        <button
+          type="button"
+          className={`btn btn-plum${highlightAction?.type === 'portal' ? ' hud-suggest-pulse' : ''}`}
+          onClick={onOpenPortal}
+        >
           <span aria-hidden="true">🌀</span>
           <span>Summon</span>
         </button>

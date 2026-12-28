@@ -1857,3 +1857,69 @@ export const SCOUT_TIPS = {
   slime: 'Tip: King Slime splits into two slimes at half HP. Keep splash ready!',
   allGates: 'Tip: All four gates open tonight. Watch the warning banners!',
 }
+
+// --- T8: Enemy trait glyphs (shape-coded, T10/T18 grayscale-safe), Dawn Stars & Daily Return Loop ---
+
+export const ENEMY_TRAIT_DEFS = {
+  swarm: { id: 'swarm', label: 'Swarm', desc: 'Attacks in groups' },
+  ranged: { id: 'ranged', label: 'Ranged', desc: 'Throws splash bombs from afar' },
+  armour: { id: 'armour', label: 'Armoured', desc: 'Reduces physical damage' },
+  slime: { id: 'slime', label: 'Slime', desc: 'Weak to Pickle-Slayer Pin' },
+  boss: { id: 'boss', label: 'Boss', desc: 'Heavy AoE special attack' },
+}
+
+export const ENEMY_TRAITS_MAP = {
+  goblin_moss: ['swarm'],
+  goblin_ember: ['ranged'],
+  goblin_ash: ['armour'],
+  slime_green: ['slime'],
+  boss_warchief: ['boss', 'armour'],
+  boss_kingslime: ['boss', 'slime'],
+}
+
+export function getEnemyTraits(enemyId) {
+  return ENEMY_TRAITS_MAP[enemyId] || ['swarm']
+}
+
+// 1–3 Dawn Stars strictly by remaining Keep HP ratio
+export const DAWN_STAR_THRESHOLDS = {
+  threeStar: 0.8,
+  twoStar: 0.4,
+}
+
+// Daily return loop: ONE claim point, NO punishment streaks, honest catch-up bonus
+export const DAILY_CONFIG = {
+  baseGold: 45,
+  baseGems: 2,
+  catchUpGoldPerMissedDay: 22, // ~+50% per missed day
+  maxCatchUpDays: 3, // capped at 3 missed days (+66g max catch-up)
+  tasks: [
+    {
+      id: 'win_night',
+      title: 'Hold the Dawn',
+      desc: 'Win 1 night',
+      target: 1,
+      reward: { gold: 40, gems: 3 },
+    },
+    {
+      id: 'deploy_heroes',
+      title: 'Full Watch',
+      desc: 'Deploy 3 different heroes',
+      target: 3,
+      reward: { gold: 35, gems: 0 },
+    },
+    {
+      id: 'town_action',
+      title: 'Busy Day',
+      desc: 'Upgrade a building or summon',
+      target: 1,
+      reward: { gold: 30, gems: 2 },
+    },
+  ],
+}
+
+export const STAGE_UP_CELEBRATION = {
+  confettiCount: 44,
+  confettiColors: [0xffd54a, 0x58a82e, 0x4ea3eb, 0xe86b5f, 0xf7e7be, 0x9b6ae8],
+  bannerMs: 3600,
+}

@@ -4,7 +4,7 @@ import { claimQuest, getQuestProgress } from '../game/meta.js'
 import { playSfx } from '../game/audio.js'
 import { ARTIFACT_FALLBACK_ICON } from './portraitUrls.js'
 
-export default function QuestsModal({ save, onSaveChange, onClose }) {
+export default function QuestsModal({ save, onSaveChange, onRewardFly, onClose }) {
   const [feedback, setFeedback] = useState(null)
 
   const quests = getQuestProgress(save)
@@ -29,6 +29,7 @@ export default function QuestsModal({ save, onSaveChange, onClose }) {
       parts.push(`${ARTIFACT_FALLBACK_ICON[res.reward.artifactId] || '✨'} ${ARTIFACT_DEFS[res.reward.artifactId].name}`)
     }
     setFeedback({ type: 'ok', text: `Claimed: ${parts.join(' · ')}!` })
+    onRewardFly?.(res.reward)
   }
 
   return (

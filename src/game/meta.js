@@ -7,6 +7,8 @@ import {
   BALANCE,
   BUILDING_DEFS,
   CHAPTERS,
+  DAILY_CONFIG,
+  DAWN_STAR_THRESHOLDS,
   ENEMY_DEFS,
   FUSION_RECIPES,
   GATE_KEYS,
@@ -22,11 +24,31 @@ import {
   TOWN_STAGES,
   generateWaveSpec,
   getChapter,
+  getEnemyTraits,
+  getHeroJob,
   getNightWeather,
   getTownStageDef,
   getUnlockedGates,
 } from './config.js'
 import { makeHeroUid } from './save.js'
+
+function cloneDaily(raw) {
+  const d = raw && typeof raw === 'object' ? raw : {}
+  return {
+    lastSeenDate: d.lastSeenDate || null,
+    lastClaimDate: d.lastClaimDate || null,
+    missedDays: Math.max(0, Number(d.missedDays) || 0),
+    taskDate: d.taskDate || null,
+    tasks: {
+      win_night: Math.max(0, Number(d.tasks?.win_night) || 0),
+      deploy_heroes: Math.max(0, Number(d.tasks?.deploy_heroes) || 0),
+      town_action: Math.max(0, Number(d.tasks?.town_action) || 0),
+    },
+    deployedHeroIdsToday: Array.isArray(d.deployedHeroIdsToday) ? [...d.deployedHeroIdsToday] : [],
+    claimedTasks: Array.isArray(d.claimedTasks) ? [...d.claimedTasks] : [],
+    skipScout: d.skipScout === true,
+  }
+}
 
 function cloneSave(save) {
   return {
@@ -40,6 +62,7 @@ function cloneSave(save) {
     settings: { ...(save.settings || {}) },
     claimedQuests: [...(save.claimedQuests || [])],
     stats: { ...(save.stats || {}) },
+    daily: cloneDaily(save.daily),
   }
 }
 
@@ -738,4 +761,528 @@ export function hasAvailableMergeOrFusion(save) {
 
 export function getClaimableQuestCount(save) {
   return getQuestProgress(save).filter((q) => q.claimable).length
+}
+
+// --- T8: Daily return loop (UTC-based, NO punishment streaks, honest catch-up bonus) ---
+
+export function getUtcDateKey(nowMs = Date.now()) {
+  const d = new Date(nowMs)
+  const y = d.getUTCFullYear()
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(d.getUTCDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+export function diffUtcDays(fromKey, toKey) {
+  if (!fromKey || !toKey) return 0
+  const parse = (k) => {
+    const [y, m, d] = String(k).split('-').map(Number)
+    return Date.UTC(y, (m || 1) - 1, d || 1)
+  }
+  return Math.round((parse(toKey) - parse(fromKey)) / 86400000)
+}
+
+export function getMsUntilUtcMidnight(nowMs = Date.now()) {
+  const d = new Date(nowMs)
+  const nextMidnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)
+  return Math.max(0, nextMidnight - nowMs)
+}
+
+export function formatDurationCompact(ms) {
+  const totalMin = Math.max(0, Math.floor(ms / 60000))
+  const h = Math.floor(totalMin / 60)
+  const m = totalMin % 60
+  return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`
+}
+
+export function syncDailyClock(save, nowMs = Date.now()) {
+  const today = getUtcDateKey(nowMs)
+  const prev = cloneDaily(save?.daily)
+  let changed = false
+
+  // Clock rollback guard: if device date moved BEFORE our saved reference dates,
+  // do NOT reset tasks, do NOT clear lastClaimDate, do NOT grant catch-up.
+  const refDate = prev.lastClaimDate || prev.lastSeenDate || prev.taskDate
+  const deltaFromRef = refDate ? diffUtcDays(refDate, today) : 0
+  if (refDate && deltaFromRef < 0) {
+    return { save, daily: prev, today, rolledBack: true, changed: false }
+  }
+
+  // Advance daily task sheet only when moving strictly forward to a new day
+  if (!prev.taskDate || diffUtcDays(prev.taskDate, today) > 0) {
+    prev.taskDate = today
+    prev.tasks = { win_night: 0, deploy_heroes: 0, town_action: 0 }
+    prev.deployedHeroIdsToday = []
+    prev.claimedTasks = []
+    changed = true
+  }
+
+  // Honest catch-up calculation: missing 1+ full days boosts next daily gift
+  // without resetting any previously earned progress or rewards.
+  if (prev.lastClaimDate) {
+    const gap = diffUtcDays(prev.lastClaimDate, today)
+    if (gap > 1) {
+      const missed = Math.min(DAILY_CONFIG.maxCatchUpDays, gap - 1)
+      if (missed !== prev.missedDays) {
+        prev.missedDays = missed
+        changed = true
+      }
+    } else if (gap === 1 && prev.missedDays !== 0) {
+      // Returned the very next day; keep any previously banked missedDays until claimed
+    }
+  } else if (prev.lastSeenDate) {
+    const gap = diffUtcDays(prev.lastSeenDate, today)
+    if (gap > 1) {
+      const missed = Math.min(DAILY_CONFIG.maxCatchUpDays, prev.missedDays + (gap - 1))
+      if (missed !== prev.missedDays) {
+        prev.missedDays = missed
+        changed = true
+      }
+    }
+  }
+
+  if (prev.lastSeenDate !== today) {
+    prev.lastSeenDate = today
+    changed = true
+  }
+
+  if (!changed) {
+    return { save, daily: prev, today, rolledBack: false, changed: false }
+  }
+  const next = cloneSave(save)
+  next.daily = prev
+  return { save: next, daily: prev, today, rolledBack: false, changed: true }
+}
+
+export function getDailyStatus(save, nowMs = Date.now()) {
+  const { daily, today, rolledBack } = syncDailyClock(save, nowMs)
+  const resetMs = getMsUntilUtcMidnight(nowMs)
+  const giftClaimed = Boolean(daily.lastClaimDate && diffUtcDays(daily.lastClaimDate, today) <= 0)
+  const missedDays = giftClaimed ? 0 : Math.min(DAILY_CONFIG.maxCatchUpDays, daily.missedDays || 0)
+  const baseGold = DAILY_CONFIG.baseGold
+  const catchUpGold = missedDays * DAILY_CONFIG.catchUpGoldPerMissedDay
+  const giftGold = baseGold + catchUpGold
+  const giftGems = DAILY_CONFIG.baseGems
+  const claimedSet = new Set(daily.claimedTasks || [])
+
+  const tasks = DAILY_CONFIG.tasks.map((def) => {
+    const current = Math.min(def.target, Math.max(0, Number(daily.tasks?.[def.id]) || 0))
+    const completed = current >= def.target
+    const claimed = claimedSet.has(def.id)
+    return {
+      ...def,
+      current,
+      progress: Math.min(1, current / def.target),
+      completed,
+      claimed,
+      claimable: completed && !claimed,
+    }
+  })
+
+  const claimableTasksCount = tasks.filter((t) => t.claimable).length
+  const unclaimedCount = (giftClaimed ? 0 : 1) + claimableTasksCount
+
+  return {
+    today,
+    rolledBack,
+    resetMs,
+    resetLabel: formatDurationCompact(resetMs),
+    giftClaimed,
+    baseGold,
+    catchUpGold,
+    missedDays,
+    giftGold,
+    giftGems,
+    tasks,
+    claimableTasksCount,
+    unclaimedCount,
+    hasUnclaimed: unclaimedCount > 0,
+    skipScout: daily.skipScout === true,
+  }
+}
+
+export function claimDailyGift(save, nowMs = Date.now()) {
+  const synced = syncDailyClock(save, nowMs)
+  const status = getDailyStatus(synced.save, nowMs)
+  if (status.giftClaimed) {
+    return { ok: false, reason: 'Already claimed today', save: synced.save, reward: null }
+  }
+  const next = cloneSave(synced.save)
+  next.gold = (next.gold || 0) + status.giftGold
+  next.gems = (next.gems || 0) + status.giftGems
+  next.stats.totalGoldEarned = (next.stats.totalGoldEarned || 0) + status.giftGold
+  next.daily.lastClaimDate = status.today
+  next.daily.lastSeenDate = status.today
+  next.daily.missedDays = 0
+  return {
+    ok: true,
+    save: next,
+    reward: {
+      gold: status.giftGold,
+      baseGold: status.baseGold,
+      catchUpGold: status.catchUpGold,
+      missedDays: status.missedDays,
+      gems: status.giftGems,
+    },
+  }
+}
+
+export function claimDailyTask(save, taskId, nowMs = Date.now()) {
+  const synced = syncDailyClock(save, nowMs)
+  const status = getDailyStatus(synced.save, nowMs)
+  const task = status.tasks.find((t) => t.id === taskId)
+  if (!task) return { ok: false, reason: 'Daily task not found', save: synced.save, reward: null }
+  if (task.claimed) return { ok: false, reason: 'Already claimed', save: synced.save, reward: null }
+  if (!task.completed) return { ok: false, reason: 'Task not yet complete', save: synced.save, reward: null }
+
+  const next = cloneSave(synced.save)
+  const gold = task.reward.gold || 0
+  const gems = task.reward.gems || 0
+  next.gold = (next.gold || 0) + gold
+  next.gems = (next.gems || 0) + gems
+  next.stats.totalGoldEarned = (next.stats.totalGoldEarned || 0) + gold
+  next.daily.claimedTasks = [...new Set([...(next.daily.claimedTasks || []), taskId])]
+  return { ok: true, save: next, task, reward: { gold, gems } }
+}
+
+export function claimAllDaily(save, nowMs = Date.now()) {
+  let cur = syncDailyClock(save, nowMs).save
+  let totalGold = 0
+  let totalGems = 0
+  let claimedGift = false
+  let claimedTaskCount = 0
+
+  const giftRes = claimDailyGift(cur, nowMs)
+  if (giftRes.ok) {
+    cur = giftRes.save
+    totalGold += giftRes.reward.gold
+    totalGems += giftRes.reward.gems
+    claimedGift = true
+  }
+
+  const st = getDailyStatus(cur, nowMs)
+  for (const t of st.tasks) {
+    if (!t.claimable) continue
+    const tr = claimDailyTask(cur, t.id, nowMs)
+    if (tr.ok) {
+      cur = tr.save
+      totalGold += tr.reward.gold
+      totalGems += tr.reward.gems
+      claimedTaskCount += 1
+    }
+  }
+
+  if (!claimedGift && claimedTaskCount === 0) {
+    return { ok: false, reason: 'Nothing to claim right now', save: cur, reward: null }
+  }
+  return {
+    ok: true,
+    save: cur,
+    reward: { gold: totalGold, gems: totalGems, claimedGift, claimedTaskCount },
+  }
+}
+
+export function recordDailyProgress(save, patch = {}, nowMs = Date.now()) {
+  const synced = syncDailyClock(save, nowMs)
+  if (synced.rolledBack) return synced.save
+  const next = cloneSave(synced.save)
+  let dirty = synced.changed
+
+  if (patch.winNight) {
+    const target = DAILY_CONFIG.tasks.find((t) => t.id === 'win_night')?.target || 1
+    const cur = next.daily.tasks.win_night || 0
+    if (cur < target) {
+      next.daily.tasks.win_night = Math.min(target, cur + 1)
+      dirty = true
+    }
+  }
+
+  if (Array.isArray(patch.deployedHeroIds) && patch.deployedHeroIds.length > 0) {
+    const seen = new Set(next.daily.deployedHeroIdsToday || [])
+    for (const hid of patch.deployedHeroIds) {
+      if (HERO_DEFS[hid] && !seen.has(hid)) {
+        seen.add(hid)
+        dirty = true
+      }
+    }
+    next.daily.deployedHeroIdsToday = [...seen]
+    const target = DAILY_CONFIG.tasks.find((t) => t.id === 'deploy_heroes')?.target || 3
+    next.daily.tasks.deploy_heroes = Math.min(target, seen.size)
+  }
+
+  if (patch.townAction) {
+    const target = DAILY_CONFIG.tasks.find((t) => t.id === 'town_action')?.target || 1
+    const cur = next.daily.tasks.town_action || 0
+    if (cur < target) {
+      next.daily.tasks.town_action = Math.min(target, cur + 1)
+      dirty = true
+    }
+  }
+
+  return dirty ? next : save
+}
+
+export function setSkipScout(save, skip) {
+  const next = cloneSave(save)
+  next.daily.skipScout = Boolean(skip)
+  return next
+}
+
+// --- T8: Dawn stars, nearest unlock progress bar & honest defeat upgrade hint ---
+
+export function getDawnStars(keepHpLeft, maxKeepHp) {
+  const max = Math.max(1, Number(maxKeepHp) || 1)
+  const hp = Math.max(0, Number(keepHpLeft) || 0)
+  if (hp <= 0) return 0
+  const ratio = hp / max
+  if (ratio >= DAWN_STAR_THRESHOLDS.threeStar) return 3
+  if (ratio >= DAWN_STAR_THRESHOLDS.twoStar) return 2
+  return 1
+}
+
+export function getNearestUnlockProgress(save) {
+  const stageInfo = getTownStageInfo(save)
+  if (stageInfo.next) {
+    const nightGoal = stageInfo.next.requireBestNight
+    const bestNight = stageInfo.bestNight
+    const goldCost = stageInfo.next.cost
+    const gold = save?.gold || 0
+    const nightFrac = nightGoal > 0 ? Math.min(1, bestNight / nightGoal) : 1
+    const goldFrac = goldCost > 0 ? Math.min(1, gold / goldCost) : 1
+    const pct = Math.round(((nightFrac + goldFrac) / 2) * 100)
+    const label = !stageInfo.milestoneMet
+      ? `Stage ${stageInfo.next.stage} ${stageInfo.next.name} (${stageInfo.next.unlockLabel}): clear Night ${nightGoal}`
+      : stageInfo.canAfford
+        ? `Stage ${stageInfo.next.stage} ${stageInfo.next.name} ready in Town!`
+        : `Stage ${stageInfo.next.stage} ${stageInfo.next.name} (${stageInfo.next.unlockLabel}): ${gold}/${goldCost}g`
+    return {
+      kind: 'stage',
+      label,
+      current: Math.min(gold, goldCost),
+      target: goldCost,
+      pct: stageInfo.canUpgrade ? 100 : pct,
+      ready: stageInfo.canUpgrade,
+    }
+  }
+
+  // Next fallback: closest incomplete quest
+  const quests = getQuestProgress(save).filter((q) => !q.claimed)
+  if (quests.length > 0) {
+    const best = [...quests].sort((a, b) => b.progress - a.progress)[0]
+    return {
+      kind: 'quest',
+      label: best.claimable ? `Quest ready: ${best.title}!` : `Quest: ${best.title} (${best.current}/${best.target})`,
+      current: Math.min(best.current, best.target),
+      target: best.target,
+      pct: Math.round(best.progress * 100),
+      ready: best.claimable,
+    }
+  }
+
+  // Final fallback: hero collection progress
+  const owned = new Set((save?.roster || []).map((h) => h.id)).size
+  return {
+    kind: 'heroes',
+    label: `Hero Roster: ${owned}/${HERO_IDS.length} discovered`,
+    current: owned,
+    target: HERO_IDS.length,
+    pct: Math.round((owned / HERO_IDS.length) * 100),
+    ready: false,
+  }
+}
+
+export function getDefeatUpgradeHint(save) {
+  const gold = save?.gold || 0
+  const pairs = findMergePairs(save)
+  const affordablePair = pairs.find((p) => p.canAfford)
+  if (affordablePair) {
+    return {
+      action: 'squad',
+      text: `Merge your duplicate ${HERO_DEFS[affordablePair.id]?.name || affordablePair.id} in Squad (🪙${affordablePair.cost}) for +45% HP & +42% DMG.`,
+    }
+  }
+  const craftable = FUSION_RECIPES.find((r) => canCraftRecipe(save, r.id).ok)
+  if (craftable) {
+    return {
+      action: 'squad',
+      text: `Fuse ${craftable.name} in Squad (🪙${craftable.cost}) to unlock ${HERO_DEFS[craftable.result]?.name || craftable.result}.`,
+    }
+  }
+  const affordableBuildings = Object.keys(BUILDING_DEFS)
+    .map((id) => ({ id, cost: getBuildingUpgradeCost(save, id) }))
+    .filter((b) => b.cost !== null && gold >= b.cost)
+    .sort((a, b) => a.cost - b.cost)
+  if (affordableBuildings.length > 0) {
+    const pick = affordableBuildings[0]
+    const def = BUILDING_DEFS[pick.id]
+    return {
+      action: 'building',
+      buildingId: pick.id,
+      text: `Upgrade ${def.name} in Town (🪙${pick.cost}) — ${def.effectLabel}.`,
+    }
+  }
+  if (gold >= PORTAL_CONFIG.roll1Gold) {
+    return {
+      action: 'portal',
+      text: `Summon a hero at the Portal (🪙${PORTAL_CONFIG.roll1Gold}) to cover more gates.`,
+    }
+  }
+  const keepCost = getBuildingUpgradeCost(save, 'keep')
+  if (keepCost !== null) {
+    return {
+      action: 'building',
+      buildingId: 'keep',
+      text: `Save ${keepCost - gold}g more to upgrade Town Keep (+${BUILDING_DEFS.keep.keepHpPerLevel} Keep HP, +${BUILDING_DEFS.keep.gateHpPerLevel} Gate HP).`,
+    }
+  }
+  return {
+    action: 'retry',
+    text: 'Try holding the earliest lane with a Blocker first, then save Rally Horn for the gate rush.',
+  }
+}
+
+// --- T8: Pre-Night Scout Panel (exact counts matching generateWaveSpec + honest 2-line readiness) ---
+
+export function getPreNightScout(save) {
+  const chapterId = save?.chapter || 1
+  const night = save?.night || 1
+  const townStage = save?.townStage || 1
+  const spec = generateWaveSpec(night, chapterId, townStage)
+  const caps = getTownCaps(save)
+  const weather = getNightWeather(chapterId, night, spec)
+  const unlockedGates = getUnlockedGates(townStage)
+
+  const byGateCounts = { N: 0, E: 0, S: 0, W: 0 }
+  const enemyMap = new Map()
+  let totalEnemies = 0
+  let totalBounty = 0
+  let hasArmour = false
+  let hasRanged = false
+  let hasSlime = false
+  let bossEntry = null
+
+  for (const g of spec.groups) {
+    const def = ENEMY_DEFS[g.enemyId]
+    if (!def) continue
+    totalEnemies += g.count
+    const unitBounty = Math.max(1, Math.round(def.bounty * (g.bountyMult || 1)))
+    totalBounty += unitBounty * g.count
+
+    const traits = getEnemyTraits(g.enemyId)
+    if (traits.includes('armour')) hasArmour = true
+    if (traits.includes('ranged')) hasRanged = true
+    if (traits.includes('slime')) hasSlime = true
+
+    if (!enemyMap.has(g.enemyId)) {
+      enemyMap.set(g.enemyId, {
+        enemyId: g.enemyId,
+        name: def.name,
+        isBoss: Boolean(def.isBoss),
+        traits,
+        count: 0,
+        gates: [],
+      })
+    }
+    const row = enemyMap.get(g.enemyId)
+    row.count += g.count
+
+    for (let i = 0; i < g.count; i++) {
+      const gate = g.gates[i % g.gates.length]
+      byGateCounts[gate] = (byGateCounts[gate] || 0) + 1
+      if (!row.gates.includes(gate)) row.gates.push(gate)
+    }
+
+    if (def.isBoss && !bossEntry) {
+      bossEntry = {
+        enemyId: g.enemyId,
+        name: def.name,
+        gates: [...new Set(g.gates)],
+      }
+    }
+  }
+
+  const enemies = [...enemyMap.values()].sort((a, b) => Number(b.isBoss) - Number(a.isBoss) || b.count - a.count)
+  const rewardClearGold = Math.round(spec.clearBonus * caps.dawnGoldMult)
+  const rewardTotalGold = Math.round((totalBounty + spec.clearBonus) * caps.dawnGoldMult)
+  const rewardGems = BALANCE.dawnBaseGems + (spec.hasBoss ? BALANCE.dawnBossBonusGems : 0)
+
+  // Honest role coverage check (max 2 plain lines, zero fake power score!)
+  const ownedIds = (save?.roster || []).map((h) => h.id)
+  const ownedMagic = ownedIds.filter((id) => HERO_DEFS[id]?.magic || HERO_DEFS[id]?.armorPierce)
+  const ownedSplash = ownedIds.filter((id) => getHeroJob(id) === 'splash')
+  const ownedBlockers = ownedIds.filter((id) => getHeroJob(id) === 'blocker')
+  const hasSlimePin = (save?.artifacts || []).includes('slimebane')
+
+  const readinessLines = []
+  let suggestedAction = null
+
+  if (bossEntry) {
+    readinessLines.push(`Boss warning: ${bossEntry.name} hits ${bossEntry.gates.join('/')} — save Rally Horn for the gate clash.`)
+  }
+  if (hasArmour) {
+    if (ownedMagic.length > 0) {
+      const heroName = HERO_DEFS[ownedMagic[0]]?.name || ownedMagic[0]
+      readinessLines.push(`Armoured foes tonight — deploy ${heroName} (bypasses armour).`)
+    } else {
+      readinessLines.push('Armoured foes tonight — no magic hero owned yet; Summon or Forge helps.')
+      suggestedAction = suggestedAction || { type: 'portal', label: 'Summon' }
+    }
+  }
+  if (readinessLines.length < 2 && hasSlime && !hasSlimePin) {
+    readinessLines.push(
+      ownedSplash.length > 0
+        ? `Slimes inbound — ${HERO_DEFS[ownedSplash[0]]?.name} splash clears groups fast.`
+        : 'Slimes inbound — AoE heroes help when slimes crowd a gate.',
+    )
+  }
+  if (readinessLines.length < 2 && hasRanged) {
+    readinessLines.push('Bombers attack from afar — send a Blocker forward to absorb splashes.')
+  }
+  if (readinessLines.length < 2 && weather.id !== 'clear') {
+    readinessLines.push(`${weather.label}: ${weather.effect}.`)
+  }
+  if (readinessLines.length === 0) {
+    readinessLines.push(
+      ownedBlockers.length > 0
+        ? `${spec.gates.length === 1 ? `${spec.gates[0]} gate` : `${spec.gates.join(' · ')} gates`} under attack — deploy ${HERO_DEFS[ownedBlockers[0]]?.name} first.`
+        : 'Keep a defender on every attacked gate before spending extra supply.',
+    )
+  }
+
+  if (!suggestedAction) {
+    const forgeCost = getBuildingUpgradeCost(save, 'forge')
+    if (forgeCost !== null && (save?.gold || 0) >= forgeCost) {
+      suggestedAction = { type: 'building', buildingId: 'forge', label: 'Forge' }
+    } else if ((save?.gold || 0) >= PORTAL_CONFIG.roll1Gold) {
+      suggestedAction = { type: 'portal', label: 'Summon' }
+    } else {
+      suggestedAction = { type: 'building', buildingId: 'keep', label: 'Town' }
+    }
+  }
+
+  const displayTitle = spec.night === 1 && spec.gates.length === 1
+    ? 'West Gate Warmup'
+    : spec.title
+
+  return {
+    night,
+    chapterId,
+    townStage,
+    title: displayTitle,
+    unlockedGates,
+    attackedGates: spec.gates,
+    byGateCounts,
+    enemies,
+    totalEnemies,
+    hasBoss: Boolean(spec.hasBoss),
+    bossEntry,
+    weather,
+    rewardClearGold,
+    rewardTotalGold,
+    rewardBountyGold: Math.round(totalBounty * caps.dawnGoldMult),
+    rewardGems,
+    dawnGoldMult: caps.dawnGoldMult,
+    readinessLines: readinessLines.slice(0, 2),
+    suggestedAction,
+  }
 }

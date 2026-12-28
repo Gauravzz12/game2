@@ -5,6 +5,7 @@ import {
   BUILDING_DEFS,
   CHAPTERS,
   COMBAT_JUICE,
+  DAILY_CONFIG,
   DAY_HERO_SPOTS,
   ENEMY_DEFS,
   ENEMY_IDS,
@@ -33,23 +34,32 @@ import { EVENTS, createEventBus } from '../eventBus.js'
 import {
   canCraftRecipe,
   canUnlockChapter,
+  claimAllDaily,
+  claimDailyGift,
   claimQuest,
   equipArtifact,
   findMergePairs,
   fuseRecipe,
   getBuildingUpgradeCost,
   getClaimableQuestCount,
+  getDailyStatus,
+  getDawnStars,
+  getDefeatUpgradeHint,
   getGateForecast,
   getHeroStats,
+  getNearestUnlockProgress,
   getPortalFairness,
   getPortalOdds,
+  getPreNightScout,
   getQuestProgress,
   getTownCaps,
   getTownStageInfo,
   hasAvailableMergeOrFusion,
   mergeHeroes,
+  recordDailyProgress,
   rollPortal,
   selectChapter,
+  setSkipScout,
   unlockChapter,
   upgradeBuilding,
   upgradeTownStage,
@@ -1017,8 +1027,97 @@ describe('Night combat simulation', () => {
     delete v3Save.hasFirstSummon
     const migrated = migrateSave(v3Save)
     expect(migrated.version).toBe(SAVE_VERSION)
-    expect(migrated.version).toBe(4)
     expect(migrated.newHeroPity).toBe(0)
     expect(migrated.hasFirstSummon).toBe(true)
+  })
+
+  it('T8: daily save-clock catch-up (no reset, rollback-safe), scout wave parity, dawn stars, hints & v4->v5 migration', () => {
+    const day1 = Date.UTC(2026, 11, 10, 12, 0, 0)
+    const day2 = Date.UTC(2026, 11, 11, 12, 0, 0)
+    const day5 = Date.UTC(2026, 11, 14, 12, 0, 0) // 3 missed days after day1 (11,12,13)
+    const dayRollback = Date.UTC(2026, 11, 8, 12, 0, 0)
+
+    // 1. Same-day gift cannot double-claim; daily tasks track normal play
+    let save = defaultSave()
+    const g1 = claimDailyGift(save, day1)
+    expect(g1.ok).toBe(true)
+    expect(g1.reward.gold).toBe(DAILY_CONFIG.baseGold)
+    expect(g1.reward.gems).toBe(DAILY_CONFIG.baseGems)
+    expect(claimDailyGift(g1.save, day1).ok).toBe(false)
+
+    save = recordDailyProgress(g1.save, {
+      winNight: true,
+      deployedHeroIds: ['militia', 'slinger', 'woodsman'],
+      townAction: true,
+    }, day1)
+    const st1 = getDailyStatus(save, day1)
+    expect(st1.giftClaimed).toBe(true)
+    expect(st1.tasks.length).toBeLessThanOrEqual(3)
+    expect(st1.tasks.every((t) => t.claimable)).toBe(true)
+    const allRes = claimAllDaily(save, day1)
+    expect(allRes.ok).toBe(true)
+    expect(allRes.reward.claimedTaskCount).toBe(3)
+    save = allRes.save
+    const goldAfterDay1 = save.gold
+
+    // 2. Next day: normal gift, tasks reset cleanly, earned gold untouched
+    const st2 = getDailyStatus(save, day2)
+    expect(st2.giftClaimed).toBe(false)
+    expect(st2.missedDays).toBe(0)
+    expect(st2.catchUpGold).toBe(0)
+    expect(save.gold).toBe(goldAfterDay1)
+
+    // 3. Skipping 3 full days grants honest catch-up bonus capped at maxCatchUpDays, never wipes progress
+    const st5 = getDailyStatus(save, day5)
+    expect(st5.missedDays).toBe(DAILY_CONFIG.maxCatchUpDays)
+    expect(st5.catchUpGold).toBe(DAILY_CONFIG.maxCatchUpDays * DAILY_CONFIG.catchUpGoldPerMissedDay)
+    expect(st5.giftGold).toBe(DAILY_CONFIG.baseGold + st5.catchUpGold)
+    expect(save.gold).toBe(goldAfterDay1)
+
+    // 4. Clock rollback cannot double-claim or farm catch-up
+    const g5 = claimDailyGift(save, day5)
+    expect(g5.ok).toBe(true)
+    expect(g5.reward.catchUpGold).toBe(DAILY_CONFIG.maxCatchUpDays * DAILY_CONFIG.catchUpGoldPerMissedDay)
+    const rolled = getDailyStatus(g5.save, dayRollback)
+    expect(rolled.rolledBack).toBe(true)
+    expect(claimDailyGift(g5.save, dayRollback).ok).toBe(false)
+
+    // 5. Scout panel cross-checked verbatim against generateWaveSpec for N1, N4 (multi-gate+rain), N5 (boss)
+    for (const cfg of [
+      { night: 1, townStage: 1 },
+      { night: 4, townStage: 2 },
+      { night: 5, townStage: 3 },
+    ]) {
+      const testSave = { ...defaultSave(), night: cfg.night, townStage: cfg.townStage, chapter: 1 }
+      const scout = getPreNightScout(testSave)
+      const spec = generateWaveSpec(cfg.night, 1, cfg.townStage)
+      const expectedTotal = spec.groups.reduce((s, g) => s + g.count, 0)
+      expect(scout.totalEnemies).toBe(expectedTotal)
+      const scoutEnemySum = scout.enemies.reduce((s, e) => s + e.count, 0)
+      expect(scoutEnemySum).toBe(expectedTotal)
+      const scoutGateSum = Object.values(scout.byGateCounts).reduce((s, n) => s + n, 0)
+      expect(scoutGateSum).toBe(expectedTotal)
+      expect(scout.hasBoss).toBe(spec.hasBoss)
+      expect(scout.readinessLines.length).toBeGreaterThanOrEqual(1)
+      expect(scout.readinessLines.length).toBeLessThanOrEqual(2)
+    }
+
+    // 6. Dawn stars thresholds, nearest unlock bar & defeat hint
+    expect(getDawnStars(350, 350)).toBe(3)
+    expect(getDawnStars(280, 350)).toBe(3)
+    expect(getDawnStars(200, 350)).toBe(2)
+    expect(getDawnStars(50, 350)).toBe(1)
+    expect(getDawnStars(0, 350)).toBe(0)
+    expect(getNearestUnlockProgress(defaultSave()).kind).toBe('stage')
+    expect(getDefeatUpgradeHint({ ...defaultSave(), gold: 100 }).text.length).toBeGreaterThan(10)
+
+    // 7. v4 -> v5 migration & skipScout toggle
+    const v4 = { ...defaultSave(), version: 4 }
+    delete v4.daily
+    const migratedV5 = migrateSave(v4)
+    expect(migratedV5.version).toBe(5)
+    expect(migratedV5.daily.skipScout).toBe(false)
+    expect(migratedV5.daily.tasks.deploy_heroes).toBe(0)
+    expect(setSkipScout(migratedV5, true).daily.skipScout).toBe(true)
   })
 })

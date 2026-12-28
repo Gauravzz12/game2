@@ -17,6 +17,7 @@ import {
   HERO_DEFS,
   RALLY_QUIPS,
   RARITIES,
+  STAGE_UP_CELEBRATION,
   UNIT_VISUALS,
   WORLD,
   getChapter,
@@ -2648,7 +2649,78 @@ export default class TownBattleScene extends Phaser.Scene {
         g.fillCircle(p.x, p.y, s)
         g.fillStyle(0xffffff, alpha * 0.85)
         g.fillCircle(p.x, p.y, s * 0.45)
+      } else if (p.kind === 'confetti') {
+        const flutter = Math.cos(this.clock * 11 + p.phase)
+        const w = Math.max(2, p.r * 1.6 * Math.abs(flutter))
+        const h = p.r * 1.05
+        g.fillStyle(p.stroke, alpha * 0.9)
+        g.fillRect(p.x - w / 2 - 1, p.y - h / 2 - 1, w + 2, h + 2)
+        g.fillStyle(p.color, alpha)
+        g.fillRect(p.x - w / 2, p.y - h / 2, w, h)
       }
+    }
+  }
+
+  _celebrateStageUp(prevStage, nextStage) {
+    const before = new Set(getUnlockedGates(prevStage))
+    const after = getUnlockedGates(nextStage)
+    const newGateKey = after.find((g) => !before.has(g)) || after[after.length - 1]
+    const gate = GATES[newGateKey]
+    const focusX = gate ? gate.x : WORLD.CX
+    const focusY = gate ? gate.y : WORLD.CY
+    const reduceFlash = Boolean(this.save?.settings?.reduceFlash)
+    const reduceShake = Boolean(this.save?.settings?.reduceShake)
+
+    // Shock rings around new gate & town center
+    this._spawnRing({ x: focusX, y: focusY, r0: 18, r1: 112, color: 0xffd54a, strokeWidth: 5, life: 0.7, staticCue: reduceFlash })
+    if (!reduceFlash) {
+      this._spawnRing({ x: WORLD.CX, y: WORLD.CY, r0: 26, r1: 150, color: 0xf7e7be, strokeWidth: 4, life: 0.65 })
+    }
+
+    // Pooled confetti burst (halved under reduceFlash)
+    const colors = STAGE_UP_CELEBRATION.confettiColors
+    const total = reduceFlash ? Math.round(STAGE_UP_CELEBRATION.confettiCount * 0.4) : STAGE_UP_CELEBRATION.confettiCount
+    for (let i = 0; i < total; i++) {
+      const originX = i % 2 === 0 ? focusX : WORLD.CX
+      const originY = i % 2 === 0 ? focusY - 30 : WORLD.CY - 45
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2
+      const spd = 95 + Math.random() * 145
+      this._spawnParticle({
+        kind: 'confetti',
+        x: originX + (Math.random() - 0.5) * 40,
+        y: originY,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 65,
+        r: 4.5 + Math.random() * 2.5,
+        color: colors[i % colors.length],
+        stroke: 0x1b0f08,
+        life: 1.35 + Math.random() * 0.55,
+        grav: 165,
+      })
+    }
+
+    // Newly unlocked gatehouse bounce pop
+    const entry = this.gates.get(newGateKey)
+    if (entry?.container && !reduceShake) {
+      const baseScale = entry.container.scaleX || 1
+      this.tweens.add({
+        targets: entry.container,
+        scaleX: baseScale * 1.18,
+        scaleY: baseScale * 1.18,
+        duration: 210,
+        yoyo: true,
+        ease: 'Back.easeOut',
+      })
+    }
+
+    // Cinematic pan toward the new gate, then smoothly recenter
+    if (gate && this.phase === 'day') {
+      if (this._stagePanTimer) this._stagePanTimer.remove(false)
+      this._panTowardGate(newGateKey)
+      this._stagePanTimer = this.time.delayedCall(2100, () => {
+        this._stagePanTimer = null
+        if (this.phase === 'day') this._recenterCamera()
+      })
     }
   }
 
@@ -3616,6 +3688,9 @@ export default class TownBattleScene extends Phaser.Scene {
         this._buildStageDecor()
         if ((nextSave.townStage || 1) !== prevStage) {
           this._computeCameraTargets(false)
+          if ((nextSave.townStage || 1) > prevStage) {
+            this._celebrateStageUp(prevStage, nextSave.townStage)
+          }
         }
         this._warmRosterTextures()
         if (this.phase === 'day') {

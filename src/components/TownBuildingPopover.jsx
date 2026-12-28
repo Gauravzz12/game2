@@ -5,6 +5,7 @@ import {
   getBuildingUpgradeCost,
   getTownCaps,
   getTownStageInfo,
+  recordDailyProgress,
   upgradeBuilding,
   upgradeTownStage,
 } from '../game/meta.js'
@@ -29,6 +30,7 @@ export default function TownBuildingPopover({
   save,
   initialBuildingId,
   onSaveChange,
+  onStageUp,
   onClose,
 }) {
   const [selectedId, setSelectedId] = useState(
@@ -59,8 +61,13 @@ export default function TownBuildingPopover({
       playSfx('click', save.settings)
       return
     }
-    onSaveChange(res.save)
+    const nextSave = recordDailyProgress(res.save, { townAction: true })
+    onSaveChange(nextSave)
     playSfx('upgrade', save.settings)
+    if (onStageUp) {
+      onStageUp(res.def)
+      return
+    }
     setFeedback({
       type: 'ok',
       text: `Town grew into a ${res.def.name}! ${res.def.unlockLabel} is open — defend it tonight!`,
@@ -74,7 +81,8 @@ export default function TownBuildingPopover({
       playSfx('click', save.settings)
       return
     }
-    onSaveChange(res.save)
+    const nextSave = recordDailyProgress(res.save, { townAction: true })
+    onSaveChange(nextSave)
     playSfx('upgrade', save.settings)
     setFeedback({
       type: 'ok',

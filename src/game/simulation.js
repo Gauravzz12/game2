@@ -154,6 +154,7 @@ export function createNightRun(save, rng = Math.random) {
     bossesKilled: 0,
     bountyGold: 0,
     dispatches: 0,
+    deployedHeroIds: [],
     rallyUses: 0,
     nextEntityId: 1,
     lastHudTime: -1,
@@ -179,6 +180,10 @@ export function dispatchHero(run, heroUid, gateKey) {
   slot.gateKey = gateKey
   slot.cooldown = 0
   run.dispatches += 1
+  if (!run.deployedHeroIds) run.deployedHeroIds = []
+  if (!run.deployedHeroIds.includes(slot.id)) {
+    run.deployedHeroIds.push(slot.id)
+  }
 
   const gateCfg = GATES[gateKey]
   const onGateCount = run.heroes.filter((h) => h.gateKey === gateKey).length
@@ -805,6 +810,7 @@ function finishNight(run, phase, events) {
       enemiesKilled: run.enemiesKilled,
       bossesKilled: run.bossesKilled,
       dispatches: run.dispatches,
+      deployedHeroIds: [...(run.deployedHeroIds || [])],
       rallyUses: run.rallyUses,
       keepHpLeft: run.keepHp,
       maxKeepHp: run.maxKeepHp,
@@ -825,6 +831,7 @@ function finishNight(run, phase, events) {
       enemiesKilled: run.enemiesKilled,
       bossesKilled: run.bossesKilled,
       dispatches: run.dispatches,
+      deployedHeroIds: [...(run.deployedHeroIds || [])],
       rallyUses: run.rallyUses,
       keepHpLeft: 0,
       maxKeepHp: run.maxKeepHp,
@@ -1284,6 +1291,12 @@ export function applyNightResult(save, run) {
     settings: { ...(save.settings || {}) },
     claimedQuests: [...(save.claimedQuests || [])],
     stats: { ...(save.stats || {}) },
+    daily: save.daily ? {
+      ...save.daily,
+      tasks: { ...(save.daily.tasks || {}) },
+      deployedHeroIdsToday: [...(save.daily.deployedHeroIdsToday || [])],
+      claimedTasks: [...(save.daily.claimedTasks || [])],
+    } : undefined,
   }
 
   next.gold = (next.gold || 0) + (s.goldEarned || 0)

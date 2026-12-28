@@ -5,6 +5,7 @@ import {
   ARTIFACT_DEFS,
   BUILDING_DEFS,
   CHAPTERS,
+  DAILY_CONFIG,
   HERO_DEFS,
   MAX_RANK,
   MAX_TOWN_STAGE,
@@ -15,7 +16,10 @@ import {
 
 export const KEY = 'game2_save_v2'
 export const LEGACY_KEY = 'game2_save_v1'
-export const SAVE_VERSION = 4
+export const SAVE_VERSION = 5
+
+const VALID_DAILY_TASK_IDS = new Set(DAILY_CONFIG.tasks.map((t) => t.id))
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/
 
 const STARTER_HERO_IDS = ['militia', 'slinger', 'woodsman']
 const VALID_CHAPTER_IDS = new Set(CHAPTERS.map((c) => c.id))
@@ -71,6 +75,23 @@ function defaultRoster() {
   }))
 }
 
+function defaultDaily() {
+  return {
+    lastSeenDate: null,
+    lastClaimDate: null,
+    missedDays: 0,
+    taskDate: null,
+    tasks: {
+      win_night: 0,
+      deploy_heroes: 0,
+      town_action: 0,
+    },
+    deployedHeroIdsToday: [],
+    claimedTasks: [],
+    skipScout: false,
+  }
+}
+
 export const defaultSave = () => ({
   version: SAVE_VERSION,
   gold: 110,
@@ -91,6 +112,7 @@ export const defaultSave = () => ({
   hasFirstSummon: false,
   claimedQuests: [],
   stats: defaultStats(),
+  daily: defaultDaily(),
   tutorialSeen: false,
 })
 
@@ -255,6 +277,34 @@ export function migrateSave(parsed) {
   const savedStage = safeInt(parsed.townStage, 0, 0, MAX_TOWN_STAGE)
   const townStage = Math.max(1, savedStage, rawVersion < 3 ? derivedStage : 1)
 
+  // Daily return loop (v5): sanitize dates, tasks, and catch-up counters
+  const rawDaily = parsed.daily && typeof parsed.daily === 'object' ? parsed.daily : {}
+  const sanitizeDateKey = (v) => (typeof v === 'string' && DATE_KEY_RE.test(v) ? v : null)
+  const daily = defaultDaily()
+  daily.lastSeenDate = sanitizeDateKey(rawDaily.lastSeenDate)
+  daily.lastClaimDate = sanitizeDateKey(rawDaily.lastClaimDate)
+  daily.missedDays = safeInt(rawDaily.missedDays, 0, 0, DAILY_CONFIG.maxCatchUpDays)
+  daily.taskDate = sanitizeDateKey(rawDaily.taskDate)
+  const rawTasks = rawDaily.tasks && typeof rawDaily.tasks === 'object' ? rawDaily.tasks : {}
+  for (const def of DAILY_CONFIG.tasks) {
+    daily.tasks[def.id] = safeInt(rawTasks[def.id], 0, 0, def.target)
+  }
+  if (Array.isArray(rawDaily.deployedHeroIdsToday)) {
+    const heroSet = new Set()
+    for (const hid of rawDaily.deployedHeroIdsToday) {
+      if (typeof hid === 'string' && HERO_DEFS[hid]) heroSet.add(hid)
+    }
+    daily.deployedHeroIdsToday = [...heroSet]
+  }
+  if (Array.isArray(rawDaily.claimedTasks)) {
+    const claimedTaskSet = new Set()
+    for (const tid of rawDaily.claimedTasks) {
+      if (VALID_DAILY_TASK_IDS.has(tid)) claimedTaskSet.add(tid)
+    }
+    daily.claimedTasks = [...claimedTaskSet]
+  }
+  daily.skipScout = rawDaily.skipScout === true
+
   return {
     version: SAVE_VERSION,
     gold,
@@ -275,6 +325,7 @@ export function migrateSave(parsed) {
     hasFirstSummon: parsed.hasFirstSummon === true || (rawVersion < 4 && stats.summons > 0),
     claimedQuests: [...claimedSet],
     stats,
+    daily,
     tutorialSeen: parsed.tutorialSeen === true,
   }
 }

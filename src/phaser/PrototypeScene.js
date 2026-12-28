@@ -133,12 +133,7 @@ export default class PrototypeScene extends Phaser.Scene {
       road.setTileScale(0.45)
       road.setRotation(Math.atan2(gate.outY, gate.outX))
     }
-    const plaza = this.add.tileSprite(WORLD.CX, WORLD.CY + 90, 318, 384, 'forge_tex_cobble').setDepth(-93)
-    plaza.setTileScale(0.55)
-    const mask = this.make.graphics({ x: 0, y: 0 }, false)
-    mask.fillStyle(0xffffff, 1); mask.fillEllipse(WORLD.CX, WORLD.CY + 90, 318, 384)
-    plaza.setTint(0xf6e8c8)
-    plaza.setMask(mask.createGeometryMask())
+    this.drawPavement()
     this.drawWalls(0)
     this.building('forge_forest', NODES.wood.x, NODES.wood.y + 70, 210)
     this.building('forge_wheat', NODES.food.x, NODES.food.y + 55, 175)
@@ -197,6 +192,57 @@ export default class PrototypeScene extends Phaser.Scene {
       }).setOrigin(0.5).setDepth(1400)
     }
     this.projGfx = this.add.graphics().setDepth(1100)
+  }
+
+  // Paved town interior: cobble streets connect all 4 gates to the central
+  // plaza/keep, buildings sit on pavement, grass remains only as garden
+  // yards. Stone curbs border every paved edge — no patchy grey rectangles.
+  drawPavement() {
+    const x0 = 172, x1 = 748, y0 = 482, y1 = 1218, cx = WORLD.CX, cy = WORLD.CY
+    const cobble = (x, y, w, h, depth, tint) => {
+      const t = this.add.tileSprite(x, y, w, h, 'forge_tex_cobble').setDepth(depth)
+      t.setTileScale(0.5); t.setTint(tint); return t
+    }
+    // Whole built-up interior paved, warm sunlit cobble
+    cobble(cx, cy, x1 - x0, y1 - y0, -93, 0xf3e3bd)
+    // Main cross avenues gate-to-gate, slightly deeper tone
+    cobble(cx, cy, 168, y1 - y0, -92, 0xe6cf9e)
+    cobble(cx, cy, x1 - x0, 168, -92, 0xe6cf9e)
+    // Central plaza around keep + fountain
+    const plaza = cobble(cx, cy + 96, 400, 470, -91, 0xf8ecc9)
+    const pm = this.make.graphics({ x: 0, y: 0 }, false)
+    pm.fillStyle(0xffffff, 1); pm.fillEllipse(cx, cy + 96, 400, 470)
+    plaza.setMask(pm.createGeometryMask())
+    // Gate aprons: pavement spills out through each arch onto the dirt road
+    for (const key of GATE_KEYS) {
+      const g = GATES[key]
+      const vert = key === 'N' || key === 'S'
+      cobble(g.x + g.outX * 62, g.y + g.outY * 62, vert ? 190 : 210, vert ? 210 : 190, -91, 0xeed9ab)
+    }
+    // Garden yards (grass) at the house corners + playground corner
+    const yards = [[252, 612, 196, 168], [668, 612, 196, 168], [252, 1104, 196, 168], [652, 1104, 210, 168]]
+    for (const [x, y, w, h] of yards) {
+      const t = this.add.tileSprite(x, y, w, h, 'forge_tex_grass').setDepth(-87)
+      t.setTileScale(0.5)
+      const m = this.make.graphics({ x: 0, y: 0 }, false)
+      m.fillStyle(0xffffff, 1); m.fillRoundedRect(x - w / 2, y - h / 2, w, h, 42)
+      t.setMask(m.createGeometryMask())
+    }
+    // Stone curbs + avenue edge lines + plaza ring
+    const curb = this.add.graphics().setDepth(-89)
+    curb.lineStyle(7, 0x9a8560, 1); curb.strokeRect(x0 + 4, y0 + 4, x1 - x0 - 8, y1 - y0 - 8)
+    curb.lineStyle(5, 0xb39b6d, 0.95)
+    curb.lineBetween(cx - 84, y0 + 6, cx - 84, y1 - 6); curb.lineBetween(cx + 84, y0 + 6, cx + 84, y1 - 6)
+    curb.lineBetween(x0 + 6, cy - 84, x1 - 6, cy - 84); curb.lineBetween(x0 + 6, cy + 84, x1 - 6, cy + 84)
+    // Warm sunlit wash so cobble reads pale stone, not dark grey
+    const wash = this.add.graphics().setDepth(-88.5)
+    wash.fillStyle(0xf7e3b0, 0.30); wash.fillRect(x0, y0, x1 - x0, y1 - y0)
+    for (const key of GATE_KEYS) {
+      const g = GATES[key]; const vert = key === 'N' || key === 'S'
+      wash.fillRect(g.x + g.outX * 62 - (vert ? 95 : 105), g.y + g.outY * 62 - (vert ? 105 : 95), vert ? 190 : 210, vert ? 210 : 190)
+    }
+    curb.lineStyle(5, 0x6f9a4e, 1)
+    for (const [x, y, w, h] of yards) curb.strokeRoundedRect(x - w / 2, y - h / 2, w, h, 42)
   }
 
   // Wall ring with gate gaps; expansion adds an outer ring further out.

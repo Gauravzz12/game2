@@ -4033,3 +4033,130 @@
   .phase-banner-text span{white-space:normal;line-height:1.2}
   .phase-banner .meter{display:none}
 }
+
+/* ============================================================
+   MEDIEVAL PIXEL-TOWN THEME (2026-12-28)
+   Parchment + carved wood + brass, matching the pixel town art.
+   No glossy candy gradients, no modern flat pills.
+   ============================================================ */
+:root {
+  --font-display: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+  --wood-1: #8a5a33; --wood-2: #6f4525; --wood-3: #54331a; --wood-edge: #33200f;
+  --brass: #c9973f; --brass-dark: #8a6420;
+  --parch: #f3e5c3; --parch-2: #e9d5a8; --parch-edge: #a9834f;
+}
+h1, h2, h3, .modal-title, .phase-banner-text strong, .title-wordmark {
+  font-family: var(--font-display); font-variant: small-caps; letter-spacing: 0.6px;
+}
+/* --- Carved wooden buttons (painted planks, pixel bevel, brass edge) --- */
+.btn {
+  border-radius: 7px; border: 3px solid var(--wood-edge);
+  font-family: var(--font-display); font-variant: small-caps; letter-spacing: 0.5px;
+  box-shadow: 0 4px 0 #241407, 0 6px 10px rgba(20,10,4,.35),
+    inset 0 2px 0 rgba(255,236,190,.4), inset 0 -3px 0 rgba(0,0,0,.35),
+    inset 2px 0 0 rgba(255,236,190,.14), inset -2px 0 0 rgba(0,0,0,.2);
+}
+.btn::before { display: none; }
+.btn:active:not(:disabled) { transform: translateY(3px); }
+.btn-red, .btn-blue, .btn-green, .btn-gold, .btn-plum, .btn-purple, .btn-oak, .btn-cream {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0,0,0,.10) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.14) 0 2px, transparent 2px 52px),
+    linear-gradient(180deg, rgba(255,240,200,.20), rgba(0,0,0,.16));
+}
+.btn-red { background-color: #a83a2c; color: #fdf3dc; text-shadow: 0 2px 0 #4d150d; }
+.btn-blue { background-color: #35648f; color: #fdf3dc; text-shadow: 0 2px 0 #12283d; }
+.btn-green { background-color: #4d7d2e; color: #fdf3dc; text-shadow: 0 2px 0 #1e360f; }
+.btn-gold { background-color: #c9973f; color: #33200a; text-shadow: 0 1px 0 rgba(255,240,200,.7); }
+.btn-plum, .btn-purple { background-color: #6b4a7d; color: #fdf3dc; text-shadow: 0 2px 0 #2a1a38; }
+.btn-oak { background-color: var(--wood-2); color: #fdf3dc; text-shadow: 0 2px 0 var(--wood-edge); }
+.btn-cream { background-color: var(--parch); color: var(--ink); text-shadow: none; }
+.btn:disabled { filter: grayscale(.55) brightness(.82); opacity: .75; }
+/* --- Parchment panels with wood frame + corner rivets --- */
+.modal-card, .modal-frame, .modal-parchment, .phase-banner, .coach-bar,
+.explain-bar, .meta-toast-banner, .controls-sheet, .town-full-chip {
+  background:
+    radial-gradient(circle at 12px 12px, var(--brass) 3px, var(--brass-dark) 4px, transparent 5px),
+    radial-gradient(circle at calc(100% - 12px) 12px, var(--brass) 3px, var(--brass-dark) 4px, transparent 5px),
+    radial-gradient(circle at 12px calc(100% - 12px), var(--brass) 3px, var(--brass-dark) 4px, transparent 5px),
+    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), var(--brass) 3px, var(--brass-dark) 4px, transparent 5px),
+    radial-gradient(ellipse at 30% 20%, rgba(190,150,90,.20), transparent 55%),
+    radial-gradient(ellipse at 75% 85%, rgba(170,125,70,.18), transparent 50%),
+    linear-gradient(180deg, #f7ecc9, var(--parch) 45%, var(--parch-2));
+  border: 3px solid var(--wood-3); border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(20,10,4,.45), inset 0 0 0 2px rgba(169,131,79,.55),
+    inset 0 2px 0 rgba(255,250,230,.8);
+  color: var(--ink);
+}
+.phase-banner.battle, .phase-banner.setup {
+  background:
+    radial-gradient(circle at 12px 12px, var(--brass) 3px, var(--brass-dark) 4px, transparent 5px),
+    radial-gradient(circle at calc(100% - 12px) 12px, var(--brass) 3px, var(--brass-dark) 4px, transparent 5px),
+    linear-gradient(180deg, #4a3421, #3a2817 55%, #2e1f11);
+  border-color: #1d1207; color: #f7ecc9;
+  box-shadow: 0 6px 18px rgba(20,10,4,.5), inset 0 0 0 2px rgba(201,151,63,.5);
+}
+.modal-head, .modal-header {
+  border-bottom: 3px double var(--parch-edge);
+  font-family: var(--font-display); font-variant: small-caps;
+}
+.modal-close { border-radius: 6px; }
+/* --- Resource plaques --- */
+.parch-pill {
+  background: linear-gradient(180deg, #f7ecc9, var(--parch-2));
+  border: 2.5px solid var(--wood-3); border-radius: 7px; color: var(--ink);
+  box-shadow: 0 3px 0 #241407, inset 0 1px 0 rgba(255,250,230,.85);
+  font-family: var(--font-display); font-weight: 700;
+}
+.pill-chapter { background: linear-gradient(180deg, #e8c877, #c9973f); color: #33200a; }
+/* --- Bottom nav: wooden signpost bar --- */
+.overhaul-bottom, .day-bottom-dock, .summon-bottombar {
+  background:
+    repeating-linear-gradient(90deg, rgba(0,0,0,.22) 0 2px, transparent 2px 64px),
+    repeating-linear-gradient(0deg, rgba(0,0,0,.12) 0 1px, transparent 1px 8px),
+    linear-gradient(180deg, var(--wood-1), var(--wood-2) 55%, var(--wood-3));
+  border: 3px solid var(--wood-edge); border-radius: 12px;
+  box-shadow: 0 6px 16px rgba(20,10,4,.5), inset 0 2px 0 rgba(255,236,190,.35);
+}
+.overhaul-main-btn { min-height: 58px; font-size: 16px; }
+/* --- Cards / rows inside menus: inset parchment --- */
+.hero-card, .defense-hero, .squad-card, .daily-task-card, .expand-card,
+.upgrade-row, .setting-row, .artifact-row, .scout-enemy-row, .town-stat,
+.stat-chip, .capacity-row, .gate-btn, .tab-btn, .gate-tab {
+  background: linear-gradient(180deg, rgba(255,250,230,.65), rgba(233,213,168,.65));
+  border: 2px solid var(--parch-edge); border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 2px 0 rgba(84,51,26,.35);
+}
+.tab-btn.active, .gate-tab.active, .gate-btn.active {
+  background: linear-gradient(180deg, #e8c877, #c9973f); border-color: var(--wood-3); color: #33200a;
+}
+/* --- Meters: carved wood trough, flat fill --- */
+.meter, .bar-track, .keep-hp-track, .supply-tank-track {
+  background: #3a2817; border: 2px solid var(--wood-edge); border-radius: 6px;
+  box-shadow: inset 0 2px 4px rgba(0,0,0,.6);
+}
+.meter-fill, .bar-fill-green { background: repeating-linear-gradient(90deg, rgba(0,0,0,.15) 0 2px, transparent 2px 14px), #6aa843; }
+.bar-fill-gold { background: repeating-linear-gradient(90deg, rgba(0,0,0,.15) 0 2px, transparent 2px 14px), #d9a83f; }
+.bar-fill-plum { background: repeating-linear-gradient(90deg, rgba(0,0,0,.15) 0 2px, transparent 2px 14px), #8a63a3; }
+.risk-fill { background: repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 14px), #c44a32; }
+.keep-fill, .keep-hp-fill { background: repeating-linear-gradient(90deg, rgba(0,0,0,.15) 0 2px, transparent 2px 14px), #6aa843; }
+/* --- Ability buttons: stone-framed plaques --- */
+.ability-bar {
+  background: linear-gradient(180deg, var(--wood-1), var(--wood-3));
+  border: 3px solid var(--wood-edge); border-radius: 12px;
+  box-shadow: 0 6px 16px rgba(20,10,4,.5), inset 0 2px 0 rgba(255,236,190,.3);
+}
+.ability-btn {
+  border-radius: 9px; border: 3px solid #5d5648;
+  background: linear-gradient(180deg, #efe3c2, #d9c491);
+  box-shadow: inset 0 0 0 2px rgba(201,151,63,.6), 0 3px 0 #241407;
+}
+/* --- Title screen --- */
+.title-play-btn { font-size: 24px; padding: 14px 44px; border-radius: 10px; }
+.title-tagline, .title-footer-badge {
+  background: linear-gradient(180deg, #f7ecc9, var(--parch-2));
+  border: 2.5px solid var(--wood-3); border-radius: 8px; color: var(--ink);
+  box-shadow: 0 3px 0 #241407;
+}
+.result-stars { color: var(--brass); text-shadow: 0 2px 0 var(--brass-dark); }
+.summon-title { background: linear-gradient(180deg,#f7ecc9,var(--parch-2)); border:2.5px solid var(--wood-3); border-radius:8px; padding:6px 12px; box-shadow:0 3px 0 #241407; color:var(--ink); }

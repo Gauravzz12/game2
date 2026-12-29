@@ -1,17 +1,61 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#5c9c45" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <title>Four Gates!</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#3e5c2e" />
+<title>Horde Defense</title>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="pill" id="wavePill">🌊 Wave 1</div>
+    <div class="pill" id="goldPill">🪙 260</div>
+    <div class="pill" id="livesPill">❤️ 50</div>
+    <div class="pill" id="killsPill">💀 0</div>
+    <button class="iconBtn" id="pauseBtn" aria-label="Pause">⏸️</button>
+    <button class="iconBtn" id="speedBtn" aria-label="Speed">1×</button>
+    <button class="iconBtn" id="muteBtn" aria-label="Mute">🔊</button>
+  </header>
+
+  <div id="stage">
+    <canvas id="game" width="480" height="800"></canvas>
+    <canvas id="fx" width="480" height="800"></canvas>
+    <div id="banner"></div>
+    <div id="toast"></div>
+    <div id="hint"></div>
+    <div id="placeBar">
+      <button id="cancelPlace">✕ Cancel</button>
+      <button id="confirmPlace">✓ Place</button>
+    </div>
+    <div id="panel">
+      <div id="panelHead"><span id="panelTitle">Tower</span><button id="panelClose">✕</button></div>
+      <div id="panelStats"></div>
+      <div id="panelBtns">
+        <button id="upgradeBtn">⬆ Upgrade</button>
+        <button id="sellBtn">Sell</button>
+      </div>
+    </div>
+    <div id="overlay">
+      <div id="menuCard">
+        <div id="menuEmoji">🏰</div>
+        <h1>HORDE<br>DEFENSE</h1>
+        <p class="tag">The orcs are coming. All of them.</p>
+        <div class="how">
+          <p>🪵 <b>Barricades</b> maze the horde — make them walk the long way.</p>
+          <p>🏹 <b>Towers</b> do the killing. Tap a tower to upgrade it.</p>
+          <p>🗺️ New <b>landscape</b> every 5 waves. New weapons unlock as you survive.</p>
+        </div>
+        <button id="playBtn">▶ &nbsp;DEFEND THE GATE</button>
+        <p id="bestLine"></p>
+        <p class="credit">Effects: pixelfx (MIT) · A GT Play Studio game</p>
+      </div>
+    </div>
+  </div>
+
+  <nav id="buildBar"></nav>
+  <button id="startBtn">▶ &nbsp;SEND WAVE 1</button>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
 </html>

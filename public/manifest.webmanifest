@@ -1,12 +1,12 @@
 {
-  "name": "Four Gates!",
-  "short_name": "Four Gates!",
-  "description": "Cozy town by day. Four gates of goblin chaos by night.",
+  "name": "Horde Defense",
+  "short_name": "Horde Defense",
+  "description": "Maze the orc horde. Defend the castle gate.",
   "start_url": "/",
   "display": "fullscreen",
-  "orientation": "landscape",
-  "background_color": "#5c9c45",
-  "theme_color": "#5c9c45",
+  "orientation": "portrait",
+  "background_color": "#3e5c2e",
+  "theme_color": "#3e5c2e",
   "icons": [
     {
       "src": "/favicon.png",

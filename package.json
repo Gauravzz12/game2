@@ -11,7 +11,7 @@
     "rot-js": "^2.2.1",
     "zzfx": "^1.4.0"
   },
-  "description": "Four Gates! — cozy town by day, four gates of goblin chaos by night. Vite + React + Phaser + Capacitor.",
+  "description": "Horde Defense \u2014 Orc-Problem-style top-down fantasy horde tower defense. Vite + canvas 2D.",
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",
     "@playwright/test": "^1.66.1",

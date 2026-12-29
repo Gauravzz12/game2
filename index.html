@@ -3,62 +3,69 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="theme-color" content="#17130d" />
-<title>Horde Defense — Sir, We Have an Orc Problem</title>
+<meta name="theme-color" content="#241a10" />
+<title>Thornwall — 3D Horde Defense</title>
 <link rel="icon" type="image/png" href="/favicon.png" />
 <link rel="manifest" href="/manifest.webmanifest" />
 </head>
 <body>
-<div id="app">
-  <div id="stage">
-    <canvas id="game" width="480" height="800"></canvas>
-    <canvas id="fx" width="480" height="800"></canvas>
-    <div id="banner"></div>
-    <div id="hint"></div>
-    <div id="sysBtns">
-      <button id="pauseBtn" aria-label="Pause">⏸️</button>
-      <button id="speedBtn" aria-label="Speed">1×</button>
-      <button id="muteBtn" aria-label="Mute">🔊</button>
-    </div>
-    <div class="screen" id="titleScreen">
-      <div class="card">
-        <p class="report">FIELD REPORT · URGENT</p>
-        <h1>SIR, WE HAVE<br>AN ORC PROBLEM</h1>
-        <p class="tag">Thousands of them. They do not stop.<br>Place turrets on the trenches, aim their sweeps, hold the gate.</p>
-        <p id="crystalLine"></p>
-        <div id="mapList"></div>
-        <button id="treeBtn" class="bigBtn alt">💎 UPGRADE TREE</button>
-        <p class="credit">Effects: pixelfx (MIT) · A GT Play Studio game</p>
-      </div>
-    </div>
-    <div class="screen" id="resultsScreen" style="display:none">
-      <div class="card">
-        <p class="report">AFTER-ACTION REPORT</p>
-        <h1 id="resTitle"></h1>
-        <p id="resBody"></p>
-        <button id="nextBtn" class="bigBtn">▶ NEXT MAP</button>
-        <button id="retryBtn" class="bigBtn alt">↻ RETRY MAP</button>
-        <button id="resTreeBtn" class="bigBtn alt">💎 SPEND CRYSTALS</button>
-        <button id="resTitleBtn" class="bigBtn ghost">Map select</button>
-      </div>
-    </div>
-    <div class="screen" id="treeScreen" style="display:none">
-      <div class="card treeCard">
-        <p class="report">QUARTERMASTER · <span id="treeCrystals"></span></p>
-        <h1 class="small">UPGRADE TREE</h1>
-        <div id="treeList"></div>
-        <button id="treeBack" class="bigBtn">← BACK</button>
-      </div>
-    </div>
+<div id="app"><div id="stage">
+<canvas id="gl"></canvas>
+<div id="banner"></div><div id="toast"></div>
+<div id="hud" class="hidden">
+  <div id="hudTop">
+    <span class="pill" id="hudMap">Meadows</span><span class="pill" id="hudWave">Wave 1/10</span>
+    <span class="pill" id="hudGold">🪙 0</span><span class="pill" id="hudGate">🏰 50</span>
   </div>
-  <div id="selBar" style="display:none"><span id="selInfo"></span><button id="deleteBtn">🗑 Remove</button></div>
-  <nav id="buildBar" style="display:none"></nav>
-  <nav id="abilityBar" style="display:none"></nav>
-  <div id="buildBtns">
-    <button id="recallBtn" style="display:none">↩ Recall all</button>
-    <button id="startBtn" style="display:none">▶ START BATTLE</button>
+  <div id="hudBtns">
+    <button id="pauseBtn" aria-label="Pause">⏸</button><button id="speedBtn" aria-label="Speed">1×</button>
+    <button id="muteBtn" aria-label="Mute">🔊</button><button id="quitBtn" aria-label="Quit">✕</button>
   </div>
+  <div id="waveBar"><div id="waveFill"></div><span id="waveLabel"></span></div>
 </div>
+<div id="bottomBar" class="hidden">
+  <div id="abilityBar"></div><div id="buildBar"></div>
+  <button id="startWaveBtn">▶ START WAVE 1</button>
+</div>
+<div id="towerPanel" class="hidden">
+  <div id="tpHead"><span id="tpName">Archer</span><button id="tpClose">✕</button></div>
+  <div id="tpStats"></div>
+  <div id="tpBtns"><button id="tpUpgrade">⬆ Upgrade</button><button id="tpSell">Sell</button></div>
+</div>
+<div class="screen" id="menuScreen"><div class="card">
+  <p class="kicker">THE HORDE IS COMING</p><h1>🌿 THORNWALL</h1>
+  <p class="tag">Raise towers on the thornwall, break the horde,<br>earn embers, grow stronger every run.</p>
+  <p id="emberLine"></p>
+  <button class="bigBtn" id="playBtn">▶ CAMPAIGN</button>
+  <button class="bigBtn alt" id="treeBtn">🔥 EMBER TREE</button>
+  <button class="bigBtn alt" id="codexBtn">📖 BESTIARY</button>
+  <p class="foot" id="menuFoot"></p>
+</div></div>
+<div class="screen hidden" id="mapScreen"><div class="card">
+  <h2>Choose your battlefield</h2><div id="mapList"></div>
+  <button class="bigBtn alt" data-back>← Back</button>
+</div></div>
+<div class="screen hidden" id="treeScreen"><div class="card wide">
+  <h2>🔥 Ember Tree</h2><p id="treeEmbers"></p><div id="treeList"></div>
+  <button class="bigBtn alt" data-back>← Back</button>
+</div></div>
+<div class="screen hidden" id="codexScreen"><div class="card wide">
+  <h2>📖 Bestiary</h2><div id="codexList"></div>
+  <button class="bigBtn alt" data-back>← Back</button>
+</div></div>
+<div class="screen hidden" id="resultScreen"><div class="card">
+  <p class="kicker" id="resKicker">AFTER-ACTION</p><h2 id="resTitle">VICTORY</h2>
+  <div id="resStars"></div><p id="resBody"></p>
+  <button class="bigBtn" id="resNext">▶ NEXT MAP</button>
+  <button class="bigBtn alt" id="resRetry">↻ RETRY</button>
+  <button class="bigBtn alt" id="resTree">🔥 SPEND EMBERS</button>
+  <button class="bigBtn alt" id="resMenu">Campaign</button>
+</div></div>
+<div id="introCard" class="hidden">
+  <div id="introIcon">👺</div>
+  <div id="introText"><b id="introName">New enemy</b><p id="introDesc"></p></div>
+  <button id="introOk">Got it</button>
+</div>
+</div></div>
 <script type="module" src="/src/main.js"></script>
-</body>
-</html>
+</body></html>

@@ -9,9 +9,10 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "rot-js": "^2.2.1",
+    "three": "^0.188.0",
     "zzfx": "^1.4.0"
   },
-  "description": "Horde Defense \u2014 Orc-Problem-style top-down fantasy horde tower defense. Vite + canvas 2D.",
+  "description": "Thornwall \u2014 original 3D fantasy horde tower defense. Three.js.",
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",
     "@playwright/test": "^1.66.1",

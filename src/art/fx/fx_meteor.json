@@ -1,0 +1,743 @@
+{
+ "frames": [
+  {
+   "filename": "fx_meteor 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 1",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 2",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 3",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 4",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 5",
+   "frame": {
+    "x": 800,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 6",
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 7",
+   "frame": {
+    "x": 0,
+    "y": 136,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 8",
+   "frame": {
+    "x": 160,
+    "y": 136,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 9",
+   "frame": {
+    "x": 320,
+    "y": 136,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 10",
+   "frame": {
+    "x": 480,
+    "y": 136,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 11",
+   "frame": {
+    "x": 640,
+    "y": 136,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 12",
+   "frame": {
+    "x": 800,
+    "y": 136,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 13",
+   "frame": {
+    "x": 960,
+    "y": 136,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 14",
+   "frame": {
+    "x": 0,
+    "y": 272,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 15",
+   "frame": {
+    "x": 160,
+    "y": 272,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 16",
+   "frame": {
+    "x": 320,
+    "y": 272,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 17",
+   "frame": {
+    "x": 480,
+    "y": 272,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 18",
+   "frame": {
+    "x": 640,
+    "y": 272,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 19",
+   "frame": {
+    "x": 800,
+    "y": 272,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 20",
+   "frame": {
+    "x": 960,
+    "y": 272,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 21",
+   "frame": {
+    "x": 0,
+    "y": 408,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 22",
+   "frame": {
+    "x": 160,
+    "y": 408,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 23",
+   "frame": {
+    "x": 320,
+    "y": 408,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 24",
+   "frame": {
+    "x": 480,
+    "y": 408,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 25",
+   "frame": {
+    "x": 640,
+    "y": 408,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 26",
+   "frame": {
+    "x": 800,
+    "y": 408,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 27",
+   "frame": {
+    "x": 960,
+    "y": 408,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 28",
+   "frame": {
+    "x": 0,
+    "y": 544,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 29",
+   "frame": {
+    "x": 160,
+    "y": 544,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 30",
+   "frame": {
+    "x": 320,
+    "y": 544,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_meteor 31",
+   "frame": {
+    "x": 480,
+    "y": 544,
+    "w": 160,
+    "h": 136
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 136
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 136
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "app": "pixelfx (MIT) via tools/render.mjs --sheet, trimmed/repacked for Graveyard Defense",
+  "version": "1",
+  "image": "fx_meteor.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1120,
+   "h": 680
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "fx_meteor",
+    "from": 0,
+    "to": 31,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "fire/meteor",
+   "name": "Meteor",
+   "fps": 12,
+   "loop": false,
+   "frames": 32,
+   "frameSize": [
+    160,
+    136
+   ],
+   "pivot": [
+    88,
+    122
+   ],
+   "columns": 7
+  }
+ }
+}

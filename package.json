@@ -1,44 +1,19 @@
 {
   "dependencies": {
-    "@capacitor/android": "^8.6.0",
-    "@capacitor/app": "^8.1.2",
-    "@capacitor/core": "^8.6.0",
-    "@capacitor/splash-screen": "^8.0.2",
-    "@capacitor/status-bar": "^8.0.4",
-    "phaser": "^4.3.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "rot-js": "^2.2.1",
-    "zzfx": "^1.4.0"
+    "phaser": "^4.3.0"
   },
-  "description": "Four Gates! — cozy town by day, four gates of goblin chaos by night. Vite + React + Phaser + Capacitor.",
+  "description": "Graveyard Defense \u2014 Orc Problem-style skeleton horde defense. Phaser + Vite.",
   "devDependencies": {
-    "@capacitor/cli": "^8.6.0",
-    "@playwright/test": "^1.66.1",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "oxlint": "^1.94.0",
-    "pixelmatch": "^8.0.0",
-    "pngjs": "^7.0.0",
-    "sharp": "^0.35.6",
     "vite": "^8.4.0",
-    "vitest": "^5.1.2"
+    "oxlint": "^1.94.0"
   },
-  "name": "game2",
+  "name": "graveyard-defense",
   "private": true,
   "scripts": {
-    "build": "vite build",
-    "build:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug",
-    "build:bundle": "npm run cap:sync && cd android && ./gradlew bundleRelease",
-    "cap:add:android": "cap add android",
-    "cap:open": "cap open android",
-    "cap:sync": "vite build && cap sync android",
     "dev": "vite",
-    "lint": "oxlint",
+    "build": "vite build",
     "preview": "vite preview",
-    "run:android": "npm run cap:sync && cap run android",
-    "test": "vitest run"
+    "lint": "oxlint src"
   },
   "type": "module",
   "version": "1.0.0"

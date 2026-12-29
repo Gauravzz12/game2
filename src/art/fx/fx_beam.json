@@ -1,0 +1,567 @@
+{
+ "frames": [
+  {
+   "filename": "fx_beam 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 1",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 2",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 3",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 4",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 5",
+   "frame": {
+    "x": 800,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 6",
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 7",
+   "frame": {
+    "x": 1120,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 8",
+   "frame": {
+    "x": 0,
+    "y": 60,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 9",
+   "frame": {
+    "x": 160,
+    "y": 60,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 10",
+   "frame": {
+    "x": 320,
+    "y": 60,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 11",
+   "frame": {
+    "x": 480,
+    "y": 60,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 12",
+   "frame": {
+    "x": 640,
+    "y": 60,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 13",
+   "frame": {
+    "x": 800,
+    "y": 60,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 14",
+   "frame": {
+    "x": 960,
+    "y": 60,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 15",
+   "frame": {
+    "x": 1120,
+    "y": 60,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 16",
+   "frame": {
+    "x": 0,
+    "y": 120,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 17",
+   "frame": {
+    "x": 160,
+    "y": 120,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 18",
+   "frame": {
+    "x": 320,
+    "y": 120,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 19",
+   "frame": {
+    "x": 480,
+    "y": 120,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 20",
+   "frame": {
+    "x": 640,
+    "y": 120,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 21",
+   "frame": {
+    "x": 800,
+    "y": 120,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 22",
+   "frame": {
+    "x": 960,
+    "y": 120,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  },
+  {
+   "filename": "fx_beam 23",
+   "frame": {
+    "x": 1120,
+    "y": 120,
+    "w": 160,
+    "h": 60
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 60
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 60
+   },
+   "duration": 50
+  }
+ ],
+ "meta": {
+  "app": "pixelfx (MIT) via tools/render.mjs --sheet, trimmed/repacked for Graveyard Defense",
+  "version": "1",
+  "image": "fx_beam.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1280,
+   "h": 180
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "fx_beam",
+    "from": 0,
+    "to": 23,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "arcane/arcane-beam",
+   "name": "Arcane beam",
+   "fps": 20,
+   "loop": true,
+   "frames": 24,
+   "frameSize": [
+    160,
+    60
+   ],
+   "pivot": [
+    16,
+    50
+   ],
+   "columns": 8
+  }
+ }
+}

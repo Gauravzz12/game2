@@ -1,0 +1,611 @@
+{
+ "frames": [
+  {
+   "filename": "fx_coin 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 1",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 2",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 3",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 4",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 5",
+   "frame": {
+    "x": 800,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 6",
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 7",
+   "frame": {
+    "x": 0,
+    "y": 88,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 8",
+   "frame": {
+    "x": 160,
+    "y": 88,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 9",
+   "frame": {
+    "x": 320,
+    "y": 88,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 10",
+   "frame": {
+    "x": 480,
+    "y": 88,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 11",
+   "frame": {
+    "x": 640,
+    "y": 88,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 12",
+   "frame": {
+    "x": 800,
+    "y": 88,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 13",
+   "frame": {
+    "x": 960,
+    "y": 88,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 14",
+   "frame": {
+    "x": 0,
+    "y": 176,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 15",
+   "frame": {
+    "x": 160,
+    "y": 176,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 16",
+   "frame": {
+    "x": 320,
+    "y": 176,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 17",
+   "frame": {
+    "x": 480,
+    "y": 176,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 18",
+   "frame": {
+    "x": 640,
+    "y": 176,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 19",
+   "frame": {
+    "x": 800,
+    "y": 176,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 20",
+   "frame": {
+    "x": 960,
+    "y": 176,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 21",
+   "frame": {
+    "x": 0,
+    "y": 264,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 22",
+   "frame": {
+    "x": 160,
+    "y": 264,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 23",
+   "frame": {
+    "x": 320,
+    "y": 264,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 24",
+   "frame": {
+    "x": 480,
+    "y": 264,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_coin 25",
+   "frame": {
+    "x": 640,
+    "y": 264,
+    "w": 160,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 88
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "app": "pixelfx (MIT) via tools/render.mjs --sheet, trimmed/repacked for Graveyard Defense",
+  "version": "1",
+  "image": "fx_coin.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1120,
+   "h": 352
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "fx_coin",
+    "from": 0,
+    "to": 25,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "spawn/coin-drop",
+   "name": "Coin drop",
+   "fps": 12,
+   "loop": false,
+   "frames": 26,
+   "frameSize": [
+    160,
+    88
+   ],
+   "pivot": [
+    80,
+    78
+   ],
+   "columns": 7
+  }
+ }
+}

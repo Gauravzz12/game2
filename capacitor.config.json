@@ -3,12 +3,12 @@
     "allowMixedContent": false
   },
   "appId": "com.game2.game",
-  "appName": "Four Gates!",
+  "appName": "Graveyard Defense",
   "plugins": {
     "SplashScreen": {
       "androidScaleType": "CENTER_CROP",
       "androidSplashResourceName": "splash",
-      "backgroundColor": "#f8efd8",
+      "backgroundColor": "#2e3a30",
       "launchAutoHide": true,
       "launchShowDuration": 1200
     },

@@ -1,0 +1,699 @@
+{
+ "frames": [
+  {
+   "filename": "fx_spawn 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 1",
+   "frame": {
+    "x": 160,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 2",
+   "frame": {
+    "x": 320,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 3",
+   "frame": {
+    "x": 480,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 4",
+   "frame": {
+    "x": 640,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 5",
+   "frame": {
+    "x": 800,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 6",
+   "frame": {
+    "x": 960,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 7",
+   "frame": {
+    "x": 0,
+    "y": 114,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 8",
+   "frame": {
+    "x": 160,
+    "y": 114,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 9",
+   "frame": {
+    "x": 320,
+    "y": 114,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 10",
+   "frame": {
+    "x": 480,
+    "y": 114,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 11",
+   "frame": {
+    "x": 640,
+    "y": 114,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 12",
+   "frame": {
+    "x": 800,
+    "y": 114,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 13",
+   "frame": {
+    "x": 960,
+    "y": 114,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 14",
+   "frame": {
+    "x": 0,
+    "y": 228,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 15",
+   "frame": {
+    "x": 160,
+    "y": 228,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 16",
+   "frame": {
+    "x": 320,
+    "y": 228,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 17",
+   "frame": {
+    "x": 480,
+    "y": 228,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 18",
+   "frame": {
+    "x": 640,
+    "y": 228,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 19",
+   "frame": {
+    "x": 800,
+    "y": 228,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 20",
+   "frame": {
+    "x": 960,
+    "y": 228,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 21",
+   "frame": {
+    "x": 0,
+    "y": 342,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 22",
+   "frame": {
+    "x": 160,
+    "y": 342,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 23",
+   "frame": {
+    "x": 320,
+    "y": 342,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 24",
+   "frame": {
+    "x": 480,
+    "y": 342,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 25",
+   "frame": {
+    "x": 640,
+    "y": 342,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 26",
+   "frame": {
+    "x": 800,
+    "y": 342,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 27",
+   "frame": {
+    "x": 960,
+    "y": 342,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 28",
+   "frame": {
+    "x": 0,
+    "y": 456,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  },
+  {
+   "filename": "fx_spawn 29",
+   "frame": {
+    "x": 160,
+    "y": 456,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   },
+   "duration": 83
+  }
+ ],
+ "meta": {
+  "app": "pixelfx (MIT) via tools/render.mjs --sheet, trimmed/repacked for Graveyard Defense",
+  "version": "1",
+  "image": "fx_spawn.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 1120,
+   "h": 570
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "fx_spawn",
+    "from": 0,
+    "to": 29,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "spawn/spawn-portal",
+   "name": "Spawn portal",
+   "fps": 12,
+   "loop": false,
+   "frames": 30,
+   "frameSize": [
+    160,
+    114
+   ],
+   "pivot": [
+    80,
+    93
+   ],
+   "columns": 7
+  }
+ }
+}

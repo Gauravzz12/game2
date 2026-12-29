@@ -1,75 +1,32 @@
-# Four Gates!
+# Graveyard Defense
 
-> **"A living town. Four gates. When the horn sounds, heroes rush out!"**
+Orc Problem-style skeleton horde defense, built overnight 2026-12-30.
+Landscape, phone-first. Live: https://game2-eta-self.vercel.app
 
-A living-town / gate-defense game with smooth Clash-Royale-style vector
-graphics. Civilians live, work and play in your town; you pre-assign heroes
-to guard each gate (capacity upgradeable). Raids strike at random — the horn
-sounds, civilians rush indoors, heroes rush out and fight on their own.
-Afterwards workers gather wood, food and stone. Keep townsfolk fed and
-happy or they leave; a happy town pays passive gold and grows.
+## Play
+- **Build phase:** drag to scroll the 1920x1080 tunnel map (minimap bottom-left),
+  pick a weapon from the hotbar, tap any **wall or hex island** to place it —
+  placement on the skeleton path is rejected. Turrets sweep an arc; rotate aim
+  with Q/E or the turret panel. Tap a turret to upgrade/sell. Then START WAVE.
+- **Battle:** hundreds of skeletons stream through curves and branches to the
+  exit. Leaks damage HEALTH. Kills pay coins and leave corpse piles. Use
+  abilities (missile, meteor, freeze, holy nova) during the wave. Speed 1x/2x/3x.
+- **Campaign:** 5 graveyard maps, each with a unique mechanic (burrow pits,
+  floodgate, haunted bell, moonlight zones, collapsing bridge + golden
+  skeletons), 10 waves each, stars for health kept. **Endless** on any map.
+- **Meta:** bones earned win or lose buy permanent upgrades and weapon unlocks
+  in the Bone Shop. Progress saves in localStorage.
 
-Live web build: https://game2-eta-self.vercel.app
+## Tech
+Phaser 4 + Vite. DOM overlay menus/HUD. Procedural canvas textures and
+Pixelfx sprite-sheet VFX (MIT, patch-gg/pixelfx — see credits). WebAudio
+synth SFX + generative music, no audio files.
 
-## How it plays
+## Develop
+- `npm run dev` / `npm run build` / `npm run lint`
+- Module contracts: `CONTRACT.md`. Design references: `docs/research.md`.
+- Four Gates (previous game) is preserved on branch `four-gates-archive`.
 
-- **Town Stages 1→4:** start defending the **West Gate** only. Survive nights
-  and spend gold to grow: Village (+East Gate, 120g), Town (+North Gate, 320g),
-  Gatehold (+South Gate, 650g). Each stage raises the building level cap and
-  visibly expands the town.
-- **Peace:** watch the raid-risk meter, assign gate guards, summon unique
-  heroes (duplicates = rank-up shards), upgrade town/buildings, claim quests.
-- **Raid:** 20s setup countdown, then auto-battle — your only verb is Rally.
-  Defeat loots resources and costs happiness/population.
-- **Camera:** drag to pan the map, pinch/scroll to zoom, ⌂ button recenters.
-  Selecting a gate at night pans the camera toward it.
-- 11 heroes with unique mechanics, 6 enemy types incl. 2 bosses, 5 fusion
-  recipes, 5 artifacts, 10 quests, 3 chapters, endless nights after Night 9.
-
-Full design/balance doc: [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).
-
-## Tech stack
-
-| Layer | Choice |
-|---|---|
-| App | Vite 8 + React 19 |
-| Game scene | Phaser 4 (canvas) + pure JS simulation in `src/game/` |
-| Android | Capacitor 8 (`com.game2.game` — package id TBD before Play launch) |
-| State / Save | localStorage, versioned + migrated (`src/game/save.js`, v3) |
-| Deploy (web) | Vercel (`vercel.json`, GitHub-connected; pushes to `main` auto-deploy) |
-| Audio | Procedural WebAudio/ZzFX — zero audio downloads |
-
-## Run it
-
-```bash
-npm install
-npm run dev        # web dev server
-npm test           # vitest unit tests (sim/meta/save)
-npm run lint       # oxlint
-npm run build      # production build -> dist/
-npm run cap:sync   # build + sync into android/
-npm run build:apk  # debug APK (needs JDK 17+ / Android SDK)
-npm run build:bundle  # release AAB for Play Console
-```
-
-## Structure
-
-```
-src/
-  game/       config.js (ALL balance/data) • simulation.js (pure night combat)
-              meta.js (portal/merge/fusion/buildings/stages/quests)
-              save.js (versioned save) • audio.js • eventBus.js
-  phaser/     TownBattleScene (rendering, camera pan/zoom) • BootScene
-  screens/    TitleScreen • HubScreen
-  components/ Day/Night HUD, summon screen, squad/town/chapters/quests modals
-  services/   nativeBridge.js (Capacitor)
-  assets/     sprites/ (units, portraits, world, fx)
-docs/         GAME_DESIGN.md • TECH_STACK.md
-e2e/          Playwright smoke tests
-```
-
-## Status
-
-v1.0.0 — complete playable game (web live on Vercel). Android shell ready via
-Capacitor; Play launch still needs a final package id, store listing, and
-monetisation decision (no ads/IAP yet).
+## Credits
+- Pixelfx VFX library by patch-gg (MIT) — effects exported as sprite sheets.
+- Inspired by "Sir, We Have an Orc Problem" (original art/code here).

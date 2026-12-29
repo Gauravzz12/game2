@@ -197,7 +197,10 @@ export default function HubScreen({ save, orientationBlocked = false, onSaveChan
     timerRef.current = setInterval(() => {
       if (orientationBlocked) return
       const currentPhase = phaseRef.current
-      if (currentPhase === 'peace' || currentPhase === 'gather') {
+      // Economy pauses while a panel is open, same as raid risk/setup below —
+      // otherwise browsing panels is a safe idle farm (income + newcomers
+      // with zero raid pressure).
+      if ((currentPhase === 'peace' || currentPhase === 'gather') && !modal) {
         const { save: next, events } = tickTown(saveRef.current, 1)
         commitSave(next)
         for (const ev of events) {

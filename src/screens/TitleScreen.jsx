@@ -66,7 +66,8 @@ export default function TitleScreen({ save, onPlay }) {
         </button>
 
         <div className="title-footer-badge">
-          v{GAME.version} · Raid #{save?.night || 1} · {chapter.name}
+          v{GAME.version} · Raid #{save?.night || 1} · {chapter.name} ·{' '}
+          <a href="/rig.html" style={{ color: 'inherit', textDecoration: 'underline' }}>🎞 Rig viewer</a>
         </div>
       </div>
     </div>

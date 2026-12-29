@@ -72,14 +72,14 @@ export default class PrototypeScene extends Phaser.Scene {
     for (const [name, url] of Object.entries(WORLD_URLS)) this.load.image(`world_${name}`, url)
     for (const id of Object.keys(HERO_DEFS)) {
       const url = UNIT_URLS[`hero_${id}`]
-      if (url) this.load.spritesheet(`hero_${id}`, url, { frameWidth: id === 'dragon' || id === 'sunknight' ? 96 : 64, frameHeight: id === 'dragon' || id === 'sunknight' ? 96 : 64 })
+      if (url) this.load.spritesheet(`hero_${id}`, url, { frameWidth: 48, frameHeight: 48 })
     }
     for (const [name, url] of Object.entries(CIV_URLS)) {
-      this.load.spritesheet(`civ_${name}`, url, { frameWidth: 96, frameHeight: 96 })
+      this.load.spritesheet(`civ_${name}`, url, { frameWidth: 48, frameHeight: 48 })
     }
     for (const id of Object.keys(ENEMY_DEFS)) {
       const url = UNIT_URLS[`enemy_${id}`]
-      if (url) this.load.spritesheet(`enemy_${id}`, url, { frameWidth: id.startsWith('boss') ? 96 : 64, frameHeight: id.startsWith('boss') ? 96 : 64 })
+      if (url) this.load.spritesheet(`enemy_${id}`, url, { frameWidth: 48, frameHeight: 48 })
     }
   }
 
@@ -97,7 +97,14 @@ export default class PrototypeScene extends Phaser.Scene {
   makeAnims() {
     const mk = (key) => {
       if (!this.textures.exists(key)) return
-      const defs = { idle: [0, 1, 4, -1], walk: [2, 5, 9, -1], attack: [6, 9, 12, 0], death: [10, 11, 6, 0] }
+      const defs = { idle: [0, 1, 3, -1], walk: [8, 11, 9, -1], attack: [24, 27, 12, 0], hurt: [40, 41, 10, 0], death: [42, 43, 5, 0], work: [24, 27, 8, -1], carry: [46, 49, 8, -1] }
+      for (const [i, d] of ['down', 'up', 'right', 'left'].entries()) {
+        defs[`idle_${d}`] = [i * 2, i * 2 + 1, 3, -1]
+        defs[`walk_${d}`] = [8 + i * 4, 11 + i * 4, 9, -1]
+        defs[`attack_${d}`] = [24 + i * 4, 27 + i * 4, 12, 0]
+        defs[`work_${d}`] = [24 + i * 4, 27 + i * 4, 8, -1]
+        defs[`carry_${d}`] = [46, 49, 8, -1]
+      }
       for (const [name, [start, end, frameRate, repeat]] of Object.entries(defs)) {
         const animKey = `${key}_${name}`
         if (!this.anims.exists(animKey)) {
@@ -110,7 +117,13 @@ export default class PrototypeScene extends Phaser.Scene {
     for (const name of Object.keys(CIV_URLS)) {
       const key = `civ_${name}`
       if (!this.textures.exists(key)) continue
-      const defs = { idle: [0, 1, 3, -1], walk: [2, 5, 8, -1], work: [6, 9, 7, -1], carry: [10, 11, 6, -1] }
+      const defs = { idle: [0, 1, 3, -1], walk: [8, 11, 9, -1], work: [24, 27, 8, -1], carry: [46, 49, 8, -1], hurt: [40, 41, 10, 0], death: [42, 43, 5, 0] }
+      for (const [i, d] of ['down', 'up', 'right', 'left'].entries()) {
+        defs[`idle_${d}`] = [i * 2, i * 2 + 1, 3, -1]
+        defs[`walk_${d}`] = [8 + i * 4, 11 + i * 4, 9, -1]
+        defs[`work_${d}`] = [24 + i * 4, 27 + i * 4, 8, -1]
+        defs[`carry_${d}`] = [46, 49, 8, -1]
+      }
       for (const [anim, [start, end, frameRate, repeat]] of Object.entries(defs)) {
         const animKey = `${key}_${anim}`
         if (!this.anims.exists(animKey)) {
@@ -342,21 +355,24 @@ export default class PrototypeScene extends Phaser.Scene {
       ring.strokeEllipse(0, 2, height * 0.72, height * 0.24)
     }
     const img = sheetKey
-      ? this.add.sprite(0, 0, sheetKey).setOrigin(0.5, 1)
+      ? this.add.sprite(0, 0, sheetKey).setOrigin(0.5, 46 / 48)
       : this.add.image(0, 0, spriteKey).setOrigin(0.5, 1)
     img.setScale(height / img.height)
     if (sheetKey) img.play(`${sheetKey}_idle`)
     const hpBar = this.add.graphics()
     c.add([shadowG, ring, img, hpBar])
-    c.userData = { img, hpBar, kind, height, baseScale: img.scaleX, sheetKey, anim: 'idle' }
+    c.userData = { img, hpBar, kind, height, baseScale: img.scaleX, sheetKey, anim: 'idle', dir: 'down', px: null, py: null }
     return c
   }
 
   setAnim(unit, name) {
     const { img, sheetKey } = unit.userData
-    if (!sheetKey || unit.userData.anim === name) return
-    unit.userData.anim = name
-    img.play(`${sheetKey}_${name}`, true)
+    if (!sheetKey) return
+    const dirName = `${name}_${unit.userData.dir || 'down'}`
+    const key = this.anims.exists(`${sheetKey}_${dirName}`) ? dirName : name
+    if (unit.userData.anim === key) return
+    unit.userData.anim = key
+    img.play(`${sheetKey}_${key}`, true)
   }
 
   setHpBar(unit, frac) {
@@ -373,11 +389,20 @@ export default class PrototypeScene extends Phaser.Scene {
     const bob = unit.userData.sheetKey ? 0 : (moving ? Math.abs(Math.sin(phase)) * 5 : Math.sin(this.timeSec * 2.4 + phase) * 1.6)
     const lunge = u.lunge > 0 ? Math.sin(Math.min(1, (0.18 - u.lunge) / 0.18) * Math.PI) * 12 : 0
     const dir = u.facing || 1
+    // 4-direction facing from movement vector (chunky cast)
+    const ud = unit.userData
+    if (ud.px !== null && moving) {
+      const dx = u.x - ud.px; const dy = u.y - ud.py
+      if (Math.abs(dx) + Math.abs(dy) > 0.4) {
+        ud.dir = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'down' : 'up')
+      }
+    }
+    ud.px = u.x; ud.py = u.y
     const hurt = u.flash > 0 ? -dir * 5 * Math.min(1, u.flash / 0.12) : 0
     unit.setPosition(u.x + lunge * dir + hurt, u.y - bob)
     unit.setDepth(400 + u.y)
     const img = unit.userData.img
-    img.setScale(unit.userData.baseScale * dir, unit.userData.baseScale)
+    img.setScale(unit.userData.baseScale, unit.userData.baseScale)
     if (u.flash > 0) img.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL)
     else img.clearTint()
     unit.setAlpha(u.alpha ?? 1)
@@ -412,13 +437,13 @@ export default class PrototypeScene extends Phaser.Scene {
     // Fresh town (10 people): everyone is visible. Bigger towns show a
     // lively sample so the plaza never gets congested.
     const visibleTownsfolk = Math.min(townsfolk, 6)
-    const spots = [[340, 1010], [585, 1010], [300, 1100], [625, 1100], [460, 1120], [320, 900]]
+    const spots = [[300, 980], [620, 980], [270, 1120], [650, 1120], [460, 1150], [300, 880]]
     for (let i = 0; i < visibleTownsfolk; i++) {
       const sprite = CIV_SPRITES[i % CIV_SPRITES.length]
       const kid = sprite.includes('kid') || sprite.includes('girl')
       const sheetKey = CIV_URLS[sprite] ? `civ_${sprite}` : null
       const unit = sheetKey
-        ? this.makeUnit(null, kid ? 72 : 88, 'civilian', sheetKey)
+        ? this.makeUnit(null, kid ? 92 : 110, 'civilian', sheetKey)
         : this.makeUnit(`forge_${sprite}`, kid ? 66 : 84)
       const [x, y] = spots[i % spots.length]
       this.civilians.push({
@@ -437,10 +462,10 @@ export default class PrototypeScene extends Phaser.Scene {
         const sprite = GATHERER_SPRITES[role]
         const sheetKey = CIV_URLS[sprite] ? `civ_${sprite}` : null
         const unit = sheetKey
-          ? this.makeUnit(null, 92, 'civilian', sheetKey)
+          ? this.makeUnit(null, 116, 'civilian', sheetKey)
           : this.makeUnit(role === 'wood' ? 'forge_worker_logs' : 'forge_worker_sack', 90)
         this.workers.push({
-          unit, role, x: WORLD.CX + (wi % 5 - 2) * 36, y: 1030 + (wi % 3) * 22,
+          unit, role, x: WORLD.CX + (wi % 5 - 2) * 62, y: 1000 + (wi % 3) * 44,
           node: role, state: 'toNode', wait: wi * 1.3, animState: 'walk',
           walkPhase: Math.random() * 6, spd: 84, facing: 1, alpha: 1,
         })
@@ -685,7 +710,7 @@ export default class PrototypeScene extends Phaser.Scene {
   }
 
   makeHeroUnit(heroId) {
-    return this.makeUnit(null, heroId === 'dragon' || heroId === 'sunknight' ? 122 : 112, 'hero', `hero_${heroId}`)
+    return this.makeUnit(null, heroId === 'dragon' || heroId === 'sunknight' ? 150 : 132, 'hero', `hero_${heroId}`)
   }
 
   showSetupHeroes() {
@@ -748,7 +773,7 @@ export default class PrototypeScene extends Phaser.Scene {
     for (const e of run.enemies) {
       let entry = this.enemyUnits.get(e.uid)
       if (!entry) {
-        const unit = this.makeUnit(null, e.isBoss ? 152 : e.enemyId.includes('slime') ? 94 : 104, 'enemy', `enemy_${e.enemyId}`)
+        const unit = this.makeUnit(null, e.isBoss ? 176 : e.enemyId.includes('slime') ? 118 : 130, 'enemy', `enemy_${e.enemyId}`)
         entry = { unit }
         this.enemyUnits.set(e.uid, entry)
       }

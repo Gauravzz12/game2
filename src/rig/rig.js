@@ -18,13 +18,16 @@ const unitPng = byName(UNIT_PNG, '.png')
 const unitJson = byName(UNIT_JSON, '.json')
 const civPng = byName(CIV_PNG, '.png')
 
-// Civilian sheet layout — mirrors PrototypeScene.makeAnims (96px, 12 frames).
-const CIV_ANIMS = {
-  idle: { start: 0, end: 1, frameRate: 3 },
-  walk: { start: 2, end: 5, frameRate: 8 },
-  work: { start: 6, end: 9, frameRate: 7 },
-  carry: { start: 10, end: 11, frameRate: 6 },
+// Civilian sheet layout — chunky 32-row cast, 48px frames, 4-direction.
+const CIV_ANIMS = {}
+for (const [i, d] of ['down', 'up', 'right', 'left'].entries()) {
+  CIV_ANIMS[`idle_${d}`] = { start: i * 2, end: i * 2 + 1, frameRate: 3 }
+  CIV_ANIMS[`walk_${d}`] = { start: 8 + i * 4, end: 11 + i * 4, frameRate: 9 }
+  CIV_ANIMS[`work_${d}`] = { start: 24 + i * 4, end: 27 + i * 4, frameRate: 8 }
 }
+CIV_ANIMS.hurt = { start: 40, end: 41, frameRate: 10 }
+CIV_ANIMS.death = { start: 42, end: 43, frameRate: 5 }
+CIV_ANIMS.carry = { start: 46, end: 49, frameRate: 8 }
 const GATHERERS = [
   ['gatherer_wood', 'Wood Gatherer'],
   ['gatherer_food', 'Food Gatherer'],
@@ -51,7 +54,7 @@ function unitChar(group, id, name) {
 }
 function civChar(group, key, name) {
   if (!civPng[key]) return null
-  return { group, id: key, name, url: civPng[key], frameWidth: 96, frameHeight: 96, anims: CIV_ANIMS }
+  return { group, id: key, name, url: civPng[key], frameWidth: 48, frameHeight: 48, anims: CIV_ANIMS }
 }
 
 const CHARACTERS = [

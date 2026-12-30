@@ -232,6 +232,7 @@ export class UI {
     this._turret = null;
     this._muted = false;
     this._minimapOpen = true;
+    this._autoAbilities = false;
     this._speed = 1;
     this._hudState = {};
     this._settings = { music: 0.8, sfx: 0.8, quality: 'high' };
@@ -265,6 +266,9 @@ export class UI {
             </div>
           </div>
         </div>
+        <div class="gd-minimap-box" data-ref="minimapBox" hidden>
+          <canvas class="gd-minimap-canvas" data-ref="minimapCanvas" width="192" height="108"></canvas>
+        </div>
         <div class="gd-abilities" data-ref="abilities"></div>
         <div class="gd-aim-bar" data-ref="aimBar" hidden>
           <span class="gd-aim-bar-label">AIM</span>
@@ -296,6 +300,7 @@ export class UI {
       abilities: q('abilities'), aimBar: q('aimBar'), turretPanel: q('turretPanel'), hint: q('hint'),
       hotbar: q('hotbar'), startWave: q('startWave'), muteBtn: q('muteBtn'),
       mapBtn: q('mapBtn'), speedBtn: q('speedBtn'),
+      minimapBox: q('minimapBox'), minimapCanvas: q('minimapCanvas'),
     };
 
     this._onClick = (e) => {
@@ -305,6 +310,30 @@ export class UI {
     };
     rootEl.addEventListener('click', this._onClick);
     this.el.screen.addEventListener('input', (e) => this._onSettingInput(e));
+
+    // DOM minimap pointer jump & drag (pixel-accurate regardless of Phaser camera zoom)
+    let mapDragging = false;
+    const jumpFromEvent = (ev) => {
+      const rect = this.el.minimapCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const fx = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+      const fy = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
+      this.cb.onMinimapJump?.(fx, fy);
+    };
+    this.el.minimapCanvas.addEventListener('pointerdown', (ev) => {
+      ev.stopPropagation();
+      mapDragging = true;
+      this.el.minimapCanvas.setPointerCapture?.(ev.pointerId);
+      jumpFromEvent(ev);
+    });
+    this.el.minimapCanvas.addEventListener('pointermove', (ev) => {
+      if (!mapDragging) return;
+      ev.stopPropagation();
+      jumpFromEvent(ev);
+    });
+    const endDrag = () => { mapDragging = false; };
+    this.el.minimapCanvas.addEventListener('pointerup', endDrag);
+    this.el.minimapCanvas.addEventListener('pointercancel', endDrag);
   }
 
   setMuted(muted) {
@@ -320,6 +349,18 @@ export class UI {
     this._minimapOpen = !!open;
     if (this.el.mapBtn) {
       this.el.mapBtn.classList.toggle('gd-ctl-on', this._minimapOpen);
+    }
+    if (this.el.minimapBox) {
+      this.el.minimapBox.hidden = !this._minimapOpen;
+    }
+  }
+
+  setAutoAbilities(on) {
+    this._autoAbilities = !!on;
+    const btn = this.el.abilities?.querySelector('.gd-auto-btn');
+    if (btn) {
+      btn.classList.toggle('gd-auto-on', this._autoAbilities);
+      btn.setAttribute('aria-pressed', this._autoAbilities ? 'true' : 'false');
     }
   }
 
@@ -399,6 +440,9 @@ export class UI {
         break;
       case 'minimap-toggle':
         cb.onToggleMinimap?.();
+        break;
+      case 'auto-toggle':
+        cb.onToggleAuto?.();
         break;
       case 'weapon-cancel':
         cb.onCancelWeapon?.();
@@ -881,8 +925,10 @@ export class UI {
     const sig = this._abilities.map((a) => a.id).join('|');
     if (sig !== this._abilitySig) {
       this._abilitySig = sig;
-      this.el.abilities.innerHTML = this._abilities.map((a) => `
-        <button type="button" class="gd-ability" data-act="ability" data-id="${esc(a.id)}"
+      this.el.abilities.innerHTML =
+        `<button type="button" class="gd-auto-btn ${this._autoAbilities ? 'gd-auto-on' : ''}" data-act="auto-toggle" aria-pressed="${this._autoAbilities ? 'true' : 'false'}" title="Auto-cast ready abilities at the densest horde cluster">AUTO</button>` +
+        this._abilities.map((a) => `
+        <button type="button" class="gd-ability gd-ab-${esc(a.kind || 'missile')}" data-act="ability" data-id="${esc(a.id)}"
           title="${esc([a.name, a.desc].filter(Boolean).join(' — '))}" aria-label="${esc(a.name || a.id)}">
           <span class="gd-ability-icon">${iconSvg(a.kind, a.color)}</span>
           <span class="gd-ability-name">${esc(ABILITY_SHORT[a.id] || (a.name || a.id).split(' ').pop())}</span>
@@ -890,7 +936,12 @@ export class UI {
           <span class="gd-ability-cd-text"></span>
         </button>`).join('');
     }
-    for (const btn of this.el.abilities.children) {
+    const autoBtn = this.el.abilities.querySelector('.gd-auto-btn');
+    if (autoBtn) {
+      autoBtn.classList.toggle('gd-auto-on', this._autoAbilities);
+      autoBtn.setAttribute('aria-pressed', this._autoAbilities ? 'true' : 'false');
+    }
+    for (const btn of this.el.abilities.querySelectorAll('.gd-ability')) {
       const a = this._abilities.find((x) => String(x.id) === btn.dataset.id);
       let ready = Number(this._cooldowns?.[btn.dataset.id]);
       if (!Number.isFinite(ready)) ready = 1;

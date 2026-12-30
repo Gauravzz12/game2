@@ -9,7 +9,7 @@
 // Turrets:      `turret_<id>`, 56x56, pointing RIGHT (engine rotates).
 // Effects:      proj_*, corpse, explosion, zap, flame, frostNova, beam, spawnRing, ghostRing, coin.
 
-const OUTLINE = '#241b12';
+const OUTLINE = '#1b140d';
 const BONE = '#e9e0c8';
 const BONE_SHADE = '#c9bb98';
 const WOOD = '#7a5636';
@@ -153,15 +153,15 @@ function addSheet(scene, key, canvas, frameWidth, frameHeight) {
 // ------------------------------------------------------------------ enemies
 
 const ENEMY_STYLE = {
-  normal: { tunic: '#3b352c', accent: '#8c4a2f', eye: '#d8a24a', bodyW: 9 },
-  runner: { tunic: '#4a3a28', accent: '#a03d2a', eye: '#e0b04a', bodyW: 8, lean: 2 },
-  armored: { tunic: '#3a3f42', accent: '#8a9298', eye: '#d8a24a', bodyW: 10 },
-  brute: { tunic: '#33261e', accent: '#7a4a2a', eye: '#c8542e', bodyW: 12, big: 1 },
-  shield: { tunic: '#3d362b', accent: '#6e5638', eye: '#d8a24a', bodyW: 9 },
-  bomber: { tunic: '#3e4028', accent: '#a03d2a', eye: '#e08a3a', bodyW: 9 },
-  necro: { tunic: '#3d3448', accent: '#7d6a9a', eye: '#b8a8d8', bodyW: 9 },
-  ghost: { tunic: '#b9c6c0', accent: '#7d948c', eye: '#2c3a36', bodyW: 9 },
-  boss: { tunic: '#40262a', accent: '#c9a13e', eye: '#e05a3a', bodyW: 12, big: 1 },
+  normal: { tunic: '#2f2820', accent: '#99482c', eye: '#e6ae4c', bodyW: 9.4 },
+  runner: { tunic: '#3e2d1e', accent: '#a83c28', eye: '#edb64c', bodyW: 8.4, lean: 2 },
+  armored: { tunic: '#2d3337', accent: '#949ca3', eye: '#e6ae4c', bodyW: 10.2 },
+  brute: { tunic: '#291e17', accent: '#824c28', eye: '#d95830', bodyW: 12.2, big: 1 },
+  shield: { tunic: '#332b21', accent: '#755a3a', eye: '#e6ae4c', bodyW: 9.4 },
+  bomber: { tunic: '#333620', accent: '#ad3e28', eye: '#eb903c', bodyW: 9.4 },
+  necro: { tunic: '#31263c', accent: '#8570a4', eye: '#c4b2e4', bodyW: 9.4 },
+  ghost: { tunic: '#b7c7c2', accent: '#728d85', eye: '#22302d', bodyW: 9.4 },
+  boss: { tunic: '#341c20', accent: '#cfa640', eye: '#e85a38', bodyW: 12.4, big: 1 },
 };
 
 function behaviorOf(enemy) {
@@ -816,7 +816,8 @@ const FX_BUILDERS = {
     circ(ctx, 7.6, 7.6, 1.6, '#fdf3d0');
   }),
   corpse: () => fxCanvas(46, 30, (ctx) => {
-    shadow(ctx, 23, 25, 19, 4, 0.28);
+    shadow(ctx, 23, 21, 20, 9, 0.36);
+    ell(ctx, 22, 19, 13, 6.2, alpha('#4f2e24', 0.48));
     // scattered bones
     const bone = (x, y, ang, len) => {
       const dx = Math.cos(ang) * len / 2, dy = Math.sin(ang) * len / 2;
@@ -1459,108 +1460,171 @@ export function drawMapTexture(scene, map) {
   const c = mkCanvas(WORLD_W, WORLD_H);
   const ctx = c.getContext('2d');
 
-  // -- wall base
+  // -- elevated plateau wall base (stippled matte surface, no harsh masonry grid)
   ctx.fillStyle = pal.wall;
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-  // large flat tonal patches (no gradients)
-  for (let i = 0; i < 26; i++) {
+  // broad flat earth/moss patches (no gradients)
+  for (let i = 0; i < 34; i++) {
     const x = rand() * WORLD_W, y = rand() * WORLD_H;
-    ell(ctx, x, y, 130 + rand() * 260, 80 + rand() * 170,
-      alpha(rand() < 0.5 ? pal.wallDark : shade(pal.wall, 0.045), 0.32));
+    ell(ctx, x, y, 110 + rand() * 250, 70 + rand() * 160,
+      alpha(rand() < 0.55 ? pal.wallDark : shade(pal.wall, 0.055), 0.28));
   }
-  // subtle block pattern: offset stone courses
-  ctx.strokeStyle = alpha(pal.wallDark, 0.5);
-  ctx.lineWidth = 2;
-  const BW = 128, BH = 96;
-  for (let y = 0; y <= WORLD_H; y += BH) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD_W, y); ctx.stroke();
-  }
-  for (let row = 0; row * BH < WORLD_H; row++) {
-    const off = row % 2 ? BW / 2 : 0;
-    for (let x = off; x <= WORLD_W; x += BW) {
-      ctx.beginPath(); ctx.moveTo(x, row * BH); ctx.lineTo(x, row * BH + BH); ctx.stroke();
-    }
-  }
-  // wall speckle
-  for (let i = 0; i < 2600; i++) {
+  // crisp organic plateau stippling (evokes matte handcrafted turf/rock)
+  for (let i = 0; i < 2400; i++) {
     const x = rand() * WORLD_W, y = rand() * WORLD_H;
-    ctx.fillStyle = alpha(rand() < 0.5 ? pal.wallDark : shade(pal.wall, 0.07), 0.5);
-    ctx.fillRect(x, y, 3, 3);
+    const s = 2 + (rand() < 0.25 ? 2 : 1);
+    ctx.fillStyle = alpha(rand() < 0.55 ? shade(pal.wallDark, -0.04) : shade(pal.wall, 0.08), 0.42);
+    ctx.fillRect(x, y, s, s);
+  }
+  // sparse weathered flagstone flecks so walls still read as old graveyard ground
+  for (let i = 0; i < 28; i++) {
+    const x = 60 + rand() * (WORLD_W - 120), y = 60 + rand() * (WORLD_H - 120);
+    rrect(ctx, x, y, 22 + rand() * 26, 12 + rand() * 12, 3,
+      alpha(shade(pal.wall, 0.07), 0.45), alpha(pal.wallDark, 0.55), 1.6);
   }
 
-  // -- dirt tunnels
+  // -- 2.5D carved canyon trenches (raised rim -> bevel cliff face -> calm dirt floor)
+  // Pass 1: outer dark cliff rim carved into the plateau
   for (const route of routes) {
-    strokeRoute(ctx, route, shade(pal.pathEdge, -0.05), PATH_W + 30); // outer dark rim
-    strokeRoute(ctx, route, pal.pathEdge, PATH_W + 16);                // edge band
-    strokeRoute(ctx, route, pal.path, PATH_W);                         // dirt
-    strokeRoute(ctx, route, alpha(pal.pathLight, 0.5), PATH_W * 0.58); // lighter centre
-    strokeRoute(ctx, route, alpha(pal.pathLight, 0.35), PATH_W * 0.3);
+    strokeRoute(ctx, route, OUTLINE, PATH_W + 30);
   }
-  // dirt speckles + pebbles scattered inside the tunnel
+  // Pass 2: upper rock ledge bevel
   for (const route of routes) {
-    sampleRoute(route, 14, (x, y, ang) => {
-      for (let i = 0; i < 7; i++) {
-        const off = (rand() - 0.5) * (PATH_W - 26);
-        const along = (rand() - 0.5) * 16;
+    strokeRoute(ctx, route, shade(pal.wallDark, -0.14), PATH_W + 22);
+  }
+  // Pass 3: shifted inner south-facing cliff drop wall (gives crisp top-down elevation depth)
+  ctx.save();
+  ctx.translate(0, 12);
+  for (const route of routes) {
+    strokeRoute(ctx, route, shade(pal.pathEdge, -0.16), PATH_W + 10);
+  }
+  ctx.restore();
+  // Pass 4: inner trench rim shadow
+  for (const route of routes) {
+    strokeRoute(ctx, route, shade(pal.pathEdge, -0.08), PATH_W + 8);
+  }
+  // Pass 5: main calm matte trench floor (slightly darker than bright bone skulls so hordes pop)
+  const trenchFloor = shade(pal.path, -0.07);
+  for (const route of routes) {
+    strokeRoute(ctx, route, trenchFloor, PATH_W - 2);
+  }
+  // Pass 6: subtle recessed shadow strictly along the northern cliff wall edge
+  ctx.save();
+  ctx.beginPath();
+  for (const route of routes) {
+    if (route.length < 2) continue;
+    ctx.moveTo(route[0][0], route[0][1]);
+    for (let i = 1; i < route.length; i++) ctx.lineTo(route[i][0], route[i][1]);
+  }
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.strokeStyle = alpha('#1c140c', 0.16);
+  ctx.lineWidth = PATH_W - 2;
+  ctx.stroke();
+  ctx.restore();
+  // Pass 7: calm worn center lane shifted slightly south so northern shadow band stays visible
+  ctx.save();
+  ctx.translate(0, 6);
+  for (const route of routes) {
+    strokeRoute(ctx, route, trenchFloor, PATH_W - 24);
+    strokeRoute(ctx, route, alpha(shade(pal.pathLight, -0.08), 0.34), PATH_W * 0.56);
+  }
+  ctx.restore();
+
+  // Pass 8: sparse subtle dirt grain & occasional bone chip (calm floor keeps hordes crisp)
+  for (const route of routes) {
+    sampleRoute(route, 28, (x, y, ang) => {
+      for (let i = 0; i < 2; i++) {
+        const off = (rand() - 0.5) * (PATH_W - 38);
+        const along = (rand() - 0.5) * 20;
         const px = x + Math.cos(ang) * along - Math.sin(ang) * off;
         const py = y + Math.sin(ang) * along + Math.cos(ang) * off;
-        const r = 1.6 + rand() * 3.6;
-        ctx.fillStyle = alpha(rand() < 0.55 ? shade(pal.path, -0.14) : shade(pal.path, 0.1), 0.75);
-        ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = alpha(rand() < 0.6 ? shade(trenchFloor, -0.1) : shade(trenchFloor, 0.08), 0.42);
+        ctx.beginPath(); ctx.arc(px, py, 1.5 + rand() * 2.2, 0, Math.PI * 2); ctx.fill();
       }
-      if (rand() < 0.3) { // occasional bigger stone / bone chip
-        const off = (rand() - 0.5) * (PATH_W - 50);
+      if (rand() < 0.11) {
+        const off = (rand() - 0.5) * (PATH_W - 58);
         const px = x - Math.sin(ang) * off, py = y + Math.cos(ang) * off;
-        if (rand() < 0.4) circ(ctx, px, py, 4.4, BONE_SHADE, OUTLINE, 1.2);
-        else ell(ctx, px, py, 6 + rand() * 4, 4 + rand() * 3, alpha(shade(pal.path, -0.18), 0.8));
+        ell(ctx, px, py, 5 + rand() * 3, 3 + rand() * 2, alpha(shade(trenchFloor, -0.16), 0.55));
       }
     });
   }
-  // wheel-rut lines down the tunnel
+  // Faint worn wheel-rut tracks down the trench
   for (const route of routes) {
     for (const side of [-1, 1]) {
       ctx.beginPath();
       let started = false;
       sampleRoute(route, 26, (x, y, ang) => {
-        const px = x - Math.sin(ang) * side * PATH_W * 0.24;
-        const py = y + Math.cos(ang) * side * PATH_W * 0.24;
+        const px = x - Math.sin(ang) * side * PATH_W * 0.22;
+        const py = y + Math.cos(ang) * side * PATH_W * 0.22;
         if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
       });
-      ctx.strokeStyle = alpha(shade(pal.path, -0.12), 0.4);
-      ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.strokeStyle = alpha(shade(trenchFloor, -0.12), 0.28);
+      ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       ctx.stroke();
     }
   }
-  // rivets studding the tunnel edge
+  // Subtle painted/worn directional chevrons showing horde flow
   for (const route of routes) {
-    sampleRoute(route, 74, (x, y, ang) => {
+    sampleRoute(route, 210, (x, y, ang) => {
+      if (x < 140 || x > WORLD_W - 140) return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      ctx.strokeStyle = alpha(pal.pathLight, 0.28);
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-12, -18);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(-12, 18);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+  // Occasional weathered cliff-edge rock chunks along the trench wall (replaces metallic rivets)
+  for (const route of routes) {
+    sampleRoute(route, 66, (x, y, ang) => {
       for (const side of [-1, 1]) {
-        const px = x - Math.sin(ang) * side * (PATH_W / 2 + 8);
-        const py = y + Math.cos(ang) * side * (PATH_W / 2 + 8);
-        circ(ctx, px, py, 4.6, shade(pal.pathEdge, -0.08), OUTLINE, 1.4);
-        circ(ctx, px - 1.4, py - 1.4, 1.5, alpha('#e8dcc0', 0.8));
+        if (rand() < 0.35) continue;
+        const px = x - Math.sin(ang) * side * (PATH_W / 2 + 12) + (rand() - 0.5) * 4;
+        const py = y + Math.cos(ang) * side * (PATH_W / 2 + 12) + (rand() - 0.5) * 4;
+        ell(ctx, px, py, 7 + rand() * 5, 4.5 + rand() * 3, shade(pal.wallDark, -0.09), OUTLINE, 1.4, ang + (rand() - 0.5) * 0.4);
       }
     });
   }
 
-  // -- hex islands (turret platforms sitting in / beside the tunnel)
+  // -- raised 2.5D hex island bastions with crisp turret-mount pad markers
   for (const isl of islands) {
     const [ix, iy, ir] = Array.isArray(isl) ? isl : [isl.x, isl.y, isl.r || 70];
     if (ix == null) continue;
     const r = ir || 70;
-    hexPath(ctx, ix, iy + 7, r);
-    ctx.fillStyle = 'rgba(24,17,10,0.3)'; ctx.fill();
+    // extruded ground shadow
+    hexPath(ctx, ix, iy + 15, r + 3);
+    ctx.fillStyle = 'rgba(20,14,8,0.34)'; ctx.fill();
+    // 2.5D stone cliff skirt (shifted south)
+    hexPath(ctx, ix, iy + 10, r);
+    ctx.fillStyle = shade(pal.wallDark, -0.18); ctx.fill();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.stroke();
+    // upper flat bastion cap
     hexPath(ctx, ix, iy, r);
-    ctx.fillStyle = shade(pal.wall, 0.055); ctx.fill();
-    ctx.strokeStyle = shade(pal.wallDark, -0.16); ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.stroke();
-    hexPath(ctx, ix, iy, r * 0.8);
-    ctx.strokeStyle = alpha(pal.wallDark, 0.75); ctx.lineWidth = 3; ctx.stroke();
-    hexPath(ctx, ix, iy, r * 0.34);
-    ctx.strokeStyle = alpha(pal.wallDark, 0.45); ctx.lineWidth = 2.4; ctx.stroke();
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      circ(ctx, ix + Math.cos(a) * r * 0.9, iy + Math.sin(a) * r * 0.9, 3.6, shade(pal.wallDark, -0.1), OUTLINE, 1.1);
+    ctx.fillStyle = shade(pal.wall, 0.085); ctx.fill();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.2; ctx.lineJoin = 'round'; ctx.stroke();
+    // subtle inner bevel highlight ring
+    hexPath(ctx, ix, iy, r * 0.87);
+    ctx.strokeStyle = alpha(shade(pal.wall, 0.19), 0.72); ctx.lineWidth = 2.6; ctx.stroke();
+    // crisp build-pad medallion marker (inspired by Orc Problem circular pad markers)
+    const padR = Math.min(31, r * 0.42);
+    circ(ctx, ix, iy, padR, alpha(pal.wallDark, 0.42), alpha(pal.accent, 0.65), 2.4);
+    circ(ctx, ix, iy, padR * 0.66, null, alpha(pal.wallDark, 0.65), 1.8);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      line(ctx,
+        ix + Math.cos(a) * (padR - 5), iy + Math.sin(a) * (padR - 5),
+        ix + Math.cos(a) * (padR + 2), iy + Math.sin(a) * (padR + 2),
+        alpha(pal.accent, 0.78), 2.4);
     }
+    circ(ctx, ix, iy, 3.6, alpha(pal.accent, 0.75), OUTLINE, 1.1);
   }
 
   // -- graveyard decor on the walls only

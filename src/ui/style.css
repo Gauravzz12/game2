@@ -1612,4 +1612,144 @@ html, body, #game {
   .gd-turret-upgrade, .gd-turret-sell { min-height: 34px; font-size: 11.5px; }
 }
 
+/* ==========================================================================
+   V3 REFERENCE POLISH — Orc Problem clarity + Horde Rush mobile ergonomics
+   Flat earthy palette only. No gradients, no neon.
+   ========================================================================== */
+
+/* Pixel-accurate DOM minimap anchored bottom-left above dock / corner in battle */
+.gd-minimap-box {
+  position: absolute;
+  left: 8px;
+  bottom: 74px;
+  width: 156px;
+  aspect-ratio: 16 / 9;
+  border: 3px solid #1b140d;
+  border-radius: 7px;
+  background: #2b2116;
+  overflow: hidden;
+  pointer-events: auto;
+  z-index: 5;
+  box-shadow: 0 3px 0 rgba(20, 14, 8, 0.55);
+}
+.gd-minimap-box[hidden] { display: none !important; }
+.gd-hud.gd-in-battle .gd-minimap-box { bottom: 10px; }
+.gd-minimap-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  touch-action: none;
+}
+
+/* Crisp Orc Problem-style weapon slot cards with top affordability strip */
+.gd-weapon {
+  position: relative;
+  overflow: hidden;
+  border-color: #1b140d;
+  background: #473624;
+  box-shadow:
+    inset 0 3px 0 #6b9e4a,
+    inset 0 -2px 0 rgba(0, 0, 0, 0.28),
+    0 2px 0 #1b140d;
+}
+.gd-weapon.gd-unaffordable {
+  box-shadow:
+    inset 0 3px 0 #6c5840,
+    inset 0 -2px 0 rgba(0, 0, 0, 0.28),
+    0 2px 0 #1b140d;
+}
+.gd-weapon.gd-weapon-locked {
+  background: #33271a;
+  box-shadow:
+    inset 0 3px 0 #4d4032,
+    inset 0 -2px 0 rgba(0, 0, 0, 0.25),
+    0 2px 0 #1b140d;
+}
+.gd-weapon.gd-selected {
+  background: #725632;
+  border-color: #e8c15a;
+  box-shadow:
+    inset 0 3px 0 #f2cf6c,
+    0 0 0 2px #1b140d,
+    0 3px 0 #1b140d;
+}
+.gd-weapon-key {
+  background: #1b140d;
+  color: #e8dcc0;
+  border-radius: 3px;
+  font-size: 8.5px;
+  top: 4px;
+  left: 3px;
+  padding: 0 3px;
+}
+
+/* Horde Rush-inspired AUTO toggle + flat earthy color-coded active abilities */
+.gd-auto-btn {
+  width: 58px;
+  height: 28px;
+  border: 2.5px solid #1b140d;
+  border-radius: 7px;
+  background: #3f3122;
+  color: #cbbfa3;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 246, 218, 0.16),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.26),
+    0 2px 0 #1b140d;
+  flex: none;
+}
+.gd-auto-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #1b140d; }
+.gd-auto-btn.gd-auto-on {
+  background: #4e7d3a;
+  border-color: #e8c15a;
+  color: #fffaf0;
+}
+
+.gd-ability.gd-ready.gd-ab-missile { background: #7a3e30; border-color: #e8a58c; }
+.gd-ability.gd-ready.gd-ab-nova { background: #6b5632; border-color: #f0d478; }
+.gd-ability.gd-ready.gd-ab-freeze { background: #3e5f6a; border-color: #9bd4e2; }
+.gd-ability.gd-ready.gd-ab-meteor { background: #844828; border-color: #f0b26c; }
+.gd-ability.gd-armed {
+  border-color: #fff4c8;
+  background: #9a6c30;
+  box-shadow: 0 0 0 2px #1b140d, 0 0 0 4px #e8c15a;
+}
+
+/* Keep toast super compact and clear of the upper lane bend */
+.gd-toast {
+  top: 48px;
+  padding: 5px 14px;
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(520px, 78vw);
+  border-color: #1b140d;
+  background: rgba(34, 25, 16, 0.92);
+}
+
+@media (max-height: 460px) {
+  .gd-minimap-box { width: 122px; bottom: 60px; left: 6px; border-width: 2.5px; }
+  .gd-hud.gd-in-battle .gd-minimap-box { bottom: 6px; }
+  .gd-auto-btn { width: 52px; height: 24px; font-size: 9.5px; }
+  .gd-toast { top: 41px; font-size: 11px; padding: 3px 11px; }
+}
+
+@media (max-height: 335px) {
+  .gd-minimap-box { width: 112px; bottom: 54px; left: 5px; }
+  .gd-hud.gd-in-battle .gd-minimap-box { bottom: 6px; }
+  .gd-auto-btn {
+    width: 44px;
+    height: 44px;
+    font-size: 9px;
+    letter-spacing: 0.04em;
+    border-radius: 9px;
+  }
+  .gd-toast { top: 37px; font-size: 10.5px; padding: 2px 10px; max-width: 72vw; }
+}
+
 

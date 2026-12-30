@@ -1210,3 +1210,406 @@
   .gd-ability.gd-ready { animation: none; }
 }
 
+/* ==========================================================================
+   V2 MOBILE-FIRST FULL-BLEED HUD (huge open battlefield, even at 915x300!)
+   ========================================================================== */
+
+html, body, #game {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #2e3a30;
+}
+#game canvas { display: block; }
+
+/* Single ultra-slim top strip (everything inline, ONE row total) */
+.gd-hud-top {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(34, 25, 16, 0.88);
+  border-bottom: 2.5px solid #241a10;
+  pointer-events: auto;
+  z-index: 6;
+}
+.gd-hud-left, .gd-hud-right {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  text-shadow: none;
+  flex-shrink: 0;
+}
+.gd-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: #2e2318;
+  border: 2px solid #1b130b;
+  color: #f3e9d2;
+  font-size: 13.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  line-height: 1;
+}
+.gd-coins-pill { color: #f3dc8a; }
+.gd-hud-coins .gd-coin-dot, .gd-coins-pill .gd-coin-dot {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #d9a441;
+  border: 2.5px solid #8a6524;
+  margin-right: 0;
+  vertical-align: middle;
+}
+.gd-kills-pill { color: #d8cbae; font-size: 12.5px; }
+.gd-wave-pill { color: #f7efdb; }
+.gd-left-pill { color: #e8a57a; font-size: 12px; }
+.gd-hud-meta { color: #e8c15a; font-size: 12px; }
+.gd-stat-pill[hidden] { display: none; }
+
+/* Health bar centered inside the single slim row */
+.gd-health {
+  flex: 1 1 auto;
+  max-width: 260px;
+  min-width: 82px;
+  margin: 0 auto;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.gd-health-track {
+  position: relative;
+  height: 22px;
+  margin: 0;
+  border: 2px solid #1b130b;
+  border-radius: 999px;
+  background: #241a10;
+  overflow: hidden;
+}
+.gd-health-fill {
+  height: 100%;
+  background: #6da847;
+  border-radius: 999px;
+}
+.gd-health-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #fffaf0;
+  text-shadow: 0 1.5px 0 #1b130b;
+  pointer-events: none;
+  line-height: 1;
+}
+.gd-top-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.gd-hud-top .gd-ctl-btn {
+  min-width: 34px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0 7px;
+  font-size: 12.5px;
+  border-width: 2px;
+  border-radius: 8px;
+  background: #4d3b28;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 246, 218, 0.2),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.28),
+    0 2px 0 #1a120a;
+}
+.gd-hud-top .gd-ctl-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #1a120a;
+}
+.gd-hud-top .gd-ctl-ico {
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.gd-hud-top .gd-ctl-on {
+  background: #4e7d3a;
+  border-color: #241a10;
+  color: #fffaf0;
+}
+.gd-hud-top .gd-ctl-speed {
+  min-width: 38px;
+  font-weight: 900;
+}
+
+/* Toast sits cleanly right below the single slim top bar */
+.gd-toast {
+  top: 50px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  border-width: 2.5px;
+  border-radius: 999px;
+  max-width: min(560px, 86vw);
+  z-index: 9;
+}
+
+/* Ultra-clean compact bottom build dock (hidden completely during battle) */
+.gd-hud.gd-in-battle .gd-hud-bottom { display: none; }
+.gd-hud-bottom {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 4px 8px 6px;
+  gap: 8px;
+  align-items: stretch;
+  justify-content: space-between;
+  background: rgba(34, 25, 16, 0.88);
+  border-top: 2.5px solid #241a10;
+  pointer-events: auto;
+}
+.gd-hotbar-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+}
+.gd-hotbar {
+  flex: 1 1 auto;
+  max-width: none;
+  padding: 3px;
+  gap: 5px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.gd-weapon {
+  width: 68px;
+  min-height: 58px;
+  height: 58px;
+  padding: 3px 3px 2px;
+  border-width: 2.5px;
+  border-radius: 9px;
+  gap: 0;
+}
+.gd-weapon-icon { width: 24px; height: 24px; }
+.gd-weapon-name {
+  min-height: 0;
+  font-size: 10px;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  width: 100%;
+}
+.gd-weapon-cost { font-size: 10.5px; line-height: 1.1; }
+.gd-weapon-key { top: 1px; left: 2px; font-size: 9px; padding: 0 3px; }
+.gd-weapon-lock { top: 1px; right: 2px; }
+.gd-hotbar-more {
+  width: 30px;
+  min-height: 0;
+  height: auto;
+  font-size: 20px;
+  border-width: 2.5px;
+  border-radius: 8px;
+}
+.gd-start-wave {
+  flex: 0 0 auto;
+  min-width: 122px;
+  min-height: 58px;
+  height: 58px;
+  padding: 0 12px;
+  font-size: 15.5px;
+  border-width: 3px;
+  border-radius: 10px;
+  align-self: center;
+}
+
+/* Placement whisper pill: slim single line centered above bottom dock */
+.gd-hint {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  bottom: 76px;
+  width: max-content;
+  max-width: min(460px, 72vw);
+  font-size: 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(34, 25, 16, 0.9);
+  border: 2px solid #e8c15a;
+}
+.gd-hud.gd-in-battle .gd-hint {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  bottom: 12px;
+}
+
+/* Compact horizontal AIM + Cancel pill tucked cleanly above the dock on right */
+.gd-aim-bar {
+  top: auto;
+  bottom: 76px;
+  right: 10px;
+  flex-direction: row;
+  padding: 4px 6px;
+  gap: 5px;
+  border-width: 2.5px;
+  border-radius: 10px;
+}
+.gd-aim-bar .gd-aim-btn {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+  border-width: 2px;
+  border-radius: 7px;
+}
+.gd-aim-cancel {
+  background: #8c3b2e;
+  color: #fff6e6;
+}
+
+/* Sleek vertical Turret Inspector on RIGHT edge (keeps road & minimap open) */
+.gd-turret-panel {
+  left: auto;
+  right: 8px;
+  top: 50px;
+  bottom: auto;
+  width: 214px;
+  padding: 8px 10px 10px;
+  border-width: 3px;
+  border-radius: 11px;
+  background: rgba(46, 35, 24, 0.96);
+  z-index: 7;
+}
+.gd-hud.gd-panel-open .gd-aim-bar { display: none !important; }
+.gd-turret-head { align-items: center; gap: 6px; }
+.gd-turret-name { font-size: 14px; white-space: nowrap; }
+.gd-turret-level { font-size: 11.5px; }
+.gd-turret-close { width: 30px; height: 30px; margin: -2px -2px 0 0; font-size: 14px; }
+.gd-turret-stats { margin: 6px 0; gap: 4px; }
+.gd-turret-stat { padding: 3px 2px; border-radius: 6px; }
+.gd-turret-stat-value { font-size: 13px; }
+.gd-turret-stat-label { font-size: 8.5px; }
+.gd-turret-aim { margin-bottom: 6px; gap: 4px; }
+.gd-turret-aim-label { font-size: 10.5px; }
+.gd-turret-aim .gd-aim-btn { width: 40px; height: 34px; font-size: 14px; }
+.gd-turret-upgrade, .gd-turret-sell {
+  min-height: 40px;
+  font-size: 12.5px;
+  border-width: 2.5px;
+  border-radius: 8px;
+  padding: 4px;
+}
+.gd-turret-sell { flex: 0 0 64px; }
+.gd-turret-btn-sub { font-size: 11px; }
+
+/* Slim right-edge vertical ability strip during Battle */
+.gd-abilities {
+  top: 50px;
+  right: 8px;
+  bottom: auto;
+  max-height: calc(100dvh - 58px);
+  gap: 6px;
+  padding: 2px;
+}
+.gd-ability {
+  width: 58px;
+  height: 54px;
+  border-width: 2.5px;
+  border-radius: 10px;
+}
+.gd-ability-icon { inset: 4px 10px 15px; }
+.gd-ability-name { font-size: 9px; bottom: 2px; letter-spacing: 0; }
+.gd-ability-cd-text { font-size: 16px; }
+
+/* ---- Short phone landscape WITH browser bar (915x300 .. 844x420) ---- */
+@media (max-height: 460px) {
+  .gd-hud-top { height: 38px; padding: 3px 6px; gap: 5px; }
+  .gd-stat-pill { height: 26px; padding: 0 7px; font-size: 12px; }
+  .gd-kills-pill { font-size: 11px; }
+  .gd-health { max-width: 190px; min-width: 68px; }
+  .gd-health-track { height: 19px; }
+  .gd-health-label { font-size: 10.5px; }
+  .gd-hud-top .gd-ctl-btn { min-width: 29px; min-height: 28px; height: 28px; padding: 0 5px; font-size: 11.5px; }
+  .gd-hud-top .gd-ctl-ico { width: 28px; min-width: 28px; }
+  .gd-hud-top .gd-ctl-ico svg { width: 15px; height: 15px; }
+  .gd-hud-top .gd-ctl-speed { min-width: 34px; }
+
+  .gd-hud-bottom { padding: 3px 6px 4px; gap: 6px; }
+  .gd-hotbar { padding: 2px; gap: 4px; }
+  .gd-weapon { width: 62px; min-height: 48px; height: 48px; border-radius: 8px; }
+  .gd-weapon-icon { width: 20px; height: 20px; }
+  .gd-weapon-name { font-size: 9.5px; }
+  .gd-weapon-cost { font-size: 10px; }
+  .gd-weapon.gd-weapon-locked .gd-weapon-cost { font-size: 9px; }
+  .gd-start-wave { min-width: 102px; min-height: 48px; height: 48px; font-size: 14px; padding: 0 9px; }
+  .gd-hotbar-more { width: 26px; font-size: 18px; }
+
+  .gd-hint { bottom: 62px; font-size: 11px; padding: 3px 10px; }
+  .gd-aim-bar { bottom: 62px; right: 6px; }
+  .gd-aim-bar .gd-aim-btn { width: 32px; height: 32px; font-size: 13px; }
+  .gd-turret-panel { top: 42px; right: 6px; width: 184px; padding: 6px 8px 8px; }
+
+  .gd-abilities { top: 44px; right: 6px; gap: 4px; max-height: calc(100dvh - 50px); }
+  .gd-ability { width: 52px; height: 48px; border-radius: 9px; }
+  .gd-ability-icon { inset: 3px 9px 13px; }
+  .gd-ability-name { font-size: 8.5px; bottom: 2px; }
+  .gd-ability-cd-text { font-size: 14px; }
+
+  .gd-toast { top: 44px; font-size: 11.5px; padding: 4px 12px; }
+}
+
+/* ---- Ultra-short landscape (<= 330px tall, e.g. Android Brave w/ URL bar) ---- */
+@media (max-height: 335px) {
+  .gd-hud-top { height: 34px; padding: 2px 5px; }
+  .gd-stat-pill { height: 24px; font-size: 11px; padding: 0 6px; }
+  .gd-kills-pill { display: none; }
+  .gd-health-track { height: 17px; }
+  .gd-hud-top .gd-ctl-btn { min-height: 26px; height: 26px; min-width: 26px; }
+  .gd-hud-top .gd-ctl-ico { width: 26px; min-width: 26px; }
+
+  .gd-hud-bottom { padding: 2px 5px 3px; }
+  .gd-weapon { width: 58px; min-height: 44px; height: 44px; }
+  .gd-weapon-icon { width: 18px; height: 18px; }
+  .gd-start-wave { min-width: 94px; min-height: 44px; height: 44px; font-size: 13px; }
+  .gd-abilities {
+    flex-direction: row;
+    top: auto;
+    bottom: 6px;
+    right: 6px;
+    gap: 5px;
+    max-height: none;
+  }
+  .gd-ability { width: 48px; height: 44px; }
+  .gd-ability-icon { inset: 3px 8px 13px; }
+  .gd-ability-name { font-size: 8px; bottom: 1px; }
+  .gd-turret-panel { top: 38px; right: 6px; width: 198px; padding: 5px 7px 6px; }
+  .gd-turret-upgrade, .gd-turret-sell { min-height: 34px; font-size: 11.5px; }
+}
+
+

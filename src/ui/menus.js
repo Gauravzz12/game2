@@ -13,6 +13,21 @@ const KIND_COLORS = {
   sniper: '#a8b8a0', acid: '#8fae4c', shredder: '#c9c2b4', holy: '#e8c15a', pit: '#6e5638',
 };
 const ABILITY_SHORT = { missile: 'Missile', soul_nova: 'Nova', deep_freeze: 'Freeze', meteor: 'Meteor' };
+const WEAPON_SHORT = {
+  'burrow-pit': 'Pit Trap',
+  ballista: 'Ballista',
+  cannon: 'Cannon',
+  frost: 'Frost',
+  flamer: 'Flamer',
+  mortar: 'Mortar',
+  tesla: 'Tesla',
+  rail: 'Railgun',
+  acid: 'Acid',
+  beam: 'Sunbeam',
+  shredder: 'Shredder',
+  nova: 'Nova',
+  holy: 'Bell',
+};
 
 function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, (c) => ({
@@ -181,6 +196,21 @@ function metaIconSvg(id = '') {
   return iconSvg('holy', '#e8c15a');
 }
 
+function mapSvg() {
+  return `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+    <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#7d8f74" stroke="#241a10" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M9 4v14M15 6v14" stroke="#241a10" stroke-width="1.6"/>
+  </svg>`;
+}
+
+function infoSvg() {
+  return `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" fill="#5a4630" stroke="#e2d5b4" stroke-width="1.8"/>
+    <path d="M12 10.5v6" stroke="#f3e9d2" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="12" cy="7.2" r="1.4" fill="#e8c15a"/>
+  </svg>`;
+}
+
 export class UI {
   constructor(rootEl, cb = {}) {
     this.root = rootEl;
@@ -201,6 +231,8 @@ export class UI {
     this._armedId = null;
     this._turret = null;
     this._muted = false;
+    this._minimapOpen = true;
+    this._speed = 1;
     this._hudState = {};
     this._settings = { music: 0.8, sfx: 0.8, quality: 'high' };
     this._toastTimer = null;
@@ -211,31 +243,34 @@ export class UI {
       <div class="gd-hud" hidden>
         <div class="gd-hud-top">
           <div class="gd-hud-left">
-            <div class="gd-hud-coins"><span class="gd-coin-dot"></span><span data-ref="coins">0</span></div>
-            <div class="gd-hud-sub"><span class="gd-hud-sub-label">KILLS</span> <span data-ref="kills">0</span></div>
-            <div class="gd-hud-sub gd-hud-meta" data-ref="metaLine" hidden>☠ +<span data-ref="metaEarned">0</span> bones</div>
+            <span class="gd-stat-pill gd-coins-pill"><span class="gd-coin-dot"></span><span data-ref="coins">0</span></span>
+            <span class="gd-stat-pill gd-kills-pill">K:<span data-ref="kills">0</span></span>
+            <span class="gd-stat-pill gd-hud-meta" data-ref="metaLine" hidden>+<span data-ref="metaEarned">0</span>☠</span>
           </div>
           <div class="gd-health" data-ref="healthBox">
-            <div class="gd-health-label" data-ref="healthLabel">HEALTH 0/0</div>
-            <div class="gd-health-track"><div class="gd-health-fill" data-ref="healthFill"></div></div>
+            <div class="gd-health-track">
+              <div class="gd-health-fill" data-ref="healthFill"></div>
+              <span class="gd-health-label" data-ref="healthLabel">20/20</span>
+            </div>
           </div>
           <div class="gd-hud-right">
-            <div class="gd-hud-coins" data-ref="wave">Wave 1</div>
-            <div class="gd-hud-sub" data-ref="remainingLine"><span class="gd-hud-sub-label">LEFT</span> <span data-ref="remaining">0</span></div>
+            <span class="gd-stat-pill gd-wave-pill" data-ref="wave">W1/10</span>
+            <span class="gd-stat-pill gd-left-pill" data-ref="remainingLine"><span data-ref="remaining">0</span></span>
+            <div class="gd-top-btns">
+              <button type="button" class="gd-ctl-btn gd-ctl-speed" data-act="speed-cycle" data-ref="speedBtn" aria-label="Cycle game speed">1×</button>
+              <button type="button" class="gd-ctl-btn gd-ctl-ico" data-act="info" aria-label="Map info">${infoSvg()}</button>
+              <button type="button" class="gd-ctl-btn gd-ctl-ico" data-act="minimap-toggle" data-ref="mapBtn" aria-label="Toggle minimap">${mapSvg()}</button>
+              <button type="button" class="gd-ctl-btn gd-ctl-ico gd-ctl-mute" data-act="mute-toggle" data-ref="muteBtn" aria-label="Toggle sound">${muteSvg(false)}</button>
+              <button type="button" class="gd-ctl-btn gd-ctl-pause" data-act="pause" aria-label="Pause game">❚❚</button>
+            </div>
           </div>
-        </div>
-        <div class="gd-hud-controls">
-          <button type="button" class="gd-ctl-btn" data-act="speed" data-id="1" aria-label="Game speed 1x">1×</button>
-          <button type="button" class="gd-ctl-btn" data-act="speed" data-id="2" aria-label="Game speed 2x">2×</button>
-          <button type="button" class="gd-ctl-btn" data-act="speed" data-id="3" aria-label="Game speed 3x">3×</button>
-          <button type="button" class="gd-ctl-btn gd-ctl-mute" data-act="mute-toggle" data-ref="muteBtn" aria-label="Toggle sound">${muteSvg(false)}</button>
-          <button type="button" class="gd-ctl-btn" data-act="pause" aria-label="Pause game">❚❚</button>
         </div>
         <div class="gd-abilities" data-ref="abilities"></div>
         <div class="gd-aim-bar" data-ref="aimBar" hidden>
           <span class="gd-aim-bar-label">AIM</span>
           <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="-1" aria-label="Rotate placement aim left">◀</button>
           <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="1" aria-label="Rotate placement aim right">▶</button>
+          <button type="button" class="gd-aim-btn gd-aim-cancel" data-act="weapon-cancel" aria-label="Cancel placement">✕</button>
         </div>
         <div class="gd-turret-panel" data-ref="turretPanel" hidden></div>
         <div class="gd-hint" data-ref="hint" hidden></div>
@@ -244,7 +279,7 @@ export class UI {
             <div class="gd-hotbar" data-ref="hotbar" role="toolbar" aria-label="Turrets"></div>
             <button type="button" class="gd-hotbar-more" data-act="hotbar-more" aria-label="Show more turrets">›</button>
           </div>
-          <button type="button" class="gd-start-wave" data-act="start-wave" data-ref="startWave">▶ START WAVE</button>
+          <button type="button" class="gd-start-wave" data-act="start-wave" data-ref="startWave">▶ WAVE 1</button>
         </div>
       </div>
       <div class="gd-screen" data-ref="screen" hidden></div>
@@ -260,7 +295,7 @@ export class UI {
       wave: q('wave'), remainingLine: q('remainingLine'), remaining: q('remaining'),
       abilities: q('abilities'), aimBar: q('aimBar'), turretPanel: q('turretPanel'), hint: q('hint'),
       hotbar: q('hotbar'), startWave: q('startWave'), muteBtn: q('muteBtn'),
-      speedBtns: [...rootEl.querySelectorAll('[data-act="speed"]')],
+      mapBtn: q('mapBtn'), speedBtn: q('speedBtn'),
     };
 
     this._onClick = (e) => {
@@ -278,6 +313,13 @@ export class UI {
       this.el.muteBtn.innerHTML = muteSvg(this._muted);
       this.el.muteBtn.classList.toggle('gd-ctl-muted', this._muted);
       this.el.muteBtn.setAttribute('aria-label', this._muted ? 'Unmute sound' : 'Mute sound');
+    }
+  }
+
+  setMinimapOpen(open) {
+    this._minimapOpen = !!open;
+    if (this.el.mapBtn) {
+      this.el.mapBtn.classList.toggle('gd-ctl-on', this._minimapOpen);
     }
   }
 
@@ -346,6 +388,21 @@ export class UI {
         cb.onSpeed?.(n);
         break;
       }
+      case 'speed-cycle': {
+        const n = this._speed === 1 ? 2 : this._speed === 2 ? 3 : 1;
+        this._markSpeed(n);
+        cb.onSpeed?.(n);
+        break;
+      }
+      case 'info':
+        cb.onInfo?.();
+        break;
+      case 'minimap-toggle':
+        cb.onToggleMinimap?.();
+        break;
+      case 'weapon-cancel':
+        cb.onCancelWeapon?.();
+        break;
       case 'mute-toggle':
         cb.onToggleMute?.();
         break;
@@ -403,8 +460,11 @@ export class UI {
   }
 
   _markSpeed(n) {
-    for (const b of this.el.speedBtns) {
-      b.classList.toggle('gd-ctl-on', Number(b.dataset.id) === n);
+    this._speed = n;
+    if (this.el.speedBtn) {
+      this.el.speedBtn.textContent = `${n}×`;
+      this.el.speedBtn.classList.toggle('gd-ctl-on', n > 1);
+      this.el.speedBtn.setAttribute('aria-label', `Game speed ${n}x, tap to cycle`);
     }
   }
 
@@ -714,7 +774,7 @@ export class UI {
     const maxHealth = Number(this._hudState.maxHealth);
     if (Number.isFinite(health) && Number.isFinite(maxHealth) && maxHealth > 0) {
       const frac = Math.max(0, Math.min(1, health / maxHealth));
-      this._setText(this.el.healthLabel, `HEALTH ${fmt(Math.max(0, health))}/${fmt(maxHealth)}`);
+      this._setText(this.el.healthLabel, `♥ ${fmt(Math.max(0, health))}/${fmt(maxHealth)}`);
       const w = `${Math.round(frac * 1000) / 10}%`;
       if (this.el.healthFill.style.width !== w) this.el.healthFill.style.width = w;
       this.el.healthBox.classList.toggle('gd-health-low', frac <= 0.3);
@@ -724,12 +784,13 @@ export class UI {
       const wave = Number(this._hudState.wave) || 1;
       const total = Number(this._hudState.wavesTotal);
       const endless = this._hudState.mode === 'endless' || !Number.isFinite(total) || total <= 0;
-      this._setText(this.el.wave, endless ? `Wave ${fmt(wave)} ∞` : `Wave ${fmt(wave)}/${fmt(total)}`);
-      this._setText(this.el.startWave, `▶ START WAVE ${fmt(wave)}`);
+      this._setText(this.el.wave, endless ? `W${fmt(wave)} ∞` : `W${fmt(wave)}/${fmt(total)}`);
+      this._setText(this.el.startWave, `▶ WAVE ${fmt(wave)}`);
     }
     if (s.remaining != null) {
-      this.el.remainingLine.hidden = false;
-      this._setText(this.el.remaining, fmt(s.remaining));
+      const inBattle = String(this._hudState.state || '').toLowerCase() === 'battle';
+      this.el.remainingLine.hidden = !inBattle;
+      this._setText(this.el.remaining, `${fmt(s.remaining)} left`);
     }
     if (s.speed != null) this._markSpeed(Number(s.speed) || 1);
     if (s.state != null && s.state !== 'paused' && s.state !== 'pause') {
@@ -737,6 +798,7 @@ export class UI {
       this.el.startWave.hidden = !BUILD_STATES.has(st);
       this.el.hud.classList.toggle('gd-in-build', BUILD_STATES.has(st));
       this.el.hud.classList.toggle('gd-in-battle', st === 'battle');
+      this.el.remainingLine.hidden = st !== 'battle';
       this._syncAimBar();
     }
   }
@@ -760,7 +822,7 @@ export class UI {
           ${i < 8 ? `<span class="gd-weapon-key">${i + 1}</span>` : ''}
           ${locked ? `<span class="gd-weapon-lock">${lockSvg()}</span>` : ''}
           <span class="gd-weapon-icon">${iconSvg(w.kind, w.color)}</span>
-          <span class="gd-weapon-name">${esc(w.name || w.id)}</span>
+          <span class="gd-weapon-name">${esc(WEAPON_SHORT[w.id] || w.name || w.id)}</span>
           <span class="gd-weapon-cost">${costLine}</span>
         </button>`;
     }).join('');

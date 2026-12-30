@@ -60,6 +60,7 @@ export class GraveyardGame {
     this.ghostAngle = 0
     this.hudTimer = 0
     this.minimapTimer = 0
+    this.minimapOpen = (typeof window !== 'undefined' ? window.innerHeight >= 400 : true)
     this.hitStop = 0
     this.lastDeathFx = 0
     this.lastImpactFx = 0
@@ -79,6 +80,12 @@ export class GraveyardGame {
         storeSave(this.save)
       },
       onToggleMute: () => this.toggleMute(),
+      onToggleMinimap: () => this.toggleMinimap(),
+      onCancelWeapon: () => this.selectWeapon(null, true),
+      onInfo: () => {
+        const m = this.map?.mechanic
+        this.ui.toast(m ? `${m.name}: ${m.desc}` : `${this.map.name}: Place turrets on walls/islands and hold the gate.`)
+      },
       onHowTo: () => this.ui.showHowTo(),
       onBack: () => this.showTitle(),
       onSelectWeapon: (id) => this.selectWeapon(id),
@@ -99,10 +106,13 @@ export class GraveyardGame {
     this.phaser = new Phaser.Game({
       type: Phaser.AUTO,
       parent: 'game',
-      width: 960,
-      height: 540,
       backgroundColor: '#2e3a30',
-      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+      scale: {
+        mode: Phaser.Scale.RESIZE,
+        width: '100%',
+        height: '100%',
+        autoCenter: Phaser.Scale.CENTER_BOTH,
+      },
       render: { antialias: true, roundPixels: false },
       scene: {
         preload() { game.onPreload(this) },
@@ -141,11 +151,35 @@ export class GraveyardGame {
     storeSave(this.save)
   }
 
+  toggleMinimap() {
+    this.minimapOpen = !this.minimapOpen
+    if (this.minimap) this.minimap.setVisible(this.minimapOpen && (this.state === 'build' || this.state === 'battle'))
+    if (this.minimapGfx && !this.minimapOpen) this.minimapGfx.clear()
+    this.ui.setMinimapOpen?.(this.minimapOpen)
+    this.sound.play('click')
+    this.drawMinimap()
+  }
+
+  minZoom() {
+    if (!this.scene) return 0.5
+    const cam = this.scene.cameras.main
+    return Math.max(cam.width / WORLD_W, cam.height / WORLD_H)
+  }
+
+  idealStartZoom() {
+    if (!this.scene) return 0.72
+    const cam = this.scene.cameras.main
+    const minZ = this.minZoom()
+    // Show generous road span on short phones (e.g. 915x300 with browser bar)
+    const targetH = cam.height < 360 ? 640 : 760
+    return clamp(cam.height / targetH, minZ, 1.0)
+  }
+
   playAt(name, x, opts = {}) {
     let pan = 0
     if (this.scene && Number.isFinite(x)) {
       const cam = this.scene.cameras.main
-      const halfW = (960 / cam.zoom) * 0.5
+      const halfW = (cam.width / cam.zoom) * 0.5
       pan = clamp((x - cam.midPoint.x) / Math.max(1, halfW), -0.85, 0.85) * 0.65
     }
     this.sound.play(name, { ...opts, pan })
@@ -188,13 +222,22 @@ export class GraveyardGame {
     this.fxLayer = scene.add.container(0, 0).setDepth(10)
     this.ghostGfx = scene.add.graphics().setDepth(12)
     this.ghost = scene.add.image(0, 0, `turret_${WEAPONS[0].id}`).setDepth(13).setVisible(false).setAlpha(0.85)
-    this.minimap = scene.add.image(12, 318, `minimap_${this.map.id}`).setOrigin(0).setScrollFactor(0).setDepth(50)
+    this.minimap = scene.add.image(10, 48, `minimap_${this.map.id}`).setOrigin(0).setScrollFactor(0).setDepth(50)
     this.minimapGfx = scene.add.graphics().setScrollFactor(0).setDepth(51)
     this.minimap.setVisible(false)
 
     const cam = scene.cameras.main
     cam.setBounds(0, 0, WORLD_W, WORLD_H)
-    cam.centerOn(560, 420)
+    cam.setZoom(this.idealStartZoom())
+    cam.centerOn(760, 540)
+
+    scene.scale.on('resize', () => {
+      if (!this.scene) return
+      const minZ = this.minZoom()
+      if (cam.zoom < minZ) cam.setZoom(minZ)
+      this.clampCamera()
+      this.drawMinimap()
+    })
 
     this.setupInput()
     this.showTitle()
@@ -206,9 +249,10 @@ export class GraveyardGame {
     this.map = MAPS[0]
     if (this.scene) {
       this.mapImage.setTexture(`map_${this.map.id}`)
-      this.scene.cameras.main.setZoom(0.62)
+      this.scene.cameras.main.setZoom(Math.max(this.minZoom(), 0.56))
       this.scene.cameras.main.centerOn(760, 540)
       this.minimap.setVisible(false)
+      this.minimapGfx.clear()
     }
     this.ui.hideScreens()
     this.ui.showTitle(this.save)
@@ -272,26 +316,39 @@ export class GraveyardGame {
 
     this.mapImage.setTexture(`map_${this.map.id}`)
     const cam = this.scene.cameras.main
-    cam.setZoom(1)
+    cam.setZoom(this.idealStartZoom())
     const start = this.map.routes[0][0]
-    cam.centerOn(clamp(start[0] + 560, 480, WORLD_W - 480), clamp(start[1] + 120, 270, WORLD_H - 270))
-    this.minimap.setTexture(`minimap_${this.map.id}`).setVisible(true)
+    cam.centerOn(clamp(start[0] + 620, 480, WORLD_W - 480), clamp(start[1] + 60, 270, WORLD_H - 270))
+    this.clampCamera()
+    this.minimapOpen = cam.height >= 400
+    this.minimap.setTexture(`minimap_${this.map.id}`).setVisible(this.minimapOpen)
+    this.ui.setMinimapOpen?.(this.minimapOpen)
 
     this.ui.hideScreens()
     this.setupMechanic()
     this.ui.showHUD()
-    const unlocked = WEAPONS.filter(w => this.weaponUnlocked(w)).map(w => w.id)
+    const unlockedIds = WEAPONS.filter(w => this.weaponUnlocked(w)).map(w => w.id)
+    const unlockedSet = new Set(unlockedIds)
+    // Put usable unlocked weapons first so slots 1..4 are always ready to build
+    const ordered = [
+      ...WEAPONS.filter(w => unlockedSet.has(w.id)),
+      ...WEAPONS.filter(w => !unlockedSet.has(w.id)),
+    ]
     const hotbarWeapons = this.map.mechanic?.type === 'burrow'
       ? [{ id: 'burrow-pit', name: 'Burrow Pit', kind: 'pit', cost: this.map.mechanic.cost || 40,
-           desc: 'Dig on the path: skeletons fall in until it fills with corpses.' }, ...WEAPONS]
-      : WEAPONS
+           desc: 'Dig on the path: skeletons fall in until it fills with corpses.' }, ...ordered]
+      : ordered
     this.hotbarWeapons = hotbarWeapons
-    if (this.map.mechanic?.type === 'burrow') unlocked.push('burrow-pit')
-    this.ui.showHotbar(hotbarWeapons, null, this.coins, unlocked)
+    if (this.map.mechanic?.type === 'burrow') unlockedIds.push('burrow-pit')
+    this.ui.showHotbar(hotbarWeapons, null, this.coins, unlockedIds)
     this.ui.showAbilities(ABILITIES, this.abilityFractions(), null)
-    this.ui.setHint(this.map.mechanic ? `${this.map.mechanic.name}: ${this.map.mechanic.desc}` : 'Pick a weapon, tap a wall to place it.')
+    this.ui.setHint('')
+    if (this.map.mechanic) {
+      this.ui.toast(`${this.map.mechanic.name}: ${this.map.mechanic.desc}`)
+    }
     this.sound.startMusic('menu')
     this.pushHUD()
+    this.drawMinimap()
   }
 
   startWave() {
@@ -330,7 +387,7 @@ export class GraveyardGame {
     this.state = 'build'
     for (const pit of this.pits || []) { pit.filled = 0; this.updatePitVisual(pit) }
     this.sound.startMusic('menu')
-    this.ui.setHint('Build phase — place/upgrade turrets, then START WAVE.')
+    this.ui.setHint('')
     this.pushHUD()
   }
 
@@ -375,8 +432,12 @@ export class GraveyardGame {
 
   // ---------- input: pan / zoom / place / target ----------
   minimapRect() {
-    const y = this.state === 'build' ? 286 : 418
-    return { x: 12, y, w: 192, h: 108 }
+    if (!this.scene) return { x: 10, y: 48, w: 144, h: 81 }
+    const cam = this.scene.cameras.main
+    const compact = cam.height < 420
+    const w = compact ? 128 : 176
+    const h = Math.round(w * (WORLD_H / WORLD_W))
+    return { x: 8, y: 46, w, h }
   }
 
   jumpToMinimap(px, py) {
@@ -464,7 +525,8 @@ export class GraveyardGame {
     scene.input.keyboard.on('keydown', (ev) => {
       const k = ev.key.toLowerCase()
       if (k >= '1' && k <= '8') {
-        const w = WEAPONS[Number(k) - 1]
+        const list = this.hotbarWeapons || WEAPONS
+        const w = list[Number(k) - 1]
         if (w) this.selectWeapon(w.id)
       } else if (k === ' ') { ev.preventDefault(); this.startWave() }
       else if (k === 'escape') {
@@ -482,14 +544,14 @@ export class GraveyardGame {
   setZoom(z) {
     const cam = this.scene.cameras.main
     const cx = cam.midPoint.x, cy = cam.midPoint.y
-    cam.setZoom(clamp(z, 0.5, 1.7))
+    cam.setZoom(clamp(z, this.minZoom(), 1.65))
     cam.centerOn(cx, cy)
     this.clampCamera()
   }
 
   clampCamera() {
     const cam = this.scene.cameras.main
-    const vw = 960 / cam.zoom, vh = 540 / cam.zoom
+    const vw = cam.width / cam.zoom, vh = cam.height / cam.zoom
     cam.scrollX = clamp(cam.scrollX, 0, Math.max(0, WORLD_W - vw))
     cam.scrollY = clamp(cam.scrollY, 0, Math.max(0, WORLD_H - vh))
   }
@@ -518,7 +580,7 @@ export class GraveyardGame {
     if (id === 'burrow-pit') {
       this.selectedWeapon = this.selectedWeapon === id ? null : id
       this.ghost.setVisible(false)
-      this.ui.setHint('Tap ON the skeleton path to dig a burrow pit. It fills with corpses, then they walk over it. Emptied each wave.')
+      this.ui.setHint(this.selectedWeapon ? 'Tap road to dig pit' : '')
       this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon)
       this.sound.play('click')
       return
@@ -534,11 +596,12 @@ export class GraveyardGame {
     this.selectTurret(null)
     if (this.selectedWeapon) {
       this.ghost.setTexture(`turret_${id}`).setVisible(true)
-      this.ui.setHint('Tap a wall/island to place. Q/E rotates aim.')
+      this.ui.setHint('Tap wall or hex island to place')
       this.sound.play('click')
     } else {
       this.ghost.setVisible(false)
       this.ghostGfx.clear()
+      this.ui.setHint('')
     }
     this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon)
   }
@@ -1732,35 +1795,37 @@ export class GraveyardGame {
   }
 
   drawMinimap() {
-    if (!this.minimap.visible) return
-    const r = this.minimapRect()
-    const my = r.y
-    this.minimap.setY(my)
+    if (!this.minimap) return
+    const show = this.minimapOpen && (this.state === 'build' || this.state === 'battle')
+    this.minimap.setVisible(show)
     const g = this.minimapGfx
     g.clear()
+    if (!show) return
+    const r = this.minimapRect()
+    this.minimap.setPosition(r.x, r.y).setDisplaySize(r.w, r.h)
     // Crisp dark wood border around the minimap
     g.lineStyle(3, 0x241a10, 1)
-    g.strokeRect(r.x - 1, my - 1, r.w + 2, r.h + 2)
+    g.strokeRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2)
     const cam = this.scene.cameras.main
     const sx = r.w / WORLD_W, sy = r.h / WORLD_H
     g.lineStyle(2, 0xf0e6cc, 0.95)
-    g.strokeRect(r.x + cam.scrollX * sx, my + cam.scrollY * sy, (960 / cam.zoom) * sx, (540 / cam.zoom) * sy)
+    g.strokeRect(r.x + cam.scrollX * sx, r.y + cam.scrollY * sy, (cam.width / cam.zoom) * sx, (cam.height / cam.zoom) * sy)
     // enemy pressure dots, sampled (bosses/golden drawn larger)
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i]
       if (e.def.behavior === 'boss') {
         g.fillStyle(0xf05c3e, 1)
-        g.fillCircle(r.x + e.x * sx, my + e.y * sy, 3.6)
+        g.fillCircle(r.x + e.x * sx, r.y + e.y * sy, 3.6)
       } else if (e.golden) {
         g.fillStyle(0xf8df7c, 1)
-        g.fillCircle(r.x + e.x * sx, my + e.y * sy, 3.0)
+        g.fillCircle(r.x + e.x * sx, r.y + e.y * sy, 3.0)
       } else if (i % 6 === 0) {
         g.fillStyle(0xc4452f, 0.85)
-        g.fillCircle(r.x + e.x * sx, my + e.y * sy, 1.9)
+        g.fillCircle(r.x + e.x * sx, r.y + e.y * sy, 1.9)
       }
     }
     g.fillStyle(0xf0d488, 1)
-    for (const t of this.turrets) g.fillCircle(r.x + t.x * sx, my + t.y * sy, 2.3)
+    for (const t of this.turrets) g.fillCircle(r.x + t.x * sx, r.y + t.y * sy, 2.3)
   }
 
   // ---------- main loop ----------
@@ -1769,7 +1834,7 @@ export class GraveyardGame {
     if (this.state === 'menu') {
       const cam = this.scene.cameras.main
       cam.scrollX += rawDt * 14
-      if (cam.scrollX > WORLD_W - 960 / cam.zoom) cam.scrollX = 0
+      if (cam.scrollX > Math.max(0, WORLD_W - cam.width / cam.zoom)) cam.scrollX = 0
       return
     }
     if (this.paused || this.state === 'report') return

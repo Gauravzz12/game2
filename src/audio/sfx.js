@@ -78,6 +78,15 @@ const THROTTLE = {
   streak:     { gap: 280,  voices: 2, dur: 0.72, jitter: 0.02, prio: true },
   snap:       { gap: 55,   voices: 3, dur: 0.16, jitter: 0.07 },
   warning:    { gap: 600,  voices: 1, dur: 0.70, jitter: 0.01, prio: true },
+  harpoon:    { gap: 85,   voices: 3, dur: 0.28, jitter: 0.08 },
+  hydro:      { gap: 90,   voices: 3, dur: 0.34, jitter: 0.10 },
+  torpedo:    { gap: 110,  voices: 3, dur: 0.38, jitter: 0.09 },
+  magma:      { gap: 120,  voices: 3, dur: 0.50, jitter: 0.08 },
+  scatter:    { gap: 80,   voices: 4, dur: 0.32, jitter: 0.10 },
+  quake:      { gap: 260,  voices: 2, dur: 0.95, jitter: 0.05, prio: true },
+  heal:       { gap: 180,  voices: 2, dur: 0.55, jitter: 0.05 },
+  overclock:  { gap: 240,  voices: 2, dur: 0.95, jitter: 0.01, prio: true },
+  split:      { gap: 90,   voices: 4, dur: 0.30, jitter: 0.14 },
 };
 const GLOBAL_VOICE_CAP = 36;
 
@@ -618,6 +627,71 @@ export class SoundBank {
         this._tone(d, { type: 'sine', f: 466.16 * p, t: t + 0.3, dur: 0.35, vol: 0.16, attack: 0.003 });
         this._tone(d, { type: 'sine', f: 466.16 * 2.76 * p, t: t + 0.3, dur: 0.2, vol: 0.07, attack: 0.003 });
         this._tone(d, { type: 'sine', f: 116 * p, f1: 58 * p, t: t + 0.3, dur: 0.14, vol: 0.2, attack: 0.003 });
+        break;
+
+      case 'harpoon': // heavy metallic thwack + cable zip
+        this._tone(d, { type: 'triangle', f: 240 * p, f1: 65 * p, t, dur: 0.11, vol: 0.36, attack: 0.002 });
+        this._tone(d, { type: 'sine', f: 1580 * p, f1: 920 * p, t, dur: 0.16, vol: 0.11, attack: 0.002 });
+        this._noise(d, { t: t + 0.015, dur: 0.22, vol: 0.17, type: 'bandpass', f: 1400 * p, f1: 4200 * p, q: 2.8, attack: 0.015 });
+        this._noise(d, { t, dur: 0.035, vol: 0.22, type: 'highpass', f: 2800, attack: 0.001 });
+        break;
+
+      case 'hydro': // pressurized water rush
+        this._noise(d, { t, dur: 0.32, vol: 0.28, type: 'bandpass', f: 950 * p, f1: 2200 * p, q: 0.9, attack: 0.03, sustain: true, release: 0.12 });
+        this._noise(d, { t, dur: 0.3, vol: 0.2, f: 420, f1: 260, attack: 0.04, sustain: true, release: 0.12 });
+        this._noise(d, { t: t + 0.02, dur: 0.26, vol: 0.09, type: 'highpass', f: 4200, attack: 0.03 });
+        break;
+
+      case 'torpedo': // bubble launch whoosh
+        this._tone(d, { type: 'sine', f: 140 * p, f1: 48 * p, t, dur: 0.22, vol: 0.36, attack: 0.005 });
+        this._noise(d, { t, dur: 0.34, vol: 0.24, type: 'bandpass', f: 360 * p, f1: 1300 * p, q: 1.8, attack: 0.04 });
+        for (let i = 0; i < 3; i++) {
+          const bf = rand(320, 620) * p;
+          this._tone(d, { type: 'sine', f: bf, f1: bf * 1.8, t: t + 0.05 + i * 0.07, dur: 0.06, vol: 0.08, attack: 0.004 });
+        }
+        break;
+
+      case 'magma': // deep volcanic lob thump
+        this._tone(d, { type: 'sine', f: 120 * p, f1: 34 * p, t, dur: 0.42, vol: 0.58, attack: 0.004 });
+        this._noise(d, { t, dur: 0.34, vol: 0.32, f: 680, f1: 140, attack: 0.003 });
+        this._noise(d, { t: t + 0.04, dur: 0.42, vol: 0.12, type: 'bandpass', f: 1800 * p, f1: 900 * p, q: 1.6, attack: 0.05 });
+        break;
+
+      case 'scatter': // punchy blunderbuss boom
+        this._noise(d, { t, dur: 0.045, vol: 0.32, type: 'highpass', f: 2600, attack: 0.001 });
+        this._noise(d, { t, dur: 0.26, vol: 0.42, f: 2100, f1: 220, attack: 0.002 });
+        this._tone(d, { type: 'sine', f: 185 * p, f1: 48 * p, t, dur: 0.24, vol: 0.56, attack: 0.002 });
+        this._noise(d, { t: t + 0.015, dur: 0.14, vol: 0.15, type: 'bandpass', f: 3200 * p, f1: 1600 * p, q: 1.2, attack: 0.01 });
+        break;
+
+      case 'quake': // massive earth-slam sub impact
+        this._tone(d, { type: 'sine', f: 115 * p, f1: 24 * p, t, dur: 0.85, vol: 0.78, attack: 0.003 });
+        this._tone(d, { type: 'triangle', f: 160 * p, f1: 38 * p, t, dur: 0.28, vol: 0.34, attack: 0.002 });
+        this._noise(d, { t, dur: 0.82, vol: 0.52, f: 920, f1: 58, attack: 0.004 });
+        this._noise(d, { t, dur: 0.06, vol: 0.28, type: 'highpass', f: 1800, attack: 0.001 });
+        break;
+
+      case 'heal': // shaman chime swell
+        this._seq(d, [[72, 0, 0.32], [76, 0.07, 0.32], [79, 0.14, 0.38]],
+          { t, pitch: p, vol: 0.1, type: 'triangle', attack: 0.04, sustain: true, release: 0.16 });
+        this._tone(d, { type: 'sine', f: 1046 * p, f1: 1319 * p, t: t + 0.06, dur: 0.42, vol: 0.06, attack: 0.08 });
+        this._noise(d, { t, dur: 0.36, vol: 0.035, type: 'bandpass', f: 2200, f1: 3600, q: 2.5, attack: 0.08 });
+        break;
+
+      case 'overclock': // triumphant metallic power-up chord
+        this._tone(d, { type: 'sawtooth', f: 220 * p, f1: 660 * p, t, dur: 0.22, vol: 0.11, filter: 2400, filterF1: 4200, attack: 0.02 });
+        this._seq(d, [[69, 0.14, 0.72], [73, 0.14, 0.72], [76, 0.14, 0.72], [81, 0.20, 0.70]],
+          { t, pitch: p, vol: 0.11, type: 'sawtooth', filter: 2800, attack: 0.015, sustain: true, release: 0.24 });
+        this._tone(d, { type: 'sine', f: 880 * p, t: t + 0.14, dur: 0.75, vol: 0.12, attack: 0.005 });
+        this._tone(d, { type: 'sine', f: 1760 * p, t: t + 0.14, dur: 0.4, vol: 0.06, attack: 0.005 });
+        this._noise(d, { t: t + 0.16, dur: 0.45, vol: 0.05, type: 'highpass', f: 6800, attack: 0.02 });
+        break;
+
+      case 'split': // cracking basalt pop
+        this._noise(d, { t, dur: 0.07, vol: 0.28, type: 'bandpass', f: 2400 * p, f1: 900 * p, q: 3.0, attack: 0.001 });
+        this._tone(d, { type: 'sine', f: 290 * p, f1: 95 * p, t, dur: 0.12, vol: 0.3, attack: 0.002 });
+        this._noise(d, { t: t + 0.05, dur: 0.05, vol: 0.18, type: 'bandpass', f: 1900 * p, q: 3.5, attack: 0.001 });
+        this._noise(d, { t: t + 0.10, dur: 0.05, vol: 0.14, type: 'bandpass', f: 1500 * p, q: 3.5, attack: 0.001 });
         break;
 
       default:

@@ -1,44 +1,118 @@
-// Graveyard Defense — DOM overlay UI (menus + Horde Rush–inspired HUD).
+// Horde Defense — DOM overlay UI (menus + Horde Rush–inspired HUD).
 // Implements the UI API in CONTRACT.md. Flat dark-slate & warm-timber styling lives in style.css.
-// No CSS gradients, no neon, no emojis as game art — all icons are crisp inline SVGs.
+// No CSS gradients, no neon, no emojis as game art — real sprite data URLs with crisp inline SVG fallbacks.
+
+import { getWeaponIconDataUrl } from '../art/textures.js';
 
 const BUILD_STATES = new Set(['build', 'building', 'prep', 'prepare', 'idle', 'placement', 'ready']);
+const BIOME_FILTERS = ['all', 'graveyard', 'undersea', 'volcano', 'tundra', 'jungle', 'desert'];
+const BIOME_LABELS = {
+  all: 'ALL',
+  graveyard: 'GRAVEYARD',
+  undersea: 'UNDERSEA',
+  volcano: 'VOLCANO',
+  tundra: 'TUNDRA',
+  jungle: 'JUNGLE',
+  desert: 'DESERT',
+};
+const AIM_LABELS = {
+  fixed: 'FIXED',
+  sweep: 'SWEEP',
+  track: 'TRACK',
+  aura: '360°',
+  spin: 'SPIN',
+  trap: 'TRAP',
+};
 const KIND_COLORS = {
   stream: '#c98f4e', shell: '#9d6b47', zap: '#eab94e', cone: '#c95c32',
   frost: '#73afc4', mortar: '#889c78', beam: '#d9c589', nova: '#9b74c2',
   missile: '#c4533e', freeze: '#63a9c4', meteor: '#d46b34',
-  sniper: '#a8b8a0', acid: '#8fae4c', shredder: '#c9c2b4', holy: '#eab94e', pit: '#7d6242',
+  sniper: '#a8b8a0', acid: '#8fae4c', shredder: '#c9c2b4', holy: '#eab94e',
+  gatling: '#c99c4e', harpoon: '#5a8fa0', hydro: '#4d97be', torpedo: '#5b7c8a',
+  coral: '#4aa3a0', magma: '#c95c32', flak: '#8b8d82', venom: '#6b9b47',
+  cryo: '#7cc0d8', scatter: '#b8864b', quake: '#a87d52',
+  pit: '#7d6242', whirlpool: '#3d8c9e', briar: '#5d8040',
 };
 const ABILITY_SHORT = { missile: 'Missile', soul_nova: 'Nova', deep_freeze: 'Freeze', meteor: 'Meteor' };
 const WEAPON_SHORT = {
-  'burrow-pit': 'Pit Trap',
+  'burrow-pit': 'Pit Hole',
+  'whirlpool-trap': 'Whirlpool',
+  'briar-trap': 'Briar Pit',
   ballista: 'Ballista',
   cannon: 'Cannon',
   frost: 'Frost',
+  gatling: 'Repeater',
+  harpoon: 'Harpoon',
+  hydro_jet: 'Tidal Jet',
+  torpedo: 'Torpedo',
+  coral_spire: 'Coral',
   flamer: 'Flamer',
+  magma: 'Magma',
   mortar: 'Mortar',
   tesla: 'Tesla',
   rail: 'Railgun',
+  flak: 'Flak',
+  blowdart: 'Venom',
   acid: 'Acid',
+  cryo_lance: 'Cryo',
+  scatter: 'Scatter',
   beam: 'Sunbeam',
   shredder: 'Shredder',
+  quake: 'Quake',
   nova: 'Nova',
   holy: 'Bell',
 };
 const WEAPON_BY_NAME = {
-  'Burrow Pit': { kind: 'pit', color: '#7d6242' },
-  'Bone Ballista': { kind: 'stream', color: '#b08954' },
-  'Grave Cannon': { kind: 'shell', color: '#9d6b47' },
-  'Frost Crypt': { kind: 'frost', color: '#73afc4' },
-  'Pyre Thrower': { kind: 'cone', color: '#c95c32' },
-  'Tomb Mortar': { kind: 'mortar', color: '#889c78' },
-  'Tesla Spire': { kind: 'zap', color: '#7d9bb3' },
-  'Widow Rail': { kind: 'sniper', color: '#a8b8a0' },
-  'Bile Lobber': { kind: 'acid', color: '#8fae4c' },
-  'Sunbeam Reliquary': { kind: 'beam', color: '#d9c589' },
-  'Bone Shredder': { kind: 'shredder', color: '#c9c2b4' },
-  'Soul Nova': { kind: 'nova', color: '#9b74c2' },
-  'Chapel Bell': { kind: 'holy', color: '#eab94e' },
+  'Pit Hole': { id: 'burrow-pit', kind: 'pit', color: '#7d6242' },
+  'Burrow Pit': { id: 'burrow-pit', kind: 'pit', color: '#7d6242' },
+  'Gravedigger Pits': { id: 'burrow-pit', kind: 'pit', color: '#7d6242' },
+  'Spiked Pit Traps': { id: 'burrow-pit', kind: 'pit', color: '#7d6242' },
+  Whirlpool: { id: 'whirlpool-trap', kind: 'whirlpool', color: '#3d8c9e' },
+  'Abyssal Whirlpools': { id: 'whirlpool-trap', kind: 'whirlpool', color: '#3d8c9e' },
+  'Briar Pit': { id: 'briar-trap', kind: 'briar', color: '#5d8040' },
+  'Briar Snares': { id: 'briar-trap', kind: 'briar', color: '#5d8040' },
+  'Bone Ballista': { id: 'ballista', kind: 'stream', color: '#b08954' },
+  'Siege Cannon': { id: 'cannon', kind: 'shell', color: '#6e5a44' },
+  'Grave Cannon': { id: 'cannon', kind: 'shell', color: '#9d6b47' },
+  'Frost Crystal': { id: 'frost', kind: 'frost', color: '#8fb3b8' },
+  'Frost Crypt': { id: 'frost', kind: 'frost', color: '#73afc4' },
+  'Rotary Repeater': { id: 'gatling', kind: 'gatling', color: '#c99c4e' },
+  'Abyssal Harpoon': { id: 'harpoon', kind: 'harpoon', color: '#5a8fa0' },
+  'Tidal Sweeper': { id: 'hydro_jet', kind: 'hydro', color: '#4d97be' },
+  'Depth Torpedo': { id: 'torpedo', kind: 'torpedo', color: '#5b7c8a' },
+  'Reef Shockspire': { id: 'coral_spire', kind: 'coral', color: '#4aa3a0' },
+  'Pyre Thrower': { id: 'flamer', kind: 'cone', color: '#c06a35' },
+  'Magma Lobber': { id: 'magma', kind: 'magma', color: '#c95c32' },
+  'Tomb Mortar': { id: 'mortar', kind: 'mortar', color: '#7a6a4f' },
+  'Tesla Spire': { id: 'tesla', kind: 'zap', color: '#7d9bb3' },
+  'Widow Rail': { id: 'rail', kind: 'sniper', color: '#9a8f7a' },
+  'Iron Flak': { id: 'flak', kind: 'flak', color: '#8b8d82' },
+  'Venom Spitter': { id: 'blowdart', kind: 'venom', color: '#6b9b47' },
+  'Bile Lobber': { id: 'acid', kind: 'acid', color: '#7d9b4f' },
+  'Glacier Lance': { id: 'cryo_lance', kind: 'cryo', color: '#7cc0d8' },
+  'Dune Scattergun': { id: 'scatter', kind: 'scatter', color: '#b8864b' },
+  'Sunbeam Reliquary': { id: 'beam', kind: 'beam', color: '#d8c690' },
+  'Bone Shredder': { id: 'shredder', kind: 'shredder', color: '#a8a29a' },
+  'Seismic Slammer': { id: 'quake', kind: 'quake', color: '#a87d52' },
+  'Soul Nova': { id: 'nova', kind: 'nova', color: '#b39a7d' },
+  'Chapel Bell': { id: 'holy', kind: 'holy', color: '#c8b280' },
+};
+const WEAPON_BY_ID = Object.values(WEAPON_BY_NAME).reduce((acc, w) => {
+  if (w.id && !acc[w.id]) acc[w.id] = w;
+  return acc;
+}, {});
+const META_UNLOCK_WEAPONS = {
+  unlock_tesla: { id: 'tesla', kind: 'zap', color: '#7d9bb3' },
+  unlock_rail: { id: 'rail', kind: 'sniper', color: '#9a8f7a' },
+  unlock_nova: { id: 'nova', kind: 'nova', color: '#b39a7d' },
+  unlock_hydro: { id: 'hydro_jet', kind: 'hydro', color: '#4d97be' },
+  unlock_torpedo: { id: 'torpedo', kind: 'torpedo', color: '#5b7c8a' },
+  unlock_magma: { id: 'magma', kind: 'magma', color: '#c95c32' },
+  unlock_flak: { id: 'flak', kind: 'flak', color: '#8b8d82' },
+  unlock_blowdart: { id: 'blowdart', kind: 'venom', color: '#6b9b47' },
+  unlock_cryo: { id: 'cryo_lance', kind: 'cryo', color: '#7cc0d8' },
+  unlock_scatter: { id: 'scatter', kind: 'scatter', color: '#b8864b' },
+  unlock_quake: { id: 'quake', kind: 'quake', color: '#a87d52' },
 };
 const META_TABS = [
   { id: 'all', label: 'ALL' },
@@ -77,6 +151,20 @@ function colorCss(c, fallback) {
   }
   if (typeof c === 'string' && /^(#|rgb)/.test(c.trim())) return c.trim();
   return fallback;
+}
+
+function isTrapWeapon(w) {
+  if (!w) return false;
+  return !!(
+    w.isTrap
+    || w.aimMode === 'trap'
+    || w.kind === 'pit'
+    || w.kind === 'whirlpool'
+    || w.kind === 'briar'
+    || w.id === 'burrow-pit'
+    || w.id === 'whirlpool-trap'
+    || w.id === 'briar-trap'
+  );
 }
 
 // ---------- Flat inline SVG icons (zero emoji art) ----------
@@ -215,9 +303,79 @@ function iconSvg(kind, color) {
     holy: `<path d="M24 5 a13 13 0 0 1 13 13 c0 9 4 12 4 12 H7 s4-3 4-12 A13 13 0 0 1 24 5 Z" fill="${c}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>
       <circle cx="24" cy="38" r="4.4" fill="#9d6b47" stroke="${ink}" stroke-width="2"/>
       <path d="M24 12 v10 M19 17 h10" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`,
-    pit: `<ellipse cx="24" cy="30" rx="18" ry="10" fill="#3a2f24" stroke="${ink}" stroke-width="2.5"/>
-      <ellipse cx="24" cy="28" rx="12" ry="6" fill="#140f0a"/>
-      <path d="M9 18 l6 5 M39 18 l-6 5 M24 11 v8" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`,
+    gatling: `<circle cx="16" cy="28" r="10" fill="#5e4b38" stroke="${ink}" stroke-width="2.6"/>
+      <circle cx="16" cy="28" r="4.2" fill="${c}" stroke="${ink}" stroke-width="1.8"/>
+      <rect x="20" y="16" width="22" height="5" rx="2" fill="${c}" stroke="${ink}" stroke-width="2"/>
+      <rect x="22" y="23" width="22" height="5" rx="2" fill="#d8b664" stroke="${ink}" stroke-width="2"/>
+      <rect x="20" y="30" width="22" height="5" rx="2" fill="${c}" stroke="${ink}" stroke-width="2"/>
+      <rect x="36" y="14" width="4" height="23" rx="1.5" fill="#454a4e" stroke="${ink}" stroke-width="1.8"/>`,
+    harpoon: `<rect x="6" y="28" width="14" height="10" rx="3" fill="#4f4030" stroke="${ink}" stroke-width="2.2"/>
+      <path d="M10 34 Q18 42 26 30" fill="none" stroke="#c9b489" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M12 31 L36 12" stroke="${ink}" stroke-width="6.2" stroke-linecap="round"/>
+      <path d="M12 31 L36 12" stroke="${c}" stroke-width="3.2" stroke-linecap="round"/>
+      <polygon points="43,6 28,11 33,15 37,20" fill="#9fb5bf" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M30 17 L24 14 M32 19 L34 25" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>`,
+    hydro: `<rect x="8" y="18" width="14" height="20" rx="5" fill="#9d6b47" stroke="${ink}" stroke-width="2.5"/>
+      <rect x="12" y="22" width="6" height="12" rx="2" fill="${c}" stroke="${ink}" stroke-width="1.5"/>
+      <polygon points="22,24 33,20 33,34 22,30" fill="#454a4e" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M34 22 L44 17 M34 27 H45 M34 32 L44 37" stroke="#8fd2e6" stroke-width="3.5" stroke-linecap="round"/>`,
+    torpedo: `<path d="M8 24 C8 16 18 14 34 17 L43 24 L34 31 C18 34 8 32 8 24 Z" fill="${c}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="10,16 5,11 16,17" fill="#d49c2f" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+      <polygon points="10,32 5,37 16,31" fill="#d49c2f" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M31 18 V30" stroke="#1f1c1a" stroke-width="2.4"/>
+      <circle cx="37" cy="24" r="2.2" fill="#eab94e"/>`,
+    coral: `<path d="M12 42 H36 L33 34 H15 Z" fill="#5b6366" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M24 35 V12 M24 27 L14 19 L14 11 M24 24 L34 16 L36 10 M19 20 L18 10 M29 19 L30 9" fill="none" stroke="${ink}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M24 35 V12 M24 27 L14 19 L14 11 M24 24 L34 16 L36 10 M19 20 L18 10 M29 19 L30 9" fill="none" stroke="${c}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="24" cy="10" r="3" fill="#eab94e" stroke="${ink}" stroke-width="1.6"/>`,
+    magma: `<polygon points="10,41 16,19 32,19 38,41" fill="#3b3532" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+      <ellipse cx="24" cy="19" rx="10" ry="4.5" fill="#c95c32" stroke="${ink}" stroke-width="2.2"/>
+      <ellipse cx="24" cy="19" rx="6" ry="2.2" fill="#eab94e"/>
+      <circle cx="21" cy="10" r="4" fill="${c}" stroke="${ink}" stroke-width="2"/>
+      <circle cx="30" cy="7" r="3" fill="#eab94e" stroke="${ink}" stroke-width="1.6"/>`,
+    flak: `<rect x="12" y="34" width="24" height="8" rx="3" fill="#4f4030" stroke="${ink}" stroke-width="2.4"/>
+      <circle cx="24" cy="30" r="8" fill="${c}" stroke="${ink}" stroke-width="2.4"/>
+      <path d="M18 28 L33 10" stroke="${ink}" stroke-width="6.8" stroke-linecap="round"/>
+      <path d="M18 28 L33 10" stroke="#767e84" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M25 31 L40 13" stroke="${ink}" stroke-width="6.8" stroke-linecap="round"/>
+      <path d="M25 31 L40 13" stroke="#9aa3a8" stroke-width="3.6" stroke-linecap="round"/>`,
+    venom: `<path d="M9 39 L35 13" stroke="${ink}" stroke-width="6.2" stroke-linecap="round"/>
+      <path d="M9 39 L35 13" stroke="#5d4c32" stroke-width="3.2" stroke-linecap="round"/>
+      <polygon points="42,6 30,11 37,18" fill="${c}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="11" cy="37" r="4.5" fill="#a8cf62" stroke="${ink}" stroke-width="2"/>
+      <circle cx="39" cy="24" r="2.6" fill="#a8cf62" stroke="${ink}" stroke-width="1.4"/>
+      <circle cx="26" cy="9" r="2.4" fill="#8fae4c" stroke="${ink}" stroke-width="1.4"/>`,
+    cryo: `<polygon points="6,24 18,16 32,20 44,24 32,28 18,32" fill="${c}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="18,16 26,24 18,32" fill="#d9f0f7" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M14 11 L18 16 M14 37 L18 32" stroke="#d9f0f7" stroke-width="2.8" stroke-linecap="round"/>`,
+    scatter: `<rect x="6" y="21" width="16" height="10" rx="3" fill="#5e432d" stroke="${ink}" stroke-width="2.4"/>
+      <polygon points="20,21 38,13 38,39 20,31" fill="${c}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="42" cy="14" r="2.5" fill="#eab94e" stroke="${ink}" stroke-width="1.5"/>
+      <circle cx="44" cy="26" r="2.8" fill="#eab94e" stroke="${ink}" stroke-width="1.5"/>
+      <circle cx="42" cy="38" r="2.5" fill="#eab94e" stroke="${ink}" stroke-width="1.5"/>`,
+    quake: `<rect x="8" y="34" width="32" height="8" rx="2.5" fill="#5f6259" stroke="${ink}" stroke-width="2.5"/>
+      <rect x="17" y="16" width="14" height="18" rx="2" fill="#767e84" stroke="${ink}" stroke-width="2.4"/>
+      <rect x="12" y="8" width="24" height="10" rx="3" fill="${c}" stroke="${ink}" stroke-width="2.5"/>
+      <path d="M5 43 L11 39 M43 43 L37 39 M24 44 V40" stroke="#eab94e" stroke-width="2.4" stroke-linecap="round"/>`,
+    pit: `<ellipse cx="24" cy="27" rx="20" ry="13" fill="#6b5036" stroke="${ink}" stroke-width="2.6"/>
+      <ellipse cx="24" cy="27" rx="15" ry="9" fill="#3a2a1c" stroke="${ink}" stroke-width="2"/>
+      <ellipse cx="24" cy="28" rx="11.5" ry="6.2" fill="#0d0907"/>
+      <polygon points="11,23 16,12 18,22" fill="#c9b489" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="21,21 24,10 27,21" fill="#d9c69f" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="30,22 33,12 37,23" fill="#c9b489" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="16,32 21,37 22,31" fill="#b89f72" stroke="${ink}" stroke-width="1.4" stroke-linejoin="round"/>
+      <polygon points="26,31 28,37 33,32" fill="#b89f72" stroke="${ink}" stroke-width="1.4" stroke-linejoin="round"/>`,
+    whirlpool: `<ellipse cx="24" cy="25" rx="20" ry="16" fill="#234857" stroke="${ink}" stroke-width="2.6"/>
+      <path d="M9 22 C11 12 31 9 38 20 C41 29 29 37 18 33" fill="none" stroke="#62a8ba" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M14 25 C15 17 29 15 33 23 C35 28 27 32 21 29" fill="none" stroke="#b6dfe8" stroke-width="2.8" stroke-linecap="round"/>
+      <ellipse cx="24" cy="25" rx="6.5" ry="5" fill="#0c1921" stroke="${ink}" stroke-width="2"/>`,
+    briar: `<ellipse cx="24" cy="27" rx="19" ry="13" fill="#3a4c32" stroke="${ink}" stroke-width="2.6"/>
+      <ellipse cx="24" cy="28" rx="12" ry="7.2" fill="#11140e" stroke="${ink}" stroke-width="2"/>
+      <path d="M7 22 Q16 10 28 16 Q38 20 41 29" fill="none" stroke="#2c3d22" stroke-width="4.4" stroke-linecap="round"/>
+      <path d="M9 32 Q20 38 35 32" fill="none" stroke="#2c3d22" stroke-width="4" stroke-linecap="round"/>
+      <polygon points="15,15 17,8 21,15" fill="#bf4132" stroke="${ink}" stroke-width="1.3"/>
+      <polygon points="29,15 34,9 34,17" fill="#bf4132" stroke="${ink}" stroke-width="1.3"/>
+      <polygon points="22,33 25,27 28,33" fill="#bf4132" stroke="${ink}" stroke-width="1.3"/>`,
   };
   const body = shapes[kind] || `<path d="M10 40 V26 a14 14 0 0 1 28 0 V40 Z" fill="${c}" stroke="${ink}" stroke-width="2.5"/>
     <rect x="26" y="20" width="17" height="6" rx="3" fill="#4f4030" stroke="${ink}" stroke-width="2"/>
@@ -225,25 +383,111 @@ function iconSvg(kind, color) {
   return `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
 }
 
+function weaponIconHtml(w, fallbackKind = 'stream', fallbackColor = null) {
+  const isObj = w && typeof w === 'object';
+  const id = isObj ? w.id : (typeof w === 'string' ? w : null);
+  const byId = id ? (WEAPON_BY_ID[id] || {}) : {};
+  const kind = (isObj && w.kind) || fallbackKind || byId.kind || 'stream';
+  const color = (isObj && w.color) || fallbackColor || byId.color;
+  let url = null;
+  try {
+    if (typeof getWeaponIconDataUrl === 'function') {
+      url = isObj
+        ? getWeaponIconDataUrl(w)
+        : (id ? getWeaponIconDataUrl(id, kind, color) : null);
+    }
+  } catch {
+    url = null;
+  }
+  if (url) {
+    return `<img class="gd-weapon-img" src="${esc(url)}" alt="" draggable="false">`;
+  }
+  return iconSvg(kind, color);
+}
+
 function metaCategory(u) {
   const id = String(u?.id || '').toLowerCase();
   const keys = u?.perLevel && typeof u.perLevel === 'object' ? Object.keys(u.perLevel) : [];
-  if (id.startsWith('unlock_') || id.includes('garrison') || id.includes('tower')
-    || keys.some((k) => k.startsWith('unlockWeapon') || k === 'turretCap' || k === 'rangePct')) {
+  if (
+    id.startsWith('unlock_')
+    || id.includes('garrison')
+    || id.includes('tower')
+    || id.includes('trap')
+    || id.includes('biome')
+    || keys.some((k) => k.startsWith('unlockWeapon') || k === 'turretCap' || k === 'rangePct' || k === 'biomeBonusPct' || k === 'trapCapBonus')
+  ) {
     return 'turrets';
   }
-  if (id.includes('coin') || id.includes('chest') || id.includes('robber') || id.includes('scrap') || id.includes('soul')
-    || keys.some((k) => k === 'startCoins' || k === 'coinPct' || k === 'sellPct' || k === 'interestPct' || k === 'metaPct')) {
+  if (
+    id.includes('coin')
+    || id.includes('chest')
+    || id.includes('robber')
+    || id.includes('scrap')
+    || id.includes('soul')
+    || id.includes('forg')
+    || id.includes('carnage')
+    || id.includes('streak')
+    || id.includes('discount')
+    || keys.some((k) => k === 'startCoins' || k === 'coinPct' || k === 'sellPct' || k === 'interestPct' || k === 'metaPct' || k === 'upgradeDiscountPct' || k === 'streakBonusPct')
+  ) {
     return 'economy';
   }
   return 'combat';
 }
 
-function metaIconSvg(id = '') {
-  const key = String(id).toLowerCase();
-  if (key.includes('tesla')) return iconSvg('zap', '#73afc4');
-  if (key.includes('rail')) return iconSvg('sniper', '#b8c4ae');
-  if (key.includes('nova')) return iconSvg('nova', '#9b74c2');
+function metaIconSvg(uOrId = '') {
+  const u = typeof uOrId === 'object' && uOrId !== null ? uOrId : { id: uOrId };
+  const key = String(u.id || '').toLowerCase();
+  const perKeys = u.perLevel && typeof u.perLevel === 'object' ? Object.keys(u.perLevel) : [];
+  const unlockKey = perKeys.find((k) => k.startsWith('unlockWeapon:'));
+  if (unlockKey || META_UNLOCK_WEAPONS[key]) {
+    const wId = unlockKey ? unlockKey.slice('unlockWeapon:'.length) : META_UNLOCK_WEAPONS[key].id;
+    const spec = META_UNLOCK_WEAPONS[key] || WEAPON_BY_ID[wId] || {};
+    return weaponIconHtml({ id: wId, kind: spec.kind, color: spec.color }, spec.kind, spec.color);
+  }
+  if (key.includes('trap')) return weaponIconHtml('burrow-pit', 'pit', '#7d6242');
+  if (key.includes('biome')) {
+    return `<svg viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="17" fill="#325954" stroke="#120e0a" stroke-width="3"/>
+      <polygon points="24,6 29,21 42,24 29,27 24,42 19,27 6,24 19,21" fill="#eab94e" stroke="#120e0a" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="24" cy="24" r="4" fill="#1f1c1a"/>
+    </svg>`;
+  }
+  if (key.includes('crit')) {
+    return `<svg viewBox="0 0 48 48" aria-hidden="true">
+      <polygon points="24,4 30,17 44,14 34,24 44,34 30,31 24,44 18,31 4,34 14,24 4,14 18,17" fill="#bf4132" stroke="#120e0a" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="24,13 28,21 36,24 28,27 24,35 20,27 12,24 20,21" fill="#eab94e" stroke="#120e0a" stroke-width="1.6"/>
+    </svg>`;
+  }
+  if (key.includes('armor')) {
+    return `<svg viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M24 6 L39 12 V24 C39 34 31 41 24 44 C17 41 9 34 9 24 V12 Z" fill="#767e84" stroke="#120e0a" stroke-width="3"/>
+      <path d="M27 7 L20 20 L26 24 L19 40" fill="none" stroke="#120e0a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M27 7 L20 20 L26 24 L19 40" fill="none" stroke="#eab94e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+  if (key.includes('blast') || key.includes('aoe')) return iconSvg('shell', '#c95c32');
+  if (key.includes('elemental') || key.includes('dot')) return iconSvg('cone', '#c95c32');
+  if (key.includes('ability_power')) return iconSvg('meteor', '#d46b34');
+  if (key.includes('fortif') || key.includes('wall') || key.includes('heal')) {
+    return `<svg viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M24 6 L40 12 V24 C40 34 32 41 24 44 C16 41 8 34 8 24 V12 Z" fill="#4d8c3e" stroke="#120e0a" stroke-width="3"/>
+      <path d="M24 15 v18 M15 24 h18" stroke="#f5eedc" stroke-width="4.5" stroke-linecap="round"/>
+    </svg>`;
+  }
+  if (key.includes('forg') || key.includes('discount')) {
+    return `<svg viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M8 22 H36 L42 16 H26 V12 H14 V18 H8 Z" fill="#767e84" stroke="#120e0a" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M16 22 V32 L10 38 H34 L28 32 V22 Z" fill="#454a4e" stroke="#120e0a" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="24" cy="17" r="2.5" fill="#eab94e"/>
+    </svg>`;
+  }
+  if (key.includes('carnage') || key.includes('streak')) {
+    return `<svg viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M24 5 C31 15 38 20 38 30 a14 14 0 1 1 -28 0 C10 20 17 15 24 5 Z" fill="#c95c32" stroke="#120e0a" stroke-width="2.8" stroke-linejoin="round"/>
+      <circle cx="24" cy="30" r="7.5" fill="#eab94e" stroke="#120e0a" stroke-width="2.2"/>
+    </svg>`;
+  }
   if (key.includes('garrison')) return iconSvg('mortar', '#889c78');
   if (key.includes('coin') || key.includes('chest') || key.includes('robber')) return coinSvg(38);
   if (key.includes('soul')) return skullSvg(36, '#eab94e');
@@ -271,7 +515,17 @@ const EFFECT_LABELS = {
   sellPct: (v) => `+${fmtNum(pct(v))}% sell value`,
   interestPct: (v) => `+${fmtNum(pct(v))}% wave interest`,
   turretCap: (v) => `+${fmtNum(v)} turret cap`,
-  metaPct: (v) => `+${fmtNum(pct(v))}% bones earned`,
+  metaPct: (v) => `+${fmtNum(pct(v))}% skulls earned`,
+  biomeBonusPct: (v) => `+${fmtNum(pct(v))}% realm weapon dmg`,
+  trapCapBonus: (v) => `+${fmtNum(v)} road trap capacity`,
+  critChancePct: (v) => `+${fmtNum(pct(v))}% crit chance`,
+  armorPen: (v) => `+${fmtNum(v)} armor pierce`,
+  aoePct: (v) => `+${fmtNum(pct(v))}% blast radius`,
+  dotPct: (v) => `+${fmtNum(pct(v))}% burn & poison dmg`,
+  abilityDmgPct: (v) => `+${fmtNum(pct(v))}% skill damage`,
+  waveHeal: (v) => `+${fmtNum(v)} gate heal/wave`,
+  upgradeDiscountPct: (v) => `−${fmtNum(pct(v))}% upgrade cost`,
+  streakBonusPct: (v) => `+${fmtNum(pct(v))}% streak bonus`,
 };
 function pct(v) { return Math.abs(v) <= 1 ? v * 100 : v; }
 
@@ -323,6 +577,8 @@ export class UI {
     this.cb = cb || {};
     this._save = {};
     this._maps = [];
+    this._biomeFilter = 'all';
+    this._mapBiome = null;
     this._metaUpgrades = [];
     this._metaTab = 'all';
     this._mode = 'campaign';
@@ -410,7 +666,7 @@ export class UI {
 
           <div class="gd-dock-build">
             <div class="gd-hotbar-wrap">
-              <div class="gd-hotbar" data-ref="hotbar" role="toolbar" aria-label="Turrets"></div>
+              <div class="gd-hotbar" data-ref="hotbar" role="toolbar" aria-label="Turrets and traps"></div>
               <button type="button" class="gd-hotbar-more" data-act="hotbar-more" data-ref="hotbarMore" aria-label="Show more turrets" hidden>›</button>
             </div>
             <button type="button" class="gd-start-wave" data-act="start-wave" data-ref="startWave">
@@ -567,8 +823,8 @@ export class UI {
     }
   }
 
-  _bonesChip(save) {
-    return `<span class="gd-chip gd-chip-bones">${skullSvg(15, '#eab94e')}<span>${fmt(save?.meta)}</span><span class="gd-chip-label">BONES</span></span>`;
+  _skullsChip(save) {
+    return `<span class="gd-chip gd-chip-skulls">${skullSvg(15, '#eab94e')}<span>${fmt(save?.meta)}</span><span class="gd-chip-label">SKULLS</span></span>`;
   }
 
   _backBtn() {
@@ -583,6 +839,10 @@ export class UI {
       case 'meta-tab':
         this._metaTab = META_TABS.some((t) => t.id === id) ? id : 'all';
         if (this._screen === 'meta') this.showMeta(this._save, this._metaUpgrades);
+        break;
+      case 'biome-filter':
+        this._biomeFilter = BIOME_FILTERS.includes(id) ? id : 'all';
+        if (this._screen === 'maps') this.showMapSelect(this._save, this._maps);
         break;
       case 'howto':
         this._returnTo = !this.el.pause.hidden ? 'pause' : 'title';
@@ -601,7 +861,7 @@ export class UI {
         if (this._screen === 'maps') this.showMapSelect(this._save, this._maps);
         break;
       case 'map': cb.onMap?.(id, this._mode); break;
-      case 'map-locked': this.toast(btn.dataset.msg || 'Locked — clear the earlier map first.'); break;
+      case 'map-locked': this.toast(btn.dataset.msg || 'Locked — clear the earlier realm first.'); break;
       case 'meta-buy': cb.onMetaBuy?.(id); break;
       case 'weapon': this._selectWeapon(id); break;
       case 'ability': this._useAbility(id); break;
@@ -661,6 +921,9 @@ export class UI {
       }
       case 'hotbar-more': this.el.hotbar.scrollBy({ left: 240, behavior: 'smooth' }); break;
       case 'turret-upgrade': cb.onUpgradeTurret?.(); break;
+      case 'turret-overclock':
+        if (id === 'power' || id === 'rapid') cb.onOverclockTurret?.(id);
+        break;
       case 'turret-sell': cb.onSellTurret?.(); break;
       case 'turret-rotate': cb.onRotateAim?.(Number(id) || 0); break;
       case 'turret-close':
@@ -708,7 +971,7 @@ export class UI {
     this._showScreen('title', 'gd-title-screen', `
       <div class="gd-title-topbar">
         <div class="gd-title-stats">
-          ${this._bonesChip(this._save)}
+          ${this._skullsChip(this._save)}
           ${totalStars > 0 ? `<span class="gd-chip gd-chip-stars">${starSvg(true, 15)}<span>${fmt(totalStars)}</span><span class="gd-chip-label">STARS</span></span>` : ''}
         </div>
         <div class="gd-title-utils">
@@ -717,9 +980,9 @@ export class UI {
         </div>
       </div>
       <div class="gd-title-hero">
-        <p class="gd-tagline">HOLD THE CANYON</p>
+        <p class="gd-tagline">HOLD EVERY REALM</p>
         <h1 class="gd-game-name">
-          <span class="gd-name-top">GRAVEYARD</span>
+          <span class="gd-name-top">HORDE</span>
           <span class="gd-name-accent">DEFENSE</span>
         </h1>
       </div>
@@ -737,21 +1000,29 @@ export class UI {
     this._maps = Array.isArray(maps) ? maps : [];
     this.el.hud.hidden = true;
     this.el.pause.hidden = true;
-    const cards = this._maps.map((m) => this._mapCard(m)).join('');
+    const filter = BIOME_FILTERS.includes(this._biomeFilter) ? this._biomeFilter : 'all';
+    const filtered = filter === 'all'
+      ? this._maps
+      : this._maps.filter((m) => String(m.biome || 'graveyard').toLowerCase() === filter);
+    const pills = BIOME_FILTERS.map((b) =>
+      `<button type="button" class="gd-biome-pill gd-bpill-${b} ${filter === b ? 'gd-bpill-on' : ''}" data-act="biome-filter" data-id="${b}" aria-pressed="${filter === b ? 'true' : 'false'}">${BIOME_LABELS[b] || b.toUpperCase()}</button>`
+    ).join('');
+    const cards = filtered.map((m) => this._mapCard(m)).join('');
     this._showScreen('maps', 'gd-map-screen', `
       <div class="gd-screen-head">
         ${this._backBtn()}
         <div class="gd-head-text">
-          <h2 class="gd-screen-title">Choose a Graveyard</h2>
+          <h2 class="gd-screen-title">Choose a Realm</h2>
         </div>
         <div class="gd-spacer"></div>
         <div class="gd-segmented" role="group" aria-label="Game mode">
           <button type="button" data-act="mode" data-id="campaign" class="${this._mode === 'campaign' ? 'gd-seg-on' : ''}">Campaign</button>
           <button type="button" data-act="mode" data-id="endless" class="${this._mode === 'endless' ? 'gd-seg-on' : ''}">Endless</button>
         </div>
-        ${this._bonesChip(this._save)}
+        ${this._skullsChip(this._save)}
       </div>
-      <div class="gd-map-grid">${cards || '<p class="gd-screen-sub">No maps available.</p>'}</div>`);
+      <div class="gd-biome-filters" role="group" aria-label="Filter realms by biome">${pills}</div>
+      <div class="gd-map-grid">${cards || '<p class="gd-screen-sub">No realms in this biome.</p>'}</div>`);
   }
 
   _mapUnlocked(map) {
@@ -768,17 +1039,19 @@ export class UI {
     const stars = save.stars?.[map.id] || 0;
     const best = save.bestWave?.[map.id] || 0;
     const prevName = this._maps.find((m) => m.id === map.unlockAfter)?.name;
-    const lockMsg = prevName ? `Clear ${prevName} to unlock` : 'Clear earlier map to unlock';
+    const lockMsg = prevName ? `Clear ${prevName} to unlock` : 'Clear earlier realm to unlock';
+    const biome = String(map.biome || 'graveyard').toLowerCase().replace(/[^a-z]/g, '') || 'graveyard';
+    const biomeBadge = `<span class="gd-map-biome gd-biome-${esc(biome)}">${esc(BIOME_LABELS[biome] || biome.toUpperCase())}</span>`;
     const mech = map.mechanic ? `<span class="gd-map-mech">${esc(map.mechanic.name || map.mechanic.type)}</span>` : '';
     const diffRaw = map.difficulty ? String(map.difficulty).trim() : '';
     const diffCls = diffRaw.toLowerCase().replace(/[^a-z]/g, '');
     const diffBadge = diffRaw ? `<span class="gd-map-diff gd-diff-${esc(diffCls)}">${esc(diffRaw.toUpperCase())}</span>` : '';
 
     return `
-      <article class="gd-map-card ${unlocked ? '' : 'gd-locked'}"
+      <article class="gd-map-card ${unlocked ? '' : 'gd-locked'}" data-biome="${esc(biome)}"
         ${unlocked ? `data-act="map" data-id="${esc(map.id)}" role="button" tabindex="0" aria-label="Defend ${esc(map.name)}"`
                    : `data-act="map-locked" data-msg="${esc(lockMsg)}"`}>
-        <div class="gd-map-preview">${mapPreviewSvg(map)}${diffBadge}${mech}</div>
+        <div class="gd-map-preview">${mapPreviewSvg(map)}${biomeBadge}${diffBadge}${mech}</div>
         <div class="gd-map-body">
           <div class="gd-map-top-row">
             <div class="gd-map-name">${esc(map.name || map.id)}</div>
@@ -818,7 +1091,7 @@ export class UI {
           <h2 class="gd-screen-title">Upgrades</h2>
         </div>
         <div class="gd-spacer"></div>
-        ${this._bonesChip(this._save)}
+        ${this._skullsChip(this._save)}
       </div>
       <div class="gd-meta-tabs" role="tablist" aria-label="Upgrade categories">${tabsHtml}</div>
       <div class="gd-meta-grid">${cards || '<p class="gd-screen-sub">No upgrades in this category.</p>'}</div>`);
@@ -842,7 +1115,7 @@ export class UI {
       <article class="gd-meta-card gd-cat-${cat} ${maxed ? 'gd-meta-maxed' : afford ? 'gd-meta-afford' : ''}">
         <div class="gd-meta-banner">${META_CAT_LABELS[cat] || 'UPGRADE'}</div>
         <div class="gd-meta-body">
-          <div class="gd-meta-icon">${metaIconSvg(u.id)}</div>
+          <div class="gd-meta-icon">${metaIconSvg(u)}</div>
           <div class="gd-meta-name">${esc(u.name || u.id)}</div>
           <div class="gd-meta-prog-wrap">
             <div class="gd-meta-prog"><div class="gd-meta-prog-fill" style="width:${fillPct}%"></div></div>
@@ -911,18 +1184,18 @@ export class UI {
       <div class="gd-panel">
         <h2 class="gd-screen-title gd-panel-title">How to Play</h2>
         <div class="gd-howto">
-          <section><h3>Hold the gate</h3>
-            <p>Skeleton hordes rush the canyon roads. Every leak damages the gate — hit zero and you are overrun.</p></section>
-          <section><h3>Build between waves</h3>
-            <p>Pick a turret from the dock and tap a stone bastion pad beside the road. You can only build before a wave starts.</p></section>
-          <section><h3>Aim your arcs</h3>
-            <p>Turrets sweep firing arcs. Use AIM ◀ ▶ while placing or tap any turret to rotate, upgrade, or sell it.</p></section>
-          <section><h3>Active skills</h3>
-            <p>During battle, tap a skill card then tap the horde — or switch AUTO on to unleash skills automatically.</p></section>
-          <section><h3>Coins &amp; bones</h3>
-            <p>Kills pay coins for turrets and upgrades. Every run earns Bones for permanent Upgrades on the title screen.</p></section>
-          <section><h3>Controls</h3>
-            <p>Drag to pan, pinch to zoom. Pause (gear) holds Sound, Minimap, and the current map mechanic.</p></section>
+          <section><h3>Hold every realm</h3>
+            <p>Defend 10 realms across 6 biomes. Build between waves on stone bastion pads — if gate HP hits zero, you fall.</p></section>
+          <section><h3>Turret aim modes</h3>
+            <p>Fixed-lane guns hold straight down a choke; Sweepers strafe an arc; Track, 360° Aura &amp; Spin towers need no aiming.</p></section>
+          <section><h3>Road traps</h3>
+            <p>Place pit holes, whirlpools, or briar snares directly on the road to swallow enemies until the trap fills up.</p></section>
+          <section><h3>Biome bonuses</h3>
+            <p>Each realm unlocks its native weapons free (marked REALM) and grants them +15% damage on their home biome.</p></section>
+          <section><h3>Lv 5 Overclock</h3>
+            <p>Max a turret to Lv 5, then specialize it into POWER (heavy damage/AoE) or RAPID (faster fire &amp; longer range).</p></section>
+          <section><h3>Skills, Skulls &amp; Controls</h3>
+            <p>Tap skills or AUTO in battle. Earn Skulls every run for permanent Upgrades. Drag to pan, pinch to zoom; Pause holds Sound, Minimap &amp; realm rules.</p></section>
         </div>
         <div class="gd-panel-actions">
           ${this._backBtn()}
@@ -942,7 +1215,7 @@ export class UI {
     let mechHtml = '';
     if (rawMech) {
       const idx = rawMech.indexOf(':');
-      const mName = idx > 0 ? rawMech.slice(0, idx).trim() : 'Map Mechanic';
+      const mName = idx > 0 ? rawMech.slice(0, idx).trim() : 'Realm Mechanic';
       const mDesc = idx > 0 ? rawMech.slice(idx + 1).trim() : rawMech;
       mechHtml = `
         <div class="gd-pause-mech">
@@ -1011,7 +1284,7 @@ export class UI {
           <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(r.waves)}</div><div class="gd-report-stat-label">Waves</div></div>
           <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(r.kills)}</div><div class="gd-report-stat-label">Kills</div></div>
           <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(r.coinsEarned)}</div><div class="gd-report-stat-label">Coins</div></div>
-          <div class="gd-report-stat gd-stat-bones"><div class="gd-report-stat-value">${skullSvg(16, '#eab94e')} +${fmt(r.metaEarned)}</div><div class="gd-report-stat-label">Bones</div></div>
+          <div class="gd-report-stat gd-stat-skulls"><div class="gd-report-stat-value">${skullSvg(16, '#eab94e')} +${fmt(r.metaEarned)}</div><div class="gd-report-stat-label">Skulls</div></div>
         </div>
         <div class="gd-report-actions-main">
           <button type="button" class="gd-btn gd-btn-gold gd-report-meta" data-act="meta-open">
@@ -1021,7 +1294,7 @@ export class UI {
           <button type="button" class="gd-btn gd-btn-primary" data-act="restart">↻ PLAY AGAIN</button>
         </div>
         <div class="gd-report-actions-sub">
-          <button type="button" class="gd-btn gd-btn-small" data-act="report-maps">Maps</button>
+          <button type="button" class="gd-btn gd-btn-small" data-act="report-maps">Realms</button>
           <button type="button" class="gd-btn gd-btn-small" data-act="quit">Menu</button>
         </div>
       </div>`);
@@ -1140,13 +1413,49 @@ export class UI {
     }
 
     if (s.speed != null) this._markSpeed(Number(s.speed) || 1);
+    if (s.biome != null) {
+      const nextBiome = String(s.biome || '').toLowerCase() || null;
+      if (nextBiome !== this._mapBiome) {
+        this._mapBiome = nextBiome;
+        this._syncHotbarRealmTags();
+      }
+    }
   }
 
-  showHotbar(weapons = [], selectedId = null, coins = 0, unlockedIds = null, counts = {}, caps = {}) {
+  _isBiomeNative(w) {
+    if (!w || isTrapWeapon(w)) return false;
+    if (w.biomeBonus) return true;
+    const activeBiome = this._mapBiome || this._hudState?.biome || null;
+    if (activeBiome && w.biome) {
+      return String(w.biome).toLowerCase() === String(activeBiome).toLowerCase();
+    }
+    return !activeBiome && !!w.biomeNative;
+  }
+
+  _syncHotbarRealmTags() {
+    if (!this.el.hotbar) return;
+    for (const btn of this.el.hotbar.children) {
+      const w = this._weapons.find((x) => String(x.id) === String(btn.dataset.id));
+      const native = this._isBiomeNative(w);
+      btn.classList.toggle('gd-biome-native', native);
+      let tag = btn.querySelector('.gd-weapon-realm');
+      if (native && !tag) {
+        tag = document.createElement('span');
+        tag.className = 'gd-weapon-realm';
+        tag.textContent = 'REALM';
+        btn.appendChild(tag);
+      } else if (!native && tag) {
+        tag.remove();
+      }
+    }
+  }
+
+  showHotbar(weapons = [], selectedId = null, coins = 0, unlockedIds = null, counts = {}, caps = {}, mapBiome = null) {
     this._weapons = Array.isArray(weapons) ? weapons : [];
     this._selectedId = selectedId ?? null;
     this._counts = counts || {};
     this._caps = caps || {};
+    if (mapBiome != null) this._mapBiome = String(mapBiome || '').toLowerCase() || null;
     if (coins != null) this._coins = Number(coins) || 0;
     this._unlockedIds = unlockedIds == null ? null
       : (unlockedIds instanceof Set ? unlockedIds : new Set(unlockedIds));
@@ -1156,15 +1465,20 @@ export class UI {
     this.el.hotbar.innerHTML = visible.map((w, i) => {
       const cap = this._caps[w.id];
       const count = this._counts[w.id] || 0;
+      const trap = isTrapWeapon(w);
+      const native = this._isBiomeNative(w);
       const tip = [w.name, w.desc].filter(Boolean).join(' — ');
+      const shortName = WEAPON_SHORT[w.id] || w.shortName || w.name || w.id;
+      const cls = ['gd-weapon', trap ? 'gd-weapon-trap' : '', native ? 'gd-biome-native' : ''].filter(Boolean).join(' ');
       return `
-        <button type="button" class="gd-weapon"
+        <button type="button" class="${cls}"
           data-act="weapon" data-id="${esc(w.id)}" data-cost="${Number(w.cost) || 0}"
           title="${esc(tip)}" aria-label="${esc(w.name || w.id)}, ${fmt(w.cost)} coins">
           ${i < 8 ? `<span class="gd-weapon-key">${i + 1}</span>` : ''}
+          ${native ? '<span class="gd-weapon-realm">REALM</span>' : ''}
           ${Number.isFinite(cap) ? `<span class="gd-weapon-cap" data-cap-for="${esc(w.id)}">${count}/${cap}</span>` : ''}
-          <span class="gd-weapon-icon">${iconSvg(w.kind, w.color)}</span>
-          <span class="gd-weapon-name">${esc(WEAPON_SHORT[w.id] || w.name || w.id)}</span>
+          <span class="gd-weapon-icon">${weaponIconHtml(w, trap ? 'pit' : 'stream')}</span>
+          <span class="gd-weapon-name">${esc(shortName)}</span>
           <span class="gd-weapon-cost">${coinSvg(11)}${fmt(w.cost)}</span>
         </button>`;
     }).join('');
@@ -1182,7 +1496,7 @@ export class UI {
   }
 
   _weaponLocked(w) {
-    if (!w.unlock) return false;
+    if (isTrapWeapon(w) || !w.unlock) return false;
     if (this._unlockedIds) return !this._unlockedIds.has(w.id);
     return true;
   }
@@ -1204,7 +1518,12 @@ export class UI {
   _syncAimBar() {
     if (!this.el.aimBar) return;
     const inBuild = this.el.hud.classList.contains('gd-in-build') || !this.el.hud.classList.contains('gd-in-battle');
-    const show = !!(inBuild && this._selectedId && this._selectedId !== 'burrow-pit');
+    const selW = this._selectedId
+      ? this._weapons.find((w) => String(w.id) === String(this._selectedId))
+      : null;
+    const mode = selW ? String(selW.aimMode || (isTrapWeapon(selW) ? 'trap' : '')).toLowerCase() : '';
+    const canAim = !!selW && !isTrapWeapon(selW) && (mode === 'fixed' || mode === 'sweep');
+    const show = !!(inBuild && canAim);
     this.el.aimBar.hidden = !show;
     this.el.hud.classList.toggle('gd-aim-open', show);
   }
@@ -1287,24 +1606,72 @@ export class UI {
   showTurretPanel(turret = {}) {
     this._turret = turret || {};
     const t = this._turret;
+    if (t.coins != null) this._coins = Number(t.coins) || 0;
     const maxed = !!t.maxed || t.upgradeCost == null;
     const lv = Math.max(1, Math.min(5, Math.round(Number(t.level) || 1)));
     const wMatch = this._weapons.find((w) => (t.id && w.id === t.id) || w.name === t.name)
       || WEAPON_BY_NAME[t.name]
       || {};
+    const id = t.id || wMatch.id || '';
     const kind = t.kind || wMatch.kind || 'stream';
     const color = t.color || wMatch.color;
+    const isTrap = isTrapWeapon({ ...wMatch, ...t, id, kind });
+    const aimMode = isTrap ? 'trap' : String(t.aimMode || wMatch.aimMode || 'fixed').toLowerCase();
+    const aimBadge = AIM_LABELS[aimMode] || 'FIXED';
+    const hideAim = isTrap || (aimMode !== 'fixed' && aimMode !== 'sweep');
+    const spec = t.spec ? String(t.spec).toLowerCase() : null;
+    const canOverclock = !isTrap && !spec && (t.canOverclock !== undefined ? !!t.canOverclock : lv >= 5);
+    const ocCost = Number(t.overclockCost) || 0;
     const pips = Array.from({ length: 5 }, (_, i) =>
       `<span class="gd-tpip ${i < lv ? 'gd-tpip-on' : ''}"></span>`
     ).join('');
-    const hideAim = kind === 'pit' || t.id === 'burrow-pit';
+
+    let actionsHtml = '';
+    if (spec) {
+      actionsHtml = `
+      <div class="gd-turret-actions">
+        <div class="gd-oc-badge gd-oc-${esc(spec)}">${starSvg(true, 12)} OVERCLOCKED · ${esc(spec.toUpperCase())}</div>
+        <button type="button" class="gd-turret-sell" data-act="turret-sell">
+          SELL<span class="gd-turret-btn-sub">+${fmt(t.sellValue)}</span>
+        </button>
+      </div>`;
+    } else if (canOverclock) {
+      actionsHtml = `
+      <div class="gd-overclock-row">
+        <button type="button" class="gd-oc-btn gd-oc-power" data-act="turret-overclock" data-id="power" ${ocCost > this._coins ? 'disabled' : ''}>
+          POWER<span class="gd-turret-btn-sub">${coinSvg(11)}${fmt(ocCost)}</span>
+        </button>
+        <button type="button" class="gd-oc-btn gd-oc-rapid" data-act="turret-overclock" data-id="rapid" ${ocCost > this._coins ? 'disabled' : ''}>
+          RAPID<span class="gd-turret-btn-sub">${coinSvg(11)}${fmt(ocCost)}</span>
+        </button>
+      </div>
+      <div class="gd-turret-actions">
+        <button type="button" class="gd-turret-sell gd-turret-sell-full" data-act="turret-sell">
+          SELL +${fmt(t.sellValue)}
+        </button>
+      </div>`;
+    } else {
+      actionsHtml = `
+      <div class="gd-turret-actions">
+        <button type="button" class="gd-turret-upgrade" data-act="turret-upgrade" data-ref="turretUpgrade">
+          ${maxed ? `${starSvg(true, 13)} MAX` : `▲ UPGRADE<span class="gd-turret-btn-sub">${coinSvg(12)}${fmt(t.upgradeCost)}</span>`}
+        </button>
+        <button type="button" class="gd-turret-sell" data-act="turret-sell">
+          SELL<span class="gd-turret-btn-sub">+${fmt(t.sellValue)}</span>
+        </button>
+      </div>`;
+    }
 
     this.el.turretPanel.innerHTML = `
       <div class="gd-turret-head">
-        <span class="gd-turret-ico">${iconSvg(kind, color)}</span>
+        <span class="gd-turret-ico">${weaponIconHtml({ ...wMatch, ...t, id, kind, color }, kind, color)}</span>
         <div class="gd-turret-info">
           <div class="gd-turret-name">${esc(t.name || 'Turret')}</div>
           <div class="gd-turret-level">Lv ${lv}/5 <span class="gd-tpips">${pips}</span></div>
+          <div class="gd-turret-badges">
+            <span class="gd-aim-badge gd-aim-${esc(aimMode)}">${esc(aimBadge)}</span>
+            ${t.biomeBonus ? '<span class="gd-biome-bonus">+BIOME</span>' : ''}
+          </div>
         </div>
         <button type="button" class="gd-turret-close" data-act="turret-close" aria-label="Close turret panel">✕</button>
       </div>
@@ -1319,24 +1686,23 @@ export class UI {
         <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="-1" aria-label="Rotate aim left">◀</button>
         <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="1" aria-label="Rotate aim right">▶</button>
       </div>`}
-      <div class="gd-turret-actions">
-        <button type="button" class="gd-turret-upgrade" data-act="turret-upgrade" data-ref="turretUpgrade">
-          ${maxed ? `${starSvg(true, 13)} MAX` : `▲ UPGRADE<span class="gd-turret-btn-sub">${coinSvg(12)}${fmt(t.upgradeCost)}</span>`}
-        </button>
-        <button type="button" class="gd-turret-sell" data-act="turret-sell">
-          SELL<span class="gd-turret-btn-sub">+${fmt(t.sellValue)}</span>
-        </button>
-      </div>`;
+      ${actionsHtml}`;
     this.el.turretPanel.hidden = false;
     this.el.hud.classList.add('gd-panel-open');
     this._refreshTurretAfford();
   }
 
   _refreshTurretAfford() {
+    if (!this._turret) return;
     const btn = this.el.turretPanel.querySelector('[data-ref="turretUpgrade"]');
-    if (!btn || !this._turret) return;
-    const maxed = !!this._turret.maxed || this._turret.upgradeCost == null;
-    btn.disabled = maxed || Number(this._turret.upgradeCost) > this._coins;
+    if (btn) {
+      const maxed = !!this._turret.maxed || this._turret.upgradeCost == null;
+      btn.disabled = maxed || Number(this._turret.upgradeCost) > this._coins;
+    }
+    const ocCost = Number(this._turret.overclockCost) || 0;
+    for (const ocBtn of this.el.turretPanel.querySelectorAll('[data-act="turret-overclock"]')) {
+      ocBtn.disabled = ocCost > this._coins;
+    }
   }
 
   hideTurretPanel() {

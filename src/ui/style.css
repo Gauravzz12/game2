@@ -1,4 +1,4 @@
-/* Graveyard Defense — Horde Rush–inspired flat mobile-first DOM UI.
+/* Horde Defense — Horde Rush–inspired flat mobile-first DOM UI.
    Dark-slate & warm-timber palette, thick #120e0a borders, hard flat bevels.
    Strictly flat solid fills: no gradients, no neon, no emoji game art. */
 
@@ -112,7 +112,7 @@
   box-shadow: 0 3px 0 rgba(18, 14, 10, 0.65);
 }
 .gd-chip svg { display: block; flex: none; }
-.gd-chip-bones { color: var(--gold); }
+.gd-chip-skulls, .gd-chip-bones { color: var(--gold); }
 .gd-chip-stars { color: var(--gold); }
 .gd-chip-label { font-size: 10.5px; font-weight: 800; color: var(--muted); letter-spacing: 0.08em; }
 
@@ -321,6 +321,45 @@
 }
 .gd-segmented button.gd-seg-on { background: var(--emerald); color: var(--cream); }
 
+.gd-biome-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(1040px, 100%);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 2px 2px 8px;
+  flex: none;
+}
+.gd-biome-filters::-webkit-scrollbar { display: none; }
+.gd-biome-pill {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 4px 11px;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--panel-wood);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 var(--ink);
+}
+.gd-biome-pill:hover { background: var(--panel-raised); color: var(--cream); }
+.gd-biome-pill.gd-bpill-on {
+  background: var(--gold-btn);
+  color: var(--panel-dark);
+  border-color: var(--ink);
+}
+.gd-biome-pill.gd-bpill-graveyard.gd-bpill-on { background: #56614d; color: var(--cream); }
+.gd-biome-pill.gd-bpill-undersea.gd-bpill-on { background: #2d6475; color: var(--cream); }
+.gd-biome-pill.gd-bpill-volcano.gd-bpill-on { background: #8f3b26; color: var(--cream); }
+.gd-biome-pill.gd-bpill-tundra.gd-bpill-on { background: #446e85; color: var(--cream); }
+.gd-biome-pill.gd-bpill-jungle.gd-bpill-on { background: #3f6b3e; color: var(--cream); }
+.gd-biome-pill.gd-bpill-desert.gd-bpill-on { background: #997131; color: var(--cream); }
+
 .gd-map-grid {
   display: flex;
   flex-direction: row;
@@ -356,6 +395,25 @@
   flex: none;
 }
 .gd-map-preview svg { display: block; width: 100%; height: 100%; }
+.gd-map-biome {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 2px solid var(--ink);
+  background: #56614d;
+  color: var(--cream);
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+.gd-biome-graveyard { background: #56614d; }
+.gd-biome-undersea { background: #2d6475; }
+.gd-biome-volcano { background: #8f3b26; }
+.gd-biome-tundra { background: #446e85; }
+.gd-biome-jungle { background: #3f6b3e; }
+.gd-biome-desert { background: #997131; }
 .gd-map-diff {
   position: absolute;
   top: 7px;
@@ -372,6 +430,8 @@
 .gd-diff-normal, .gd-diff-easy { background: var(--emerald); }
 .gd-diff-hard { background: #b86f26; }
 .gd-diff-brutal { background: var(--crimson); }
+.gd-diff-savage { background: #8f3b26; }
+.gd-diff-relentless { background: #6e3d52; }
 .gd-diff-nightmare, .gd-diff-extreme { background: #6b3556; }
 .gd-map-mech {
   position: absolute;
@@ -527,6 +587,7 @@
   justify-content: center;
 }
 .gd-meta-icon svg { display: block; width: 100%; height: 100%; }
+.gd-weapon-img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .gd-meta-name { font-size: 15px; font-weight: 900; line-height: 1.15; color: var(--cream); }
 .gd-meta-prog-wrap {
   width: 100%;
@@ -717,7 +778,7 @@
   font-weight: 900;
   color: var(--cream);
 }
-.gd-stat-bones .gd-report-stat-value { color: var(--gold); }
+.gd-stat-skulls .gd-report-stat-value, .gd-stat-bones .gd-report-stat-value { color: var(--gold); }
 .gd-report-stat-label { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
 .gd-report-actions-main { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
 .gd-report-meta { position: relative; }
@@ -1066,7 +1127,7 @@
   align-items: center;
   justify-content: center;
   gap: 1px;
-  padding: 6px 3px 3px;
+  padding: 15px 3px 2px;
   border: 2.5px solid var(--ink);
   border-radius: 10px;
   background: #443930;
@@ -1088,16 +1149,31 @@
   background: #2f2822;
   box-shadow: inset 0 4px 0 var(--crimson), inset 0 -3px 0 rgba(0, 0, 0, 0.28), 0 3px 0 var(--ink);
 }
+.gd-weapon.gd-weapon-trap {
+  border-color: #c98e3a;
+  background: #403224;
+  box-shadow:
+    inset 0 4px 0 #c98e3a,
+    inset 0 -3px 0 rgba(0, 0, 0, 0.3),
+    0 3px 0 var(--ink);
+}
+.gd-weapon.gd-biome-native:not(.gd-selected):not(.gd-capped) {
+  border-color: #5ea38c;
+  box-shadow:
+    inset 0 4px 0 #5ea38c,
+    inset 0 -3px 0 rgba(0, 0, 0, 0.28),
+    0 3px 0 var(--ink);
+}
 .gd-weapon.gd-selected {
   background: #5b4b38;
   border-color: var(--gold);
   box-shadow: inset 0 4px 0 var(--gold), 0 0 0 2px var(--ink), 0 3px 0 var(--ink);
 }
-.gd-weapon-icon { width: 28px; height: 28px; flex: none; }
+.gd-weapon-icon { width: 23px; height: 23px; flex: none; }
 .gd-weapon-icon svg { display: block; width: 100%; height: 100%; }
 .gd-weapon-name {
   width: 100%;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 900;
   line-height: 1.05;
   white-space: nowrap;
@@ -1109,34 +1185,49 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 900;
   color: var(--gold);
   line-height: 1;
 }
 .gd-weapon-key {
   position: absolute;
-  top: 5px;
+  top: 4px;
   left: 3px;
   padding: 0 3px;
   border-radius: 3px;
   background: var(--ink);
   color: var(--muted);
-  font-size: 8px;
+  font-size: 7.5px;
   font-weight: 900;
-  line-height: 1.3;
+  line-height: 1.25;
 }
+.gd-weapon-realm {
+  position: absolute;
+  top: 4px;
+  left: 2px;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: #1d3b32;
+  border: 1px solid #5ea38c;
+  color: #cfe8dc;
+  font-size: 5.8px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+}
+.gd-biome-native .gd-weapon-key { display: none; }
 .gd-weapon-cap {
   position: absolute;
-  top: 5px;
-  right: 3px;
-  padding: 0 3px;
+  top: 4px;
+  right: 2px;
+  padding: 0 2.5px;
   border-radius: 3px;
   background: var(--ink);
   color: var(--gold);
-  font-size: 8.5px;
+  font-size: 7.5px;
   font-weight: 900;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 .gd-weapon.gd-capped .gd-weapon-cap { background: var(--crimson); color: var(--cream); }
 
@@ -1323,6 +1414,27 @@
 .gd-tpips { display: inline-flex; gap: 2px; }
 .gd-tpip { width: 8px; height: 6px; border-radius: 2px; background: var(--panel-dark); border: 1.5px solid var(--ink); }
 .gd-tpip.gd-tpip-on { background: var(--gold); }
+.gd-turret-badges { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+.gd-aim-badge, .gd-biome-bonus {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1.5px solid var(--ink);
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1.25;
+  color: var(--cream);
+  background: #3f4b52;
+}
+.gd-aim-badge.gd-aim-fixed { background: #3f4b52; }
+.gd-aim-badge.gd-aim-sweep { background: #755326; }
+.gd-aim-badge.gd-aim-track { background: #2d5c57; }
+.gd-aim-badge.gd-aim-aura { background: #2f516e; }
+.gd-aim-badge.gd-aim-spin { background: #63342e; }
+.gd-aim-badge.gd-aim-trap { background: #5e4727; }
+.gd-biome-bonus { background: #2d5c45; border-color: #5ea38c; color: #d8f2e4; }
 .gd-turret-close {
   flex: none;
   width: 30px;
@@ -1340,6 +1452,46 @@
 .gd-turret-stat-label { font-size: 8.5px; font-weight: 800; letter-spacing: 0.08em; color: var(--muted); }
 .gd-turret-aim { display: flex; align-items: center; gap: 5px; margin-bottom: 8px; }
 .gd-turret-aim-label { flex: 1; font-size: 10.5px; font-weight: 900; letter-spacing: 0.1em; color: var(--muted); }
+.gd-overclock-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+.gd-oc-btn {
+  min-height: 44px;
+  padding: 4px 4px;
+  border: 2.5px solid var(--ink);
+  border-radius: 9px;
+  color: var(--cream);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  line-height: 1.15;
+  box-shadow: inset 0 2px 0 rgba(255, 246, 218, 0.22), 0 3px 0 var(--ink);
+}
+.gd-oc-power { background: #9e3f28; border-color: var(--ink); }
+.gd-oc-power:hover:not(:disabled) { background: #b84c32; }
+.gd-oc-rapid { background: #2f6e8a; border-color: var(--ink); }
+.gd-oc-rapid:hover:not(:disabled) { background: #3b82a1; }
+.gd-oc-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.gd-oc-btn:disabled { background: #3b342d; color: #8c8172; cursor: default; }
+.gd-oc-btn:disabled .gd-turret-btn-sub { color: #8c8172; }
+.gd-oc-badge {
+  flex: 1;
+  min-height: 44px;
+  padding: 4px 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 2.5px solid var(--gold);
+  border-radius: 9px;
+  background: #2f2618;
+  color: var(--gold);
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-align: center;
+  line-height: 1.2;
+}
+.gd-oc-badge.gd-oc-power { background: #452017; border-color: #d67658; color: #ffd4c4; }
+.gd-oc-badge.gd-oc-rapid { background: #1a3440; border-color: #6ab0cc; color: #d1eef7; }
 .gd-turret-actions { display: flex; gap: 6px; }
 .gd-turret-upgrade, .gd-turret-sell {
   min-height: 44px;
@@ -1356,6 +1508,7 @@
 .gd-turret-upgrade:hover:not(:disabled) { background: var(--sky-hi); }
 .gd-turret-upgrade:disabled { background: #3b342d; color: #8c8172; cursor: default; }
 .gd-turret-sell { flex: 0 0 66px; background: var(--crimson); }
+.gd-turret-sell-full { flex: 1; min-height: 32px; font-size: 11px; }
 .gd-turret-sell:hover { background: var(--crimson-hi); }
 .gd-turret-upgrade:active:not(:disabled), .gd-turret-sell:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .gd-turret-btn-sub {
@@ -1424,6 +1577,8 @@
   .gd-name-accent { font-size: 38px; }
   .gd-title-play, .gd-title-meta { min-height: 48px; font-size: 17px; }
   .gd-util-btn { width: 38px; height: 38px; }
+  .gd-biome-filters { padding-bottom: 5px; }
+  .gd-biome-pill { min-height: 28px; padding: 3px 9px; font-size: 9.5px; }
   .gd-map-card { flex-basis: 236px; }
   .gd-map-preview { height: 78px; }
   .gd-meta-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
@@ -1434,10 +1589,12 @@
   .gd-health-track { height: 18px; }
   .gd-health-text { font-size: 11px; }
   .gd-dock-build, .gd-dock-battle { padding: 5px 8px 6px; }
-  .gd-weapon { width: 64px; height: 56px; padding: 5px 2px 2px; gap: 1px; border-width: 2px; }
-  .gd-weapon-icon { width: 20px; height: 20px; }
-  .gd-weapon-name { font-size: 9.5px; line-height: 1.05; }
-  .gd-weapon-cost { font-size: 10px; }
+  .gd-weapon { width: 64px; height: 56px; padding: 13px 2px 2px; gap: 1px; border-width: 2px; justify-content: space-between; }
+  .gd-weapon-icon { width: 18px; height: 18px; }
+  .gd-weapon-name { font-size: 9px; line-height: 1.05; }
+  .gd-weapon-cost { font-size: 9px; line-height: 1; }
+  .gd-weapon-key, .gd-weapon-cap { top: 3px; font-size: 7px; padding: 0 2px; }
+  .gd-weapon-realm { top: 3px; left: 2px; font-size: 5.5px; padding: 0 2px; }
   .gd-start-wave { min-width: 104px; height: 56px; }
   .gd-fight-main { font-size: 15px; }
   .gd-auto-btn { width: 46px; height: 48px; font-size: 9.5px; }
@@ -1449,7 +1606,7 @@
   .gd-hud.gd-aim-open .gd-hint { bottom: calc(152px + var(--safe-b)); }
   .gd-hud.gd-in-battle .gd-hint { bottom: calc(92px + var(--safe-b)); }
   .gd-minimap-box { width: 118px; bottom: calc(92px + var(--safe-b)); }
-  .gd-turret-panel { top: 50px; right: 8px; width: 200px; padding: 7px 8px 8px; }
+  .gd-turret-panel { top: 50px; right: 8px; width: 200px; padding: 7px 8px 8px; max-height: calc(100dvh - 146px); overflow-y: auto; }
 }
 
 /* ---------- Ultra-short landscape (915×300, max-height 335px) ---------- */
@@ -1469,12 +1626,13 @@
   .gd-toast { top: calc(38px + var(--safe-t)); font-size: 11px; padding: 4px 12px; }
   .gd-health-track { height: 16px; }
   .gd-dock-build, .gd-dock-battle { padding: 4px 6px 4px; }
-  .gd-weapon { width: 64px; height: 52px; padding: 5px 2px 2px; gap: 0; border-width: 2px; }
-  .gd-weapon-icon { width: 18px; height: 18px; }
-  .gd-weapon-name { font-size: 9.5px; line-height: 1.05; }
-  .gd-weapon-cost { font-size: 10px; line-height: 1; }
-  .gd-weapon-cost svg { width: 9px; height: 9px; }
-  .gd-weapon-key, .gd-weapon-cap { top: 4px; font-size: 7.5px; padding: 0 2px; }
+  .gd-weapon { width: 64px; height: 52px; padding: 12px 2px 1px; gap: 0; border-width: 2px; justify-content: space-between; }
+  .gd-weapon-icon { width: 15px; height: 15px; }
+  .gd-weapon-name { font-size: 9px; line-height: 1.15; }
+  .gd-weapon-cost { font-size: 9px; line-height: 1; }
+  .gd-weapon-cost svg { width: 8.5px; height: 8.5px; }
+  .gd-weapon-key, .gd-weapon-cap { top: 3px; font-size: 6.5px; padding: 0 2px; line-height: 1.2; }
+  .gd-weapon-realm { top: 3px; left: 2px; font-size: 5.5px; padding: 0 2px; line-height: 1.2; }
   .gd-start-wave { min-width: 96px; height: 52px; }
   .gd-fight-main { font-size: 14px; }
   .gd-auto-btn { width: 42px; height: 44px; font-size: 9px; }
@@ -1482,8 +1640,41 @@
   .gd-carnage-num, .gd-kills-num { font-size: 18px; }
   .gd-aim-bar, .gd-hint, .gd-hud.gd-in-battle .gd-hint, .gd-minimap-box { bottom: calc(82px + var(--safe-b)); }
   .gd-hud.gd-aim-open .gd-hint { bottom: calc(142px + var(--safe-b)); }
-  .gd-turret-panel { top: 42px; right: 6px; width: 192px; padding: 6px 7px; }
-  .gd-turret-upgrade, .gd-turret-sell { min-height: 36px; font-size: 11px; }
+  .gd-turret-panel {
+    top: 38px;
+    right: 6px;
+    width: 224px;
+    padding: 5px 6px;
+    border-width: 2.5px;
+    border-radius: 10px;
+    box-shadow: inset 0 2px 0 rgba(255, 246, 218, 0.1), 0 3px 0 rgba(18, 14, 10, 0.75);
+    max-height: calc(100dvh - 122px);
+    overflow-y: auto;
+  }
+  .gd-turret-head { gap: 5px; }
+  .gd-turret-ico { width: 26px; height: 26px; padding: 2px; border-radius: 6px; }
+  .gd-turret-info { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+  .gd-turret-name { flex: 1 0 100%; font-size: 11.5px; line-height: 1.05; }
+  .gd-turret-level { margin-top: 0; font-size: 9px; gap: 3px; white-space: nowrap; }
+  .gd-tpip { width: 5px; height: 4px; border-width: 1px; }
+  .gd-turret-badges { margin-top: 0; gap: 3px; flex-wrap: nowrap; }
+  .gd-aim-badge, .gd-biome-bonus { font-size: 7px; padding: 0 3px; line-height: 1.25; border-width: 1px; }
+  .gd-turret-close { width: 24px; height: 24px; font-size: 11px; border-radius: 6px; }
+  .gd-turret-stats { margin: 4px 0; gap: 4px; }
+  .gd-turret-stat { padding: 2px 2px; border-width: 1.5px; border-radius: 5px; }
+  .gd-turret-stat-value { font-size: 11px; line-height: 1.05; }
+  .gd-turret-stat-label { font-size: 7px; line-height: 1.05; }
+  .gd-turret-aim { margin-bottom: 4px; gap: 4px; }
+  .gd-turret-aim-label { font-size: 9.5px; }
+  .gd-turret-aim .gd-aim-btn { width: 34px; height: 22px; font-size: 11px; border-width: 2px; border-radius: 6px; padding: 0; box-shadow: 0 1px 0 var(--ink); }
+  .gd-overclock-row { gap: 4px; margin-bottom: 3px; }
+  .gd-oc-btn { min-height: 30px; padding: 2px 3px; font-size: 9.5px; border-width: 2px; border-radius: 7px; }
+  .gd-oc-badge { min-height: 32px; padding: 2px 4px; font-size: 8px; border-width: 2px; border-radius: 7px; }
+  .gd-turret-actions { gap: 4px; }
+  .gd-turret-upgrade, .gd-turret-sell { min-height: 32px; padding: 2px 4px; font-size: 10px; border-width: 2px; border-radius: 7px; }
+  .gd-turret-sell { flex: 0 0 54px; }
+  .gd-turret-sell-full { flex: 1; min-height: 22px; padding: 1px 4px; font-size: 9.5px; border-radius: 6px; }
+  .gd-turret-btn-sub { font-size: 9.5px; margin-top: 0; }
   .gd-banner { top: 34%; min-width: 196px; padding: 5px 14px; border-width: 3px; }
   .gd-banner-title { font-size: 20px; }
   .gd-banner-sub { font-size: 10.5px; margin-top: 2px; }

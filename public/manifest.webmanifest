@@ -1,12 +1,12 @@
 {
-  "name": "Graveyard Defense",
-  "short_name": "Graveyard",
-  "description": "Cozy town by day. Four gates of goblin chaos by night.",
+  "name": "Horde Defense",
+  "short_name": "HordeDef",
+  "description": "Multi-biome horde defense — hold every realm.",
   "start_url": "/",
   "display": "fullscreen",
-  "orientation": "landscape",
-  "background_color": "#2e3a30",
-  "theme_color": "#2e3a30",
+  "orientation": "any",
+  "background_color": "#1b1f23",
+  "theme_color": "#1b1f23",
   "icons": [
     {
       "src": "/favicon.png",

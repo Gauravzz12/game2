@@ -1284,7 +1284,7 @@ function drawBellTower(ctx, x, y, pal) {
   rrect(ctx, x - 3.4, y + 8, 6.8, 12, 3, '#2c2620', OUTLINE, 1.6);
 }
 
-function drawFloodgate(ctx, x, y, ang, pal) {
+function drawFloodgate(ctx, x, y, ang, _pal) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
   shadow(ctx, 0, 10, PATH_W * 0.56, 12, 0.25);
   // gate planks across the tunnel
@@ -1417,7 +1417,7 @@ function drawCave(ctx, x, y, ang) {
   ctx.restore();
 }
 
-function drawExit(ctx, x, y, ang, pal) {
+function drawExit(ctx, x, y, ang, _pal) {
   // pull the strip back along the route so it is fully visible even when
   // the route endpoint sits on (or beyond) the world edge
   let px = x, py = y;

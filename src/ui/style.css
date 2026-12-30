@@ -1020,3 +1020,193 @@
 }
 .gd-turret-panel { width: 234px; }
 @media (max-height: 460px) { .gd-turret-panel { width: 232px; } }
+
+/* ---------- Final Polish Pass: flat earthy craft, zero overlaps/clipping ---------- */
+
+/* 1. Tactile flat beveled buttons (top light lip + dark bottom lip, no gradients/neon) */
+.gd-btn, .gd-map-play, .gd-meta-buy, .gd-start-wave, .gd-ctl-btn,
+.gd-aim-btn, .gd-turret-upgrade, .gd-turret-sell, .gd-hotbar-more {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 246, 218, 0.22),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.24),
+    0 4px 0 #241a10;
+}
+.gd-btn:active, .gd-map-play:active, .gd-meta-buy:active, .gd-start-wave:active,
+.gd-ctl-btn:active, .gd-aim-btn:active, .gd-turret-upgrade:active, .gd-turret-sell:active {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 246, 218, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 1px 0 #241a10;
+}
+.gd-ctl-mute {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+.gd-ctl-mute.gd-ctl-muted {
+  background: #4e3528;
+  border-color: #7d3f32;
+}
+
+/* 2. Title screen moon halo & skyline polish */
+.gd-title-moon {
+  box-shadow: 0 0 0 10px rgba(239, 227, 194, 0.2), 0 0 0 22px rgba(239, 227, 194, 0.08);
+}
+.gd-title-play {
+  border-width: 4px;
+  letter-spacing: 0.12em;
+}
+.gd-title-foot {
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  padding: 4px 14px;
+}
+
+/* 3. Map select mechanic pill badge */
+.gd-map-preview { position: relative; }
+.gd-map-mech {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(36, 26, 16, 0.88);
+  border: 1.5px solid #e8c15a;
+  color: #f3e9d2;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+/* 4. Meta upgrade cards with icons + affordable highlight */
+.gd-meta-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gd-meta-icon {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 5px;
+  border-radius: 9px;
+  background: #2e2318;
+  border: 2px solid #241a10;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.gd-meta-icon svg { display: block; width: 100%; height: 100%; }
+.gd-meta-title-wrap {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.gd-meta-card.gd-meta-afford {
+  border-color: #d9a441;
+  box-shadow: 0 5px 0 rgba(20, 14, 8, 0.5), inset 0 0 0 1px rgba(232, 193, 90, 0.45);
+}
+.gd-meta-card.gd-meta-maxed {
+  border-color: #5c8f45;
+}
+
+/* 5. Hotbar overflow & lock badge polish */
+.gd-weapon-cost {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.gd-weapon-lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  top: 3px;
+  right: 4px;
+}
+.gd-weapon.gd-weapon-locked .gd-weapon-cost {
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: #d8cbae;
+}
+.gd-weapon.gd-selected {
+  border-color: #e8c15a;
+  background: #7c603a;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 246, 218, 0.25),
+    0 0 0 2px #241a10,
+    0 3px 0 #241a10;
+}
+
+/* 6. Hint sits cleanly right of minimap and above hotbar — zero overlaps */
+.gd-hint {
+  left: 218px;
+  right: 14px;
+  bottom: 108px;
+  transform: none;
+  max-width: none;
+  font-size: 13px;
+  padding: 6px 14px;
+  background: rgba(43, 33, 22, 0.92);
+  border: 2.5px solid #241a10;
+  box-shadow: 0 3px 0 rgba(20, 14, 8, 0.45);
+  z-index: 6;
+}
+.gd-hud.gd-in-battle .gd-hint {
+  left: 218px;
+  right: 88px;
+  bottom: 14px;
+}
+
+/* 7. Ability buttons: full METEOR label + clear ready pulse rim */
+.gd-ability {
+  width: 66px;
+  height: 62px;
+}
+.gd-ability-name {
+  font-size: 10px;
+  letter-spacing: 0.01em;
+}
+.gd-ability.gd-ready {
+  border-color: #e8c15a;
+  background: #675035;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 246, 218, 0.24),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.24),
+    0 0 0 2px #241a10,
+    0 4px 0 #241a10;
+}
+
+/* 8. Phone landscape (844x390 and below) tight safe spacing */
+@media (max-height: 460px) {
+  .gd-hud-controls { top: 56px; gap: 5px; }
+  .gd-ctl-btn { min-width: 40px; min-height: 40px; padding: 4px 7px; font-size: 13px; }
+  .gd-abilities { top: 104px; right: 8px; gap: 5px; max-height: calc(100dvh - 114px); }
+  .gd-ability { width: 62px; height: 56px; }
+  .gd-ability-name { font-size: 9.5px; letter-spacing: 0; }
+  .gd-ability-icon { inset: 5px 10px 16px; }
+  .gd-hint {
+    left: 222px;
+    right: 12px;
+    bottom: 94px;
+    font-size: 11.5px;
+    padding: 5px 12px;
+  }
+  .gd-hud.gd-in-battle .gd-hint {
+    left: 222px;
+    right: 80px;
+    bottom: 10px;
+  }
+  .gd-weapon { width: 68px; }
+  .gd-weapon-cost { font-size: 11px; }
+  .gd-weapon.gd-weapon-locked .gd-weapon-cost { font-size: 9.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gd-ability.gd-ready { animation: none; }
+}
+

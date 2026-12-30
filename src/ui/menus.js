@@ -147,6 +147,40 @@ function perLevelText(perLevel) {
   return '';
 }
 
+function muteSvg(muted) {
+  return muted
+    ? `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M4 9h4l5-4v14l-5-4H4z" fill="#e2d5b4" stroke="#241a10" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M16 9l5 6M21 9l-5 6" stroke="#d96b52" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>`
+    : `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M4 9h4l5-4v14l-5-4H4z" fill="#e8c15a" stroke="#241a10" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#e2d5b4" stroke-width="2" stroke-linecap="round"/>
+      </svg>`;
+}
+
+function lockSvg() {
+  return `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+    <path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="#e2d5b4" stroke-width="2"/>
+    <rect x="3" y="7" width="10" height="7" rx="2" fill="#8a795c" stroke="#241a10" stroke-width="1.4"/>
+  </svg>`;
+}
+
+function metaIconSvg(id = '') {
+  const key = String(id).toLowerCase();
+  if (key.includes('tesla')) return iconSvg('zap', '#7d9bb3');
+  if (key.includes('rail')) return iconSvg('sniper', '#a8b8a0');
+  if (key.includes('nova')) return iconSvg('nova', '#b39a7d');
+  if (key.includes('coin') || key.includes('chest') || key.includes('robber')) return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16" fill="#d9a441" stroke="#241a10" stroke-width="3"/><circle cx="24" cy="24" r="10" fill="none" stroke="#8a6524" stroke-width="2.5"/></svg>`;
+  if (key.includes('gate') || key.includes('health')) return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 L40 12 V24 C40 34 32 41 24 44 C16 41 8 34 8 24 V12 Z" fill="#6d8f56" stroke="#241a10" stroke-width="3"/><path d="M24 14 v18 M15 23 h18" stroke="#f3e9d2" stroke-width="4" stroke-linecap="round"/></svg>`;
+  if (key.includes('bone') || key.includes('damage')) return iconSvg('stream', '#c98f4e');
+  if (key.includes('hand') || key.includes('rate')) return iconSvg('shredder', '#d9c698');
+  if (key.includes('tower') || key.includes('range')) return iconSvg('mortar', '#8fa382');
+  if (key.includes('spirit') || key.includes('ability')) return iconSvg('freeze', '#7fa8b8');
+  if (key.includes('scrap') || key.includes('sell')) return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 34 L26 10 L36 16 L22 40 Z" fill="#c9973f" stroke="#241a10" stroke-width="3"/><circle cx="15" cy="36" r="5" fill="#6e5638" stroke="#241a10" stroke-width="2.5"/></svg>`;
+  return iconSvg('holy', '#e8c15a');
+}
+
 export class UI {
   constructor(rootEl, cb = {}) {
     this.root = rootEl;
@@ -166,6 +200,7 @@ export class UI {
     this._cooldowns = {};
     this._armedId = null;
     this._turret = null;
+    this._muted = false;
     this._hudState = {};
     this._settings = { music: 0.8, sfx: 0.8, quality: 'high' };
     this._toastTimer = null;
@@ -186,13 +221,14 @@ export class UI {
           </div>
           <div class="gd-hud-right">
             <div class="gd-hud-coins" data-ref="wave">Wave 1</div>
-            <div class="gd-hud-sub" data-ref="remainingLine"><span class="gd-hud-sub-label">SKELETONS LEFT</span> <span data-ref="remaining">0</span></div>
+            <div class="gd-hud-sub" data-ref="remainingLine"><span class="gd-hud-sub-label">LEFT</span> <span data-ref="remaining">0</span></div>
           </div>
         </div>
         <div class="gd-hud-controls">
           <button type="button" class="gd-ctl-btn" data-act="speed" data-id="1" aria-label="Game speed 1x">1×</button>
           <button type="button" class="gd-ctl-btn" data-act="speed" data-id="2" aria-label="Game speed 2x">2×</button>
           <button type="button" class="gd-ctl-btn" data-act="speed" data-id="3" aria-label="Game speed 3x">3×</button>
+          <button type="button" class="gd-ctl-btn gd-ctl-mute" data-act="mute-toggle" data-ref="muteBtn" aria-label="Toggle sound">${muteSvg(false)}</button>
           <button type="button" class="gd-ctl-btn" data-act="pause" aria-label="Pause game">❚❚</button>
         </div>
         <div class="gd-abilities" data-ref="abilities"></div>
@@ -223,7 +259,7 @@ export class UI {
       healthBox: q('healthBox'), healthLabel: q('healthLabel'), healthFill: q('healthFill'),
       wave: q('wave'), remainingLine: q('remainingLine'), remaining: q('remaining'),
       abilities: q('abilities'), aimBar: q('aimBar'), turretPanel: q('turretPanel'), hint: q('hint'),
-      hotbar: q('hotbar'), startWave: q('startWave'),
+      hotbar: q('hotbar'), startWave: q('startWave'), muteBtn: q('muteBtn'),
       speedBtns: [...rootEl.querySelectorAll('[data-act="speed"]')],
     };
 
@@ -234,6 +270,15 @@ export class UI {
     };
     rootEl.addEventListener('click', this._onClick);
     this.el.screen.addEventListener('input', (e) => this._onSettingInput(e));
+  }
+
+  setMuted(muted) {
+    this._muted = !!muted;
+    if (this.el.muteBtn) {
+      this.el.muteBtn.innerHTML = muteSvg(this._muted);
+      this.el.muteBtn.classList.toggle('gd-ctl-muted', this._muted);
+      this.el.muteBtn.setAttribute('aria-label', this._muted ? 'Unmute sound' : 'Mute sound');
+    }
   }
 
   destroy() {
@@ -301,6 +346,9 @@ export class UI {
         cb.onSpeed?.(n);
         break;
       }
+      case 'mute-toggle':
+        cb.onToggleMute?.();
+        break;
       case 'pause':
         cb.onPause?.();
         if (this.el.pause.hidden) this.showPause();
@@ -430,23 +478,24 @@ export class UI {
     const best = save.bestWave?.[map.id] || 0;
     const prevName = this._maps.find((m) => m.id === map.unlockAfter)?.name;
     const lockMsg = prevName ? `Clear ${prevName} to unlock.` : 'Locked — clear the earlier map first.';
+    const mech = map.mechanic ? `<span class="gd-map-mech">${esc(map.mechanic.name || map.mechanic.type)}</span>` : '';
     return `
       <article class="gd-map-card ${unlocked ? '' : 'gd-locked'}"
         ${unlocked ? `data-act="map" data-id="${esc(map.id)}" role="button" tabindex="0" aria-label="Play ${esc(map.name)}"`
                    : `data-act="map-locked" data-msg="${esc(lockMsg)}"`}>
-        <div class="gd-map-preview">${mapPreviewSvg(map)}</div>
+        <div class="gd-map-preview">${mapPreviewSvg(map)}${mech}</div>
         <div class="gd-map-name">${esc(map.name || map.id)}</div>
         <div class="gd-map-desc">${esc(map.desc || '')}</div>
         <div class="gd-map-meta">
           <span>${starsHtml(stars)}</span>
           <span><span class="gd-map-meta-label">WAVES</span> ${this._mode === 'endless' ? '∞' : fmt(map.waves)}</span>
-          ${best > 0 ? `<span><span class="gd-map-meta-label">BEST</span> Wave ${fmt(best)}</span>` : ''}
+          ${best > 0 ? `<span><span class="gd-map-meta-label">BEST</span> W${fmt(best)}</span>` : ''}
           ${map.startCoins != null ? `<span><span class="gd-map-meta-label">START</span> ${fmt(map.startCoins)}c</span>` : ''}
-          ${map.health != null ? `<span><span class="gd-map-meta-label">HEALTH</span> ${fmt(map.health)}</span>` : ''}
+          ${map.health != null ? `<span><span class="gd-map-meta-label">HP</span> ${fmt(map.health)}</span>` : ''}
         </div>
         ${unlocked
           ? `<button type="button" class="gd-map-play" data-act="map" data-id="${esc(map.id)}">▶ ${this._mode === 'endless' ? 'ENDLESS' : 'PLAY'}</button>`
-          : `<div class="gd-map-lock">✕ ${esc(lockMsg)}</div>`}
+          : `<div class="gd-map-lock">${lockSvg()} ${esc(lockMsg)}</div>`}
       </article>`;
   }
 
@@ -479,6 +528,7 @@ export class UI {
       : Math.round((Number(u.baseCost) || 0) * Math.pow(Number(u.growth) || 1, level));
     const afford = (Number(save.meta) || 0) >= cost;
     const effect = perLevelText(u.perLevel);
+    const isUnlock = /unlock/i.test(u.desc || '') || String(u.id || '').startsWith('unlock_');
     let pips = '';
     if (max <= 12) {
       pips = '<span class="gd-pips">' +
@@ -486,11 +536,15 @@ export class UI {
         '</span>';
     }
     return `
-      <article class="gd-meta-card">
-        <div class="gd-meta-name">${esc(u.name || u.id)}</div>
-        <div class="gd-meta-desc">${esc(u.desc || '')}</div>
-        ${effect && !(/unlock/i.test(u.desc || '') && /unlock/i.test(effect)) ? `<div class="gd-meta-effect">${esc(effect)}</div>` : ''}
-        <div class="gd-meta-level"><span>Lv ${level}/${max}</span>${pips}</div>
+      <article class="gd-meta-card ${maxed ? 'gd-meta-maxed' : afford ? 'gd-meta-afford' : ''}">
+        <div class="gd-meta-head">
+          <span class="gd-meta-icon">${metaIconSvg(u.id)}</span>
+          <div class="gd-meta-title-wrap">
+            <div class="gd-meta-name">${esc(u.name || u.id)}</div>
+            <div class="gd-meta-level"><span>Lv ${level}/${max}</span>${pips}</div>
+          </div>
+        </div>
+        <div class="gd-meta-desc">${esc(u.desc || (isUnlock ? '' : effect))}</div>
         <button type="button" class="gd-meta-buy ${maxed ? 'gd-maxed' : ''}" data-act="meta-buy" data-id="${esc(u.id)}"
           ${maxed || !afford ? 'disabled' : ''}>
           ${maxed ? '★ MAXED' : `Buy · ☠ ${fmt(cost)}`}
@@ -696,7 +750,7 @@ export class UI {
     this.el.hotbar.innerHTML = this._weapons.map((w, i) => {
       const locked = this._weaponLocked(w);
       const costLine = locked
-        ? (w.unlock?.meta ? 'META SHOP' : 'LOCKED')
+        ? (w.unlock?.meta ? 'SHOP' : 'LOCKED')
         : `${fmt(w.cost)}c`;
       const tip = [w.name, w.desc].filter(Boolean).join(' — ');
       return `
@@ -704,7 +758,7 @@ export class UI {
           data-act="weapon" data-id="${esc(w.id)}" data-cost="${Number(w.cost) || 0}" data-locked="${locked ? 1 : 0}"
           title="${esc(tip)}" aria-label="${esc(w.name || w.id)}${locked ? ', locked' : `, ${fmt(w.cost)} coins`}">
           ${i < 8 ? `<span class="gd-weapon-key">${i + 1}</span>` : ''}
-          ${locked ? '<span class="gd-weapon-lock">✕</span>' : ''}
+          ${locked ? `<span class="gd-weapon-lock">${lockSvg()}</span>` : ''}
           <span class="gd-weapon-icon">${iconSvg(w.kind, w.color)}</span>
           <span class="gd-weapon-name">${esc(w.name || w.id)}</span>
           <span class="gd-weapon-cost">${costLine}</span>
@@ -781,6 +835,7 @@ export class UI {
       ready = Math.max(0, Math.min(1, ready));
       const cooling = ready < 1;
       btn.classList.toggle('gd-cooling', cooling);
+      btn.classList.toggle('gd-ready', !cooling && String(this._armedId) !== btn.dataset.id);
       btn.classList.toggle('gd-armed', !cooling && String(this._armedId) === btn.dataset.id);
       const overlay = btn.querySelector('.gd-ability-cd');
       const h = `${Math.round((1 - ready) * 100)}%`;
@@ -867,18 +922,35 @@ export class UI {
   }
 }
 
-// Flat tombstone skyline for the title screen (inline SVG, no gradients).
+// Flat layered graveyard skyline for the title screen (inline SVG, no gradients).
 function titleGroundSvg() {
+  const pines = [
+    [15, 76, 26], [85, 86, 22], [268, 72, 28], [690, 74, 28], [868, 78, 26], [938, 86, 22],
+  ].map(([x, y, w]) =>
+    `<polygon points="${x},${y - 36} ${x - w / 2},${y + 6} ${x + w / 2},${y + 6}" fill="#4c5b46" stroke="#364232" stroke-width="2"/>
+     <polygon points="${x},${y - 20} ${x - w * 0.65},${y + 28} ${x + w * 0.65},${y + 28}" fill="#455340" stroke="#364232" stroke-width="2"/>`).join('');
+  const fence = Array.from({ length: 18 }, (_, i) => {
+    const x = 350 + i * 16;
+    return `<path d="M${x} 130 V96 L${x + 2} 90 L${x + 4} 96 V130" fill="#32281c"/>`;
+  }).join('') + `<rect x="348" y="102" width="276" height="4" fill="#32281c"/><rect x="348" y="114" width="276" height="4" fill="#32281c"/>`;
   const stones = [
-    [40, 58, 34, 62], [120, 76, 26, 44], [205, 50, 38, 70], [300, 82, 24, 38],
-    [640, 66, 30, 54], [725, 48, 40, 72], [820, 78, 26, 42], [905, 60, 34, 60],
-  ].map(([x, y, w, h]) =>
-    `<path d="M${x} 130 V${y + 14} a${w / 2} ${w / 2} 0 0 1 ${w} 0 V130 Z" fill="#93a487" stroke="#43503f" stroke-width="3"/>
-     <path d="M${x + 7} ${y + 26} h${w - 14}" stroke="#43503f" stroke-width="3" stroke-linecap="round"/>`).join('');
+    [42, 62, 32], [118, 78, 24], [198, 54, 36], [298, 84, 24],
+    [640, 68, 30], [728, 50, 38], [820, 78, 26], [902, 62, 32],
+  ].map(([x, y, w]) =>
+    `<path d="M${x} 130 V${y + 14} a${w / 2} ${w / 2} 0 0 1 ${w} 0 V130 Z" fill="#93a487" stroke="#3e4b3a" stroke-width="3"/>
+     <path d="M${x + w / 2} ${y + 14} v20 M${x + w / 2 - 7} ${y + 22} h14" stroke="#3e4b3a" stroke-width="2.8" stroke-linecap="round"/>`).join('');
   return `<svg viewBox="0 0 960 130" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 52 Q240 18 480 42 T960 34 V130 H0 Z" fill="#66755f"/>
+    <path d="M0 64 Q180 28 380 54 T760 44 T960 58 V130 H0 Z" fill="#5d6d56"/>
+    ${pines}
+    <path d="M0 78 Q240 48 480 68 T960 62 V130 H0 Z" fill="#66755f"/>
+    <g transform="translate(154,32)">
+      <polygon points="0,26 24,2 48,26" fill="#4f5a4a" stroke="#323b2f" stroke-width="2.5"/>
+      <rect x="4" y="26" width="40" height="46" fill="#77826f" stroke="#323b2f" stroke-width="2.5"/>
+      <path d="M18 72 V48 a6 6 0 0 1 12 0 V72 Z" fill="#2c2419"/>
+    </g>
+    ${fence}
     ${stones}
-    <path d="M0 108 Q300 90 560 102 T960 98 V130 H0 Z" fill="#4c5a46"/>
+    <path d="M0 108 Q300 94 560 105 T960 100 V130 H0 Z" fill="#43503e"/>
   </svg>`;
 }
 

@@ -61,9 +61,18 @@ const THROTTLE = {
   defeat:    { gap: 1200, voices: 1, dur: 2.40, jitter: 0.00, prio: true },
   ability:   { gap: 220,  voices: 2, dur: 0.70, jitter: 0.04, prio: true },
   coin:      { gap: 55,   voices: 4, dur: 0.22, jitter: 0.07 },
-  boss:      { gap: 900,  voices: 1, dur: 1.80, jitter: 0.01, prio: true },
-  freeze:    { gap: 450,  voices: 2, dur: 1.10, jitter: 0.04, prio: true },
-  meteor:    { gap: 320,  voices: 2, dur: 1.20, jitter: 0.06, prio: true },
+  boss:       { gap: 900,  voices: 1, dur: 1.80, jitter: 0.01, prio: true },
+  freeze:     { gap: 450,  voices: 2, dur: 1.10, jitter: 0.04, prio: true },
+  meteor:     { gap: 320,  voices: 2, dur: 1.20, jitter: 0.06, prio: true },
+  sniper:     { gap: 110,  voices: 3, dur: 0.36, jitter: 0.05 },
+  acid:       { gap: 90,   voices: 3, dur: 0.38, jitter: 0.12 },
+  shredder:   { gap: 85,   voices: 3, dur: 0.18, jitter: 0.12 },
+  holyBell:   { gap: 320,  voices: 2, dur: 1.15, jitter: 0.02, prio: true },
+  missile:    { gap: 280,  voices: 2, dur: 0.90, jitter: 0.04, prio: true },
+  pitFall:    { gap: 90,   voices: 3, dur: 0.28, jitter: 0.16 },
+  rotate:     { gap: 45,   voices: 2, dur: 0.05, jitter: 0.08 },
+  ready:      { gap: 350,  voices: 1, dur: 0.45, jitter: 0.00, prio: true },
+  killGolden: { gap: 240,  voices: 2, dur: 0.70, jitter: 0.03, prio: true },
 };
 const GLOBAL_VOICE_CAP = 36;
 
@@ -169,7 +178,7 @@ export class SoundBank {
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
 
       return true;
-    } catch (_) {
+    } catch {
       this._ctx = null;
       return false;
     }
@@ -184,7 +193,7 @@ export class SoundBank {
         if (p && p.catch) p.catch(() => {});
       }
       if (this._musicWanted) this._startScheduler();
-    } catch (_) { /* audio is never allowed to break the game */ }
+    } catch { /* audio is never allowed to break the game */ }
   }
 
   setVolumes(music, sfx) {
@@ -197,7 +206,7 @@ export class SoundBank {
         this._musicGain.gain.setTargetAtTime(this._musicVol, t, 0.03);
         this._sfxGain.gain.setTargetAtTime(this._sfxVol, t, 0.03);
       }
-    } catch (_) { /* no-op */ }
+    } catch { /* no-op */ }
   }
 
   // ------------------------------------------------------------- primitives
@@ -355,7 +364,7 @@ export class SoundBank {
       dest = out;
 
       this._dispatch(name, now, pitch, dest);
-    } catch (_) { /* no-op */ }
+    } catch { /* no-op */ }
   }
 
   _dispatch(name, t, p, d) {
@@ -514,6 +523,57 @@ export class SoundBank {
         this._tone(d, { type: 'sine', f: 98 * p, f1: 29 * p, t: t + 0.48, dur: 0.68, vol: 0.65 });
         break;
 
+      case 'sniper': // razor rail crack + high metallic ring
+        this._noise(d, { t, dur: 0.14, vol: 0.34, type: 'highpass', f: 2200, f1: 700 });
+        this._tone(d, { type: 'sawtooth', f: 1900 * p, f1: 180 * p, t, dur: 0.22, vol: 0.14, filter: 4200, filterF1: 600, q: 2.2 });
+        this._tone(d, { type: 'sine', f: 2640 * p, f1: 1320 * p, t: t + 0.015, dur: 0.28, vol: 0.07 });
+        break;
+
+      case 'acid': // wet splat + sizzling bubble hiss
+        this._tone(d, { type: 'sine', f: 420 * p, f1: 160 * p, t, dur: 0.16, vol: 0.16 });
+        this._noise(d, { t, dur: 0.34, vol: 0.18, type: 'bandpass', f: 1400 * p, f1: 3200 * p, q: 3.2, attack: 0.03 });
+        this._tone(d, { type: 'sine', f: 680 * p, f1: 1040 * p, t: t + 0.09, dur: 0.11, vol: 0.08 });
+        break;
+
+      case 'shredder': // fast metallic saw clang/whirr
+        this._tone(d, { type: 'sawtooth', f: 340 * p, f1: 210 * p, t, dur: 0.13, vol: 0.09, filter: 2200, q: 3 });
+        this._noise(d, { t, dur: 0.11, vol: 0.12, type: 'bandpass', f: 3400 * p, q: 4 });
+        break;
+
+      case 'holyBell': // resonant chapel bell chime + warm harmonic overtones
+        this._tone(d, { type: 'sine', f: 392 * p, t, dur: 1.1, vol: 0.24, attack: 0.004 });
+        this._tone(d, { type: 'sine', f: 392 * 2.0 * p, t, dur: 0.8, vol: 0.11, attack: 0.004 });
+        this._tone(d, { type: 'sine', f: 392 * 2.756 * p, t, dur: 0.45, vol: 0.06, attack: 0.004 });
+        this._tone(d, { type: 'triangle', f: 784 * p, t: t + 0.06, dur: 0.65, vol: 0.08, attack: 0.01 });
+        break;
+
+      case 'missile': // rocket whoosh swoop down
+        this._noise(d, { t, dur: 0.36, vol: 0.26, type: 'bandpass', f: 650, f1: 2600, q: 1.4, attack: 0.04 });
+        this._tone(d, { type: 'sawtooth', f: 520 * p, f1: 190 * p, t, dur: 0.34, vol: 0.11, filter: 1600, filterF1: 420 });
+        break;
+
+      case 'pitFall': // earthy dirt tumble + dull bone clatter
+        this._tone(d, { type: 'sine', f: 160 * p, f1: 54 * p, t, dur: 0.18, vol: 0.26 });
+        this._noise(d, { t, dur: 0.2, vol: 0.18, f: 520, f1: 160 });
+        this._noise(d, { t: t + 0.06, dur: 0.06, vol: 0.1, type: 'bandpass', f: 2400 * p, q: 5 });
+        break;
+
+      case 'rotate': // crisp wooden ratchet tick
+        this._tone(d, { type: 'triangle', f: 520 * p, f1: 310 * p, t, dur: 0.04, vol: 0.09 });
+        this._noise(d, { t, dur: 0.02, vol: 0.05, type: 'bandpass', f: 1800, q: 2.5 });
+        break;
+
+      case 'ready': // gentle two-note chime when ability recharges
+        this._seq(d, [[76, 0, 0.16], [83, 0.09, 0.28]],
+          { t, pitch: p, vol: 0.09, type: 'sine' });
+        break;
+
+      case 'killGolden': // sparkling golden coin-burst arpeggio
+        this._seq(d, [[76, 0, 0.14], [81, 0.06, 0.14], [85, 0.12, 0.18], [88, 0.18, 0.36]],
+          { t, pitch: p, vol: 0.12, type: 'triangle' });
+        this._noise(d, { t: t + 0.12, dur: 0.26, vol: 0.04, type: 'highpass', f: 6500 });
+        break;
+
       default:
         break;
     }
@@ -571,7 +631,7 @@ export class SoundBank {
       // scheduler is already running, the new mode simply takes over from
       // the next scheduled step — no restart, no gap.
       if (this._ctx) this._startScheduler();
-    } catch (_) { /* no-op */ }
+    } catch { /* no-op */ }
   }
 
   stopMusic() {
@@ -585,7 +645,7 @@ export class SoundBank {
         // Fade the bus so already-scheduled pads don't ring on after stop.
         this._musicBus.gain.setTargetAtTime(0, this._ctx.currentTime, 0.06);
       }
-    } catch (_) { /* no-op */ }
+    } catch { /* no-op */ }
   }
 
   _startScheduler() {
@@ -611,7 +671,7 @@ export class SoundBank {
         this._nextTime += stepDur;
         this._step++;
       }
-    } catch (_) { /* keep the timer alive; next tick retries */ }
+    } catch { /* keep the timer alive; next tick retries */ }
   }
 
   _scheduleStep(step, t, stepDur) {

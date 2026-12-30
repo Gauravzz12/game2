@@ -1705,6 +1705,197 @@
   .gd-banner-sub { font-size: 10.5px; margin-top: 2px; }
 }
 
+/* ---------- Rewarded Ads, Threat Preview, Perk Draft, Revive ---------- */
+
+.gd-ad-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1.5px solid var(--ink);
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+}
+
+.gd-supply-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 9px;
+  background: #3d5234;
+  border: 2.5px solid var(--ink);
+  border-radius: 10px;
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: inset 0 2px 0 rgba(255, 246, 218, 0.16), 0 3px 0 rgba(18, 14, 10, 0.72);
+}
+.gd-supply-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(18, 14, 10, 0.72); }
+.gd-supply-btn[hidden] { display: none; }
+
+.gd-threat-chip {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #f3c478;
+  border-color: var(--ink);
+  background: #3b2a1e;
+  white-space: nowrap;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gd-threat-chip[hidden] { display: none; }
+
+.gd-btn-ad-double {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 14px;
+  background: var(--emerald);
+  color: var(--cream);
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: inset 0 2px 0 rgba(255, 246, 218, 0.22), 0 3px 0 var(--ink);
+}
+.gd-btn-ad-double:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.gd-ad-claimed {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 2px solid #4d6a42;
+  border-radius: 8px;
+  background: #273422;
+  color: #b7d9a3;
+  font-size: 12px;
+  font-weight: 900;
+  text-align: center;
+  letter-spacing: 0.06em;
+}
+
+.gd-perk-modal {
+  width: min(640px, 94vw);
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: 16px 16px 12px;
+  text-align: center;
+}
+.gd-perk-title { margin: 0; font-size: 22px; color: var(--gold); letter-spacing: 0.04em; }
+.gd-perk-sub { margin: 4px 0 12px; font-size: 12.5px; color: var(--parchment); }
+.gd-perk-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.gd-perk-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 6px;
+  padding: 12px 11px;
+  background: var(--panel-raised);
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  color: var(--cream);
+  box-shadow: inset 0 2px 0 rgba(255, 246, 218, 0.14), 0 4px 0 var(--ink);
+  cursor: pointer;
+}
+.gd-perk-card:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+.gd-perk-card[data-tag="OFFENSE"] { border-top: 5px solid #c95b42; }
+.gd-perk-card[data-tag="ECONOMY"] { border-top: 5px solid #d8b25a; }
+.gd-perk-card[data-tag="DEFENSE"] { border-top: 5px solid #6b9a58; }
+.gd-perk-card[data-tag="TACTICS"] { border-top: 5px solid #6caab8; }
+.gd-perk-tag { font-size: 9.5px; font-weight: 900; letter-spacing: 0.12em; color: var(--gold); }
+.gd-perk-name { font-size: 14.5px; font-weight: 900; line-height: 1.15; }
+.gd-perk-desc { font-size: 12px; line-height: 1.3; color: var(--parchment); }
+.gd-perk-foot { margin-top: 12px; display: flex; justify-content: center; }
+
+.gd-revive-modal {
+  width: min(380px, 92vw);
+  padding: 18px 16px 14px;
+  text-align: center;
+}
+.gd-revive-desc { margin: 10px 0 12px; font-size: 13.5px; color: var(--parchment); line-height: 1.35; }
+.gd-revive-actions { display: flex; flex-direction: column; gap: 8px; }
+
+.gd-ad-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 11, 8, 0.84);
+  padding: 16px;
+}
+.gd-ad-card {
+  width: min(360px, 92vw);
+  padding: 18px;
+  background: var(--panel-wood);
+  border: 3px solid var(--gold);
+  border-radius: 14px;
+  box-shadow: 0 6px 0 var(--ink);
+  color: var(--cream);
+  text-align: center;
+}
+.gd-ad-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+}
+.gd-ad-title { margin-top: 10px; font-size: 20px; font-weight: 900; }
+.gd-ad-reward { margin-top: 6px; font-size: 13.5px; color: var(--parchment); }
+.gd-ad-bar {
+  margin: 14px 0 12px;
+  height: 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 8px;
+  background: var(--panel-dark);
+  overflow: hidden;
+}
+.gd-ad-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--emerald);
+}
+.gd-ad-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gd-ad-count { font-size: 12px; color: var(--parchment); font-weight: 700; }
+
+@media (orientation: landscape) and (min-width: 600px) {
+  .gd-hud-left { flex-direction: row; align-items: center; gap: 6px; }
+}
+@media (max-width: 520px) {
+  .gd-perk-grid { grid-template-columns: 1fr; }
+  .gd-threat-chip { max-width: 145px; font-size: 9.5px; }
+  .gd-supply-btn { height: 32px; padding: 0 7px; font-size: 11px; }
+}
+@media (max-height: 335px) {
+  .gd-supply-btn { height: 30px; padding: 0 7px; font-size: 10.5px; }
+  .gd-threat-chip { font-size: 9px; padding: 0 5px; height: 22px; max-width: 150px; }
+  .gd-perk-modal { padding: 10px 12px; }
+  .gd-perk-title { font-size: 17px; }
+  .gd-perk-card { padding: 8px 9px; gap: 4px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gd-start-wave, .gd-alert-dot, .gd-star-pop,
   .gd-banner.gd-banner-show, .gd-hud.gd-low-hp::after { animation: none; }

@@ -616,6 +616,9 @@ export class UI {
               <span class="gd-coins-val" data-ref="coins">0</span>
             </div>
             <button type="button" class="gd-ctl-btn gd-ctl-gear" data-act="pause" aria-label="Pause and menu">${gearSvg(20)}</button>
+            <button type="button" class="gd-ctl-btn gd-supply-btn" data-act="supply-ad" data-ref="supplyBtn" hidden aria-label="Watch ad for bonus coins">
+              <span class="gd-ad-badge">AD</span><span class="gd-supply-amt" data-ref="supplyAmt">+110c</span>
+            </button>
             <div class="gd-float-chip gd-meta-chip" data-ref="metaLine" hidden>
               ${skullSvg(13, '#eab94e')}+<span data-ref="metaEarned">0</span>
             </div>
@@ -626,6 +629,7 @@ export class UI {
               <button type="button" class="gd-ctl-btn gd-ctl-speed" data-act="speed-cycle" data-ref="speedBtn" aria-label="Cycle game speed">1×</button>
             </div>
             <div class="gd-sub-row">
+              <span class="gd-float-chip gd-threat-chip" data-ref="threatChip" hidden></span>
               <span class="gd-float-chip gd-rem-chip" data-ref="remainingLine" hidden>${skullSvg(12, '#ef9c88')}<span data-ref="remaining">0</span></span>
               <span class="gd-float-chip gd-kills-chip">K:<span data-ref="kills">0</span></span>
             </div>
@@ -705,6 +709,7 @@ export class UI {
       hud: rootEl.querySelector('.gd-hud'),
       screen: q('screen'), pause: q('pause'), toast: q('toast'),
       coins: q('coins'), kills: q('kills'), metaLine: q('metaLine'), metaEarned: q('metaEarned'),
+      supplyBtn: q('supplyBtn'), supplyAmt: q('supplyAmt'), threatChip: q('threatChip'),
       healthBox: q('healthBox'), healthLabel: q('healthLabel'), healthFill: q('healthFill'),
       waveProgress: q('waveProgress'), waveProgressFill: q('waveProgressFill'),
       wave: q('wave'), remainingLine: q('remainingLine'), remaining: q('remaining'),
@@ -932,6 +937,12 @@ export class UI {
       case 'turret-flip': cb.onFlipAim?.(); break;
       case 'turret-snap': cb.onSnapAim?.(); break;
       case 'weapon-confirm': cb.onConfirmPlace?.(); break;
+      case 'supply-ad': cb.onSupplyAd?.(); break;
+      case 'double-skulls': cb.onDoubleSkulls?.(); break;
+      case 'perk-pick': cb.onChoosePerk?.(id); break;
+      case 'perk-skip': cb.onSkipPerk?.(); break;
+      case 'revive-ad': cb.onReviveAd?.(); break;
+      case 'revive-decline': cb.onReviveDecline?.(); break;
       case 'turret-close':
         cb.onClosePanel?.();
         if (!this.el.turretPanel.hidden) this.hideTurretPanel();
@@ -1292,6 +1303,11 @@ export class UI {
           <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(r.coinsEarned)}</div><div class="gd-report-stat-label">Coins</div></div>
           <div class="gd-report-stat gd-stat-skulls"><div class="gd-report-stat-value">${skullSvg(16, '#eab94e')} +${fmt(r.metaEarned)}</div><div class="gd-report-stat-label">Skulls</div></div>
         </div>
+        ${r.canDoubleSkulls ? `
+          <button type="button" class="gd-btn gd-btn-ad-double" data-act="double-skulls">
+            <span class="gd-ad-badge">AD</span> 2× SKULLS (+${fmt(r.metaEarned)})
+          </button>` : r.doubledSkulls ? `
+          <div class="gd-ad-claimed">✓ 2× SKULLS CLAIMED</div>` : ''}
         <div class="gd-report-actions-main">
           <button type="button" class="gd-btn gd-btn-gold gd-report-meta" data-act="meta-open">
             ${skullSvg(17, '#1f1c1a')} UPGRADES
@@ -1304,6 +1320,54 @@ export class UI {
           <button type="button" class="gd-btn gd-btn-small" data-act="quit">Menu</button>
         </div>
       </div>`);
+  }
+
+  showPerkDraft(choices = [], wave = 2) {
+    this.hideTurretPanel();
+    const cards = choices.map((p) => `
+      <button type="button" class="gd-perk-card" data-act="perk-pick" data-id="${esc(p.id)}" data-tag="${esc(p.tag || 'TACTICS')}">
+        <span class="gd-perk-tag">${esc(p.tag || 'PERK')}</span>
+        <span class="gd-perk-name">${esc(p.name)}</span>
+        <span class="gd-perk-desc">${esc(p.desc)}</span>
+      </button>
+    `).join('');
+    this._showScreen('perk', 'gd-screen-dim', `
+      <div class="gd-panel gd-perk-modal">
+        <div class="gd-perk-head">
+          <h2 class="gd-perk-title">FIELD PERK · W${fmt(wave)}</h2>
+          <p class="gd-perk-sub">Pick 1 bonus for the rest of this run</p>
+        </div>
+        <div class="gd-perk-grid">${cards}</div>
+        <div class="gd-perk-foot">
+          <button type="button" class="gd-btn gd-btn-small" data-act="perk-skip">Skip</button>
+        </div>
+      </div>`);
+  }
+
+  hidePerkDraft() {
+    if (this._screen === 'perk') this.hideScreens();
+  }
+
+  showReviveOffer(heal = 8, wave = 1) {
+    this.hideTurretPanel();
+    this._showScreen('revive', 'gd-screen-dim', `
+      <div class="gd-panel gd-revive-modal">
+        <div class="gd-revive-crest">
+          <h2 class="gd-report-title">GATE BREACHED!</h2>
+          <p class="gd-report-sub">Wave ${fmt(wave)} · One-time Last Stand</p>
+        </div>
+        <p class="gd-revive-desc">Restore <strong>${fmt(heal)} Gate HP</strong> and freeze the entire horde for 2.6 seconds.</p>
+        <div class="gd-revive-actions">
+          <button type="button" class="gd-btn gd-btn-ad-double" data-act="revive-ad">
+            <span class="gd-ad-badge">AD</span> REVIVE (+${fmt(heal)} HP)
+          </button>
+          <button type="button" class="gd-btn gd-btn-small" data-act="revive-decline">End Run</button>
+        </div>
+      </div>`);
+  }
+
+  hideReviveOffer() {
+    if (this._screen === 'revive') this.hideScreens();
   }
 
   // ---------- HUD ----------
@@ -1420,6 +1484,21 @@ export class UI {
     }
 
     if (s.speed != null) this._markSpeed(Number(s.speed) || 1);
+    if (this.el.supplyBtn) {
+      const inBuild = BUILD_STATES.has(st);
+      const supplyLeft = Number(this._hudState.supplyLeft) || 0;
+      const showSupply = inBuild && supplyLeft > 0;
+      this.el.supplyBtn.hidden = !showSupply;
+      if (showSupply && this.el.supplyAmt) {
+        this._setText(this.el.supplyAmt, `+${fmt(this._hudState.supplyAmount || 110)}c`);
+      }
+    }
+    if (this.el.threatChip) {
+      const threat = String(this._hudState.nextWaveThreat || '').trim();
+      const showThreat = BUILD_STATES.has(st) && !!threat;
+      this.el.threatChip.hidden = !showThreat;
+      if (showThreat) this._setText(this.el.threatChip, threat);
+    }
     if (s.biome != null) {
       const nextBiome = String(s.biome || '').toLowerCase() || null;
       if (nextBiome !== this._mapBiome) {

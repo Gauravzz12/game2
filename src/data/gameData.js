@@ -1040,11 +1040,13 @@ export function wavePlan(map, wave, endless = false) {
 
   const interval = Math.max(0.032, 0.115 - w * 0.007 - tier * 0.004);
 
-  let hpMul = (1.32 + (w - 1) * 0.34) * (1 + tier * 0.35);
-  if (w > 10) hpMul *= Math.pow(1.22, w - 10);
+  let hpMul = (1.32 + (w - 1) * 0.36 + Math.max(0, w - 4) ** 2 * 0.11) * (1 + tier * 0.35);
+  if (w > 10) hpMul *= Math.pow(1.24, w - 10);
   if (endless && w <= 10) hpMul *= 1.15;
 
-  const speedMul = Math.min(1.5, 1.08 + (w - 1) * 0.02 + tier * 0.025);
+  const speedMul = Math.min(1.62, 1.08 + (w - 1) * 0.025 + tier * 0.025);
+  const armorBonus = Math.floor(Math.max(0, w - 2) / 2) + Math.floor(tier / 2);
+  const eliteChance = w < 3 ? 0 : Math.min(0.28, 0.04 + (w - 3) * 0.022 + tier * 0.015);
 
   let boss = 0;
   if (w % 5 === 0) boss = endless || w > 10 ? 1 + Math.floor(w / 10) : (w === 10 ? 2 : 1);
@@ -1068,7 +1070,7 @@ export function wavePlan(map, wave, endless = false) {
     mix.push({ enemy: 'skeleton', weight: 1 });
   }
 
-  return { total, interval, mix, hpMul, speedMul, boss, bossId };
+  return { total, interval, mix, hpMul, speedMul, armorBonus, eliteChance, boss, bossId };
 }
 
 // ---------------------------------------------------------------------------
@@ -1149,4 +1151,50 @@ export const ECONOMY = {
   lossSkullsBase: 14,
   lossSkullsPerWave: 6,
   lossSkullsPerKill: 0.12,
+  supplyBase: 110,
+  supplyPerWave: 35,
+  supplyMaxPerRun: 2,
+  reviveHpPct: 0.5,
+  perkWaves: [2, 4, 6, 8],
 };
+
+// ---------------------------------------------------------------------------
+// ELITE_MODS — escalating champion modifiers spawned from Wave 3+
+// ---------------------------------------------------------------------------
+
+export const ELITE_MODS = [
+  {
+    id: 'juggernaut', name: 'Ironclad', minWave: 3, weight: 0.45,
+    hpMul: 2.25, speedMul: 0.92, armorAdd: 2, scaleMul: 1.2,
+    rewardMul: 3.2, ringColor: '#c8a14a', tint: 0xd9c28a,
+  },
+  {
+    id: 'frenzy', name: 'Frenzied', minWave: 3, weight: 0.35,
+    hpMul: 1.45, speedMul: 1.34, armorAdd: 0, scaleMul: 1.06,
+    rewardMul: 2.6, ringColor: '#c95b42', tint: 0xf09d82,
+  },
+  {
+    id: 'warlord', name: 'Warlord', minWave: 5, weight: 0.20,
+    hpMul: 2.9, speedMul: 1.04, armorAdd: 3, scaleMul: 1.3,
+    rewardMul: 5.0, ringColor: '#e8c456', tint: 0xf7e396,
+  },
+];
+
+// ---------------------------------------------------------------------------
+// RUN_PERKS — Orc Problem-style mid-run field perk draft cards (pick 1 of 3)
+// ---------------------------------------------------------------------------
+
+export const RUN_PERKS = [
+  { id: 'hollow_bolts', name: 'Hollow-Point Bolts', tag: 'OFFENSE', desc: '+18% damage for all turrets this run.', fx: { damagePct: 0.18 } },
+  { id: 'greased_gears', name: 'Greased Gears', tag: 'OFFENSE', desc: '+15% fire rate for all turrets this run.', fx: { ratePct: 0.15 } },
+  { id: 'long_sights', name: 'Brass Optics', tag: 'TACTICS', desc: '+12% turret range this run.', fx: { rangePct: 0.12 } },
+  { id: 'armor_shred', name: 'Barbed Iron', tag: 'OFFENSE', desc: 'All hits ignore +2 enemy armor this run.', fx: { armorPen: 2 } },
+  { id: 'vital_edges', name: 'Keen Edges', tag: 'OFFENSE', desc: '+12% chance for double-damage crits.', fx: { critChancePct: 0.12 } },
+  { id: 'shrapnel', name: 'Packed Powder', tag: 'OFFENSE', desc: '+22% splash & aura radius this run.', fx: { aoePct: 0.22 } },
+  { id: 'scourge_vials', name: 'Virulent Vials', tag: 'TACTICS', desc: '+30% burn, venom & acid DoT damage.', fx: { dotPct: 0.30 } },
+  { id: 'plunderers', name: 'Bounty Ledger', tag: 'ECONOMY', desc: '+25% coins from kills & wave clears.', fx: { coinPct: 0.25 } },
+  { id: 'deep_pockets', name: 'Quartermaster', tag: 'ECONOMY', desc: '+5% wave interest on saved coins.', fx: { interestPct: 0.05 } },
+  { id: 'iron_gate', name: 'Ironclad Gate', tag: 'DEFENSE', desc: '+6 max Gate HP and repair 6 HP now.', fx: { health: 6 } },
+  { id: 'quick_relics', name: 'Eager Relics', tag: 'TACTICS', desc: '-18% active ability cooldowns.', fx: { abilityCdPct: 0.18 } },
+  { id: 'field_bonus', name: 'War Spoils', tag: 'ECONOMY', desc: '+180 coins immediately & +10% streak gold.', fx: { instantCoins: 180, streakBonusPct: 0.10 } },
+];

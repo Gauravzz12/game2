@@ -6,12 +6,14 @@ import {
   MAPS, WEAPONS, ENEMIES, ABILITIES, META_UPGRADES,
   WORLD_L, WORLD_P, orientMap,
   wavePlan, turretStats, upgradeCost, overclockCost, ECONOMY,
+  ELITE_MODS, RUN_PERKS,
 } from '../data/gameData.js'
 import { createTextures, drawMapTexture } from '../art/textures.js'
 import { FX_SHEETS } from '../art/fxManifest.js'
 import { SoundBank } from '../audio/sfx.js'
 import { UI } from '../ui/menus.js'
 import { loadSave, storeSave, metaEffects, metaCost, metaLevel } from './save.js'
+import { showRewardedAd } from './ads.js'
 
 export const WORLD_W = WORLD_L.w
 export const WORLD_H = WORLD_L.h
@@ -142,7 +144,20 @@ export class GraveyardGame {
       onSellTurret: () => this.sellTurret(),
       onRotateAim: (dir) => this.rotateAim(dir),
       onClosePanel: () => this.selectTurret(null),
+      onSupplyAd: () => this.watchAdSupplyCrate(),
+      onDoubleSkulls: () => this.watchAdDoubleSkulls(),
+      onChoosePerk: (id) => this.choosePerk(id),
+      onSkipPerk: () => this.skipPerk(),
+      onReviveAd: () => this.watchAdRevive(),
+      onReviveDecline: () => this.declineRevive(),
     })
+
+    this.runPerks = []
+    this.supplyUsesLeft = ECONOMY.supplyMaxPerRun
+    this.reviveUsed = false
+    this.doubledSkulls = false
+    this.awaitingRevive = false
+    this.awaitingPerk = false
 
     const game = this
     this.phaser = new Phaser.Game({
@@ -242,32 +257,53 @@ export class GraveyardGame {
     return mapKey
   }
 
+  hudInsetsCss() {
+    if (this.state !== 'build' && this.state !== 'battle' && this.state !== 'report') {
+      return { top: 0, bottom: 0 }
+    }
+    const cam = this.scene?.cameras?.main
+    const ch = cam?.height || window.innerHeight || 540
+    const topEl = document.querySelector('.gd-hud-top')
+    const dockEl = document.querySelector('.gd-dock')
+    const topRect = topEl && !topEl.closest('[hidden]') ? topEl.getBoundingClientRect() : null
+    const dockRect = dockEl && !dockEl.closest('[hidden]') ? dockEl.getBoundingClientRect() : null
+    const top = topRect && topRect.height > 0 ? Math.max(0, topRect.bottom) : (ch < 360 ? 40 : 52)
+    const bottom = dockRect && dockRect.height > 0 ? Math.max(0, ch - dockRect.top) : (ch < 360 ? 84 : this.isPortrait ? 116 : 102)
+    return { top: top + 8, bottom: bottom + 14 }
+  }
+
+  hudInsetsWorld() {
+    const cam = this.scene?.cameras?.main
+    const zoom = Math.max(0.1, cam?.zoom || 0.5)
+    const css = this.hudInsetsCss()
+    return { top: css.top / zoom, bottom: css.bottom / zoom }
+  }
+
   defaultCenter() {
+    const { top, bottom } = this.hudInsetsWorld()
     return {
       x: this.worldW / 2,
-      y: this.isPortrait ? this.worldH * 0.56 : this.worldH / 2,
+      y: (this.worldH + bottom - top) / 2,
     }
   }
 
   minZoom() {
     if (!this.scene) return 0.4
     const cam = this.scene.cameras.main
+    const css = this.hudInsetsCss()
+    const availH = Math.max(120, cam.height - css.top - css.bottom)
+    if (this.state === 'build' || this.state === 'battle') {
+      return Math.min(cam.width / this.worldW, availH / this.worldH)
+    }
     return Math.min(cam.width / this.worldW, cam.height / this.worldH)
   }
 
   idealStartZoom() {
     if (!this.scene) return 0.5
     const cam = this.scene.cameras.main
-    if (this.isPortrait) {
-      // Portrait (1080x1720): fill 100% phone width, ZERO sidebars
-      return cam.width / this.worldW
-    }
-    // Ultra-wide landscape phones (> 2.0 aspect): fill 100% width with ZERO sidebars
-    if (cam.height > 0 && cam.width / cam.height > 2.0) {
-      return cam.width / this.worldW
-    }
-    // Standard ~16:9 desktop: frame entire canyon cleanly
-    return Math.min(cam.width / this.worldW, cam.height / this.worldH)
+    // Fill 100% viewport width on portrait and landscape phones/tablets — ZERO sidebars.
+    // clampCamera() adds live top HUD & bottom dock margins so every pad pans completely clear.
+    return cam.width / this.worldW
   }
 
   canAffordAnyMeta() {
@@ -659,10 +695,173 @@ export class GraveyardGame {
     return false
   }
 
+  recomputeFx() {
+    const base = metaEffects(this.save, META_UPGRADES)
+    const fx = { ...ZERO_FX, ...base }
+    for (const perk of this.runPerks || []) {
+      if (!perk?.fx) continue
+      for (const [k, v] of Object.entries(perk.fx)) {
+        if (k in fx) fx[k] += v
+      }
+    }
+    this.fx = fx
+    for (const t of this.turrets || []) {
+      t.stats = this.computeStats(t)
+    }
+  }
+
+  supplyAmount() {
+    return ECONOMY.supplyBase + Math.max(0, this.wave) * ECONOMY.supplyPerWave
+  }
+
+  nextWaveThreatText() {
+    const nextW = this.wave + 1
+    const plan = wavePlan(this.map, nextW, this.mode === 'endless')
+    const parts = []
+    if (plan.boss > 0) {
+      const bDef = ENEMIES.find(e => e.id === plan.bossId)
+      parts.push(`BOSS: ${bDef?.name || 'Boss'}${plan.boss > 1 ? ` ×${plan.boss}` : ''}`)
+    }
+    if (plan.armorBonus > 0) parts.push(`+${plan.armorBonus} Armor`)
+    if (plan.eliteChance > 0) parts.push(`${Math.round(plan.eliteChance * 100)}% Elites`)
+    return parts.join(' · ')
+  }
+
+  offerRunPerks() {
+    const owned = new Set((this.runPerks || []).map(p => p.id))
+    const pool = RUN_PERKS.filter(p => !owned.has(p.id))
+    const source = pool.length >= 3 ? pool : RUN_PERKS
+    const choices = []
+    const copy = [...source]
+    while (choices.length < 3 && copy.length > 0) {
+      const idx = Math.floor(Math.random() * copy.length)
+      choices.push(copy.splice(idx, 1)[0])
+    }
+    if (!choices.length) return
+    this.awaitingPerk = true
+    this.paused = true
+    this.ui.showPerkDraft?.(choices, this.wave)
+  }
+
+  choosePerk(id) {
+    const perk = RUN_PERKS.find(p => p.id === id)
+    this.awaitingPerk = false
+    this.paused = false
+    this.ui.hidePerkDraft?.()
+    if (!perk) return
+    this.runPerks.push(perk)
+    this.recomputeFx()
+    if (perk.fx?.health) {
+      this.maxHealth += perk.fx.health
+      this.health = Math.min(this.maxHealth, this.health + perk.fx.health)
+    }
+    if (perk.fx?.instantCoins) {
+      this.coins += perk.fx.instantCoins
+      this.coinsEarned += perk.fx.instantCoins
+    }
+    this.sound.play('upgrade')
+    this.ui.toast(`Perk active: ${perk.name}`)
+    this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
+    this.pushHUD()
+    this.drawCoverageOverlay()
+  }
+
+  skipPerk() {
+    this.awaitingPerk = false
+    this.paused = false
+    this.ui.hidePerkDraft?.()
+  }
+
+  async watchAdSupplyCrate() {
+    if (this.state !== 'build' || this.supplyUsesLeft <= 0) return
+    const amt = this.supplyAmount()
+    const res = await showRewardedAd('supply_crate', {
+      title: 'Supply Crate',
+      rewardLabel: `+${amt} coins`,
+    })
+    if (!res.rewarded) {
+      if (res.cancelled) this.ui.toast('Supply drop cancelled')
+      return
+    }
+    this.supplyUsesLeft--
+    this.coins += amt
+    this.coinsEarned += amt
+    this.sound.play('killGolden')
+    this.ui.toast(`Supply drop! +${amt} coins`)
+    this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
+    this.pushHUD()
+  }
+
+  async watchAdDoubleSkulls() {
+    if (this.state !== 'report' || this.doubledSkulls || this.metaEarned <= 0) return
+    const bonus = this.metaEarned
+    const res = await showRewardedAd('double_skulls', {
+      title: 'Double Run Rewards',
+      rewardLabel: `+${bonus} Skulls`,
+    })
+    if (!res.rewarded) return
+    this.doubledSkulls = true
+    this.metaEarned += bonus
+    this.save.meta += bonus
+    storeSave(this.save)
+    this.sound.play('victory')
+    if (this.lastReport) {
+      this.lastReport = {
+        ...this.lastReport,
+        metaEarned: this.metaEarned,
+        doubledSkulls: true,
+        canDoubleSkulls: false,
+        hasAffordableMeta: this.canAffordAnyMeta(),
+      }
+      this.ui.showReport(this.lastReport)
+    }
+    this.ui.toast(`Rewards doubled! +${bonus} Skulls`)
+  }
+
+  async watchAdRevive() {
+    if (!this.awaitingRevive) return
+    const heal = Math.max(4, Math.ceil(this.maxHealth * ECONOMY.reviveHpPct))
+    const res = await showRewardedAd('revive', {
+      title: 'Last Stand Revive',
+      rewardLabel: `Restore ${heal} HP & freeze horde`,
+    })
+    if (!res.rewarded) return
+    this.reviveUsed = true
+    this.awaitingRevive = false
+    this.paused = false
+    this.ui.hideReviveOffer?.()
+    this.health = Math.min(this.maxHealth, heal)
+    this.lowHpWarned = false
+    // Push back and freeze enemies near the gate so the player gets a true second chance!
+    for (const e of this.enemies) {
+      if (e.dead) continue
+      e.stunUntil = Math.max(e.stunUntil, this.time + 2.6)
+      e.turnUntil = Math.max(e.turnUntil, this.time + 1.4)
+    }
+    this.sound.play('waveClear')
+    this.ui.showBanner?.('LAST STAND!', `+${heal} HP · HORDE FROZEN`, 'win')
+    this.pushHUD()
+  }
+
+  declineRevive() {
+    if (!this.awaitingRevive) return
+    this.awaitingRevive = false
+    this.paused = false
+    this.ui.hideReviveOffer?.()
+    this.endRun(false)
+  }
+
   startRun(mapId, mode) {
     const baseMap = MAPS.find(m => m.id === mapId) || MAPS[0]
     this.mode = mode || 'campaign'
-    this.fx = metaEffects(this.save, META_UPGRADES)
+    this.runPerks = []
+    this.supplyUsesLeft = ECONOMY.supplyMaxPerRun
+    this.reviveUsed = false
+    this.doubledSkulls = false
+    this.awaitingRevive = false
+    this.awaitingPerk = false
+    this.lastReport = null
+    this.recomputeFx()
     this.clearBattlefield()
     this.ensureMapTexture(baseMap, this.detectPortrait())
     this.state = 'build'
@@ -690,16 +889,6 @@ export class GraveyardGame {
     this.save.stats.runs++
     storeSave(this.save)
 
-    const cam = this.scene.cameras.main
-    const dc = this.defaultCenter()
-    cam.setZoom(this.idealStartZoom())
-    cam.centerOn(dc.x, dc.y)
-    this.clampCamera()
-    this.spawnExitGlow()
-    this.minimapOpen = false
-    this.ui.setMinimapOpen?.(this.minimapOpen)
-    this.ui.setAutoAbilities?.(this.autoAbilities)
-
     this.ui.hideScreens()
     this.setupMechanic()
     this.ui.showHUD()
@@ -723,6 +912,18 @@ export class GraveyardGame {
     this.ui.showHotbar(hotbarWeapons, null, this.coins, unlockedIds, this.weaponCounts(), this.weaponCapsMap(), biome)
     this.ui.showAbilities(ABILITIES, this.abilityFractions(), null)
     this.ui.setHint('')
+
+    // Frame camera AFTER HUD & dock are visible so bottom base pads sit cleanly clear
+    const cam = this.scene.cameras.main
+    cam.setZoom(this.idealStartZoom())
+    const dc = this.defaultCenter()
+    cam.centerOn(dc.x, dc.y)
+    this.clampCamera()
+    this.spawnExitGlow()
+    this.minimapOpen = false
+    this.ui.setMinimapOpen?.(this.minimapOpen)
+    this.ui.setAutoAbilities?.(this.autoAbilities)
+
     this.sound.startMusic('menu')
     this.pushHUD()
     this.drawMinimap()
@@ -730,7 +931,7 @@ export class GraveyardGame {
   }
 
   startWave() {
-    if (this.state !== 'build') return
+    if (this.state !== 'build' || this.awaitingPerk) return
     this.wave++
     this.plan = wavePlan(this.map, this.wave, this.mode === 'endless')
     this.waveTotal = this.plan.total
@@ -752,7 +953,8 @@ export class GraveyardGame {
     this.sound.play('horn')
     if (this.plan.boss) this.sound.play('boss')
     this.sound.startMusic(this.plan.boss ? 'boss' : 'battle')
-    this.ui.showBanner?.(`WAVE ${this.wave}`, 'HOLD THE CANYON!', 'wave')
+    const sub = this.plan.boss ? 'BOSS WAVE · HOLD THE LINE!' : (this.plan.eliteChance > 0 ? `+${this.plan.armorBonus} ARMOR · ${Math.round(this.plan.eliteChance * 100)}% ELITES` : 'HOLD THE CANYON!')
+    this.ui.showBanner?.(`WAVE ${this.wave}`, sub, this.plan.boss ? 'boss' : 'wave')
     this.pushHUD()
   }
 
@@ -783,10 +985,16 @@ export class GraveyardGame {
     this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
     this.pushHUD()
     this.drawCoverageOverlay()
+    const shouldOfferPerk = ECONOMY.perkWaves.includes(this.wave) || (this.wave > 10 && (this.wave - 10) % 3 === 0)
+    if (shouldOfferPerk) {
+      this.offerRunPerks()
+    }
   }
 
   endRun(victory) {
     this.state = 'report'
+    this.awaitingRevive = false
+    this.awaitingPerk = false
     let stars = 0
     if (victory) {
       stars = this.health >= this.maxHealth * 0.75 ? 3 : this.health >= this.maxHealth * 0.4 ? 2 : 1
@@ -812,11 +1020,14 @@ export class GraveyardGame {
     storeSave(this.save)
     this.sound.play(victory ? 'victory' : 'defeat')
     this.sound.startMusic('menu')
-    this.ui.showReport({
+    this.lastReport = {
       victory, waves: this.wave, kills: this.kills, coinsEarned: this.coinsEarned,
       metaEarned: this.metaEarned, stars, mapName: this.map.name, mode: this.mode,
       hasAffordableMeta: this.canAffordAnyMeta(),
-    })
+      canDoubleSkulls: !this.doubledSkulls && this.metaEarned > 0,
+      doubledSkulls: this.doubledSkulls,
+    }
+    this.ui.showReport(this.lastReport)
   }
 
   buyMeta(id) {
@@ -1027,12 +1238,13 @@ export class GraveyardGame {
     const cam = this.scene.cameras.main
     const halfW = (cam.width / cam.zoom) / 2
     const halfH = (cam.height / cam.zoom) / 2
-    const bottomMargin = this.isPortrait ? 180 : 0
-    const maxH = this.worldH + bottomMargin
+    const { top: topMargin, bottom: bottomMargin } = this.hudInsetsWorld()
     const cx = halfW * 2 >= this.worldW ? this.worldW / 2 : clamp(cam.midPoint.x, halfW, this.worldW - halfW)
-    const cy = halfH * 2 >= maxH
-      ? (this.isPortrait ? this.worldH * 0.56 : this.worldH / 2)
-      : clamp(cam.midPoint.y, halfH, maxH - halfH)
+    const minY = halfH - topMargin
+    const maxY = this.worldH + bottomMargin - halfH
+    const cy = maxY <= minY
+      ? (this.worldH + bottomMargin - topMargin) / 2
+      : clamp(cam.midPoint.y, minY, maxY)
     cam.centerOn(cx, cy)
   }
 
@@ -1972,18 +2184,33 @@ export class GraveyardGame {
     const route = forcedRoute || routes[ri] || routes[0]
     const start = route[0]
     const sprite = this.scene.add.sprite(start[0], start[1], `enemy_${def.id}`, 0).setDepth(4)
-    sprite.setScale((def.scale || 1) * 0.84)
+    const isStandard = !this.demoMode && def.behavior !== 'boss' && def.id !== 'golden_skeleton'
+    let elite = null
+    if (isStandard && this.plan?.eliteChance > 0 && Math.random() < this.plan.eliteChance) {
+      const avail = ELITE_MODS.filter(m => this.wave >= m.minWave)
+      if (avail.length > 0) {
+        let wSum = 0
+        for (const m of avail) wSum += m.weight
+        let r = Math.random() * wSum
+        for (const m of avail) { r -= m.weight; if (r <= 0) { elite = m; break } }
+        if (!elite) elite = avail[0]
+      }
+    }
+    const baseScale = (def.scale || 1) * 0.84 * (elite ? elite.scaleMul : 1)
+    sprite.setScale(baseScale)
     if (this.scene.anims.exists(`enemy_${def.id}_walk`)) {
       sprite.play({ key: `enemy_${def.id}_walk`, frameRate: 7 + (def.speed / 16) })
     }
     this.enemyLayer.add(sprite)
-    const hp = Math.round(def.hp * hpMul)
+    const hp = Math.round(def.hp * hpMul * (elite ? elite.hpMul : 1))
+    const armor = (def.armor || 0) + (this.demoMode ? 0 : (this.plan?.armorBonus || 0)) + (elite ? elite.armorAdd : 0)
     const laneOff = (Math.random() - 0.5) * 44
     const e = {
-      def, sprite, hp, maxHp: hp, route, routeIdx: ri, wp: 1,
+      def, sprite, hp, maxHp: hp, armor, elite, rewardMul: elite ? elite.rewardMul : 1,
+      route, routeIdx: ri, wp: 1,
       x: start[0] + (Math.random() - 0.5) * 20, y: start[1] + laneOff,
       ox: (Math.random() - 0.5) * 44, oy: (Math.random() - 0.5) * 44,
-      speed: def.speed * speedMul * (0.93 + Math.random() * 0.14),
+      speed: def.speed * speedMul * (elite ? elite.speedMul : 1) * (0.93 + Math.random() * 0.14),
       kbx: 0, kby: 0, jostlePhase: Math.random() * Math.PI * 2,
       slowMul: 1, slowUntil: 0, stunUntil: 0, turnUntil: 0,
       dotDps: 0, dotUntil: 0, abilityTimer: 2 + Math.random() * 2,
@@ -2138,6 +2365,8 @@ export class GraveyardGame {
         e.sprite.setTint(0x9cd4e0)
       } else if (e.golden) {
         e.sprite.setTint(0xf5d674)
+      } else if (e.elite) {
+        e.sprite.setTint(e.elite.tint)
       } else {
         e.sprite.clearTint()
       }
@@ -2227,7 +2456,17 @@ export class GraveyardGame {
         this.ui.toast(`Enemy through! Health ${Math.max(0, this.health)}`)
       }
     }
-    if (this.health <= 0) { this.health = 0; this.endRun(false) }
+    if (this.health <= 0) {
+      this.health = 0
+      if (!this.reviveUsed && !this.awaitingRevive && !this.demoMode && this.state === 'battle') {
+        this.awaitingRevive = true
+        this.paused = true
+        const heal = Math.max(4, Math.ceil(this.maxHealth * ECONOMY.reviveHpPct))
+        this.ui.showReviveOffer?.(heal, this.wave)
+      } else if (!this.awaitingRevive) {
+        this.endRun(false)
+      }
+    }
     this.pushHUD()
   }
 
@@ -2236,7 +2475,8 @@ export class GraveyardGame {
     let dmg = amount * (e.moonlit ? 1 + (this.map.mechanic?.enemyDamageTakenPct || 25) / 100 : 1)
     if (e.def.behavior === 'ghost' && (source === 'stream' || source === 'shell' || source === 'sniper' || source === 'gatling' || source === 'scatter')) dmg *= 0.4
     if (e.def.behavior === 'shield' && (source === 'stream' || source === 'sniper' || source === 'gatling')) dmg *= 0.45
-    const effArmor = Math.max(0, (e.def.armor || 0) - (this.fx.armorPen || 0))
+    const rawArmor = e.armor != null ? e.armor : (e.def.armor || 0)
+    const effArmor = Math.max(0, rawArmor - (this.fx.armorPen || 0))
     if (effArmor > 0 && source !== 'aoe' && source !== 'dot') dmg = Math.max(0.25, dmg - effArmor)
     if (source !== 'dot' && (this.fx.critChancePct || 0) > 0 && Math.random() < this.fx.critChancePct) {
       dmg *= 2
@@ -2251,7 +2491,8 @@ export class GraveyardGame {
     e.sprite.setTint(0x908068).setTintMode(Phaser.TintModes.ADD)
     this.scene.time.delayedCall(55, () => {
       if (!e.dead && e.sprite.active) {
-        e.sprite.clearTint()
+        if (e.elite) e.sprite.setTint(e.elite.tint)
+        else e.sprite.clearTint()
         e.sprite.setTintMode(Phaser.TintModes.MULTIPLY)
       }
     })
@@ -2279,7 +2520,7 @@ export class GraveyardGame {
         this.ui.showBanner?.(`${this.streak}× CARNAGE!`, `+${bonus}c streak bonus`, 'streak')
       }
       if (!noReward) {
-        const reward = e.def.reward * (1 + this.fx.coinPct)
+        const reward = e.def.reward * (e.rewardMul || 1) * (1 + this.fx.coinPct)
         this.coins += reward
         this.coinsEarned += reward
         if (e.golden) {
@@ -2287,8 +2528,8 @@ export class GraveyardGame {
           this.playFxSheet('fx_coin', e.x, e.y, { size: 78, depth: 12 })
           this.floatText(e.x, e.y - 20, `+${Math.round(reward)}c!`, '#f8df7c')
           this.ui.toast(`Golden skeleton! +${Math.round(reward)} coins`)
-        } else if (e.def.behavior !== 'boss' && reward >= 2) {
-          this.floatText(e.x, e.y - 16, `+${Math.round(reward)}c`, '#f2cf68')
+        } else if (e.def.behavior !== 'boss' && (e.elite || reward >= 2)) {
+          this.floatText(e.x, e.y - 16, `+${Math.round(reward * 10) / 10}c${e.elite ? '★' : ''}`, e.elite ? '#ffe27c' : '#f2cf68')
         }
       }
       this.playAt('death', e.x)
@@ -3431,17 +3672,33 @@ export class GraveyardGame {
     const g = this.hpGfx
     g.clear()
     for (const e of this.enemies) {
-      if (e.dead || e.hp >= e.maxHp) continue
+      if (e.dead) continue
       const b = e.def.behavior
-      if (b !== 'boss' && b !== 'brute' && b !== 'shield' && b !== 'necro' && !e.golden) continue
-      const w = b === 'boss' ? 54 : 30
+      if (e.elite) {
+        const ringCol = Phaser.Display.Color.HexStringToColor(e.elite.ringColor).color
+        const r = 18 * (e.def.scale || 1) * (e.elite.scaleMul || 1.1)
+        g.lineStyle(2.5, 0x1a140e, 0.9)
+        g.strokeCircle(e.x, e.y + 4, r + 1.5)
+        g.lineStyle(2, ringCol, 0.95)
+        g.strokeCircle(e.x, e.y + 4, r)
+      }
+      if (!e.elite && e.hp >= e.maxHp) continue
+      if (b !== 'boss' && b !== 'brute' && b !== 'shield' && b !== 'necro' && !e.golden && !e.elite) continue
+      const w = b === 'boss' ? 54 : (e.elite ? 34 : 30)
       const h = b === 'boss' ? 6 : 4
       const bx = e.x - w / 2
-      const by = e.y - 24 * (e.def.scale || 1)
+      const by = e.y - 24 * (e.def.scale || 1) * (e.elite ? e.elite.scaleMul : 1)
       const f = clamp(e.hp / e.maxHp, 0, 1)
       g.fillStyle(0x241a10, 0.9)
       g.fillRect(bx - 1, by - 1, w + 2, h + 2)
-      g.fillStyle(b === 'boss' ? 0xd94e38 : e.golden ? 0xf5d674 : 0x7fae56, 1)
+      const barCol = b === 'boss'
+        ? 0xd94e38
+        : e.golden
+          ? 0xf5d674
+          : e.elite
+            ? Phaser.Display.Color.HexStringToColor(e.elite.ringColor).color
+            : 0x7fae56
+      g.fillStyle(barCol, 1)
       g.fillRect(bx, by, w * f, h)
     }
   }
@@ -3502,6 +3759,10 @@ export class GraveyardGame {
       mechanic: this.map.mechanic ? `${this.map.mechanic.name}: ${this.map.mechanic.desc}` : '',
       waveProgress,
       streak: this.streak,
+      supplyLeft: this.supplyUsesLeft,
+      supplyAmount: this.supplyAmount(),
+      nextWaveThreat: this.state === 'build' ? this.nextWaveThreatText() : '',
+      perksCount: (this.runPerks || []).length,
     })
   }
 

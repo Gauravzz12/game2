@@ -1562,6 +1562,27 @@
   .gd-howto { grid-template-columns: 1fr; }
   .gd-report-grid { grid-template-columns: repeat(2, 1fr); }
   .gd-title-dock { flex-direction: column; gap: 10px; max-width: 310px; }
+  .gd-hud-top { padding: max(6px, var(--safe-t)) max(6px, var(--safe-r)) 0 max(6px, var(--safe-l)); gap: 4px; }
+  .gd-hud-left { flex-direction: row; align-items: center; gap: 4px; flex-wrap: nowrap; }
+  .gd-hud-right { flex-direction: row-reverse; align-items: center; gap: 4px; flex-wrap: nowrap; }
+  .gd-wave-row { gap: 4px; }
+  .gd-sub-row { gap: 3px; }
+  .gd-coins-chip { height: 32px; font-size: 13px; padding: 0 7px 0 5px; gap: 3px; }
+  .gd-ctl-gear { width: 32px; height: 32px; border-radius: 9px; }
+  .gd-ctl-gear svg { width: 17px; height: 17px; }
+  .gd-supply-btn { height: 32px; padding: 0 6px; font-size: 10.5px; gap: 3px; border-radius: 9px; }
+  .gd-ad-badge { font-size: 8px; padding: 1px 4px; }
+  .gd-wave-chip { height: 30px; font-size: 11.5px; padding: 0 6px; }
+  .gd-ctl-speed { height: 30px; min-width: 32px; font-size: 11.5px; padding: 0 5px; }
+  .gd-rem-chip, .gd-kills-chip { height: 28px; font-size: 10.5px; padding: 0 5px; }
+  .gd-threat-chip { display: none; }
+  .gd-toast { top: calc(44px + var(--safe-t)); }
+  .gd-dock-build { gap: 5px; padding: 6px max(6px, var(--safe-r)) 7px max(6px, var(--safe-l)); }
+  .gd-hotbar { gap: 4px; }
+  .gd-hotbar-more { flex: 0 0 22px; font-size: 18px; }
+  .gd-weapon { width: 62px; height: 64px; padding: 14px 2px 2px; }
+  .gd-weapon-name { font-size: 9.5px; }
+  .gd-start-wave { min-width: 106px; height: 64px; }
   .gd-turret-panel {
     left: 10px;
     right: 10px;

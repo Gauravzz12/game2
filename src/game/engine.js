@@ -301,8 +301,14 @@ export class GraveyardGame {
   idealStartZoom() {
     if (!this.scene) return 0.5
     const cam = this.scene.cameras.main
-    // Fill 100% viewport width on portrait and landscape phones/tablets — ZERO sidebars.
-    // clampCamera() adds live top HUD & bottom dock margins so every pad pans completely clear.
+    if (this.isPortrait) {
+      // On real mobile browsers (address bar + nav bar), viewport height can be ~640-700px.
+      // Fit the entire portrait canyon between top HUD and bottom dock so ZERO pads or gates clip.
+      const css = this.hudInsetsCss()
+      const availH = Math.max(180, cam.height - css.top - css.bottom)
+      return Math.min(cam.width / this.worldW, availH / this.worldH)
+    }
+    // Landscape phones/tablets: fill 100% width with ZERO sidebars; clampCamera pans cleanly past dock.
     return cam.width / this.worldW
   }
 
@@ -912,8 +918,9 @@ export class GraveyardGame {
     this.ui.showHotbar(hotbarWeapons, null, this.coins, unlockedIds, this.weaponCounts(), this.weaponCapsMap(), biome)
     this.ui.showAbilities(ABILITIES, this.abilityFractions(), null)
     this.ui.setHint('')
+    this.pushHUD()
 
-    // Frame camera AFTER HUD & dock are visible so bottom base pads sit cleanly clear
+    // Frame camera AFTER HUD & dock are fully rendered so bottom base pads sit cleanly clear
     const cam = this.scene.cameras.main
     cam.setZoom(this.idealStartZoom())
     const dc = this.defaultCenter()
@@ -925,7 +932,6 @@ export class GraveyardGame {
     this.ui.setAutoAbilities?.(this.autoAbilities)
 
     this.sound.startMusic('menu')
-    this.pushHUD()
     this.drawMinimap()
     this.drawCoverageOverlay()
   }

@@ -48,6 +48,7 @@ export function metaEffects(save, metaUpgrades) {
   const fx = {
     startCoins: 0, health: 0, damagePct: 0, ratePct: 0, rangePct: 0,
     coinPct: 0, abilityCdPct: 0, sellPct: 0, interestPct: 0, metaPct: 0,
+    turretCap: 0,
   }
   for (const up of metaUpgrades || []) {
     const lvl = metaLevel(save, up.id)

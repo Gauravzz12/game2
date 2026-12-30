@@ -1037,7 +1037,7 @@ export function createTextures(scene, data) {
 // --------------------------------------------------------------------- maps
 
 const WORLD_W = 1920, WORLD_H = 1080;
-const PATH_W = 168; // dirt tunnel width in world px
+const PATH_W = 136; // carved canyon trench width in world px
 
 const DEFAULT_PALETTE = {
   wall: '#93a89b', wallDark: '#7d9484', path: '#c2a06b', pathEdge: '#6b4a2f',
@@ -1419,31 +1419,49 @@ function drawCave(ctx, x, y, ang) {
 }
 
 function drawExit(ctx, x, y, ang, _pal) {
-  // pull the strip back along the route so it is fully visible even when
-  // the route endpoint sits on (or beyond) the world edge
   let px = x, py = y;
-  for (let i = 0; i < 60 && (px > WORLD_W - 4 || px < 4 || py > WORLD_H - 4 || py < 4); i++) {
+  for (let i = 0; i < 60 && (px > WORLD_W - 44 || px < 44 || py > WORLD_H - 44 || py < 44); i++) {
     px -= Math.cos(ang) * 6; py -= Math.sin(ang) * 6;
   }
   ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
-  // red/cream checker strip across the tunnel, just inside the exit point
-  const w = 44, half = PATH_W / 2 + 6, cell = 22;
+  const half = PATH_W / 2 + 12;
+  // checker defense line just inside the gate
+  const w = 28, cell = 14;
   ctx.save();
-  ctx.beginPath(); ctx.rect(-w, -half, w, half * 2); ctx.clip();
-  for (let row = 0; row < Math.ceil(half * 2 / cell); row++) {
+  ctx.beginPath(); ctx.rect(-w - 22, -half + 10, w, (half - 10) * 2); ctx.clip();
+  for (let row = 0; row < Math.ceil((half * 2) / cell); row++) {
     for (let cIdx = 0; cIdx < 2; cIdx++) {
-      ctx.fillStyle = (row + cIdx) % 2 ? '#efe3c2' : '#a83a2a';
-      ctx.fillRect(-w + cIdx * cell, -half + row * cell, cell, cell);
+      ctx.fillStyle = (row + cIdx) % 2 ? '#e9ddbd' : '#9c3626';
+      ctx.fillRect(-w - 22 + cIdx * cell, -half + 10 + row * cell, cell, cell);
     }
   }
   ctx.restore();
-  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3;
-  ctx.strokeRect(-w, -half, w, half * 2);
-  // gate posts
-  rrect(ctx, -w - 7, -half - 20, 15, 30, 3, '#8f9184', OUTLINE, 2.4);
-  rrect(ctx, -w - 7, half - 10, 15, 30, 3, '#8f9184', OUTLINE, 2.4);
-  circ(ctx, -w + 0.5, -half - 24, 6, BRASS, OUTLINE, 1.8);
-  circ(ctx, -w + 0.5, half + 24, 6, BRASS, OUTLINE, 1.8);
+  ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.4;
+  ctx.strokeRect(-w - 22, -half + 10, w, (half - 10) * 2);
+  // 2.5D cast shadow from gate towers
+  shadow(ctx, -6, 12, 34, half + 20, 0.32);
+  // overhead stone arch lintel + portcullis bars
+  rrect(ctx, -20, -half - 4, 28, (half + 4) * 2, 4, '#6d7066', OUTLINE, 3);
+  rrect(ctx, -16, -half + 6, 8, (half - 6) * 2, 2, '#8b8d82');
+  ctx.fillStyle = '#2a2219';
+  for (let yy = -half + 18; yy < half - 14; yy += 18) {
+    ctx.fillRect(-1, yy, 6, 10);
+  }
+  // north & south bastion gate towers
+  for (const sgn of [-1, 1]) {
+    const ty = sgn * (half + 10);
+    rrect(ctx, -28, ty - 18, 42, 40, 6, '#484b44', OUTLINE, 3); // tower skirt
+    rrect(ctx, -28, ty - 24, 42, 36, 6, '#7d8076', OUTLINE, 3); // tower top
+    // battlements
+    for (const bx of [-22, -4]) {
+      for (const by of [-20, 2]) {
+        rrect(ctx, bx, ty + by, 10, 9, 1.5, '#92958a', OUTLINE, 1.6);
+      }
+    }
+    // brass finial / brazier ember
+    circ(ctx, -7, ty - 6, 6, '#b08a3e', OUTLINE, 2);
+    circ(ctx, -7, ty - 6, 3, '#e8a83e');
+  }
   ctx.restore();
 }
 
@@ -1460,193 +1478,204 @@ export function drawMapTexture(scene, map) {
   const c = mkCanvas(WORLD_W, WORLD_H);
   const ctx = c.getContext('2d');
 
-  // -- elevated plateau wall base (stippled matte surface, no harsh masonry grid)
-  ctx.fillStyle = pal.wall;
+  // Helper to paint a solid tinted silhouette of a masked canvas
+  const tintMask = (maskCanvas, color) => {
+    const tc = mkCanvas(WORLD_W, WORLD_H);
+    const tctx = tc.getContext('2d');
+    tctx.drawImage(maskCanvas, 0, 0);
+    tctx.globalCompositeOperation = 'source-in';
+    tctx.fillStyle = color;
+    tctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    return tc;
+  };
+
+  // -- LAYER 1: sunken matte canyon trench floor
+  const trenchFloor = shade(pal.path, -0.09);
+  ctx.fillStyle = trenchFloor;
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-  // broad flat earth/moss patches (no gradients)
-  for (let i = 0; i < 34; i++) {
-    const x = rand() * WORLD_W, y = rand() * WORLD_H;
-    ell(ctx, x, y, 110 + rand() * 250, 70 + rand() * 160,
-      alpha(rand() < 0.55 ? pal.wallDark : shade(pal.wall, 0.055), 0.28));
-  }
-  // crisp organic plateau stippling (evokes matte handcrafted turf/rock)
-  for (let i = 0; i < 2400; i++) {
-    const x = rand() * WORLD_W, y = rand() * WORLD_H;
-    const s = 2 + (rand() < 0.25 ? 2 : 1);
-    ctx.fillStyle = alpha(rand() < 0.55 ? shade(pal.wallDark, -0.04) : shade(pal.wall, 0.08), 0.42);
-    ctx.fillRect(x, y, s, s);
-  }
-  // sparse weathered flagstone flecks so walls still read as old graveyard ground
-  for (let i = 0; i < 28; i++) {
-    const x = 60 + rand() * (WORLD_W - 120), y = 60 + rand() * (WORLD_H - 120);
-    rrect(ctx, x, y, 22 + rand() * 26, 12 + rand() * 12, 3,
-      alpha(shade(pal.wall, 0.07), 0.45), alpha(pal.wallDark, 0.55), 1.6);
-  }
-
-  // -- 2.5D carved canyon trenches (raised rim -> bevel cliff face -> calm dirt floor)
-  // Pass 1: outer dark cliff rim carved into the plateau
+  // calm worn center lanes & wheel ruts
   for (const route of routes) {
-    strokeRoute(ctx, route, OUTLINE, PATH_W + 30);
+    strokeRoute(ctx, route, alpha(shade(pal.pathLight, -0.06), 0.34), PATH_W * 0.58);
+    strokeRoute(ctx, route, alpha(shade(pal.pathLight, -0.04), 0.24), PATH_W * 0.28);
   }
-  // Pass 2: upper rock ledge bevel
-  for (const route of routes) {
-    strokeRoute(ctx, route, shade(pal.wallDark, -0.14), PATH_W + 22);
-  }
-  // Pass 3: shifted inner south-facing cliff drop wall (gives crisp top-down elevation depth)
-  ctx.save();
-  ctx.translate(0, 12);
-  for (const route of routes) {
-    strokeRoute(ctx, route, shade(pal.pathEdge, -0.16), PATH_W + 10);
-  }
-  ctx.restore();
-  // Pass 4: inner trench rim shadow
-  for (const route of routes) {
-    strokeRoute(ctx, route, shade(pal.pathEdge, -0.08), PATH_W + 8);
-  }
-  // Pass 5: main calm matte trench floor (slightly darker than bright bone skulls so hordes pop)
-  const trenchFloor = shade(pal.path, -0.07);
-  for (const route of routes) {
-    strokeRoute(ctx, route, trenchFloor, PATH_W - 2);
-  }
-  // Pass 6: subtle recessed shadow strictly along the northern cliff wall edge
-  ctx.save();
-  ctx.beginPath();
-  for (const route of routes) {
-    if (route.length < 2) continue;
-    ctx.moveTo(route[0][0], route[0][1]);
-    for (let i = 1; i < route.length; i++) ctx.lineTo(route[i][0], route[i][1]);
-  }
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  ctx.strokeStyle = alpha('#1c140c', 0.16);
-  ctx.lineWidth = PATH_W - 2;
-  ctx.stroke();
-  ctx.restore();
-  // Pass 7: calm worn center lane shifted slightly south so northern shadow band stays visible
-  ctx.save();
-  ctx.translate(0, 6);
-  for (const route of routes) {
-    strokeRoute(ctx, route, trenchFloor, PATH_W - 24);
-    strokeRoute(ctx, route, alpha(shade(pal.pathLight, -0.08), 0.34), PATH_W * 0.56);
-  }
-  ctx.restore();
-
-  // Pass 8: sparse subtle dirt grain & occasional bone chip (calm floor keeps hordes crisp)
-  for (const route of routes) {
-    sampleRoute(route, 28, (x, y, ang) => {
-      for (let i = 0; i < 2; i++) {
-        const off = (rand() - 0.5) * (PATH_W - 38);
-        const along = (rand() - 0.5) * 20;
-        const px = x + Math.cos(ang) * along - Math.sin(ang) * off;
-        const py = y + Math.sin(ang) * along + Math.cos(ang) * off;
-        ctx.fillStyle = alpha(rand() < 0.6 ? shade(trenchFloor, -0.1) : shade(trenchFloor, 0.08), 0.42);
-        ctx.beginPath(); ctx.arc(px, py, 1.5 + rand() * 2.2, 0, Math.PI * 2); ctx.fill();
-      }
-      if (rand() < 0.11) {
-        const off = (rand() - 0.5) * (PATH_W - 58);
-        const px = x - Math.sin(ang) * off, py = y + Math.cos(ang) * off;
-        ell(ctx, px, py, 5 + rand() * 3, 3 + rand() * 2, alpha(shade(trenchFloor, -0.16), 0.55));
-      }
-    });
-  }
-  // Faint worn wheel-rut tracks down the trench
   for (const route of routes) {
     for (const side of [-1, 1]) {
       ctx.beginPath();
       let started = false;
-      sampleRoute(route, 26, (x, y, ang) => {
+      sampleRoute(route, 24, (x, y, ang) => {
         const px = x - Math.sin(ang) * side * PATH_W * 0.22;
         const py = y + Math.cos(ang) * side * PATH_W * 0.22;
         if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
       });
-      ctx.strokeStyle = alpha(shade(trenchFloor, -0.12), 0.28);
-      ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.strokeStyle = alpha(shade(trenchFloor, -0.14), 0.32);
+      ctx.lineWidth = 4.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       ctx.stroke();
     }
   }
-  // Subtle painted/worn directional chevrons showing horde flow
+  // sparse gravel grain inside trenches
   for (const route of routes) {
-    sampleRoute(route, 210, (x, y, ang) => {
-      if (x < 140 || x > WORLD_W - 140) return;
+    sampleRoute(route, 34, (x, y, ang) => {
+      for (let i = 0; i < 2; i++) {
+        const off = (rand() - 0.5) * (PATH_W - 28);
+        const along = (rand() - 0.5) * 18;
+        const px = x + Math.cos(ang) * along - Math.sin(ang) * off;
+        const py = y + Math.sin(ang) * along + Math.cos(ang) * off;
+        ctx.fillStyle = alpha(rand() < 0.6 ? shade(trenchFloor, -0.12) : shade(trenchFloor, 0.08), 0.38);
+        ctx.beginPath(); ctx.arc(px, py, 1.4 + rand() * 2, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+  }
+  // faint directional chevrons showing horde direction down every branch
+  for (const route of routes) {
+    sampleRoute(route, 220, (x, y, ang) => {
+      if (x < 110 || x > WORLD_W - 140) return;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(ang);
-      ctx.strokeStyle = alpha(pal.pathLight, 0.28);
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = alpha(pal.pathLight, 0.32);
+      ctx.lineWidth = 4.6;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(-12, -18);
-      ctx.lineTo(10, 0);
-      ctx.lineTo(-12, 18);
+      ctx.moveTo(-10, -15);
+      ctx.lineTo(9, 0);
+      ctx.lineTo(-10, 15);
       ctx.stroke();
       ctx.restore();
     });
   }
-  // Occasional weathered cliff-edge rock chunks along the trench wall (replaces metallic rivets)
+
+  // -- BUILD RAISED PLATEAU MASK (entire world minus carved multi-branch canyon trenches)
+  const platCanvas = mkCanvas(WORLD_W, WORLD_H);
+  const pctx = platCanvas.getContext('2d');
+  pctx.fillStyle = pal.wall;
+  pctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  // broad organic earth & moss tonal patches (zero gradients)
+  for (let i = 0; i < 42; i++) {
+    const x = rand() * WORLD_W, y = rand() * WORLD_H;
+    ell(pctx, x, y, 90 + rand() * 220, 60 + rand() * 140,
+      alpha(rand() < 0.52 ? pal.wallDark : shade(pal.wall, 0.06), 0.3));
+  }
+  // stippled matte texture grain
+  for (let i = 0; i < 3200; i++) {
+    const x = rand() * WORLD_W, y = rand() * WORLD_H;
+    const s = 2 + (rand() < 0.25 ? 2 : 1);
+    pctx.fillStyle = alpha(rand() < 0.55 ? shade(pal.wallDark, -0.04) : shade(pal.wall, 0.09), 0.44);
+    pctx.fillRect(x, y, s, s);
+  }
+  // sparse weathered terrace flagstones
+  for (let i = 0; i < 44; i++) {
+    const x = 40 + rand() * (WORLD_W - 80), y = 40 + rand() * (WORLD_H - 80);
+    rrect(pctx, x, y, 22 + rand() * 24, 11 + rand() * 10, 3,
+      alpha(shade(pal.wall, 0.08), 0.45), alpha(pal.wallDark, 0.55), 1.4);
+  }
+  // Carve the multi-branch canyon silhouette cleanly out of the plateau
+  pctx.globalCompositeOperation = 'destination-out';
+  pctx.lineJoin = 'round';
+  pctx.lineCap = 'round';
   for (const route of routes) {
-    sampleRoute(route, 66, (x, y, ang) => {
+    strokeRoute(pctx, route, '#000', PATH_W);
+  }
+  pctx.globalCompositeOperation = 'source-over';
+
+  // -- LAYER 2: solid cast ambient drop shadow onto the sunken trench floor
+  const cliffShadow = tintMask(platCanvas, '#17100a');
+  ctx.save();
+  ctx.globalAlpha = 0.36;
+  ctx.drawImage(cliffShadow, 0, 36);
+  ctx.restore();
+
+  // -- LAYER 3: true 2.5D vertical striated cliff faces (extruded south 28px in flat rock strata!)
+  const cliffBase = tintMask(platCanvas, OUTLINE);
+  const cliffDeep = tintMask(platCanvas, shade(pal.wallDark, -0.22));
+  const cliffMid = tintMask(platCanvas, shade(pal.wallDark, -0.10));
+  const cliffLedge = tintMask(platCanvas, shade(pal.pathEdge, -0.02));
+  ctx.drawImage(cliffBase, 0, 28);
+  ctx.drawImage(cliffDeep, 0, 24);
+  ctx.drawImage(cliffMid, 0, 17);
+  ctx.drawImage(cliffLedge, 0, 10);
+  ctx.drawImage(cliffBase, 0, 4);
+
+  // -- LAYER 4: raised plateau top surface
+  ctx.drawImage(platCanvas, 0, 0);
+
+  // -- LAYER 5: vertical cliff strata lines & boulders hugging canyon rims (never inside intersections)
+  for (const route of routes) {
+    sampleRoute(route, 48, (x, y, ang) => {
+      // south-facing vertical striations on north edge of each trench
+      if (Math.cos(ang) > 0.25 || Math.cos(ang) < -0.25) {
+        const px = x + Math.sin(ang) * (PATH_W / 2 + 2);
+        const py = y - Math.cos(ang) * (PATH_W / 2 + 2);
+        if (distToRoutes(routes, px, py) >= PATH_W / 2 - 2) {
+          line(ctx, px, py + 4, px, py + 23, alpha(OUTLINE, 0.45), 2.2);
+        }
+      }
       for (const side of [-1, 1]) {
-        if (rand() < 0.35) continue;
-        const px = x - Math.sin(ang) * side * (PATH_W / 2 + 12) + (rand() - 0.5) * 4;
-        const py = y + Math.cos(ang) * side * (PATH_W / 2 + 12) + (rand() - 0.5) * 4;
-        ell(ctx, px, py, 7 + rand() * 5, 4.5 + rand() * 3, shade(pal.wallDark, -0.09), OUTLINE, 1.4, ang + (rand() - 0.5) * 0.4);
+        if (rand() < 0.45) continue;
+        const bx = x - Math.sin(ang) * side * (PATH_W / 2 + 12) + (rand() - 0.5) * 4;
+        const by = y + Math.cos(ang) * side * (PATH_W / 2 + 12) + (rand() - 0.5) * 4;
+        if (distToRoutes(routes, bx, by) < PATH_W / 2 + 5) continue;
+        ell(ctx, bx, by, 7 + rand() * 5, 4.5 + rand() * 3, shade(pal.wallDark, -0.06), OUTLINE, 1.6, ang + (rand() - 0.5) * 0.4);
       }
     });
   }
 
-  // -- raised 2.5D hex island bastions with crisp turret-mount pad markers
+  // -- LAYER 6: chunky 2.5D extruded stone turret-pad bastions (14 dedicated placement slots)
   for (const isl of islands) {
-    const [ix, iy, ir] = Array.isArray(isl) ? isl : [isl.x, isl.y, isl.r || 70];
+    const [ix, iy, ir] = Array.isArray(isl) ? isl : [isl.x, isl.y, isl.r || 56];
     if (ix == null) continue;
-    const r = ir || 70;
-    // extruded ground shadow
-    hexPath(ctx, ix, iy + 15, r + 3);
-    ctx.fillStyle = 'rgba(20,14,8,0.34)'; ctx.fill();
-    // 2.5D stone cliff skirt (shifted south)
-    hexPath(ctx, ix, iy + 10, r);
-    ctx.fillStyle = shade(pal.wallDark, -0.18); ctx.fill();
+    const r = ir || 56;
+    // deep grounded cast shadow
+    hexPath(ctx, ix, iy + 22, r + 4);
+    ctx.fillStyle = 'rgba(18,12,6,0.38)'; ctx.fill();
+    // tall 2.5D stone cliff pedestal skirt
+    hexPath(ctx, ix, iy + 14, r);
+    ctx.fillStyle = shade(pal.wallDark, -0.2); ctx.fill();
     ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.stroke();
-    // upper flat bastion cap
+    hexPath(ctx, ix, iy + 7, r);
+    ctx.fillStyle = shade(pal.wallDark, -0.08); ctx.fill();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
+    // top bastion deck
     hexPath(ctx, ix, iy, r);
-    ctx.fillStyle = shade(pal.wall, 0.085); ctx.fill();
+    ctx.fillStyle = shade(pal.wall, 0.14); ctx.fill();
     ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.2; ctx.lineJoin = 'round'; ctx.stroke();
-    // subtle inner bevel highlight ring
-    hexPath(ctx, ix, iy, r * 0.87);
-    ctx.strokeStyle = alpha(shade(pal.wall, 0.19), 0.72); ctx.lineWidth = 2.6; ctx.stroke();
-    // crisp build-pad medallion marker (inspired by Orc Problem circular pad markers)
-    const padR = Math.min(31, r * 0.42);
-    circ(ctx, ix, iy, padR, alpha(pal.wallDark, 0.42), alpha(pal.accent, 0.65), 2.4);
-    circ(ctx, ix, iy, padR * 0.66, null, alpha(pal.wallDark, 0.65), 1.8);
+    // warm top bevel ring
+    hexPath(ctx, ix, iy, r * 0.84);
+    ctx.strokeStyle = alpha(pal.accent, 0.55); ctx.lineWidth = 2.2; ctx.stroke();
+    // crisp turret mounting socket (unmistakable slot!)
+    const padR = Math.min(28, r * 0.48);
+    circ(ctx, ix, iy, padR, '#3d362d', OUTLINE, 2.5);
+    circ(ctx, ix, iy, padR * 0.72, '#4d4438', alpha(pal.accent, 0.78), 2);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
       line(ctx,
         ix + Math.cos(a) * (padR - 5), iy + Math.sin(a) * (padR - 5),
-        ix + Math.cos(a) * (padR + 2), iy + Math.sin(a) * (padR + 2),
-        alpha(pal.accent, 0.78), 2.4);
+        ix + Math.cos(a) * (padR + 4), iy + Math.sin(a) * (padR + 4),
+        pal.accent, 2.6);
     }
-    circ(ctx, ix, iy, 3.6, alpha(pal.accent, 0.75), OUTLINE, 1.1);
+    circ(ctx, ix, iy, 4.2, pal.accent, OUTLINE, 1.3);
   }
 
-  // -- graveyard decor on the walls only
+  // -- LAYER 7: dense graveyard diorama props strictly on the raised plateau ridges
   const zones = mechanicZones(map);
   const clearOf = (x, y, margin) => {
-    if (x < 46 || y < 46 || x > WORLD_W - 46 || y > WORLD_H - 46) return false;
+    if (x < 40 || y < 40 || x > WORLD_W - 40 || y > WORLD_H - 40) return false;
     if (routes.length && distToRoutes(routes, x, y) < PATH_W / 2 + margin) return false;
     for (const isl of islands) {
-      const [ix, iy, ir] = Array.isArray(isl) ? isl : [isl.x, isl.y, isl.r || 70];
-      if (Math.hypot(x - ix, y - iy) < (ir || 70) + margin * 0.7) return false;
+      const [ix, iy, ir] = Array.isArray(isl) ? isl : [isl.x, isl.y, isl.r || 56];
+      if (Math.hypot(x - ix, y - iy) < (ir || 56) + margin * 0.85) return false;
     }
     for (const z of zones) {
-      if (Math.hypot(x - z.x, y - z.y) < Math.min(z.r || 90, 130) + margin * 0.6) return false;
+      if (Math.hypot(x - z.x, y - z.y) < Math.min(z.r || 90, 120) + margin * 0.5) return false;
     }
     return true;
   };
   const placed = [];
   const tryPlace = (count, margin, minGap, draw) => {
-    let done = 0, guard = count * 60;
+    let done = 0, guard = count * 80;
     while (done < count && guard-- > 0) {
-      const x = 60 + rand() * (WORLD_W - 120);
-      const y = 60 + rand() * (WORLD_H - 120);
+      const x = 44 + rand() * (WORLD_W - 88);
+      const y = 44 + rand() * (WORLD_H - 88);
       if (!clearOf(x, y, margin)) continue;
       if (placed.some(([px, py]) => Math.hypot(x - px, y - py) < minGap)) continue;
       placed.push([x, y]);
@@ -1654,17 +1683,15 @@ export function drawMapTexture(scene, map) {
       done++;
     }
   };
-  // a couple of crypts anchor the scene, then trees / stones / fences / bones
-  tryPlace(3, 66, 420, (x, y) => drawCrypt(ctx, x, y, 1.25 + rand() * 0.5, rand, pal));
-  tryPlace(16, 44, 150, (x, y) => drawDeadTree(ctx, x, y, 1.15 + rand() * 0.85, rand));
-  tryPlace(30, 30, 86, (x, y) => drawTombstone(ctx, x, y, 0.95 + rand() * 0.75, rand, pal));
-  tryPlace(7, 40, 210, (x, y) => drawFence(ctx, x, y, 1.1 + rand() * 0.6, rand));
-  tryPlace(12, 26, 110, (x, y) => drawBones(ctx, x, y, 1.25 + rand() * 0.8, rand));
-  // grass tufts hug the tunnel edge and scatter on walls
-  for (let i = 0; i < 185; i++) {
-    const x = 30 + rand() * (WORLD_W - 60), y = 30 + rand() * (WORLD_H - 60);
+  tryPlace(4, 48, 340, (x, y) => drawCrypt(ctx, x, y, 1.05 + rand() * 0.35, rand, pal));
+  tryPlace(24, 28, 105, (x, y) => drawDeadTree(ctx, x, y, 0.95 + rand() * 0.65, rand));
+  tryPlace(38, 22, 68, (x, y) => drawTombstone(ctx, x, y, 0.85 + rand() * 0.65, rand, pal));
+  tryPlace(9, 28, 165, (x, y) => drawFence(ctx, x, y, 0.95 + rand() * 0.45, rand));
+  tryPlace(14, 18, 92, (x, y) => drawBones(ctx, x, y, 1.1 + rand() * 0.65, rand));
+  for (let i = 0; i < 210; i++) {
+    const x = 24 + rand() * (WORLD_W - 48), y = 24 + rand() * (WORLD_H - 48);
     if (routes.length && distToRoutes(routes, x, y) < PATH_W / 2 + 12) continue;
-    drawGrassTuft(ctx, x, y, 0.8 + rand() * 0.9, rand, pal);
+    drawGrassTuft(ctx, x, y, 0.75 + rand() * 0.8, rand, pal);
   }
 
   // -- static mechanic visuals (bell tower, floodgate, moonlight, portals, bridge)

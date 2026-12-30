@@ -20,176 +20,158 @@ export const MAPS = [
   {
     id: 'boot-hill',
     name: 'Boot Hill Hollow',
-    desc: 'One winding dirt road through the old plots. Dig pit traps in the road and let the horde fall in.',
+    desc: 'Three carved canyon tunnels split and merge past sunken bone ridges. Hold every choke with capped turret pads.',
     waves: 10,
-    startCoins: 175, // ~7 ballistas, or a mixed opening line
-    health: 20,
+    startCoins: 110, // tight opening — early runs are meant to hurt until meta upgrades kick in
+    health: 16,
     unlockAfter: null,
     palette: {
-      wall: '#4c5a3d', wallDark: '#37422c', path: '#9a7d55', pathEdge: '#7a6242',
-      pathLight: '#b09468', accent: '#c8b280', decor: '#6b7a52',
+      wall: '#62694f', wallDark: '#3c4230', path: '#8f6c47', pathEdge: '#4f3a25',
+      pathLight: '#a98359', accent: '#c8b280', decor: '#4a5539',
     },
-    // Gentle S-curve: two bends make natural kill zones on the inside corners.
+    // Three diverging/reconverging canyon tunnels creating dense tactical peninsulas & kill-boxes.
     routes: [
-      [
-        [0, 560], [300, 560], [470, 470], [580, 320], [760, 250], [980, 270],
-        [1120, 420], [1180, 640], [1330, 780], [1560, 790], [1720, 680], [1920, 620],
-      ],
+      // North flank
+      [[0, 200], [340, 200], [560, 280], [820, 210], [1160, 210], [1400, 340], [1640, 480], [1920, 520]],
+      // Center switchback
+      [[0, 540], [300, 540], [520, 450], [740, 560], [1040, 560], [1260, 460], [1480, 540], [1920, 520]],
+      // South gorge
+      [[0, 880], [360, 880], [640, 800], [880, 880], [1220, 860], [1460, 700], [1640, 560], [1920, 520]],
     ],
+    // 14 raised stone bastion turret pads packed around forks, islands, and final choke.
     islands: [
-      [330, 350, 85], [620, 520, 80], [900, 480, 90], [1080, 180, 75],
-      [1420, 560, 85], [1650, 880, 80], [240, 790, 75], [1050, 930, 80],
+      [250, 370, 56], [460, 120, 54], [690, 370, 62], [960, 385, 62],
+      [1260, 300, 58], [1560, 340, 58], [240, 710, 56], [560, 645, 58],
+      [880, 710, 62], [1180, 705, 60], [1480, 855, 54], [1740, 360, 56],
+      [1740, 690, 56], [1030, 120, 54],
     ],
     mechanic: {
       type: 'burrow',
       name: 'Gravedigger Pits',
       desc: 'Dig pit traps directly on the road. Each pit swallows skeletons until it fills up.',
-      cost: 30, capacity: 25, radius: 55,
+      cost: 35, capacity: 22, radius: 52,
     },
   },
   {
     id: 'flooded-crypts',
     name: 'The Flooded Crypts',
-    desc: 'Two drowned tunnels converge on the gate. The floodgates burst on a timer — time your line around the surge.',
+    desc: 'Four drowned shafts pour into twin flood basins before the gate. Time the surge.',
     waves: 10,
-    startCoins: 200,
-    health: 20,
+    startCoins: 135,
+    health: 18,
     unlockAfter: 'boot-hill',
     palette: {
-      wall: '#3f4a44', wallDark: '#2c352f', path: '#8a7355', pathEdge: '#6b5840',
-      pathLight: '#a3895f', accent: '#7d9b8a', decor: '#55665a',
+      wall: '#4c5750', wallDark: '#2f3732', path: '#7c654a', pathEdge: '#453626',
+      pathLight: '#967c5c', accent: '#7d9b8a', decor: '#3d4a41',
     },
-    // Two full routes (upper + lower tunnel) merging into one exit corridor.
     routes: [
-      [
-        [0, 210], [340, 210], [560, 300], [720, 470], [980, 500], [1240, 470],
-        [1480, 520], [1700, 540], [1920, 540],
-      ],
-      [
-        [0, 870], [340, 870], [560, 780], [720, 610], [980, 580], [1240, 610],
-        [1480, 560], [1700, 540], [1920, 540],
-      ],
+      [[0, 160], [340, 160], [580, 290], [820, 440], [1120, 470], [1420, 500], [1680, 540], [1920, 540]],
+      [[0, 430], [320, 430], [580, 330], [820, 440], [1120, 470], [1420, 500], [1680, 540], [1920, 540]],
+      [[0, 660], [320, 660], [580, 760], [820, 640], [1120, 610], [1420, 580], [1680, 540], [1920, 540]],
+      [[0, 920], [340, 920], [580, 790], [820, 640], [1120, 610], [1420, 580], [1680, 540], [1920, 540]],
     ],
     islands: [
-      [300, 440, 80], [300, 650, 80], [960, 300, 85], [960, 790, 85],
-      [1300, 300, 75], [1300, 790, 75], [1620, 340, 80], [1620, 750, 80],
-      [640, 540, 70],
+      [250, 295, 56], [250, 790, 56], [560, 540, 64], [790, 260, 58],
+      [790, 820, 58], [1050, 295, 58], [1050, 785, 58], [1290, 325, 56],
+      [1290, 755, 56], [1560, 340, 58], [1560, 740, 58], [1760, 355, 54],
+      [1760, 725, 54], [950, 540, 56],
     ],
     mechanic: {
       type: 'floodgate',
       name: 'Floodgate Surge',
-      desc: 'Every 25 seconds the crypt gates burst, damaging skeletons in the flood zones and washing them back down the tunnel.',
+      desc: 'Every 25 seconds the crypt gates burst, damaging skeletons in the flood zones and washing them back.',
       interval: 25,
-      zones: [[760, 540, 210], [1500, 540, 190]],
-      damage: 35, push: 130,
+      zones: [[820, 540, 210], [1520, 540, 190]],
+      damage: 38, push: 140,
     },
   },
   {
     id: 'hollow-bell',
     name: 'Chapel of the Hollow Bell',
-    desc: 'The road loops the old chapel. When the haunted bell tolls, every skeleton in earshot stops dead.',
+    desc: 'Twin roads wrap the haunted chapel twice. When the bell tolls, the dead freeze.',
     waves: 10,
-    startCoins: 225,
-    health: 25,
+    startCoins: 160,
+    health: 20,
     unlockAfter: 'flooded-crypts',
     palette: {
-      wall: '#54483a', wallDark: '#3d332a', path: '#a0815c', pathEdge: '#7d6547',
-      pathLight: '#b89a6e', accent: '#b08d4f', decor: '#6e5f4a',
+      wall: '#645443', wallDark: '#3d3328', path: '#8c6b47', pathEdge: '#4d3a24',
+      pathLight: '#a6825a', accent: '#c09c56', decor: '#4e4132',
     },
-    // Full loop around the chapel at centre, then out the east gate. A turret
-    // near the loop covers the road twice.
     routes: [
-      [
-        [0, 540], [330, 540], [520, 430], [600, 250], [800, 150], [1080, 150],
-        [1280, 260], [1340, 500], [1260, 740], [1040, 880], [760, 880],
-        [580, 760], [560, 560], [700, 420], [960, 400], [1240, 430],
-        [1500, 500], [1720, 540], [1920, 540],
-      ],
+      [[0, 240], [380, 240], [640, 170], [1020, 170], [1280, 310], [1340, 540], [1220, 780], [920, 860], [620, 740], [560, 520], [740, 380], [1060, 410], [1460, 500], [1720, 540], [1920, 540]],
+      [[0, 840], [340, 840], [520, 680], [560, 520], [740, 380], [1060, 410], [1460, 500], [1720, 540], [1920, 540]],
     ],
     islands: [
-      [960, 560, 95], [300, 300, 80], [300, 800, 80], [960, 300, 70],
-      [1560, 300, 85], [1560, 800, 85], [150, 760, 65], [1780, 300, 70],
+      [280, 450, 56], [280, 650, 56], [760, 580, 62], [1120, 595, 60],
+      [920, 285, 56], [470, 365, 56], [1420, 290, 58], [1440, 785, 58],
+      [1640, 340, 56], [1640, 740, 56], [740, 955, 54], [1160, 955, 54],
+      [150, 540, 52], [960, 96, 52],
     ],
     mechanic: {
       type: 'bell',
       name: 'The Hollow Bell',
       desc: 'The chapel bell tolls every 30 seconds, stunning every skeleton within earshot.',
-      interval: 30, radius: 520, stunDur: 2.5, x: 960, y: 560,
+      interval: 30, radius: 520, stunDur: 2.5, x: 940, y: 580,
     },
   },
   {
     id: 'moonlit-mausoleum',
     name: 'Moonlit Mausoleum',
-    desc: 'Two roads cross under a fat moon. Turrets standing in moonlight hit harder; skeletons caught in it wither.',
+    desc: 'Crossed grave roads under a heavy moon. Three lanes collide in the central killing box.',
     waves: 10,
-    startCoins: 250,
-    health: 25,
+    startCoins: 180,
+    health: 22,
     unlockAfter: 'hollow-bell',
     palette: {
-      wall: '#414a4a', wallDark: '#2e3535', path: '#94805f', pathEdge: '#72604a',
-      pathLight: '#ac9671', accent: '#c9c2a3', decor: '#5a6660',
+      wall: '#4d5857', wallDark: '#2e3636', path: '#857051', pathEdge: '#473a29',
+      pathLight: '#a08864', accent: '#c9c2a3', decor: '#3d4745',
     },
-    // Crossing roads: both routes pass through the moonlit centre, so one
-    // well-placed turret there works both hordes — and both hordes arrive
-    // at the crossing at once.
     routes: [
-      [
-        [0, 200], [400, 240], [700, 380], [960, 540], [1220, 700], [1520, 820],
-        [1920, 860],
-      ],
-      [
-        [0, 880], [400, 840], [700, 700], [960, 540], [1220, 380], [1520, 260],
-        [1920, 220],
-      ],
+      [[0, 170], [420, 220], [720, 380], [960, 540], [1220, 700], [1540, 840], [1920, 870]],
+      [[0, 540], [460, 540], [720, 540], [960, 540], [1220, 540], [1580, 540], [1920, 540]],
+      [[0, 910], [420, 860], [720, 700], [960, 540], [1220, 380], [1540, 240], [1920, 210]],
     ],
     islands: [
-      [480, 540, 80], [1440, 540, 80], [960, 270, 80], [960, 810, 80],
-      [200, 540, 70], [1720, 540, 70], [620, 150, 65], [1300, 930, 65],
+      [300, 370, 56], [300, 710, 56], [620, 210, 56], [620, 870, 56],
+      [760, 160, 52], [960, 290, 62], [960, 790, 62], [1160, 160, 52],
+      [1300, 210, 56], [1300, 870, 56], [1600, 380, 56], [1600, 700, 56],
+      [560, 390, 52], [1360, 690, 52],
     ],
     mechanic: {
       type: 'moonlight',
       name: 'Moonlight Pools',
-      desc: 'Turrets built in moonlight deal +35% damage. Skeletons crossing moonlight take +25% damage and move 15% slower.',
-      zones: [[960, 540, 300], [480, 540, 265], [1440, 540, 265]],
+      desc: 'Turrets in moonlight deal +35% damage. Skeletons crossing it take +25% damage and move 15% slower.',
+      zones: [[960, 540, 300], [460, 540, 220], [1480, 540, 220]],
       turretDamagePct: 35, enemyDamageTakenPct: 25, enemySlowPct: 15,
     },
   },
   {
     id: 'sunken-king',
     name: "The Sunken King's Gate",
-    desc: 'Three grave roads, one gate, and portals that spit out golden skeletons. The old bridge does not hold forever.',
+    desc: 'Three siege roads, portal ambushers, and a collapsing bridge. Only upgraded garrisons survive.',
     waves: 10,
-    startCoins: 275,
-    health: 30,
+    startCoins: 205,
+    health: 24,
     unlockAfter: 'moonlit-mausoleum',
     palette: {
-      wall: '#4a3f35', wallDark: '#332b24', path: '#9c7f57', pathEdge: '#78603f',
-      pathLight: '#b5966a', accent: '#c19a3f', decor: '#63543f',
+      wall: '#574a3e', wallDark: '#332b23', path: '#8a6b47', pathEdge: '#473623',
+      pathLight: '#a6845b', accent: '#c8a246', decor: '#44392e',
     },
-    // Three converging routes: north, centre (over the bridge), south.
     routes: [
-      [
-        [0, 160], [420, 160], [700, 260], [940, 430], [1180, 500], [1460, 520],
-        [1700, 540], [1920, 540],
-      ],
-      [
-        [0, 540], [380, 540], [660, 540], [960, 540], [1240, 540], [1460, 540],
-        [1700, 540], [1920, 540],
-      ],
-      [
-        [0, 920], [420, 920], [700, 820], [940, 650], [1180, 580], [1460, 560],
-        [1700, 540], [1920, 540],
-      ],
+      [[0, 160], [420, 160], [700, 260], [940, 420], [1220, 480], [1500, 510], [1740, 540], [1920, 540]],
+      [[0, 540], [380, 540], [660, 540], [960, 540], [1240, 540], [1500, 540], [1740, 540], [1920, 540]],
+      [[0, 920], [420, 920], [700, 820], [940, 660], [1220, 600], [1500, 570], [1740, 540], [1920, 540]],
     ],
     islands: [
-      [480, 350, 85], [480, 730, 85], [900, 270, 80], [900, 810, 80],
-      [1330, 340, 80], [1330, 750, 80], [1680, 330, 75], [1680, 760, 75],
-      [180, 350, 65],
+      [250, 345, 56], [250, 735, 56], [560, 345, 58], [560, 735, 58],
+      [880, 240, 58], [880, 840, 58], [1160, 290, 58], [1160, 790, 58],
+      [1420, 330, 58], [1420, 750, 58], [1680, 340, 58], [1680, 740, 58],
+      [1820, 320, 52], [1820, 760, 52],
     ],
     mechanic: {
       type: 'portal',
       name: 'Grave Portals',
-      desc: 'Portals on each road periodically release a golden skeleton worth a fortune if you catch it. The centre bridge periodically collapses on the horde crossing it.',
+      desc: 'Portals spit golden skeletons worth a fortune. The center bridge periodically collapses.',
       interval: 18,
       zones: [[420, 160, 90], [660, 540, 90], [420, 920, 90]],
       bonusReward: 40,
@@ -209,84 +191,84 @@ export const MAPS = [
 
 export const WEAPONS = [
   {
-    id: 'ballista', name: 'Bone Ballista', kind: 'stream', cost: 25,
+    id: 'ballista', name: 'Bone Ballista', kind: 'stream', cost: 25, maxPlaced: 3,
     range: 310, damage: 5, rate: 4, arc: 70, sweep: 55, projSpeed: 760,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 2,
     unlock: null, color: '#b08954',
     desc: 'Cheap, fast bolts that punch through two skeletons. The backbone of every line.',
   },
   {
-    id: 'cannon', name: 'Grave Cannon', kind: 'shell', cost: 60,
+    id: 'cannon', name: 'Grave Cannon', kind: 'shell', cost: 60, maxPlaced: 2,
     range: 340, damage: 26, rate: 0.55, arc: 60, sweep: 35, projSpeed: 540,
     aoe: 72, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     unlock: null, color: '#6e5a44',
     desc: 'Slow shells that burst in a packed lane. Big hits shrug off armor.',
   },
   {
-    id: 'frost', name: 'Frost Crypt', kind: 'frost', cost: 55,
+    id: 'frost', name: 'Frost Crypt', kind: 'frost', cost: 55, maxPlaced: 2,
     range: 300, damage: 3, rate: 2, arc: 80, sweep: 45, projSpeed: 620,
     aoe: 62, slow: 0.45, slowDur: 2.2, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     unlock: null, color: '#8fb3b8',
     desc: 'Chilling shards slow whole clumps. Put it before your kill zone, not in it.',
   },
   {
-    id: 'flamer', name: 'Pyre Thrower', kind: 'cone', cost: 70,
+    id: 'flamer', name: 'Pyre Thrower', kind: 'cone', cost: 70, maxPlaced: 2,
     range: 270, damage: 4, rate: 5, arc: 50, sweep: 40, projSpeed: 0,
     aoe: 0, slow: 0, slowDur: 0, dot: 7, dotDur: 3, chain: 0, pierce: 0,
     unlock: { map: 'flooded-crypts' }, color: '#c06a35',
     desc: 'A cone of fire that sets the horde burning. Owns chokepoints; burn ignores armor.',
   },
   {
-    id: 'mortar', name: 'Tomb Mortar', kind: 'mortar', cost: 95,
+    id: 'mortar', name: 'Tomb Mortar', kind: 'mortar', cost: 95, maxPlaced: 2,
     range: 420, damage: 42, rate: 0.35, arc: 90, sweep: 25, projSpeed: 380,
     aoe: 112, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     unlock: { map: 'flooded-crypts' }, color: '#7a6a4f',
     desc: 'Lobs huge shells over walls at long range. Devastating where the road bends back on itself.',
   },
   {
-    id: 'tesla', name: 'Tesla Spire', kind: 'zap', cost: 85,
+    id: 'tesla', name: 'Tesla Spire', kind: 'zap', cost: 85, maxPlaced: 2,
     range: 300, damage: 9, rate: 2.2, arc: 360, sweep: 90, projSpeed: 0,
     aoe: 0, slow: 0.15, slowDur: 0.6, dot: 0, dotDur: 0, chain: 5, pierce: 0,
     unlock: { meta: 'unlock_tesla' }, color: '#7d9bb3',
     desc: 'Lightning that chains through five skeletons in every direction. The great cleanup turret.',
   },
   {
-    id: 'rail', name: 'Widow Rail', kind: 'sniper', cost: 90,
+    id: 'rail', name: 'Widow Rail', kind: 'sniper', cost: 90, maxPlaced: 1,
     range: 420, damage: 72, rate: 0.4, arc: 35, sweep: 20, projSpeed: 1700,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 8,
     unlock: { meta: 'unlock_rail' }, color: '#9a8f7a',
     desc: 'A piercing rail spike down one long lane. Deletes brutes, shields and bosses in a line.',
   },
   {
-    id: 'acid', name: 'Bile Lobber', kind: 'acid', cost: 75,
+    id: 'acid', name: 'Bile Lobber', kind: 'acid', cost: 75, maxPlaced: 2,
     range: 320, damage: 6, rate: 0.8, arc: 70, sweep: 35, projSpeed: 460,
     aoe: 88, slow: 0.2, slowDur: 1.5, dot: 11, dotDur: 4, chain: 0, pierce: 0,
     unlock: { map: 'hollow-bell' }, color: '#7d9b4f',
     desc: 'Acid puddles melt armor and keep eating bone long after the horde passes.',
   },
   {
-    id: 'beam', name: 'Sunbeam Reliquary', kind: 'beam', cost: 120,
+    id: 'beam', name: 'Sunbeam Reliquary', kind: 'beam', cost: 120, maxPlaced: 1,
     range: 400, damage: 15, rate: 4, arc: 45, sweep: 30, projSpeed: 0,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 12,
     unlock: { map: 'hollow-bell' }, color: '#d8c690',
     desc: 'A sustained beam of grave-sunlight that spears through the whole lane. Burns ghosts solid.',
   },
   {
-    id: 'shredder', name: 'Bone Shredder', kind: 'shredder', cost: 65,
+    id: 'shredder', name: 'Bone Shredder', kind: 'shredder', cost: 65, maxPlaced: 2,
     range: 250, damage: 7, rate: 5, arc: 360, sweep: 180, projSpeed: 0,
     aoe: 250, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     unlock: { map: 'moonlit-mausoleum' }, color: '#a8a29a',
     desc: 'Spinning blades chew everything that walks past. Park it on the road\'s shoulder at a bend.',
   },
   {
-    id: 'nova', name: 'Soul Nova', kind: 'nova', cost: 110,
+    id: 'nova', name: 'Soul Nova', kind: 'nova', cost: 110, maxPlaced: 1,
     range: 290, damage: 30, rate: 0.5, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 290, slow: 0.3, slowDur: 1.2, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     unlock: { meta: 'unlock_nova' }, color: '#b39a7d',
     desc: 'Periodic shockwave in every direction. One nova on a loop covers the road twice.',
   },
   {
-    id: 'holy', name: 'Chapel Bell', kind: 'holy', cost: 100,
+    id: 'holy', name: 'Chapel Bell', kind: 'holy', cost: 100, maxPlaced: 1,
     range: 320, damage: 14, rate: 0.7, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 320, slow: 0.9, slowDur: 0.7, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     unlock: { map: 'sunken-king' }, color: '#c8b280',
@@ -438,6 +420,14 @@ export const META_UPGRADES = [
     id: 'coin_hoard', name: 'Coin Hoard', max: 5, baseCost: 60, growth: 1.65,
     desc: 'Earn 2% interest on unspent coins after each wave.', perLevel: { interestPct: 2 },
   },
+  {
+    id: 'war_garrisons', name: 'War Garrisons', max: 4, baseCost: 55, growth: 1.75,
+    desc: '+1 max placed cap for every turret type.', perLevel: { turretCap: 1 },
+  },
+  {
+    id: 'soul_harvester', name: 'Soul Harvester', max: 6, baseCost: 45, growth: 1.55,
+    desc: 'Earn +15% more Bones from every run, win or lose.', perLevel: { metaPct: 15 },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -447,8 +437,8 @@ export const META_UPGRADES = [
 // Relative share of each enemy once fully ramped in. Skeletons always remain
 // the bulk of the horde; specials season it, they never replace it.
 const MIX_SHARE = {
-  skeleton: 0.52, runner: 0.13, armored: 0.1, bomber: 0.06, brute: 0.035,
-  shield: 0.06, necro: 0.02, ghost: 0.055, direwolf: 0.05,
+  skeleton: 0.50, runner: 0.16, armored: 0.11, bomber: 0.06, brute: 0.04,
+  shield: 0.06, necro: 0.025, ghost: 0.055, direwolf: 0.055,
 };
 
 function mapIndex(map) {
@@ -460,48 +450,38 @@ function mapIndex(map) {
 
 /**
  * Plan one wave.
- * @param {object|string} map  a MAPS entry (or its id)
- * @param {number} wave        1-based wave number
- * @param {boolean} endless    endless mode (waves continue past the campaign 10)
- * @returns {{total:number, interval:number, mix:Array<{enemy:string,weight:number}>,
- *            hpMul:number, speedMul:number, boss:number}}
- *   total = regular enemies to spawn (bosses are extra, see `boss` count),
- *   interval = seconds between spawns, mix weights sum to ~1.
+ * Brutal incremental curve: first run overwhelms fast, funding permanent Bones upgrades.
  */
 export function wavePlan(map, wave, endless = false) {
   const idx = mapIndex(map);
   const w = Math.max(1, Math.floor(wave) || 1);
 
-  // Count: ~300 on wave 1, ~1,230 by campaign wave 10, more on later maps.
-  // Endless keeps growing but a touch slower so spawn interval can floor out.
-  const growth = w <= 10 ? Math.pow(1.16, w - 1) : Math.pow(1.16, 9) * Math.pow(1.11, w - 10);
-  const taper = w === 1 ? 0.78 : w === 2 ? 0.88 : w === 3 ? 0.95 : 1;
-  const total = Math.min(2400, Math.round(300 * growth * taper * (1 + idx * 0.08))); // cap: phone perf, HP keeps scaling
+  // Dense living river right from Wave 1 (380+ skeletons pouring down all branches).
+  const growth = w <= 10 ? Math.pow(1.20, w - 1) : Math.pow(1.20, 9) * Math.pow(1.13, w - 10);
+  const total = Math.min(2800, Math.round(380 * growth * (1 + idx * 0.12)));
 
-  // Spawn pacing: wave 1 trickles in over ~40s; late waves are a solid river.
-  const interval = Math.max(0.038, 0.14 - w * 0.008 - idx * 0.004);
+  // Fast squad-style flooding interval — engine bursts squads per tick for tight horde feel.
+  const interval = Math.max(0.032, 0.115 - w * 0.007 - idx * 0.004);
 
-  // Toughness: placement/upgrades must matter, so HP outgrows raw count.
-  // Later maps start tougher; endless compounds hard past wave 10.
-  let hpMul = (1 + (w - 1) * 0.24) * (1 + idx * 0.26);
-  if (w > 10) hpMul *= Math.pow(1.17, w - 10);
-  if (endless && w <= 10) hpMul *= 1.1; // endless runs slightly hotter from the start
+  // Toughness outruns an un-upgraded opening line so meta upgrades feel transformative.
+  let hpMul = (1.32 + (w - 1) * 0.34) * (1 + idx * 0.35);
+  if (w > 10) hpMul *= Math.pow(1.22, w - 10);
+  if (endless && w <= 10) hpMul *= 1.15;
 
-  const speedMul = Math.min(1.35, 1 + (w - 1) * 0.015 + idx * 0.02);
+  const speedMul = Math.min(1.5, 1.08 + (w - 1) * 0.02 + idx * 0.025);
 
   // Bosses: campaign waves 5 (x1) and 10 (x2); endless every 5 waves, growing.
   let boss = 0;
   if (w % 5 === 0) boss = endless || w > 10 ? 1 + Math.floor(w / 10) : (w === 10 ? 2 : 1);
 
-  // Mix: an enemy joins at fromWave (earlier on later maps, which assume a
-  // fuller arsenal) and ramps to its full share over ~4 waves.
+  // Mix: specials arrive earlier so multi-lane choke setups matter right away.
   const effectiveWave = w + idx * 2;
   const mix = [];
   let weightSum = 0;
   for (const e of ENEMIES) {
     const share = MIX_SHARE[e.id];
     if (!share || effectiveWave < e.fromWave) continue;
-    const ramp = Math.min(1, (effectiveWave - e.fromWave + 2) / 4);
+    const ramp = Math.min(1, (effectiveWave - e.fromWave + 2) / 3.5);
     const weight = share * ramp;
     mix.push({ enemy: e.id, weight });
     weightSum += weight;

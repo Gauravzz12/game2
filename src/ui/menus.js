@@ -521,25 +521,30 @@ export class UI {
     this.el.pause.hidden = true;
     const totalStars = Object.values(this._save.stars || {}).reduce((a, b) => a + (Number(b) || 0), 0);
     this._showScreen('title', 'gd-title-screen', `
-      <div class="gd-title-moon" aria-hidden="true"></div>
-      <div class="gd-title-box">
-        <p class="gd-tagline">The dead are coming for the gate</p>
-        <h1 class="gd-game-name">Graveyard<br><span class="gd-name-accent">Defense</span></h1>
+      <div class="gd-title-topbar">
         <div class="gd-title-stats">
           ${this._bonesChip(this._save)}
           ${totalStars > 0 ? `<span class="gd-chip"><span class="gd-stars">★</span> ${fmt(totalStars)}<span class="gd-chip-label">STARS</span></span>` : ''}
         </div>
-        <div class="gd-title-menu">
-          <button type="button" class="gd-btn gd-btn-primary gd-title-play" data-act="play">▶ PLAY</button>
-          <div class="gd-title-row">
-            <button type="button" class="gd-btn gd-btn-gold" data-act="meta-open">☠ Meta Upgrades</button>
-            <button type="button" class="gd-btn" data-act="howto">How to Play</button>
-            <button type="button" class="gd-btn" data-act="settings-open">Settings</button>
-          </div>
+        <div class="gd-title-utils">
+          <button type="button" class="gd-util-btn" data-act="howto" aria-label="How to Play" title="How to Play">?</button>
+          <button type="button" class="gd-util-btn" data-act="settings-open" aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.5" fill="none" stroke="#f3e9d2" stroke-width="2.4"/>
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M19.1 4.9l-2.2 2.2M7.1 16.9l-2.2 2.2" stroke="#f3e9d2" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+          </button>
         </div>
       </div>
-      <div class="gd-title-ground" aria-hidden="true">${titleGroundSvg()}</div>
-      <p class="gd-title-foot">Build turrets beside the path · Rotate their aim · Hold the gate</p>`);
+      <div class="gd-title-hero">
+        <p class="gd-tagline">Defend the carved canyon</p>
+        <h1 class="gd-game-name">Graveyard<br><span class="gd-name-accent">Defense</span></h1>
+      </div>
+      <div class="gd-title-dock">
+        <button type="button" class="gd-btn gd-btn-primary gd-title-play" data-act="play">▶ PLAY</button>
+        <button type="button" class="gd-btn gd-btn-gold gd-title-meta" data-act="meta-open">☠ UPGRADES</button>
+      </div>
+      <p class="gd-title-foot">Hold every branch · Spend Bones on upgrades · Survive the horde</p>`);
   }
 
   showMapSelect(save = {}, maps = []) {
@@ -780,8 +785,9 @@ export class UI {
         </div>
         <div class="gd-panel-actions">
           <button type="button" class="gd-btn gd-btn-primary" data-act="restart">↻ Play Again</button>
+          <button type="button" class="gd-btn gd-btn-gold" data-act="meta-open">☠ Upgrades</button>
           <button type="button" class="gd-btn" data-act="report-maps">Maps</button>
-          <button type="button" class="gd-btn" data-act="quit">Main Menu</button>
+          <button type="button" class="gd-btn" data-act="quit">Menu</button>
         </div>
       </div>`);
   }
@@ -847,14 +853,18 @@ export class UI {
     }
   }
 
-  showHotbar(weapons = [], selectedId = null, coins = 0, unlockedIds = null) {
+  showHotbar(weapons = [], selectedId = null, coins = 0, unlockedIds = null, counts = {}, caps = {}) {
     this._weapons = Array.isArray(weapons) ? weapons : [];
     this._selectedId = selectedId ?? null;
+    this._counts = counts || {};
+    this._caps = caps || {};
     if (coins != null) this._coins = Number(coins) || 0;
     this._unlockedIds = unlockedIds == null ? null
       : (unlockedIds instanceof Set ? unlockedIds : new Set(unlockedIds));
     this.el.hotbar.innerHTML = this._weapons.map((w, i) => {
       const locked = this._weaponLocked(w);
+      const cap = this._caps[w.id];
+      const count = this._counts[w.id] || 0;
       const costLine = locked
         ? (w.unlock?.meta ? 'SHOP' : 'LOCKED')
         : `${fmt(w.cost)}c`;
@@ -864,13 +874,13 @@ export class UI {
           data-act="weapon" data-id="${esc(w.id)}" data-cost="${Number(w.cost) || 0}" data-locked="${locked ? 1 : 0}"
           title="${esc(tip)}" aria-label="${esc(w.name || w.id)}${locked ? ', locked' : `, ${fmt(w.cost)} coins`}">
           ${i < 8 ? `<span class="gd-weapon-key">${i + 1}</span>` : ''}
-          ${locked ? `<span class="gd-weapon-lock">${lockSvg()}</span>` : ''}
+          ${locked ? `<span class="gd-weapon-lock">${lockSvg()}</span>` : (Number.isFinite(cap) ? `<span class="gd-weapon-cap" data-cap-for="${esc(w.id)}">${count}/${cap}</span>` : '')}
           <span class="gd-weapon-icon">${iconSvg(w.kind, w.color)}</span>
           <span class="gd-weapon-name">${esc(WEAPON_SHORT[w.id] || w.name || w.id)}</span>
           <span class="gd-weapon-cost">${costLine}</span>
         </button>`;
     }).join('');
-    this.updateHotbar(this._coins, this._selectedId);
+    this.updateHotbar(this._coins, this._selectedId, this._counts, this._caps);
   }
 
   _weaponLocked(w) {
@@ -879,12 +889,14 @@ export class UI {
     return true;
   }
 
-  updateHotbar(coins, selectedId) {
+  updateHotbar(coins, selectedId, counts, caps) {
     if (coins != null) {
       this._coins = Number(coins) || 0;
       this._setText(this.el.coins, fmt(this._coins));
     }
     if (selectedId !== undefined) this._selectedId = selectedId;
+    if (counts) this._counts = counts;
+    if (caps) this._caps = caps;
     this._refreshHotbarAfford();
     this._syncAimBar();
     const sel = this.el.hotbar.querySelector('.gd-selected');
@@ -899,9 +911,16 @@ export class UI {
 
   _refreshHotbarAfford() {
     for (const btn of this.el.hotbar.children) {
+      const id = btn.dataset.id;
       const locked = btn.dataset.locked === '1';
-      btn.classList.toggle('gd-selected', !locked && btn.dataset.id === String(this._selectedId));
+      const cap = this._caps?.[id];
+      const count = this._counts?.[id] || 0;
+      const capped = !locked && Number.isFinite(cap) && count >= cap;
+      btn.classList.toggle('gd-selected', !locked && id === String(this._selectedId));
       btn.classList.toggle('gd-unaffordable', !locked && Number(btn.dataset.cost) > this._coins);
+      btn.classList.toggle('gd-capped', capped);
+      const capEl = btn.querySelector('.gd-weapon-cap');
+      if (capEl && Number.isFinite(cap)) this._setText(capEl, `${count}/${cap}`);
     }
   }
 
@@ -1033,38 +1052,6 @@ export class UI {
     this._setText(this.el.hint, String(msg).replace('Q/E rotates aim.', 'Use AIM ◀ ▶ to rotate.').replace('Q/E rotate', 'AIM ◀ ▶ rotate'));
     this.el.hint.hidden = false;
   }
-}
-
-// Flat layered graveyard skyline for the title screen (inline SVG, no gradients).
-function titleGroundSvg() {
-  const pines = [
-    [15, 76, 26], [85, 86, 22], [268, 72, 28], [690, 74, 28], [868, 78, 26], [938, 86, 22],
-  ].map(([x, y, w]) =>
-    `<polygon points="${x},${y - 36} ${x - w / 2},${y + 6} ${x + w / 2},${y + 6}" fill="#4c5b46" stroke="#364232" stroke-width="2"/>
-     <polygon points="${x},${y - 20} ${x - w * 0.65},${y + 28} ${x + w * 0.65},${y + 28}" fill="#455340" stroke="#364232" stroke-width="2"/>`).join('');
-  const fence = Array.from({ length: 18 }, (_, i) => {
-    const x = 350 + i * 16;
-    return `<path d="M${x} 130 V96 L${x + 2} 90 L${x + 4} 96 V130" fill="#32281c"/>`;
-  }).join('') + `<rect x="348" y="102" width="276" height="4" fill="#32281c"/><rect x="348" y="114" width="276" height="4" fill="#32281c"/>`;
-  const stones = [
-    [42, 62, 32], [118, 78, 24], [198, 54, 36], [298, 84, 24],
-    [640, 68, 30], [728, 50, 38], [820, 78, 26], [902, 62, 32],
-  ].map(([x, y, w]) =>
-    `<path d="M${x} 130 V${y + 14} a${w / 2} ${w / 2} 0 0 1 ${w} 0 V130 Z" fill="#93a487" stroke="#3e4b3a" stroke-width="3"/>
-     <path d="M${x + w / 2} ${y + 14} v20 M${x + w / 2 - 7} ${y + 22} h14" stroke="#3e4b3a" stroke-width="2.8" stroke-linecap="round"/>`).join('');
-  return `<svg viewBox="0 0 960 130" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 64 Q180 28 380 54 T760 44 T960 58 V130 H0 Z" fill="#5d6d56"/>
-    ${pines}
-    <path d="M0 78 Q240 48 480 68 T960 62 V130 H0 Z" fill="#66755f"/>
-    <g transform="translate(154,32)">
-      <polygon points="0,26 24,2 48,26" fill="#4f5a4a" stroke="#323b2f" stroke-width="2.5"/>
-      <rect x="4" y="26" width="40" height="46" fill="#77826f" stroke="#323b2f" stroke-width="2.5"/>
-      <path d="M18 72 V48 a6 6 0 0 1 12 0 V72 Z" fill="#2c2419"/>
-    </g>
-    ${fence}
-    ${stones}
-    <path d="M0 108 Q300 94 560 105 T960 100 V130 H0 Z" fill="#43503e"/>
-  </svg>`;
 }
 
 // Route preview for a map card, drawn from the map's own polylines.

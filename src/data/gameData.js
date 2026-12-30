@@ -88,7 +88,7 @@ export const MAPS = [
     difficulty: 'HARD',
     desc: 'Three carved canyon tunnels split and merge past sunken bone ridges. Hold every choke with capped turret pads.',
     waves: 10,
-    startCoins: 115,
+    startCoins: 175,
     health: 16,
     unlockAfter: null,
     bossId: 'grave_king',
@@ -122,7 +122,7 @@ export const MAPS = [
     difficulty: 'HARD',
     desc: 'Three diverging seabed trenches weave between coral ridges as tidal undertows surge every 22 seconds.',
     waves: 10,
-    startCoins: 120,
+    startCoins: 185,
     health: 16,
     unlockAfter: null,
     bossId: 'leviathan',
@@ -158,7 +158,7 @@ export const MAPS = [
     difficulty: 'HARD',
     desc: 'Three charred lava-rim trails converge across active vents that erupt in scorching magma geysers.',
     waves: 10,
-    startCoins: 125,
+    startCoins: 195,
     health: 16,
     unlockAfter: null,
     bossId: 'molten_titan',
@@ -195,7 +195,7 @@ export const MAPS = [
     difficulty: 'BRUTAL',
     desc: 'Four drowned shafts pour into twin flood basins before the gate. Time the surge.',
     waves: 10,
-    startCoins: 135,
+    startCoins: 210,
     health: 18,
     unlockAfter: 'boot-hill',
     bossId: 'grave_king',
@@ -231,7 +231,7 @@ export const MAPS = [
     difficulty: 'BRUTAL',
     desc: 'Four wreck trenches funnel past a shattered galleon hull. Open abyssal whirlpools to swallow the horde.',
     waves: 10,
-    startCoins: 145,
+    startCoins: 225,
     health: 18,
     unlockAfter: 'abyssal-reef',
     bossId: 'leviathan',
@@ -268,7 +268,7 @@ export const MAPS = [
     difficulty: 'BRUTAL',
     desc: 'Twin glacial switchbacks wind through carved slate ice. Every 24 seconds a blizzard chills the whole valley.',
     waves: 10,
-    startCoins: 150,
+    startCoins: 235,
     health: 18,
     unlockAfter: 'ember-caldera',
     bossId: 'frost_lord',
@@ -303,7 +303,7 @@ export const MAPS = [
     difficulty: 'SAVAGE',
     desc: 'Three tangled clay trails wind past sunken temple stones. Plant briar snares to trap raiding packs.',
     waves: 10,
-    startCoins: 165,
+    startCoins: 255,
     health: 20,
     unlockAfter: 'flooded-crypts',
     bossId: 'grave_king',
@@ -339,7 +339,7 @@ export const MAPS = [
     difficulty: 'SAVAGE',
     desc: 'Crossed sandstone roads collide in quicksand basins that slow and grind desert swarms down.',
     waves: 10,
-    startCoins: 175,
+    startCoins: 270,
     health: 20,
     unlockAfter: 'sunken-galleon',
     bossId: 'dune_pharaoh',
@@ -374,7 +374,7 @@ export const MAPS = [
     difficulty: 'RELENTLESS',
     desc: 'Twin roads wrap the haunted chapel twice. When the bell tolls, the dead freeze.',
     waves: 10,
-    startCoins: 185,
+    startCoins: 285,
     health: 22,
     unlockAfter: 'frostbite-glacier',
     bossId: 'grave_king',
@@ -406,7 +406,7 @@ export const MAPS = [
     difficulty: 'NIGHTMARE',
     desc: 'Three volcanic siege roads, portal ambushers, and a collapsing bridge. Only overclocked garrisons survive.',
     waves: 10,
-    startCoins: 205,
+    startCoins: 315,
     health: 24,
     unlockAfter: 'scorched-dunes',
     bossId: 'molten_titan',
@@ -665,148 +665,148 @@ export const WEAPONS = [
 export const ENEMIES = [
   // Core Graveyard / Shared (11)
   {
-    id: 'skeleton', name: 'Skeleton', hp: 12, speed: 68, reward: 0.25,
+    id: 'skeleton', name: 'Skeleton', hp: 12, speed: 68, reward: 0.45,
     damage: 1, scale: 1, fromWave: 1, behavior: 'normal', armor: 0,
     desc: 'The horde itself. One is nothing. Three hundred is a weather event.',
   },
   {
-    id: 'runner', name: 'Swiftbones', hp: 9, speed: 128, reward: 0.3,
+    id: 'runner', name: 'Swiftbones', hp: 9, speed: 128, reward: 0.5,
     damage: 1, scale: 0.92, fromWave: 2, behavior: 'runner', armor: 0,
     desc: 'Runs the road before your sweep comes back around. Frost and tesla food.',
   },
   {
-    id: 'armored', name: 'Rustguard', hp: 34, speed: 58, reward: 0.55,
+    id: 'armored', name: 'Rustguard', hp: 34, speed: 58, reward: 0.9,
     damage: 2, scale: 1.05, fromWave: 3, behavior: 'armored', armor: 3,
     desc: 'Flat armor eats small fast hits. Answer with cannons, fire, or acid.',
   },
   {
-    id: 'bomber', name: 'Powderkeg Bones', hp: 16, speed: 92, reward: 0.45,
+    id: 'bomber', name: 'Powderkeg Bones', hp: 16, speed: 92, reward: 0.75,
     damage: 3, scale: 1, fromWave: 4, behavior: 'bomber', armor: 0,
     desc: 'Explodes when killed, damaging skeletons around it — and costing triple if it leaks.',
   },
   {
-    id: 'brute', name: 'Ogre Skeleton', hp: 175, speed: 55, reward: 2.2,
+    id: 'brute', name: 'Ogre Skeleton', hp: 175, speed: 55, reward: 3.6,
     damage: 5, scale: 1.45, fromWave: 4, behavior: 'brute', armor: 1,
     desc: 'A walking wall of bone. Rail spikes and focused fire, or it walks through.',
   },
   {
-    id: 'shield', name: 'Tombshield', hp: 58, speed: 62, reward: 0.8,
+    id: 'shield', name: 'Tombshield', hp: 58, speed: 62, reward: 1.3,
     damage: 2, scale: 1.1, fromWave: 5, behavior: 'shield', armor: 4,
     desc: 'Its shield blocks hits from the front. Crossfire, novas, and bells ignore it.',
   },
   {
-    id: 'necro', name: 'Necromancer', hp: 85, speed: 60, reward: 2.5,
+    id: 'necro', name: 'Necromancer', hp: 85, speed: 60, reward: 4,
     damage: 2, scale: 1.08, fromWave: 6, behavior: 'necro', armor: 0,
     desc: 'Raises fallen skeletons as it walks. Kill it first or fight the same wave twice.',
   },
   {
-    id: 'ghost', name: 'Grave Wisp', hp: 27, speed: 105, reward: 0.9,
+    id: 'ghost', name: 'Grave Wisp', hp: 27, speed: 105, reward: 1.45,
     damage: 2, scale: 0.95, fromWave: 7, behavior: 'ghost', armor: 0,
     desc: 'Phases in and out — bolts and shells often pass through. Zap, beam, frost, and holy hold it.',
   },
   {
-    id: 'direwolf', name: 'Dire Wolf Skeleton', hp: 22, speed: 118, reward: 0.6,
+    id: 'direwolf', name: 'Dire Wolf Skeleton', hp: 22, speed: 118, reward: 0.95,
     damage: 2, scale: 1.02, fromWave: 6, behavior: 'runner', armor: 1,
     desc: 'Fast, tough, and it does not stop for anything short of a wall of fire.',
   },
   {
-    id: 'golden_skeleton', name: 'Golden Skeleton', hp: 34, speed: 115, reward: 40,
+    id: 'golden_skeleton', name: 'Golden Skeleton', hp: 34, speed: 115, reward: 75,
     damage: 0, scale: 1, fromWave: 99, behavior: 'runner', armor: 0,
     desc: 'Portal-spawned bonus runner. Catch it for a fortune; it never harms the gate.',
   },
   {
-    id: 'grave_king', name: 'The Grave King', hp: 2600, speed: 55, reward: 60,
+    id: 'grave_king', name: 'The Grave King', hp: 2600, speed: 55, reward: 95,
     damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 2,
     desc: 'He does not hurry. He does not need to. Everything you own, pointed at him, now.',
   },
 
   // Undersea (5)
   {
-    id: 'drowned', name: 'Drowned Sailor', hp: 15, speed: 64, reward: 0.3,
+    id: 'drowned', name: 'Drowned Sailor', hp: 15, speed: 64, reward: 0.5,
     damage: 1, scale: 1, fromWave: 1, behavior: 'normal', armor: 0,
     desc: 'Seaweed-draped mariners marching out of the trench vents in relentless ranks.',
   },
   {
-    id: 'reef_skitter', name: 'Reef Skitter', hp: 11, speed: 126, reward: 0.35,
+    id: 'reef_skitter', name: 'Reef Skitter', hp: 11, speed: 126, reward: 0.55,
     damage: 1, scale: 0.94, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Scuttling armored reef crab that darts past slow cannons.',
   },
   {
-    id: 'coral_crab', name: 'Coral Crab', hp: 40, speed: 54, reward: 0.65,
+    id: 'coral_crab', name: 'Coral Crab', hp: 40, speed: 54, reward: 1.05,
     damage: 2, scale: 1.12, fromWave: 3, behavior: 'armored', armor: 4,
     desc: 'Barnacle-crusted hulk shrugging off light bolts. Harpoons and torpedoes crack it.',
   },
   {
-    id: 'jelly_wisp', name: 'Abyssal Jelly', hp: 29, speed: 98, reward: 0.95,
+    id: 'jelly_wisp', name: 'Abyssal Jelly', hp: 29, speed: 98, reward: 1.5,
     damage: 2, scale: 0.98, fromWave: 5, behavior: 'ghost', armor: 0,
     desc: 'Translucent trench drifter that phases past physical rounds.',
   },
   {
-    id: 'leviathan', name: 'Trench Leviathan', hp: 2900, speed: 52, reward: 70,
+    id: 'leviathan', name: 'Trench Leviathan', hp: 2900, speed: 52, reward: 110,
     damage: 25, scale: 2.35, fromWave: 5, behavior: 'boss', armor: 3,
     desc: 'Crowned deep-sea sovereign dragging a wall of tentacles toward the sea fort.',
   },
 
   // Volcano (4)
   {
-    id: 'ash_imp', name: 'Ash Imp', hp: 10, speed: 132, reward: 0.32,
+    id: 'ash_imp', name: 'Ash Imp', hp: 10, speed: 132, reward: 0.5,
     damage: 1, scale: 0.88, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Sprint-born ember fiends that pour out of fissures and shattered golems.',
   },
   {
-    id: 'magma_golem', name: 'Magma Golem', hp: 95, speed: 50, reward: 1.25,
+    id: 'magma_golem', name: 'Magma Golem', hp: 95, speed: 50, reward: 2,
     damage: 4, scale: 1.25, fromWave: 1, behavior: 'splitter', armor: 2,
     splitInto: 'ash_imp', splitCount: 3,
     desc: 'Cracked basalt colossus that shatters into three Ash Imps when destroyed.',
   },
   {
-    id: 'obsidian_guard', name: 'Obsidian Guard', hp: 68, speed: 56, reward: 0.95,
+    id: 'obsidian_guard', name: 'Obsidian Guard', hp: 68, speed: 56, reward: 1.5,
     damage: 3, scale: 1.14, fromWave: 4, behavior: 'shield', armor: 5,
     desc: 'Carries a jagged volcanic tower shield. Flank it or burn around its guard.',
   },
   {
-    id: 'molten_titan', name: 'Molten Titan', hp: 3100, speed: 50, reward: 75,
+    id: 'molten_titan', name: 'Molten Titan', hp: 3100, speed: 50, reward: 115,
     damage: 28, scale: 2.4, fromWave: 5, behavior: 'boss', armor: 4,
     desc: 'Walking caldera crowned in obsidian. Melt his escort before the main blow lands.',
   },
 
   // Tundra (3)
   {
-    id: 'frost_walker', name: 'Frost Walker', hp: 38, speed: 60, reward: 0.6,
+    id: 'frost_walker', name: 'Frost Walker', hp: 38, speed: 60, reward: 0.95,
     damage: 2, scale: 1.06, fromWave: 1, behavior: 'armored', armor: 3, slowResist: 0.55,
     desc: 'Icicle-clad Nordic warrior shrugging off half of every slow effect.',
   },
   {
-    id: 'yeti_brute', name: 'Yeti Brute', hp: 210, speed: 52, reward: 2.5,
+    id: 'yeti_brute', name: 'Yeti Brute', hp: 210, speed: 52, reward: 4,
     damage: 5, scale: 1.5, fromWave: 4, behavior: 'brute', armor: 2, slowResist: 0.45,
     desc: 'Hulking snow beast that resists chill and shrugs past light defenses.',
   },
   {
-    id: 'frost_lord', name: 'Glacier Lord', hp: 2850, speed: 53, reward: 70,
+    id: 'frost_lord', name: 'Glacier Lord', hp: 2850, speed: 53, reward: 110,
     damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 3, slowResist: 0.5,
     desc: 'Ruler of the frozen pass. Half-immune to cold; bring raw armor-breaking fire.',
   },
 
   // Jungle (2)
   {
-    id: 'goblin_raider', name: 'Goblin Raider', hp: 12, speed: 120, reward: 0.32,
+    id: 'goblin_raider', name: 'Goblin Raider', hp: 12, speed: 120, reward: 0.5,
     damage: 1, scale: 0.92, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Swift masked raider sprinting between mossy ruins in chattering mobs.',
   },
   {
-    id: 'swamp_shaman', name: 'Swamp Shaman', hp: 72, speed: 60, reward: 1.9,
+    id: 'swamp_shaman', name: 'Swamp Shaman', hp: 72, speed: 60, reward: 3,
     damage: 2, scale: 1.05, fromWave: 4, behavior: 'healer', armor: 0,
     desc: 'Periodically heals nearby allies with pulsing emerald rites. Focus it early.',
   },
 
   // Desert (2)
   {
-    id: 'scarab_swarm', name: 'Scarab Swarm', hp: 11, speed: 122, reward: 0.28,
+    id: 'scarab_swarm', name: 'Scarab Swarm', hp: 11, speed: 122, reward: 0.45,
     damage: 1, scale: 0.86, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Bronze dune beetles flooding sandstone canyons in tight waves.',
   },
   {
-    id: 'dune_pharaoh', name: 'Dune Pharaoh', hp: 2950, speed: 54, reward: 72,
+    id: 'dune_pharaoh', name: 'Dune Pharaoh', hp: 2950, speed: 54, reward: 110,
     damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 3,
     desc: 'Sun-crowned sovereign of the red sands. Holds strong armor and marches unhurried.',
   },
@@ -1128,3 +1128,25 @@ export function upgradeCost(weapon, level) {
 export function overclockCost(weapon) {
   return Math.round(resolveWeapon(weapon).cost * 4.2);
 }
+
+// ---------------------------------------------------------------------------
+// ECONOMY — centralized payout & refund tuning (single source of truth).
+// ---------------------------------------------------------------------------
+
+export const ECONOMY = {
+  waveClearBase: 60,
+  waveClearPerWave: 18,
+  baseInterest: 0.06,
+  baseSellPct: 0.75,
+  bossBonus: 180,
+  streakBonuses: { 25: 15, 50: 25, 100: 45, 200: 65, 350: 90 },
+  streakRepeatStart: 350,
+  streakRepeatEvery: 150,
+  streakRepeatBonus: 65,
+  waveSkullsBase: 8,
+  waveSkullsPerWave: 3,
+  victorySkulls: 75,
+  lossSkullsBase: 14,
+  lossSkullsPerWave: 6,
+  lossSkullsPerKill: 0.12,
+};

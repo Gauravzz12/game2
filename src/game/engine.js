@@ -5,7 +5,7 @@ import Phaser from 'phaser'
 import {
   MAPS, WEAPONS, ENEMIES, ABILITIES, META_UPGRADES,
   WORLD_L, WORLD_P, orientMap,
-  wavePlan, turretStats, upgradeCost, overclockCost,
+  wavePlan, turretStats, upgradeCost, overclockCost, ECONOMY,
 } from '../data/gameData.js'
 import { createTextures, drawMapTexture } from '../art/textures.js'
 import { FX_SHEETS } from '../art/fxManifest.js'
@@ -16,7 +16,6 @@ import { loadSave, storeSave, metaEffects, metaCost, metaLevel } from './save.js
 export const WORLD_W = WORLD_L.w
 export const WORLD_H = WORLD_L.h
 
-const STREAK_BONUSES = { 25: 10, 50: 20, 100: 35, 200: 50, 350: 75 }
 const DEMO_TURRET_IDS = ['ballista', 'cannon', 'gatling', 'frost', 'tesla']
 const ZERO_FX = {
   startCoins: 0, health: 0, damagePct: 0, ratePct: 0, rangePct: 0,
@@ -758,10 +757,11 @@ export class GraveyardGame {
   }
 
   waveCleared() {
-    const bonus = Math.round((40 + this.wave * 12) * (1 + this.fx.coinPct))
-    const interest = Math.round(this.coins * (0.04 + this.fx.interestPct))
+    const bonus = Math.round((ECONOMY.waveClearBase + this.wave * ECONOMY.waveClearPerWave) * (1 + this.fx.coinPct))
+    const interest = Math.round(this.coins * (ECONOMY.baseInterest + this.fx.interestPct))
     this.coins += bonus + interest
-    const skulls = Math.round((6 + this.wave * 2) * (1 + this.fx.metaPct))
+    this.coinsEarned += bonus + interest
+    const skulls = Math.round((ECONOMY.waveSkullsBase + this.wave * ECONOMY.waveSkullsPerWave) * (1 + this.fx.metaPct))
     this.metaEarned += skulls
     this.save.meta += skulls
     if ((this.fx.waveHeal || 0) > 0) {
@@ -772,13 +772,15 @@ export class GraveyardGame {
     if (this.wave > best) this.save.bestWave[this.baseMap.id] = this.wave
     storeSave(this.save)
     this.sound.play('waveClear')
-    this.ui.showBanner?.(`WAVE ${this.wave} CLEARED!`, `+${bonus + interest}c · +${skulls} Skulls`, 'win')
+    const coinDetail = interest > 0 ? `+${bonus + interest}c (${bonus} + ${interest} int)` : `+${bonus}c`
+    this.ui.showBanner?.(`WAVE ${this.wave} CLEARED!`, `${coinDetail} · +${skulls} Skulls`, 'win')
     if (this.mode === 'campaign' && this.wave >= this.map.waves) return this.endRun(true)
     this.state = 'build'
     this.blizzardUntil = 0
     for (const pit of this.pits || []) { pit.filled = 0; this.updatePitVisual(pit) }
     this.sound.startMusic('menu')
     this.ui.setHint('')
+    this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
     this.pushHUD()
     this.drawCoverageOverlay()
   }
@@ -794,12 +796,15 @@ export class GraveyardGame {
         this.save.unlockedMaps.push(MAPS[idx + 1].id)
       }
       this.save.stats.victories++
-      const skulls = Math.round(60 * (1 + this.fx.metaPct))
+      const skulls = Math.round(ECONOMY.victorySkulls * (1 + this.fx.metaPct))
       this.metaEarned += skulls
       this.save.meta += skulls
     } else {
       // Incremental loop: losing still pays meaningful Skulls so you upgrade and push further!
-      const consolation = Math.round((8 + this.wave * 4 + this.kills * 0.08) * (1 + this.fx.metaPct))
+      const consolation = Math.round(
+        (ECONOMY.lossSkullsBase + this.wave * ECONOMY.lossSkullsPerWave + this.kills * ECONOMY.lossSkullsPerKill)
+        * (1 + this.fx.metaPct)
+      )
       this.metaEarned += consolation
       this.save.meta += consolation
     }
@@ -1238,7 +1243,7 @@ export class GraveyardGame {
     const turret = {
       weapon: w, level: 1, spec: null, x: pad.x, y: pad.y, sprite, baseAngle, angle: baseAngle,
       phase: Math.random() * Math.PI * 2, cooldown: Math.random() * 0.2,
-      invested: w.cost, stats: null, recoil: 0,
+      invested: w.cost, placedWave: this.wave, stats: null, recoil: 0,
     }
     turret.stats = this.computeStats(turret)
     this.turrets.push(turret)
@@ -1558,6 +1563,7 @@ export class GraveyardGame {
     }
     const s = turret.stats
     const canOverclock = turret.level >= 5 && !turret.spec
+    const sellInfo = this.turretSellInfo(turret)
     this.ui.showTurretPanel({
       id: turret.weapon.id,
       name: turret.weapon.name,
@@ -1573,11 +1579,20 @@ export class GraveyardGame {
       range: Math.round(s.range),
       rate: Math.round(s.rate * 100) / 100,
       upgradeCost: turret.level >= 5 ? null : this.getUpgradeCost(turret.weapon, turret.level),
-      sellValue: Math.round(turret.invested * (0.7 + this.fx.sellPct)),
+      sellValue: sellInfo.value,
+      sellFull: sellInfo.isFullRefund,
       maxed: turret.level >= 5,
       coins: this.coins,
     })
     this.sound.play('click')
+  }
+
+  turretSellInfo(turret) {
+    if (this.state === 'build' && turret.placedWave === this.wave) {
+      return { value: Math.round(turret.invested), isFullRefund: true }
+    }
+    const pct = Math.min(1, ECONOMY.baseSellPct + (this.fx.sellPct || 0))
+    return { value: Math.round(turret.invested * pct), isFullRefund: pct >= 1 }
   }
 
   upgradeTurret() {
@@ -1631,9 +1646,9 @@ export class GraveyardGame {
   sellTurret() {
     const t = this.selectedTurret
     if (!t || this.state !== 'build') return
-    const val = Math.round(t.invested * (0.7 + this.fx.sellPct))
+    const { value: val, isFullRefund } = this.turretSellInfo(t)
     this.coins += val
-    this.floatText(t.x, t.y - 14, `+${val}c`, '#e8c15a')
+    this.floatText(t.x, t.y - 14, isFullRefund ? `+${val}c FULL` : `+${val}c`, '#e8c15a')
     this.burst(t.x, t.y, 0xe8c15a, 8, 70)
     t.sprite.destroy()
     this.turrets = this.turrets.filter(x => x !== t)
@@ -2144,7 +2159,7 @@ export class GraveyardGame {
             })
           }
           this.playAt('pitFall', pit.x)
-          this.killEnemy(e, true)
+          this.killEnemy(e, false)
           this.updatePitVisual(pit)
           break
         }
@@ -2251,7 +2266,11 @@ export class GraveyardGame {
       this.kills++
       this.streak++
       this.streakTimer = 2.4
-      const rawBonus = STREAK_BONUSES[this.streak]
+      let rawBonus = ECONOMY.streakBonuses[this.streak] || 0
+      if (!rawBonus && this.streak > ECONOMY.streakRepeatStart
+        && (this.streak - ECONOMY.streakRepeatStart) % ECONOMY.streakRepeatEvery === 0) {
+        rawBonus = ECONOMY.streakRepeatBonus
+      }
       if (rawBonus) {
         const bonus = Math.round(rawBonus * (1 + (this.fx.streakBonusPct || 0)))
         this.coins += bonus
@@ -2268,6 +2287,8 @@ export class GraveyardGame {
           this.playFxSheet('fx_coin', e.x, e.y, { size: 78, depth: 12 })
           this.floatText(e.x, e.y - 20, `+${Math.round(reward)}c!`, '#f8df7c')
           this.ui.toast(`Golden skeleton! +${Math.round(reward)} coins`)
+        } else if (e.def.behavior !== 'boss' && reward >= 2) {
+          this.floatText(e.x, e.y - 16, `+${Math.round(reward)}c`, '#f2cf68')
         }
       }
       this.playAt('death', e.x)
@@ -2308,16 +2329,17 @@ export class GraveyardGame {
       }
     }
     if (!this.demoMode && e.def.behavior === 'boss') {
+      const bossBonus = Math.round(ECONOMY.bossBonus * (1 + this.fx.coinPct))
       this.explodeAt(e.x, e.y, 200, 30, 0xf0d488, true, 320)
       this.playFxSheet('fx_coin', e.x, e.y, { size: 110, depth: 12 })
       this.addDecal(e.x, e.y, 90, 0x2a1d10, 0.45, 14)
       this.hitStop = Math.max(this.hitStop, 0.05)
       this.shake(260, 0.0065)
       this.playAt('killGolden', e.x, { volume: 1.15 })
-      this.floatText(e.x, e.y - 36, '+150c BOSS!', '#ffe27c')
+      this.floatText(e.x, e.y - 36, `+${bossBonus}c BOSS!`, '#ffe27c')
       this.ui.toast(`${e.def.name.toUpperCase()} DOWN!`)
-      this.coins += 150
-      this.coinsEarned += 150
+      this.coins += bossBonus
+      this.coinsEarned += bossBonus
     }
     e.sprite.destroy()
   }
@@ -3066,6 +3088,7 @@ export class GraveyardGame {
     this.pits.push(pit)
     this.updatePitVisual(pit)
     this.sound.play('place')
+    this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
     this.pushHUD()
     return true
   }

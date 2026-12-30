@@ -1648,7 +1648,7 @@ export class UI {
       <div class="gd-turret-actions">
         <div class="gd-oc-badge gd-oc-${esc(spec)}">${starSvg(true, 12)} OVERCLOCKED · ${esc(spec.toUpperCase())}</div>
         <button type="button" class="gd-turret-sell" data-act="turret-sell">
-          SELL<span class="gd-turret-btn-sub">+${fmt(t.sellValue)}</span>
+          ${t.sellFull ? 'REFUND' : 'SELL'}<span class="gd-turret-btn-sub">+${fmt(t.sellValue)}</span>
         </button>
       </div>`;
     } else if (canOverclock) {
@@ -1663,7 +1663,7 @@ export class UI {
       </div>
       <div class="gd-turret-actions">
         <button type="button" class="gd-turret-sell gd-turret-sell-full" data-act="turret-sell">
-          SELL +${fmt(t.sellValue)}
+          ${t.sellFull ? 'REFUND' : 'SELL'} +${fmt(t.sellValue)}
         </button>
       </div>`;
     } else {
@@ -1673,7 +1673,7 @@ export class UI {
           ${maxed ? `${starSvg(true, 13)} MAX` : `▲ UPGRADE<span class="gd-turret-btn-sub">${coinSvg(12)}${fmt(t.upgradeCost)}</span>`}
         </button>
         <button type="button" class="gd-turret-sell" data-act="turret-sell">
-          SELL<span class="gd-turret-btn-sub">+${fmt(t.sellValue)}</span>
+          ${t.sellFull ? 'REFUND' : 'SELL'}<span class="gd-turret-btn-sub">+${fmt(t.sellValue)}</span>
         </button>
       </div>`;
     }

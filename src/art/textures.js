@@ -2701,6 +2701,318 @@ function drawDesertPalm(ctx, x, y, s, rand) {
   ctx.restore();
 }
 
+// ---- rich biome landmark & detail drawers ----
+
+function drawLanternPost(ctx, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  // flat amber light pool on ground
+  ell(ctx, 0, 8, 42, 24, 'rgba(240,186,96,0.09)');
+  ell(ctx, 0, 8, 24, 14, 'rgba(248,206,122,0.13)');
+  shadow(ctx, 0, 12, 10, 3.2, 0.28);
+  // stone base & iron post
+  rrect(ctx, -6, 6, 12, 7, 2, '#6d7066', OUTLINE, 1.8);
+  line(ctx, 0, 8, 0, -24, OUTLINE, 5.8);
+  line(ctx, 0, 8, 0, -24, '#36322e', 3);
+  line(ctx, -1, -22, 10, -22, OUTLINE, 4.4);
+  line(ctx, -1, -22, 10, -22, '#36322e', 2.2);
+  // hanging lantern cage
+  rrect(ctx, 6, -18, 9, 11, 2, '#f0ba54', OUTLINE, 1.8);
+  rrect(ctx, 8, -15, 5, 5, 1, '#fff3cf');
+  poly(ctx, [[4, -18], [10.5, -22], [17, -18]], '#2d2824', OUTLINE, 1.4);
+  ctx.restore();
+}
+
+function drawMausoleum(ctx, x, y, s, pal) {
+  shadow(ctx, x, y + 32 * s, 44 * s, 10 * s, 0.32);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  // stepped stone plinth
+  rrect(ctx, -40, 20, 80, 14, 2, '#6e7066', OUTLINE, 2.4);
+  rrect(ctx, -35, 12, 70, 10, 2, '#82857a', OUTLINE, 2.2);
+  // main stone chamber
+  rrect(ctx, -32, -20, 64, 36, 2, '#7b7e74', OUTLINE, 2.6);
+  // dark columned recess
+  rrect(ctx, -14, -10, 28, 26, 4, '#24201c', OUTLINE, 2.2);
+  // iron gate bars
+  for (let gx = -8; gx <= 8; gx += 5.3) line(ctx, gx, -9, gx, 16, '#484a48', 1.6);
+  // flanking fluted pillars
+  for (const px of [-24, 16]) {
+    rrect(ctx, px, -18, 8, 34, 1.5, '#a2a498', OUTLINE, 1.8);
+    line(ctx, px + 4, -16, px + 4, 14, '#707268', 1.3);
+  }
+  // triangular pediment roof
+  poly(ctx, [[-40, -18], [0, -44], [40, -18]], '#5d6058', OUTLINE, 2.6);
+  poly(ctx, [[-34, -20], [0, -39], [34, -20]], '#74786e', OUTLINE, 1.6);
+  // finial cross
+  line(ctx, 0, -54, 0, -42, OUTLINE, 5);
+  line(ctx, -5, -49, 5, -49, OUTLINE, 4.6);
+  line(ctx, 0, -53, 0, -43, '#b8b8aa', 2.2);
+  line(ctx, -4.5, -49, 4.5, -49, '#b8b8aa', 2.2);
+  // mossy drapes
+  ell(ctx, -20, 14, 12, 4, alpha(pal.decor, 0.72));
+  ell(ctx, 22, -16, 10, 3.5, alpha(pal.decor, 0.65));
+  ctx.restore();
+}
+
+function drawGraveCluster(ctx, x, y, s, rand, pal) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  // fresh soil mound
+  ell(ctx, -2, 12, 18, 8, '#3b2e22', OUTLINE, 1.8);
+  ell(ctx, -3, 10, 12, 4.5, '#4c3c2c');
+  // 2–3 tilted headstones
+  const stones = [[-16, -2, -0.14, 0.8], [2, -6, 0.06, 1.0], [18, 0, 0.16, 0.74]];
+  for (const [ox, oy, rot, sc] of stones) {
+    ctx.save(); ctx.translate(ox, oy); ctx.rotate(rot); ctx.scale(sc, sc);
+    ctx.beginPath(); ctx.moveTo(-8, 12); ctx.lineTo(-8, -5); ctx.quadraticCurveTo(-8, -14, 0, -14); ctx.quadraticCurveTo(8, -14, 8, -5); ctx.lineTo(8, 12); ctx.closePath();
+    ctx.fillStyle = rand() < 0.5 ? '#9d9d91' : '#8a8c80'; ctx.fill(); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1.9; ctx.stroke();
+    line(ctx, -3.5, -6, 3.5, -6, '#5f6158', 1.6);
+    line(ctx, 0, -9, 0, 0, '#5f6158', 1.6);
+    ctx.fillStyle = alpha(pal.decor, 0.45); ctx.fillRect(-8, 7, 16, 5);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawSunkenShipwreck(ctx, x, y, s, rand) {
+  shadow(ctx, x, y + 20 * s, 54 * s, 14 * s, 0.34);
+  ctx.save(); ctx.translate(x, y); ctx.rotate((rand() - 0.5) * 0.32); ctx.scale(s, s);
+  // broken hull body
+  poly(ctx, [[-48, 8], [-32, -16], [12, -18], [46, -2], [38, 16], [-38, 18]], '#523b28', OUTLINE, 2.8);
+  // plank seams & curved bow ribs
+  line(ctx, -40, 2, 42, 4, '#362418', 2.4);
+  line(ctx, -34, 10, 38, 11, '#362418', 2.2);
+  line(ctx, -28, -8, 28, -9, '#6c4e36', 2);
+  for (let rx = -28; rx <= 26; rx += 13) line(ctx, rx, -16, rx - 4, 16, '#2b1d12', 2.2);
+  // iron hull bands & portholes
+  for (const px of [-14, 4, 20]) {
+    circ(ctx, px, -3, 5.2, '#b08a3e', OUTLINE, 1.6);
+    circ(ctx, px, -3, 2.8, '#0c202a');
+  }
+  // snapped mast & torn sail scrap
+  line(ctx, -4, -14, -12, -48, OUTLINE, 8.5);
+  line(ctx, -4, -14, -12, -48, '#664a32', 4.6);
+  line(ctx, -28, -34, 10, -39, OUTLINE, 5.2);
+  line(ctx, -28, -34, 10, -39, '#5e442e', 2.8);
+  poly(ctx, [[-24, -33], [6, -37], [0, -21], [-18, -24]], '#9e9c8c', OUTLINE, 1.6);
+  // draped kelp & barnacles
+  ell(ctx, -30, 12, 10, 4, '#2f5e48', OUTLINE, 1.2);
+  circ(ctx, 28, 10, 3.2, '#b0bebc', OUTLINE, 1);
+  circ(ctx, 35, 6, 2.6, '#b0bebc', OUTLINE, 1);
+  ctx.restore();
+}
+
+function drawCoralShelf(ctx, x, y, s, rand) {
+  shadow(ctx, x, y + 14 * s, 32 * s, 9 * s, 0.3);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ell(ctx, 0, 8, 30, 13, '#334852', OUTLINE, 2.4);
+  ell(ctx, -2, 3, 24, 9.5, '#425c66', OUTLINE, 1.8);
+  // brain coral domes
+  circ(ctx, -10, -2, 10, '#c46c60', OUTLINE, 2);
+  arcStroke(ctx, -10, -2, 6, 0.4, 2.5, '#8f463c', 1.8);
+  arcStroke(ctx, -10, -2, 4, 3.1, 5.2, '#df8a7e', 1.6);
+  circ(ctx, 11, 0, 8, '#c48f5a', OUTLINE, 1.8);
+  arcStroke(ctx, 11, 0, 4.5, 1.1, 3.4, '#8f6238', 1.5);
+  // teal staghorn tips
+  line(ctx, 0, 2, -2, -16, OUTLINE, 5.6);
+  line(ctx, 0, 2, -2, -16, '#4e968e', 3);
+  line(ctx, -1, -8, 7, -18, OUTLINE, 4.6);
+  line(ctx, -1, -8, 7, -18, '#68b4aa', 2.4);
+  if (rand() < 0.7) circ(ctx, -18, 6, 3.2, '#d8e4e0', OUTLINE, 1);
+  ctx.restore();
+}
+
+function drawSeaAnemone(ctx, x, y, s, rand) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ell(ctx, 0, 4, 15, 8, '#283840', OUTLINE, 1.8);
+  const tint = rand() < 0.5 ? '#58a8a2' : '#c06a6e';
+  const tip = shade(tint, 0.16);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const tx = Math.cos(a) * 11, ty = -2 + Math.sin(a) * 7;
+    line(ctx, 0, 1, tx, ty, OUTLINE, 4.8);
+    line(ctx, 0, 1, tx, ty, tint, 2.6);
+    circ(ctx, tx, ty, 2.1, tip);
+  }
+  circ(ctx, 0, 1, 4.5, '#1d2d34', OUTLINE, 1.4);
+  circ(ctx, 0, 1, 2, '#f0e8d0');
+  ctx.restore();
+}
+
+function drawForgeChimney(ctx, x, y, s, rand) {
+  shadow(ctx, x, y + 22 * s, 28 * s, 8 * s, 0.36);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  // flat drifting ash puffs above vent
+  circ(ctx, -6 + rand() * 4, -46, 9, 'rgba(92,84,82,0.55)');
+  circ(ctx, 4, -56, 11, 'rgba(72,66,66,0.48)');
+  // tapered basalt smelter stack
+  poly(ctx, [[-20, 22], [-14, -26], [14, -26], [20, 22]], '#2c2526', OUTLINE, 2.8);
+  rrect(ctx, -18, -2, 36, 7, 1.5, '#484042', OUTLINE, 1.8);
+  rrect(ctx, -20, -28, 40, 8, 2, '#3a3234', OUTLINE, 2.2);
+  // glowing slag grate mouth at bottom
+  rrect(ctx, -9, 6, 18, 16, 4, LAVA_DARK, OUTLINE, 2);
+  rrect(ctx, -6, 10, 12, 11, 2, LAVA_MID);
+  rrect(ctx, -3, 14, 6, 6, 1, LAVA_HOT);
+  // glowing crater top rim
+  ell(ctx, 0, -28, 14, 5, LAVA_MID, OUTLINE, 1.8);
+  ell(ctx, 0, -28, 8, 2.8, LAVA_CORE);
+  ctx.restore();
+}
+
+function drawVolcanicCrater(ctx, x, y, s, rand) {
+  shadow(ctx, x, y + 18 * s, 46 * s, 14 * s, 0.38);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  poly(ctx, [[-44, 16], [-24, -18], [24, -18], [44, 16]], '#261f21', OUTLINE, 3);
+  poly(ctx, [[-44, 16], [-24, -18], [-8, -10], [-18, 18]], '#382e30');
+  // molten lava drip running down front flank
+  poly(ctx, [[-4, -12], [6, -12], [10, 6], [2, 14], [-2, 4]], LAVA_DARK);
+  line(ctx, 1, -11, 4, 8, LAVA_HOT, 3.2);
+  // stepped dark crater lip & glowing lava lake inside
+  ell(ctx, 0, -18, 26, 11, '#362c2e', OUTLINE, 2.6);
+  ell(ctx, 0, -18, 18, 7.2, LAVA_DARK, OUTLINE, 1.8);
+  ell(ctx, 0, -18, 12, 4.6, LAVA_MID);
+  ell(ctx, -2, -19, 6.5, 2.5, LAVA_HOT);
+  circ(ctx, 5, -17, 2.2, LAVA_CORE);
+  if (rand() < 0.7) circ(ctx, -8, -17, 1.8, LAVA_CORE);
+  ctx.restore();
+}
+
+function drawFrozenPond(ctx, x, y, s, rand) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate((rand() - 0.5) * 0.4); ctx.scale(s, s);
+  // snowbank collar
+  ell(ctx, 0, 2, 46, 26, ICE_WHITE, OUTLINE, 2.6);
+  // deep slate ice sheet
+  ell(ctx, 0, 0, 38, 20, '#6a96ac', OUTLINE, 2);
+  // flat bright diagonal ice sheen stripes (zero gradients)
+  poly(ctx, [[-24, -10], [-6, -15], [-16, 12], [-30, 8]], alpha(ICE_WHITE, 0.45));
+  poly(ctx, [[4, -14], [18, -10], [6, 15], [-6, 12]], alpha('#c8e8f2', 0.4));
+  // crisp fracture cracks
+  ctx.strokeStyle = '#dff2f8'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(12, 2); ctx.lineTo(22, -6);
+  ctx.moveTo(12, 2); ctx.lineTo(18, 12); ctx.moveTo(-6, -4); ctx.lineTo(-18, 4); ctx.stroke();
+  ctx.restore();
+}
+
+function drawGlacierArch(ctx, x, y, s) {
+  shadow(ctx, x, y + 20 * s, 42 * s, 10 * s, 0.28);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  poly(ctx, [[-38, 18], [-32, -16], [-10, -34], [14, -32], [36, -12], [40, 18], [20, 18], [16, -8], [0, -16], [-16, -6], [-18, 18]], ICE_DARK, OUTLINE, 2.8);
+  poly(ctx, [[-32, -16], [-10, -34], [14, -32], [12, -22], [-10, -24], [-26, -10]], ICE_WHITE, OUTLINE, 1.4);
+  poly(ctx, [[-38, 18], [-32, -16], [-16, -6], [-18, 18]], ICE_MID);
+  // hanging icicles inside arch
+  for (const [ix, iy, h] of [[-8, -12, 12], [0, -16, 15], [8, -12, 11]]) {
+    poly(ctx, [[ix - 3.5, iy], [ix, iy + h], [ix + 3.5, iy]], ICE_LIGHT, OUTLINE, 1.2);
+  }
+  ctx.restore();
+}
+
+function drawSnowDrift(ctx, x, y, s, rand) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate((rand() - 0.5) * 0.25); ctx.scale(s, s);
+  ell(ctx, 0, 5, 32, 11, '#8ea8ba', OUTLINE, 1.8);
+  ell(ctx, -2, 0, 29, 9.5, ICE_WHITE);
+  ctx.restore();
+}
+
+function drawSteppedZiggurat(ctx, x, y, s) {
+  shadow(ctx, x, y + 34 * s, 56 * s, 14 * s, 0.34);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  // 3 stepped stone pyramid tiers
+  rrect(ctx, -50, 4, 100, 30, 3, '#5c604c', OUTLINE, 2.8);
+  rrect(ctx, -38, -16, 76, 24, 3, '#6c725a', OUTLINE, 2.6);
+  rrect(ctx, -24, -32, 48, 20, 3, '#7e846a', OUTLINE, 2.4);
+  // top sanctuary shrine & jade brazier
+  rrect(ctx, -12, -46, 24, 16, 2, '#5a5f4c', OUTLINE, 2);
+  rrect(ctx, -5, -39, 10, 9, 1.5, '#1d2218');
+  circ(ctx, 0, -49, 6.5, 'rgba(148,204,96,0.22)');
+  circ(ctx, 0, -49, 3.6, EMERALD_LIGHT, OUTLINE, 1.2);
+  // central stone staircase
+  rrect(ctx, -9, -16, 18, 50, 1.5, '#8c8e78', OUTLINE, 2);
+  for (let sy = -10; sy <= 28; sy += 6.5) line(ctx, -8, sy, 8, sy, '#4a4e3e', 1.8);
+  // mossy drapes across terraces
+  ell(ctx, -30, 6, 14, 5, '#426634');
+  ell(ctx, 28, -14, 12, 4.5, '#4e783c');
+  ell(ctx, -26, 24, 16, 5, '#3b5c2e');
+  ctx.restore();
+}
+
+function drawRuinedIdol(ctx, x, y, s) {
+  shadow(ctx, x, y + 18 * s, 22 * s, 6 * s, 0.3);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  rrect(ctx, -18, -22, 36, 40, 6, '#6e7260', OUTLINE, 2.6);
+  rrect(ctx, -14, -26, 28, 8, 2, '#828672', OUTLINE, 2);
+  // carved face & jade eyes
+  rrect(ctx, -12, -12, 24, 22, 3, '#585c4c', OUTLINE, 1.8);
+  circ(ctx, -6, -5, 3.2, EMERALD_LIGHT, OUTLINE, 1.2);
+  circ(ctx, 6, -5, 3.2, EMERALD_LIGHT, OUTLINE, 1.2);
+  // stone fangs
+  poly(ctx, [[-8, 3], [-5, 10], [-2, 3]], '#d8d0b8', OUTLINE, 1.1);
+  poly(ctx, [[2, 3], [5, 10], [8, 3]], '#d8d0b8', OUTLINE, 1.1);
+  ell(ctx, 10, -20, 9, 4, '#446834');
+  ctx.restore();
+}
+
+function drawMonsteraPatch(ctx, x, y, s, rand) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  for (let i = 0; i < 4; i++) {
+    const a = rand() * 0.5 + (i / 4) * Math.PI * 2;
+    ctx.save(); ctx.rotate(a);
+    ell(ctx, 10, 0, 12, 7.5, i % 2 ? '#345e2e' : '#427238', OUTLINE, 1.7);
+    line(ctx, 0, 0, 18, 0, '#5a8e48', 1.4);
+    line(ctx, 7, -6, 9, -2, '#1f361a', 1.6);
+    line(ctx, 11, 6, 12, 2, '#1f361a', 1.6);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawOasisPool(ctx, x, y, s, rand) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate((rand() - 0.5) * 0.25); ctx.scale(s, s);
+  // damp ochre shore bank
+  ell(ctx, 0, 2, 54, 32, '#8c6a3c', OUTLINE, 2.2);
+  ell(ctx, 0, 0, 46, 26, '#366872', OUTLINE, 2.2);
+  ell(ctx, -3, -2, 36, 18, '#4a8894');
+  ell(ctx, -6, -4, 20, 9, '#6caab4');
+  // crisp flat water ripples
+  arcStroke(ctx, 4, 2, 16, 0.3, 1.9, '#a6dce2', 2);
+  arcStroke(ctx, -10, -4, 10, 3.2, 4.9, '#c2ecf0', 1.8);
+  // shore boulders & reeds
+  for (const [rx, ry] of [[-44, 6], [42, -8], [-22, 24], [30, 18]]) {
+    ell(ctx, rx, ry, 7, 4.5, '#7e6a4c', OUTLINE, 1.4);
+    line(ctx, rx, ry, rx - 3, ry - 11, '#587034', 2.2);
+    line(ctx, rx + 2, ry, rx + 5, ry - 9, '#6a863e', 2);
+  }
+  ctx.restore();
+}
+
+function drawSandstoneTemple(ctx, x, y, s) {
+  shadow(ctx, x, y + 24 * s, 48 * s, 10 * s, 0.28);
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  rrect(ctx, -42, 14, 84, 12, 2, '#9c7d4e', OUTLINE, 2.2);
+  for (const cx of [-30, 0, 30]) {
+    rrect(ctx, cx - 6, -18, 12, 34, 1.5, '#c4a46c', OUTLINE, 2);
+    line(ctx, cx, -15, cx, 14, '#8c6e42', 1.6);
+  }
+  rrect(ctx, -44, -26, 88, 10, 2, '#b09058', OUTLINE, 2.4);
+  // carved winged sun-disc emblem
+  circ(ctx, 0, -21, 5.2, BRASS_LIGHT, OUTLINE, 1.3);
+  poly(ctx, [[-16, -21], [-5, -24], [-5, -18]], '#2e587a', OUTLINE, 1.1);
+  poly(ctx, [[16, -21], [5, -24], [5, -18]], '#2e587a', OUTLINE, 1.1);
+  // fallen column drum
+  ell(ctx, 18, 22, 8, 5, '#b89862', OUTLINE, 1.6);
+  ctx.restore();
+}
+
+function drawBuriedPots(ctx, x, y, s, rand) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ell(ctx, 0, 6, 18, 7, '#a88a58', OUTLINE, 1.4);
+  for (const [ox, oy, rot] of [[-7, 1, -0.35], [7, 2, 0.3], [0, -2, (rand() - 0.5) * 0.2]]) {
+    ctx.save(); ctx.translate(ox, oy); ctx.rotate(rot);
+    ell(ctx, 0, 2, 6.2, 7.6, '#a85a38', OUTLINE, 1.7);
+    rrect(ctx, -3.2, -8, 6.4, 4, 1, '#c06e48', OUTLINE, 1.3);
+    line(ctx, -5, 1, 5, 1, '#d8b478', 1.5);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 // ---- static map-mechanic visuals ----
 
 function mechanicZones(map) {
@@ -3107,14 +3419,104 @@ export function drawMapTexture(scene, map, opts = {}) {
     return tc;
   };
 
-  // -- LAYER 1: sunken matte canyon trench floor (kept dark/high-contrast!)
+  // -- LAYER 1: sunken matte canyon trench floor (rich biome storytelling, kept dark/high-contrast!)
   const trenchFloor = shade(pal.path, -0.09);
   ctx.fillStyle = trenchFloor;
   ctx.fillRect(0, 0, worldW, worldH);
+  // darker outer curb margin along trench borders for crisp channel depth
   for (const route of routes) {
+    strokeRoute(ctx, route, alpha(shade(trenchFloor, -0.18), 0.5), PATH_W + 6);
+    strokeRoute(ctx, route, trenchFloor, PATH_W * 0.86);
     strokeRoute(ctx, route, alpha(shade(pal.pathLight, -0.06), 0.34), PATH_W * 0.58);
     strokeRoute(ctx, route, alpha(shade(pal.pathLight, -0.04), 0.24), PATH_W * 0.28);
   }
+  // biome-specific trench floor texture (zero gradients)
+  if (biome === 'undersea') {
+    // subtle flat caustic light ribbons + seabed sand ripples
+    for (const route of routes) {
+      sampleRoute(route, 85, (x, y, ang) => {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang + 0.55);
+        ell(ctx, 0, (rand() - 0.5) * 32, 30, 8, alpha(TEAL_LIGHT, 0.12));
+        ctx.restore();
+      });
+      sampleRoute(route, 42, (x, y, ang) => {
+        const off = (rand() - 0.5) * (PATH_W - 44);
+        const rx = x - Math.sin(ang) * off, ry = y + Math.cos(ang) * off;
+        arcStroke(ctx, rx, ry, 18, ang - 0.7, ang + 0.7, alpha(shade(pal.pathLight, 0.1), 0.24), 2.4);
+        if (rand() < 0.22) circ(ctx, rx + 10, ry, 3.2, alpha('#d97a66', 0.55));
+      });
+    }
+  } else if (biome === 'volcano') {
+    // cooling magma fissure flecks & basalt stepping slabs
+    for (const route of routes) {
+      sampleRoute(route, 68, (x, y, ang) => {
+        if (rand() < 0.48) {
+          const side = rand() < 0.5 ? -1 : 1;
+          const fx = x - Math.sin(ang) * side * (PATH_W * 0.34);
+          const fy = y + Math.cos(ang) * side * (PATH_W * 0.34);
+          line(ctx, fx, fy, fx + Math.cos(ang) * 18, fy + Math.sin(ang) * 18, alpha(LAVA_MID, 0.34), 2.8);
+          circ(ctx, fx + Math.cos(ang) * 8, fy + Math.sin(ang) * 8, 2.2, alpha(LAVA_HOT, 0.45));
+        }
+      });
+    }
+  } else if (biome === 'tundra') {
+    // icy glaze patches & snow-blown trench curbs
+    for (const route of routes) {
+      sampleRoute(route, 74, (x, y, ang) => {
+        const off = (rand() - 0.5) * (PATH_W - 40);
+        const ix = x - Math.sin(ang) * off, iy = y + Math.cos(ang) * off;
+        ctx.save(); ctx.translate(ix, iy); ctx.rotate(ang + (rand() - 0.5) * 0.4);
+        rrect(ctx, -18, -10, 36, 20, 6, alpha(ICE_LIGHT, 0.16));
+        line(ctx, -8, -4, 6, 3, alpha(ICE_WHITE, 0.26), 1.6);
+        ctx.restore();
+        for (const side of [-1, 1]) {
+          if (rand() < 0.45) continue;
+          ell(ctx, x - Math.sin(ang) * side * (PATH_W * 0.42), y + Math.cos(ang) * side * (PATH_W * 0.42), 18, 6, alpha(ICE_WHITE, 0.22));
+        }
+      });
+    }
+  } else if (biome === 'jungle') {
+    // sunken temple stepping slabs & rain puddles
+    for (const route of routes) {
+      sampleRoute(route, 78, (x, y, ang) => {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+        if (rand() < 0.65) {
+          rrect(ctx, -13, -18 + (rand() - 0.5) * 14, 24, 16, 3, alpha('#6a6c5a', 0.28), alpha(OUTLINE, 0.25), 1.4);
+        } else {
+          ell(ctx, 0, (rand() - 0.5) * 28, 18, 9, alpha('#2d4a44', 0.3));
+        }
+        ctx.restore();
+      });
+    }
+  } else if (biome === 'desert') {
+    // wind-swept ochre ripple bands & sandstone slabs
+    for (const route of routes) {
+      sampleRoute(route, 58, (x, y, ang) => {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+        for (const oy of [-28, 0, 28]) {
+          if (rand() < 0.35) continue;
+          arcStroke(ctx, 0, oy, 20, -1.1, 1.1, alpha(shade(pal.pathLight, 0.12), 0.24), 2.6);
+        }
+        if (rand() < 0.3) rrect(ctx, -12, -8, 22, 14, 2, alpha('#c8a872', 0.24), alpha(OUTLINE, 0.2), 1.2);
+        ctx.restore();
+      });
+    }
+  } else {
+    // graveyard cobble slabs & damp puddles along dirt lane
+    for (const route of routes) {
+      sampleRoute(route, 92, (x, y, ang) => {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+        if (rand() < 0.52) {
+          rrect(ctx, -14, -22 + rand() * 24, 20, 12, 3, alpha('#6e7064', 0.24), alpha(OUTLINE, 0.22), 1.2);
+          rrect(ctx, 8, -10 + rand() * 18, 14, 9, 2, alpha('#5d5e54', 0.22));
+        } else if (rand() < 0.3) {
+          ell(ctx, 0, (rand() - 0.5) * 24, 16, 8, alpha('#2d3834', 0.28));
+        }
+        ctx.restore();
+      });
+    }
+  }
+  // worn wagon ruts
   for (const route of routes) {
     for (const side of [-1, 1]) {
       ctx.beginPath();
@@ -3129,8 +3531,9 @@ export function drawMapTexture(scene, map, opts = {}) {
       ctx.stroke();
     }
   }
+  // sparse gravel grain inside trenches
   for (const route of routes) {
-    sampleRoute(route, 34, (x, y, ang) => {
+    sampleRoute(route, 32, (x, y, ang) => {
       for (let i = 0; i < 2; i++) {
         const off = (rand() - 0.5) * (PATH_W - 28);
         const along = (rand() - 0.5) * 18;
@@ -3141,13 +3544,14 @@ export function drawMapTexture(scene, map, opts = {}) {
       }
     });
   }
+  // directional flow chevrons down every lane
   for (const route of routes) {
-    sampleRoute(route, 220, (x, y, ang) => {
+    sampleRoute(route, 210, (x, y, ang) => {
       if (portrait ? (y < 110 || y > worldH - 150) : (x < 110 || x > worldW - 140)) return;
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-      ctx.strokeStyle = alpha(pal.pathLight, 0.4); ctx.lineWidth = 4.6;
+      ctx.strokeStyle = alpha(pal.pathLight, 0.44); ctx.lineWidth = 4.8;
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.beginPath(); ctx.moveTo(-10, -15); ctx.lineTo(9, 0); ctx.lineTo(-10, 15); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-11, -15); ctx.lineTo(9, 0); ctx.lineTo(-11, 15); ctx.stroke();
       ctx.restore();
     });
   }
@@ -3157,39 +3561,96 @@ export function drawMapTexture(scene, map, opts = {}) {
   const pctx = platCanvas.getContext('2d');
   pctx.fillStyle = pal.wall;
   pctx.fillRect(0, 0, worldW, worldH);
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 54; i++) {
     const x = rand() * worldW, y = rand() * worldH;
-    ell(pctx, x, y, 90 + rand() * 220, 60 + rand() * 140,
-      alpha(rand() < 0.52 ? pal.wallDark : shade(pal.wall, 0.06), 0.32));
+    ell(pctx, x, y, 90 + rand() * 230, 58 + rand() * 145,
+      alpha(rand() < 0.52 ? pal.wallDark : shade(pal.wall, 0.07), 0.34));
   }
-  // Biome surface grain accents on plateau
-  if (biome === 'desert' || biome === 'undersea') {
-    pctx.strokeStyle = alpha(shade(pal.wall, 0.09), 0.28); pctx.lineWidth = 3; pctx.lineCap = 'round';
-    for (let i = 0; i < 48; i++) {
-      const rx = rand() * worldW, ry = rand() * worldH, len = 46 + rand() * 70;
-      pctx.beginPath(); pctx.moveTo(rx, ry); pctx.quadraticCurveTo(rx + len * 0.5, ry - 9, rx + len, ry); pctx.stroke();
+  // Rich biome-specific geological surface patterns on plateau (ZERO gradients)
+  if (biome === 'undersea') {
+    // flat diagonal caustic shimmer bands + seabed sand contour ripples
+    pctx.fillStyle = alpha(TEAL_LIGHT, 0.07);
+    for (let i = -2; i < 14; i++) {
+      const bx = i * 180 + rand() * 40;
+      pctx.beginPath();
+      pctx.moveTo(bx, 0); pctx.lineTo(bx + 44, 0);
+      pctx.lineTo(bx - 160, worldH); pctx.lineTo(bx - 204, worldH);
+      pctx.closePath(); pctx.fill();
+    }
+    pctx.strokeStyle = alpha(shade(pal.wall, 0.11), 0.28); pctx.lineWidth = 3; pctx.lineCap = 'round';
+    for (let i = 0; i < 64; i++) {
+      const rx = rand() * worldW, ry = rand() * worldH, len = 52 + rand() * 88;
+      pctx.beginPath(); pctx.moveTo(rx, ry); pctx.quadraticCurveTo(rx + len * 0.5, ry - 11, rx + len, ry); pctx.stroke();
     }
   } else if (biome === 'volcano') {
-    pctx.strokeStyle = alpha(LAVA_MID, 0.22); pctx.lineWidth = 2.2;
-    for (let i = 0; i < 36; i++) {
-      const rx = rand() * worldW, ry = rand() * worldH;
-      pctx.beginPath(); pctx.moveTo(rx, ry); pctx.lineTo(rx + (rand() - 0.5) * 44, ry + (rand() - 0.5) * 32); pctx.stroke();
+    // hexagonal cooled basalt plate pattern + branching glowing magma veins
+    pctx.strokeStyle = alpha('#120c0c', 0.36); pctx.lineWidth = 2.2;
+    for (let gy = 0; gy < worldH + 60; gy += 64) {
+      for (let gx = (Math.floor(gy / 64) % 2 ? 38 : 0); gx < worldW + 60; gx += 76) {
+        if (rand() < 0.45) continue;
+        hexPath(pctx, gx + (rand() - 0.5) * 6, gy + (rand() - 0.5) * 6, 32 + rand() * 4);
+        pctx.stroke();
+      }
+    }
+    pctx.strokeStyle = alpha(LAVA_MID, 0.32); pctx.lineWidth = 2.8; pctx.lineCap = 'round';
+    for (let i = 0; i < 42; i++) {
+      let rx = rand() * worldW, ry = rand() * worldH;
+      pctx.beginPath(); pctx.moveTo(rx, ry);
+      for (let s = 0; s < 3; s++) {
+        rx += (rand() - 0.5) * 48; ry += (rand() - 0.5) * 38;
+        pctx.lineTo(rx, ry);
+      }
+      pctx.stroke();
     }
   } else if (biome === 'tundra') {
+    // sweeping curved snowdrift shelves & bright glacial facet planes
+    for (let i = 0; i < 48; i++) {
+      const sx = rand() * worldW, sy = rand() * worldH;
+      ell(pctx, sx, sy + 5, 42 + rand() * 72, 16 + rand() * 24, alpha('#2d404e', 0.2));
+      ell(pctx, sx, sy, 40 + rand() * 68, 14 + rand() * 22, alpha(ICE_WHITE, 0.16));
+    }
+    pctx.strokeStyle = alpha(ICE_LIGHT, 0.26); pctx.lineWidth = 2;
+    for (let i = 0; i < 30; i++) {
+      const ix = rand() * worldW, iy = rand() * worldH;
+      pctx.beginPath(); pctx.moveTo(ix, iy); pctx.lineTo(ix + 26 + rand() * 34, iy - 12 + rand() * 24);
+      pctx.lineTo(ix + 18 + rand() * 28, iy + 22 + rand() * 18); pctx.stroke();
+    }
+  } else if (biome === 'jungle') {
+    // mossy stepped stone ruin tiles & creeping root vine strands
+    for (let i = 0; i < 52; i++) {
+      const tx = rand() * worldW, ty = rand() * worldH;
+      rrect(pctx, tx, ty, 30 + rand() * 28, 18 + rand() * 16, 3,
+        alpha(shade(pal.wall, 0.08), 0.34), alpha('#1d2418', 0.35), 1.6);
+    }
+    pctx.strokeStyle = alpha('#24381c', 0.36); pctx.lineWidth = 3.2; pctx.lineCap = 'round';
     for (let i = 0; i < 38; i++) {
-      ell(pctx, rand() * worldW, rand() * worldH, 34 + rand() * 54, 14 + rand() * 20, alpha(ICE_WHITE, 0.14));
+      const vx = rand() * worldW, vy = rand() * worldH;
+      pctx.beginPath(); pctx.moveTo(vx, vy);
+      pctx.quadraticCurveTo(vx + 32, vy + (rand() - 0.5) * 44, vx + 74, vy + (rand() - 0.5) * 26); pctx.stroke();
+    }
+  } else if (biome === 'desert') {
+    // wind-carved sandstone dune ridges & sun-bleached stone seams
+    for (let i = 0; i < 60; i++) {
+      const dx = rand() * worldW, dy = rand() * worldH, len = 70 + rand() * 120;
+      pctx.strokeStyle = alpha(shade(pal.wallDark, -0.08), 0.28); pctx.lineWidth = 4; pctx.lineCap = 'round';
+      pctx.beginPath(); pctx.moveTo(dx, dy + 3); pctx.quadraticCurveTo(dx + len * 0.5, dy - 12, dx + len, dy + 3); pctx.stroke();
+      pctx.strokeStyle = alpha(shade(pal.wall, 0.12), 0.34); pctx.lineWidth = 2.6;
+      pctx.beginPath(); pctx.moveTo(dx, dy); pctx.quadraticCurveTo(dx + len * 0.5, dy - 15, dx + len, dy); pctx.stroke();
+    }
+  } else {
+    // graveyard cracked cemetery flagstone patches & mossy plot dividers
+    for (let i = 0; i < 48; i++) {
+      const fx = rand() * worldW, fy = rand() * worldH;
+      rrect(pctx, fx, fy, 28 + rand() * 26, 16 + rand() * 14, 3,
+        alpha('#525852', 0.32), alpha('#161b18', 0.38), 1.6);
+      if (rand() < 0.4) ell(pctx, fx + 8, fy + 6, 10, 5, alpha('#3a4a3a', 0.35));
     }
   }
-  for (let i = 0; i < 2800; i++) {
+  for (let i = 0; i < 3000; i++) {
     const x = rand() * worldW, y = rand() * worldH;
     const s = 2 + (rand() < 0.25 ? 2 : 1);
     pctx.fillStyle = alpha(rand() < 0.55 ? shade(pal.wallDark, -0.04) : shade(pal.wall, 0.08), 0.4);
     pctx.fillRect(x, y, s, s);
-  }
-  for (let i = 0; i < 42; i++) {
-    const x = 40 + rand() * (worldW - 80), y = 40 + rand() * (worldH - 80);
-    rrect(pctx, x, y, 22 + rand() * 24, 11 + rand() * 10, 3,
-      alpha(shade(pal.wall, 0.08), 0.4), alpha(pal.wallDark, 0.65), 1.4);
   }
   pctx.globalCompositeOperation = 'destination-out';
   pctx.lineJoin = 'round'; pctx.lineCap = 'round';
@@ -3198,32 +3659,48 @@ export function drawMapTexture(scene, map, opts = {}) {
 
   // -- LAYER 2 & 3: cast shadow & 2.5D vertical striated cliff faces
   const cliffShadow = tintMask(platCanvas, '#0e0a06');
-  ctx.save(); ctx.globalAlpha = 0.42; ctx.drawImage(cliffShadow, 0, 38); ctx.restore();
+  ctx.save(); ctx.globalAlpha = 0.44; ctx.drawImage(cliffShadow, 0, 38); ctx.restore();
   ctx.drawImage(tintMask(platCanvas, OUTLINE), 0, 30);
-  ctx.drawImage(tintMask(platCanvas, shade(pal.wallDark, -0.08)), 0, 25);
-  ctx.drawImage(tintMask(platCanvas, shade(pal.wallDark, 0.04)), 0, 18);
-  ctx.drawImage(tintMask(platCanvas, shade(pal.pathEdge, 0.05)), 0, 10);
+  ctx.drawImage(tintMask(platCanvas, shade(pal.wallDark, -0.09)), 0, 25);
+  ctx.drawImage(tintMask(platCanvas, shade(pal.wallDark, 0.05)), 0, 18);
+  ctx.drawImage(tintMask(platCanvas, shade(pal.pathEdge, 0.06)), 0, 10);
   ctx.drawImage(tintMask(platCanvas, OUTLINE), 0, 4);
 
   // -- LAYER 4: raised plateau surface
   ctx.drawImage(platCanvas, 0, 0);
 
-  // -- LAYER 5: cliff rim striations & boulders
+  // -- LAYER 5: themed cliff rim striations, hanging vines, icicles, magma cracks & boulders
   for (const route of routes) {
-    sampleRoute(route, 48, (x, y, ang) => {
+    sampleRoute(route, 46, (x, y, ang) => {
       if (Math.cos(ang) > 0.25 || Math.cos(ang) < -0.25) {
         const px = x + Math.sin(ang) * (PATH_W / 2 + 2);
         const py = y - Math.cos(ang) * (PATH_W / 2 + 2);
         if (distToRoutes(routes, px, py) >= PATH_W / 2 - 2) {
-          line(ctx, px, py + 4, px, py + 25, alpha(OUTLINE, 0.5), 2.2);
+          line(ctx, px, py + 4, px, py + 26, alpha(OUTLINE, 0.55), 2.2);
+          if (biome === 'jungle' && rand() < 0.55) {
+            line(ctx, px + 6, py + 2, px + 4, py + 22 + rand() * 10, '#3e6e34', 3.2);
+            circ(ctx, px + 4, py + 24, 3, '#528640');
+          } else if (biome === 'tundra' && rand() < 0.55) {
+            poly(ctx, [[px - 4, py + 2], [px + 1, py + 19 + rand() * 8], [px + 6, py + 2]], ICE_LIGHT, OUTLINE, 1);
+          } else if (biome === 'volcano' && rand() < 0.42) {
+            line(ctx, px + 3, py + 5, px + 1, py + 25, LAVA_MID, 2.4);
+          } else if (biome === 'undersea' && rand() < 0.4) {
+            circ(ctx, px + 4, py + 12, 3.2, '#b0bebc', OUTLINE, 0.9);
+          } else if (biome === 'desert' && rand() < 0.5) {
+            line(ctx, px - 10, py + 14, px + 10, py + 14, '#705838', 1.8);
+          }
         }
       }
       for (const side of [-1, 1]) {
-        if (rand() < 0.45) continue;
+        if (rand() < 0.42) continue;
         const bx = x - Math.sin(ang) * side * (PATH_W / 2 + 12) + (rand() - 0.5) * 4;
         const by = y + Math.cos(ang) * side * (PATH_W / 2 + 12) + (rand() - 0.5) * 4;
         if (distToRoutes(routes, bx, by) < PATH_W / 2 + 5) continue;
-        ell(ctx, bx, by, 7 + rand() * 5, 4.5 + rand() * 3, shade(pal.wallDark, 0.02), OUTLINE, 1.8, ang + (rand() - 0.5) * 0.4);
+        const rimCol = biome === 'undersea' ? (rand() < 0.35 ? '#8e6256' : shade(pal.wallDark, 0.04))
+          : biome === 'tundra' ? '#8ea8ba'
+            : biome === 'volcano' ? '#2c2426'
+              : shade(pal.wallDark, 0.02);
+        ell(ctx, bx, by, 7 + rand() * 5.5, 4.5 + rand() * 3, rimCol, OUTLINE, 1.8, ang + (rand() - 0.5) * 0.4);
       }
     });
   }
@@ -3235,9 +3712,9 @@ export function drawMapTexture(scene, map, opts = {}) {
     if (ix == null) continue;
     const r = ir || 56;
     hexPath(ctx, ix, iy + 22, r + 4);
-    ctx.fillStyle = 'rgba(14,10,6,0.44)'; ctx.fill();
+    ctx.fillStyle = 'rgba(14,10,6,0.46)'; ctx.fill();
     hexPath(ctx, ix, iy + 14, r);
-    ctx.fillStyle = shade(pal.wallDark, -0.08); ctx.fill();
+    ctx.fillStyle = shade(pal.wallDark, -0.09); ctx.fill();
     ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.stroke();
     hexPath(ctx, ix, iy + 7, r);
     ctx.fillStyle = shade(pal.wallDark, 0.04); ctx.fill();
@@ -3246,29 +3723,48 @@ export function drawMapTexture(scene, map, opts = {}) {
     ctx.fillStyle = shade(pal.wall, 0.14); ctx.fill();
     ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.2; ctx.lineJoin = 'round'; ctx.stroke();
     hexPath(ctx, ix, iy, r * 0.84);
-    ctx.strokeStyle = alpha(pal.accent, 0.68); ctx.lineWidth = 2.4; ctx.stroke();
-    // biome corner rivets / accents
+    ctx.strokeStyle = alpha(pal.accent, 0.72); ctx.lineWidth = 2.4; ctx.stroke();
+    // radial masonry seams on deck
+    ctx.strokeStyle = alpha(OUTLINE, 0.25); ctx.lineWidth = 1.6;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.beginPath(); ctx.moveTo(ix + Math.cos(a) * 26, iy + Math.sin(a) * 26); ctx.lineTo(ix + Math.cos(a) * r * 0.84, iy + Math.sin(a) * r * 0.84); ctx.stroke();
+    }
+    // biome corner trims & inlays
     if (biome === 'tundra') {
-      ell(ctx, ix - r * 0.45, iy - r * 0.5, 11, 5, alpha(ICE_WHITE, 0.6));
+      ell(ctx, ix - r * 0.44, iy - r * 0.48, 13, 5.5, alpha(ICE_WHITE, 0.72));
+      ell(ctx, ix + r * 0.36, iy + r * 0.48, 9, 4, alpha(ICE_LIGHT, 0.6));
     } else if (biome === 'volcano') {
       for (let i = 0; i < 6; i += 2) {
         const a = (i / 6) * Math.PI * 2;
-        circ(ctx, ix + Math.cos(a) * r * 0.72, iy + Math.sin(a) * r * 0.72, 3, LAVA_HOT, OUTLINE, 1);
+        circ(ctx, ix + Math.cos(a) * r * 0.72, iy + Math.sin(a) * r * 0.72, 3.6, LAVA_HOT, OUTLINE, 1.1);
       }
     } else if (biome === 'undersea') {
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
-        circ(ctx, ix + Math.cos(a) * r * 0.76, iy + Math.sin(a) * r * 0.76, 2.4, BRASS_LIGHT, OUTLINE, 0.9);
+        circ(ctx, ix + Math.cos(a) * r * 0.76, iy + Math.sin(a) * r * 0.76, 2.8, BRASS_LIGHT, OUTLINE, 1);
       }
+      circ(ctx, ix - r * 0.56, iy + r * 0.34, 3.2, '#b0bebc', OUTLINE, 0.9);
     } else if (biome === 'jungle') {
-      ell(ctx, ix + r * 0.4, iy + r * 0.45, 9, 4.5, alpha('#4a6e38', 0.65));
+      ell(ctx, ix + r * 0.38, iy + r * 0.44, 11, 5, alpha('#4a6e38', 0.78));
+      ell(ctx, ix - r * 0.42, iy - r * 0.38, 8, 3.8, alpha('#3e6030', 0.72));
+      circ(ctx, ix, iy - r * 0.72, 3.2, EMERALD_LIGHT, OUTLINE, 1);
     } else if (biome === 'desert') {
       hexPath(ctx, ix, iy, r * 0.68);
-      ctx.strokeStyle = alpha(th.checkerA, 0.55); ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = alpha(th.checkerA, 0.62); ctx.lineWidth = 2.2; ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        circ(ctx, ix + Math.cos(a) * r * 0.68, iy + Math.sin(a) * r * 0.68, 2.8, BRASS_LIGHT, OUTLINE, 0.9);
+      }
+    } else {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        circ(ctx, ix + Math.cos(a) * r * 0.78, iy + Math.sin(a) * r * 0.78, 2.2, '#9a8048', OUTLINE, 0.9);
+      }
     }
     const padR = Math.min(28, r * 0.48);
     circ(ctx, ix, iy, padR, '#3d362d', OUTLINE, 2.5);
-    circ(ctx, ix, iy, padR * 0.72, '#4d4438', alpha(pal.accent, 0.85), 2);
+    circ(ctx, ix, iy, padR * 0.72, '#4d4438', alpha(pal.accent, 0.88), 2);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
       line(ctx, ix + Math.cos(a) * (padR - 5), iy + Math.sin(a) * (padR - 5),
@@ -3277,7 +3773,7 @@ export function drawMapTexture(scene, map, opts = {}) {
     circ(ctx, ix, iy, 4.2, pal.accent, OUTLINE, 1.3);
   }
 
-  // -- LAYER 7: biome-specific diorama props strictly clear of routes, islands, and zones
+  // -- LAYER 7: dense biome-specific diorama landmarks & framing props strictly clear of routes, islands, and zones
   const zones = mechanicZones(m);
   const clearOf = (x, y, margin) => {
     if (x < 40 || y < 40 || x > worldW - 40 || y > worldH - 40) return false;
@@ -3293,7 +3789,7 @@ export function drawMapTexture(scene, map, opts = {}) {
   };
   const placed = [];
   const tryPlace = (count, margin, minGap, draw) => {
-    let done = 0, guard = count * 80;
+    let done = 0, guard = count * 90;
     while (done < count && guard-- > 0) {
       const x = 44 + rand() * (worldW - 88);
       const y = 44 + rand() * (worldH - 88);
@@ -3306,43 +3802,60 @@ export function drawMapTexture(scene, map, opts = {}) {
   };
 
   if (biome === 'undersea') {
-    tryPlace(8, 36, 175, (x, y) => drawHullRibs(ctx, x, y, 0.95 + rand() * 0.45, rand));
-    tryPlace(22, 26, 95, (x, y) => drawCoralFan(ctx, x, y, 0.95 + rand() * 0.65, rand));
-    tryPlace(14, 22, 105, (x, y) => drawGiantClam(ctx, x, y, 0.9 + rand() * 0.4));
-    for (let i = 0; i < 160; i++) {
+    tryPlace(3, 52, 340, (x, y) => drawSunkenShipwreck(ctx, x, y, 0.95 + rand() * 0.25, rand));
+    tryPlace(8, 36, 175, (x, y) => drawHullRibs(ctx, x, y, 0.95 + rand() * 0.4, rand));
+    tryPlace(10, 32, 130, (x, y) => drawCoralShelf(ctx, x, y, 0.95 + rand() * 0.4, rand));
+    tryPlace(22, 24, 92, (x, y) => drawCoralFan(ctx, x, y, 0.95 + rand() * 0.65, rand));
+    tryPlace(14, 22, 100, (x, y) => drawGiantClam(ctx, x, y, 0.9 + rand() * 0.4));
+    tryPlace(14, 18, 86, (x, y) => drawSeaAnemone(ctx, x, y, 0.9 + rand() * 0.45, rand));
+    for (let i = 0; i < 190; i++) {
       const x = 24 + rand() * (worldW - 48), y = 24 + rand() * (worldH - 48);
       if (routes.length && distToRoutes(routes, x, y) < PATH_W / 2 + 12) continue;
-      drawKelpFrond(ctx, x, y, 0.8 + rand() * 0.7, rand);
+      drawKelpFrond(ctx, x, y, 0.8 + rand() * 0.75, rand);
     }
   } else if (biome === 'volcano') {
-    tryPlace(14, 34, 155, (x, y) => drawMagmaPool(ctx, x, y, 0.95 + rand() * 0.55, rand));
-    tryPlace(26, 26, 96, (x, y) => drawObsidianSpire(ctx, x, y, 0.9 + rand() * 0.6, rand));
-    tryPlace(12, 24, 115, (x, y) => drawCharredRibs(ctx, x, y, 0.9 + rand() * 0.45, rand));
+    tryPlace(4, 48, 310, (x, y) => drawVolcanicCrater(ctx, x, y, 0.95 + rand() * 0.28, rand));
+    tryPlace(5, 36, 250, (x, y) => drawForgeChimney(ctx, x, y, 0.9 + rand() * 0.28, rand));
+    tryPlace(14, 32, 145, (x, y) => drawMagmaPool(ctx, x, y, 0.95 + rand() * 0.55, rand));
+    tryPlace(28, 24, 90, (x, y) => drawObsidianSpire(ctx, x, y, 0.9 + rand() * 0.6, rand));
+    tryPlace(12, 22, 110, (x, y) => drawCharredRibs(ctx, x, y, 0.9 + rand() * 0.45, rand));
   } else if (biome === 'tundra') {
-    tryPlace(26, 28, 100, (x, y) => drawSnowPine(ctx, x, y, 0.95 + rand() * 0.55, rand));
-    tryPlace(22, 22, 92, (x, y) => drawIceCluster(ctx, x, y, 0.9 + rand() * 0.6, rand));
-    tryPlace(10, 26, 170, (x, y) => drawRuneStone(ctx, x, y, 0.95 + rand() * 0.35));
+    tryPlace(4, 48, 320, (x, y) => drawFrozenPond(ctx, x, y, 0.95 + rand() * 0.3, rand));
+    tryPlace(4, 44, 300, (x, y) => drawGlacierArch(ctx, x, y, 0.9 + rand() * 0.25));
+    tryPlace(28, 26, 94, (x, y) => drawSnowPine(ctx, x, y, 0.95 + rand() * 0.55, rand));
+    tryPlace(22, 22, 88, (x, y) => drawIceCluster(ctx, x, y, 0.9 + rand() * 0.6, rand));
+    tryPlace(10, 24, 155, (x, y) => drawRuneStone(ctx, x, y, 0.95 + rand() * 0.35));
+    tryPlace(18, 20, 100, (x, y) => drawSnowDrift(ctx, x, y, 0.9 + rand() * 0.5, rand));
   } else if (biome === 'jungle') {
-    tryPlace(7, 42, 240, (x, y) => drawZigguratBlock(ctx, x, y, 0.95 + rand() * 0.35));
-    tryPlace(24, 28, 100, (x, y) => drawPalmTree(ctx, x, y, 0.95 + rand() * 0.5, rand));
-    tryPlace(12, 24, 130, (x, y) => drawJungleTotem(ctx, x, y, 0.95 + rand() * 0.35));
-    for (let i = 0; i < 180; i++) {
+    tryPlace(3, 54, 340, (x, y) => drawSteppedZiggurat(ctx, x, y, 0.88 + rand() * 0.24));
+    tryPlace(6, 40, 225, (x, y) => drawZigguratBlock(ctx, x, y, 0.95 + rand() * 0.35));
+    tryPlace(6, 30, 190, (x, y) => drawRuinedIdol(ctx, x, y, 0.92 + rand() * 0.25));
+    tryPlace(26, 26, 94, (x, y) => drawPalmTree(ctx, x, y, 0.95 + rand() * 0.5, rand));
+    tryPlace(12, 22, 125, (x, y) => drawJungleTotem(ctx, x, y, 0.95 + rand() * 0.35));
+    tryPlace(20, 20, 82, (x, y) => drawMonsteraPatch(ctx, x, y, 0.85 + rand() * 0.45, rand));
+    for (let i = 0; i < 200; i++) {
       const x = 24 + rand() * (worldW - 48), y = 24 + rand() * (worldH - 48);
       if (routes.length && distToRoutes(routes, x, y) < PATH_W / 2 + 12) continue;
       drawGrassTuft(ctx, x, y, 0.85 + rand() * 0.8, rand, pal);
     }
   } else if (biome === 'desert') {
-    tryPlace(8, 36, 220, (x, y) => drawRuinedArch(ctx, x, y, 0.95 + rand() * 0.35));
-    tryPlace(16, 28, 125, (x, y) => drawObelisk(ctx, x, y, 0.95 + rand() * 0.45));
-    tryPlace(14, 24, 120, (x, y) => drawDesertPalm(ctx, x, y, 0.9 + rand() * 0.5, rand));
+    tryPlace(3, 52, 340, (x, y) => drawOasisPool(ctx, x, y, 0.92 + rand() * 0.24, rand));
+    tryPlace(4, 46, 300, (x, y) => drawSandstoneTemple(ctx, x, y, 0.9 + rand() * 0.22));
+    tryPlace(8, 36, 210, (x, y) => drawRuinedArch(ctx, x, y, 0.95 + rand() * 0.35));
+    tryPlace(16, 26, 120, (x, y) => drawObelisk(ctx, x, y, 0.95 + rand() * 0.45));
+    tryPlace(16, 22, 110, (x, y) => drawDesertPalm(ctx, x, y, 0.9 + rand() * 0.5, rand));
+    tryPlace(14, 18, 92, (x, y) => drawBuriedPots(ctx, x, y, 0.95 + rand() * 0.35, rand));
     tryPlace(12, 20, 105, (x, y) => drawBones(ctx, x, y, 1.05 + rand() * 0.5, rand, '#e8dcc0'));
   } else {
-    tryPlace(4, 48, 340, (x, y) => drawCrypt(ctx, x, y, 1.05 + rand() * 0.35, rand, pal));
-    tryPlace(24, 28, 105, (x, y) => drawDeadTree(ctx, x, y, 0.95 + rand() * 0.65, rand));
-    tryPlace(38, 22, 68, (x, y) => drawTombstone(ctx, x, y, 0.85 + rand() * 0.65, rand, pal));
-    tryPlace(9, 28, 165, (x, y) => drawFence(ctx, x, y, 0.95 + rand() * 0.45, rand));
+    tryPlace(3, 52, 340, (x, y) => drawMausoleum(ctx, x, y, 0.95 + rand() * 0.2, pal));
+    tryPlace(5, 44, 290, (x, y) => drawCrypt(ctx, x, y, 1.0 + rand() * 0.3, rand, pal));
+    tryPlace(10, 22, 165, (x, y) => drawLanternPost(ctx, x, y, 0.95 + rand() * 0.2));
+    tryPlace(12, 26, 130, (x, y) => drawGraveCluster(ctx, x, y, 0.95 + rand() * 0.25, rand, pal));
+    tryPlace(24, 26, 100, (x, y) => drawDeadTree(ctx, x, y, 0.95 + rand() * 0.65, rand));
+    tryPlace(28, 22, 68, (x, y) => drawTombstone(ctx, x, y, 0.85 + rand() * 0.65, rand, pal));
+    tryPlace(10, 26, 160, (x, y) => drawFence(ctx, x, y, 0.95 + rand() * 0.45, rand));
     tryPlace(14, 18, 92, (x, y) => drawBones(ctx, x, y, 1.1 + rand() * 0.65, rand));
-    for (let i = 0; i < 210; i++) {
+    for (let i = 0; i < 230; i++) {
       const x = 24 + rand() * (worldW - 48), y = 24 + rand() * (worldH - 48);
       if (routes.length && distToRoutes(routes, x, y) < PATH_W / 2 + 12) continue;
       drawGrassTuft(ctx, x, y, 0.75 + rand() * 0.8, rand, pal);

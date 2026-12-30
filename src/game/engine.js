@@ -79,6 +79,9 @@ export class GraveyardGame {
     this.visibleHotbarWeapons = []
     this.selectedWeapon = null
     this.selectedTurret = null
+    this.pendingPlace = null // { weapon, x, y, angle }
+    this.aimDragging = null  // { kind: 'pending'|'turret', sx, sy, moved, lastTickAngle }
+    this.lastAimTick = 0
     this.armedAbility = null
     this.abilityCd = {}
     this.ghostAngle = 0
@@ -114,7 +117,13 @@ export class GraveyardGame {
       onToggleMinimap: () => this.toggleMinimap(),
       onToggleAuto: () => this.toggleAuto(),
       onMinimapJump: (fx, fy) => this.jumpToMinimapFrac(fx, fy),
-      onCancelWeapon: () => this.selectWeapon(null, true),
+      onCancelWeapon: () => {
+        if (this.pendingPlace) this.cancelPendingPlacement()
+        else this.selectWeapon(null, true)
+      },
+      onConfirmPlace: () => this.confirmPendingPlacement(),
+      onFlipAim: () => this.flipAim(),
+      onSnapAim: () => this.snapAimToLane(),
       onInfo: () => {
         const m = this.map?.mechanic
         this.ui.toast(m ? `${m.name}: ${m.desc}` : `${this.map.name}: Place turrets on walls/islands and hold the gate.`)
@@ -619,7 +628,8 @@ export class GraveyardGame {
     this.streak = 0
     this.streakTimer = 0
     this.lowHpWarned = false
-    this.selectedWeapon = null; this.selectedTurret = null; this.armedAbility = null
+    this.selectedWeapon = null; this.selectedTurret = null; this.pendingPlace = null; this.aimDragging = null; this.armedAbility = null
+    this.ui?.setPendingAim?.(false)
     if (this.ghost) this.ghost.setVisible(false)
     if (this.ghostGfx) this.ghostGfx.clear()
     if (this.coverageGfx) this.coverageGfx.clear()
@@ -731,6 +741,9 @@ export class GraveyardGame {
     this.spawnTimer = 0
     this.state = 'battle'
     this.selectedWeapon = null
+    this.pendingPlace = null
+    this.aimDragging = null
+    this.ui?.setPendingAim?.(false)
     this.ghost.setVisible(false)
     this.ghostGfx.clear()
     if (this.coverageGfx) this.coverageGfx.clear()
@@ -853,7 +866,28 @@ export class GraveyardGame {
         const [a, b] = [...this.pointers.values()]
         this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), zoom: scene.cameras.main.zoom }
         this.drag = null
+        this.aimDragging = null
         return
+      }
+      if (this.state === 'build' && p.button !== 2) {
+        // Check if dragging the rotary dial handle of a selected directional turret
+        if (this.selectedTurret && !this.selectedWeapon) {
+          const mode = this.selectedTurret.weapon.aimMode || 'fixed'
+          if (mode === 'fixed' || mode === 'sweep') {
+            const hp = this.aimHandlePos(this.selectedTurret.x, this.selectedTurret.y, this.selectedTurret.baseAngle, this.selectedTurret.stats?.range || 300)
+            if (dist2(p.worldX, p.worldY, hp.x, hp.y) < 52 ** 2) {
+              this.aimDragging = { kind: 'turret', sx: p.x, sy: p.y, moved: false, lastTickAngle: this.selectedTurret.baseAngle }
+              this.drag = null
+              return
+            }
+          }
+        }
+        // When a turret is pending on a pad, dragging anywhere rotates it directly!
+        if (this.pendingPlace) {
+          this.aimDragging = { kind: 'pending', sx: p.x, sy: p.y, moved: false, lastTickAngle: this.pendingPlace.angle }
+          this.drag = null
+          return
+        }
       }
       this.drag = { sx: p.x, sy: p.y, camX: scene.cameras.main.scrollX, camY: scene.cameras.main.scrollY, moved: false, button: p.button }
     })
@@ -867,6 +901,36 @@ export class GraveyardGame {
         const [a, b] = [...this.pointers.values()]
         const d = Math.hypot(a.x - b.x, a.y - b.y)
         this.setZoom(this.pinch.zoom * d / Math.max(1, this.pinch.d))
+        return
+      }
+      if (this.aimDragging && p.isDown) {
+        const dx = p.x - this.aimDragging.sx, dy = p.y - this.aimDragging.sy
+        if (Math.hypot(dx, dy) > 8) this.aimDragging.moved = true
+        if (this.aimDragging.moved) {
+          const target = this.aimDragging.kind === 'pending' ? this.pendingPlace : this.selectedTurret
+          if (target) {
+            const ang = Math.atan2(p.worldY - target.y, p.worldX - target.x)
+            if (this.aimDragging.kind === 'pending') {
+              target.angle = ang
+              this.ghostAngle = ang
+              this.ghostAngleManual = true
+            } else {
+              target.baseAngle = ang
+              target.angle = ang
+              target.sprite.setRotation(ang)
+              this.drawCoverageOverlay()
+            }
+            const delta = Math.abs(angleLerp(0, ang - this.aimDragging.lastTickAngle, 1))
+            if (delta > 0.24) {
+              this.aimDragging.lastTickAngle = ang
+              if (this.time - this.lastAimTick > 0.045) {
+                this.lastAimTick = this.time
+                this.sound.play('rotate')
+              }
+            }
+            this.updateGhost(p)
+          }
+        }
         return
       }
       if (this.drag && p.isDown) {
@@ -885,18 +949,31 @@ export class GraveyardGame {
       if (this.minimapDragging) { this.minimapDragging = false; return }
       this.pointers.delete(p.id)
       if (this.pointers.size < 2) this.pinch = null
+      if (this.aimDragging) {
+        const wasDrag = this.aimDragging.moved
+        const kind = this.aimDragging.kind
+        this.aimDragging = null
+        if (!wasDrag && kind === 'pending') this.handleTap(p)
+        return
+      }
       if (!this.drag) return
       const wasDrag = this.drag.moved
       const button = this.drag.button
       this.drag = null
       if (wasDrag) return
-      if (button === 2) { this.selectWeapon(null, true); this.selectTurret(null); return }
+      if (button === 2) {
+        if (this.pendingPlace) this.cancelPendingPlacement()
+        else { this.selectWeapon(null, true); this.selectTurret(null) }
+        return
+      }
       this.handleTap(p)
     })
     scene.input.on('wheel', (p, _o, _dx, dy) => {
       if (this.state === 'build' || this.state === 'battle') {
-        if (this.selectedWeapon && p.event && p.event.shiftKey) {
-          this.ghostAngle += dy > 0 ? 0.12 : -0.12
+        if (this.pendingPlace) {
+          this.rotateAim(dy > 0 ? 1 : -1)
+        } else if (this.selectedWeapon && p.event && p.event.shiftKey) {
+          this.rotateAim(dy > 0 ? 1 : -1)
         } else {
           this.setZoom(scene.cameras.main.zoom * (dy > 0 ? 0.9 : 1.1))
         }
@@ -911,15 +988,24 @@ export class GraveyardGame {
           : (this.hotbarWeapons || WEAPONS)
         const w = list[Number(k) - 1]
         if (w) this.selectWeapon(w.id)
-      } else if (k === ' ') { ev.preventDefault(); this.startWave() }
-      else if (k === 'escape') {
-        if (this.selectedWeapon) this.selectWeapon(null, true)
+      } else if (k === 'enter' && this.pendingPlace) {
+        ev.preventDefault()
+        this.confirmPendingPlacement()
+      } else if (k === ' ') {
+        ev.preventDefault()
+        if (this.pendingPlace) this.confirmPendingPlacement()
+        else this.startWave()
+      } else if (k === 'escape') {
+        if (this.pendingPlace) this.cancelPendingPlacement()
+        else if (this.selectedWeapon) this.selectWeapon(null, true)
         else if (this.state === 'build' || this.state === 'battle') {
           this.paused = !this.paused
           if (this.paused) this.ui.showPause(); else this.ui.hidePause()
         }
       } else if (k === 'q') this.rotateAim(-1)
       else if (k === 'e') this.rotateAim(1)
+      else if (k === 'f') this.flipAim()
+      else if (k === 'r' && this.state === 'build') this.snapAimToLane()
     })
     scene.input.mouse?.disableContextMenu()
   }
@@ -952,20 +1038,105 @@ export class GraveyardGame {
       return
     }
     if (this.state !== 'build') return
+    if (this.pendingPlace) {
+      const pp = this.pendingPlace
+      // Tapping the same pending pad confirms placement immediately
+      if (dist2(wx, wy, pp.x, pp.y) < 52 ** 2) {
+        this.confirmPendingPlacement()
+        return
+      }
+      // Tapping a different open pad relocates the pending turret smoothly
+      const otherPad = this.nearestOpenPad(wx, wy, 88)
+      if (otherPad && dist2(otherPad.x, otherPad.y, pp.x, pp.y) > 36 ** 2) {
+        this.startPendingPlacement(otherPad, pp.weapon)
+        return
+      }
+      // Otherwise tapping elsewhere points the pending turret straight toward your tap!
+      pp.angle = Math.atan2(wy - pp.y, wx - pp.x)
+      this.ghostAngle = pp.angle
+      this.ghostAngleManual = true
+      this.sound.play('rotate')
+      this.updateGhost(p)
+      return
+    }
     // tap existing turret -> panel
     const t = this.turrets.find(t => dist2(wx, wy, t.x, t.y) < 42 ** 2)
     if (t && !this.selectedWeapon) { this.selectTurret(t); return }
     if (this.selectedWeapon && this.isTrapId(this.selectedWeapon)) { this.digPit(wx, wy); return }
     if (this.selectedWeapon) {
       if (t) { this.selectTurret(t); return }
+      const w = WEAPONS.find(x => x.id === this.selectedWeapon)
+      const mode = w?.aimMode || 'fixed'
+      if (w && (mode === 'fixed' || mode === 'sweep')) {
+        const pad = this.nearestOpenPad(wx, wy, 88)
+        if (!pad) {
+          this.sound.play('invalid')
+          this.ui.toast('Tap an empty stone turret pad')
+          this.shake(90, 0.0022)
+          return
+        }
+        const placed = this.weaponCounts()[w.id] || 0
+        const cap = this.weaponCap(w)
+        if (placed >= cap) {
+          this.sound.play('invalid')
+          this.ui.toast(`${w.name} cap reached (${placed}/${cap}) — upgrade War Garrisons!`)
+          return
+        }
+        if (this.coins < w.cost) {
+          this.sound.play('invalid')
+          this.ui.toast('Not enough coins')
+          return
+        }
+        this.startPendingPlacement(pad, w)
+        return
+      }
       this.tryPlace(wx, wy)
     } else if (!t) {
       this.selectTurret(null)
     }
   }
 
+  startPendingPlacement(pad, w) {
+    const near = this.nearestRoutePoint(pad.x, pad.y)
+    const angle = Math.atan2(near.y - pad.y, near.x - pad.x)
+    this.pendingPlace = { weapon: w, x: pad.x, y: pad.y, angle }
+    this.ghostAngle = angle
+    this.ghostAngleManual = true
+    this.ui.setPendingAim?.(true)
+    this.ui.setHint('Drag to aim · Tap pad or ✓ PLACE')
+    this.sound.play('click')
+    this.drawCoverageOverlay()
+    this.updateGhost(null)
+  }
+
+  confirmPendingPlacement() {
+    const pp = this.pendingPlace
+    if (!pp) return false
+    this.pendingPlace = null
+    this.aimDragging = null
+    this.ui.setPendingAim?.(false)
+    this.selectedWeapon = pp.weapon.id
+    const ok = this.tryPlace(pp.x, pp.y, pp.angle)
+    this.updateGhost(null)
+    return ok
+  }
+
+  cancelPendingPlacement() {
+    if (!this.pendingPlace) return
+    this.pendingPlace = null
+    this.aimDragging = null
+    this.ui.setPendingAim?.(false)
+    this.ui.setHint(this.selectedWeapon ? 'Tap a glowing stone bastion pad to build' : '')
+    this.sound.play('click')
+    this.drawCoverageOverlay()
+    this.updateGhost(null)
+  }
+
   selectWeapon(id, forceOff = false) {
     if (this.state !== 'build') return
+    this.pendingPlace = null
+    this.aimDragging = null
+    this.ui.setPendingAim?.(false)
     if (this.isTrapId(id)) {
       this.selectedWeapon = (!forceOff && this.selectedWeapon !== id) ? id : null
       this.selectTurret(null)
@@ -996,7 +1167,9 @@ export class GraveyardGame {
       const mode = w?.aimMode || 'fixed'
       this.ghost.setTexture(`turret_${id}`).setVisible(true)
       if (mode === 'aura' || mode === 'spin') this.ghost.setRotation(0)
-      this.ui.setHint('Tap a glowing stone bastion pad to build')
+      this.ui.setHint((mode === 'fixed' || mode === 'sweep')
+        ? 'Tap a pad to place & rotate aim'
+        : 'Tap a glowing stone bastion pad to build')
       this.sound.play('click')
     } else {
       this.ghost.setVisible(false)
@@ -1033,7 +1206,7 @@ export class GraveyardGame {
     return best
   }
 
-  tryPlace(x, y) {
+  tryPlace(x, y, forcedAngle = null) {
     const w = WEAPONS.find(w => w.id === this.selectedWeapon)
     if (!w) return false
     const placed = this.weaponCounts()[w.id] || 0
@@ -1057,7 +1230,9 @@ export class GraveyardGame {
     const mode = w.aimMode || 'fixed'
     const baseAngle = (mode === 'aura' || mode === 'spin')
       ? 0
-      : (this.ghostAngleManual ? this.ghostAngle : Math.atan2(near.y - pad.y, near.x - pad.x))
+      : (forcedAngle != null
+        ? forcedAngle
+        : (this.ghostAngleManual ? this.ghostAngle : Math.atan2(near.y - pad.y, near.x - pad.x)))
     const sprite = this.scene.add.image(pad.x, pad.y, `turret_${w.id}`).setDepth(6).setRotation(baseAngle)
     this.turretLayer.add(sprite)
     const turret = {
@@ -1237,6 +1412,47 @@ export class GraveyardGame {
     )
   }
 
+  aimHandleRadius(range) {
+    return clamp((range || 300) * 0.56, 86, 138)
+  }
+
+  aimHandlePos(x, y, ang, range) {
+    const r = this.aimHandleRadius(range)
+    return { x: x + Math.cos(ang) * r, y: y + Math.sin(ang) * r, r }
+  }
+
+  drawAimDialHandle(g, x, y, ang, range, active = false) {
+    const hp = this.aimHandlePos(x, y, ang, range)
+    // Crisp flat rotary dial ring + tick notches around the turret
+    g.lineStyle(active ? 2.8 : 2, 0xf2cf6c, active ? 0.72 : 0.48)
+    g.strokeCircle(x, y, hp.r)
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2
+      const r0 = hp.r - (i % 2 === 0 ? 7 : 4)
+      const r1 = hp.r + (i % 2 === 0 ? 7 : 4)
+      g.lineStyle(i % 2 === 0 ? 2.2 : 1.5, 0xf5eedc, active ? 0.58 : 0.36)
+      g.beginPath()
+      g.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0)
+      g.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1)
+      g.strokePath()
+    }
+    // Connector spoke
+    g.lineStyle(3, 0xe8c15a, 0.9)
+    g.beginPath()
+    g.moveTo(x + Math.cos(ang) * 34, y + Math.sin(ang) * 34)
+    g.lineTo(hp.x, hp.y)
+    g.strokePath()
+    // Tactile draggable knob handle (dark ink rim + gold disc + chevron arrow)
+    const knobR = active ? 20 : 16
+    g.fillStyle(0x140f0a, 1)
+    g.fillCircle(hp.x, hp.y, knobR + 3.5)
+    g.fillStyle(active ? 0xf2cf6c : 0xeab94e, 1)
+    g.fillCircle(hp.x, hp.y, knobR)
+    g.fillStyle(0x1f1c1a, 1)
+    g.fillCircle(hp.x, hp.y, knobR - 5)
+    this.drawAimArrow(g, x, y, ang, hp.r, active ? 9.5 : 8, 0xf5eedc, 1)
+  }
+
   drawTurretRangeOverlay(g, t, alphaMul = 1) {
     if (!t) return
     const s = t.stats
@@ -1246,6 +1462,9 @@ export class GraveyardGame {
     const mode = t.weapon.aimMode || 'fixed'
     const fillCol = (mode === 'track' || mode === 'aura' || mode === 'spin') ? 0xe8c15a : 0xf0e6cc
     this.drawAimShape(g, t.x, t.y, t.baseAngle, range, t.weapon, s, 0xe8c15a, fillCol, 0.16 * alphaMul, 0.92 * alphaMul, true)
+    if (this.state === 'build' && (mode === 'fixed' || mode === 'sweep')) {
+      this.drawAimDialHandle(g, t.x, t.y, t.baseAngle, range, this.aimDragging?.kind === 'turret')
+    }
   }
 
   updateGhost(p) {
@@ -1271,6 +1490,19 @@ export class GraveyardGame {
       this.ghostGfx.strokePath()
       return
     }
+    if (this.state === 'build' && this.pendingPlace) {
+      const pp = this.pendingPlace
+      const w = pp.weapon
+      const range = (w.range || 300) * (1 + (this.fx?.rangePct || 0))
+      const aoeScaled = w.aoe ? w.aoe * (1 + (this.fx?.aoePct || 0)) : 0
+      this.ghost.setTexture(`turret_${w.id}`).setPosition(pp.x, pp.y).setVisible(true)
+        .setRotation(pp.angle).setScale(1.08).setTint(0xfff4d4).setAlpha(0.96)
+      this.ghostGfx.lineStyle(4, 0xf2cf6c, 0.96)
+      this.ghostGfx.strokeCircle(pp.x, pp.y, 38)
+      this.drawAimShape(this.ghostGfx, pp.x, pp.y, pp.angle, range, w, { aoe: aoeScaled }, 0xf2cf6c, 0x5c8f45, 0.22, 0.96, true)
+      this.drawAimDialHandle(this.ghostGfx, pp.x, pp.y, pp.angle, range, true)
+      return
+    }
     if (this.state === 'build' && this.selectedTurret && !this.selectedWeapon) {
       this.ghost.setVisible(false)
       this.drawTurretRangeOverlay(this.ghostGfx, this.selectedTurret, 1)
@@ -1290,7 +1522,7 @@ export class GraveyardGame {
     const mode = w.aimMode || 'fixed'
     const near = this.nearestRoutePoint(gx, gy)
     if (!this.ghostAngleManual) this.ghostAngle = Math.atan2(near.y - gy, near.x - gx)
-    this.ghost.setPosition(gx, gy).setVisible(true)
+    this.ghost.setPosition(gx, gy).setVisible(true).setScale(1).setAlpha(0.85)
       .setRotation((mode === 'aura' || mode === 'spin') ? 0 : this.ghostAngle)
       .setTint(valid ? 0xd8ffd0 : 0xff8a76)
     const range = (w.range || 300) * (1 + (this.fx?.rangePct || 0))
@@ -1302,6 +1534,11 @@ export class GraveyardGame {
 
   selectTurret(turret) {
     this.selectedTurret = turret
+    if (turret) {
+      this.pendingPlace = null
+      this.aimDragging = null
+      this.ui.setPendingAim?.(false)
+    }
     if (!turret) {
       this.ui.hideTurretPanel()
       if (this.ghostGfx) this.ghostGfx.clear()
@@ -1409,6 +1646,14 @@ export class GraveyardGame {
   }
 
   rotateAim(dir) {
+    if (this.pendingPlace && this.state === 'build') {
+      this.pendingPlace.angle += dir * Math.PI / 12
+      this.ghostAngle = this.pendingPlace.angle
+      this.ghostAngleManual = true
+      this.sound.play('rotate')
+      this.updateGhost(null)
+      return
+    }
     if (this.selectedTurret && this.state === 'build') {
       const mode = this.selectedTurret.weapon.aimMode || 'fixed'
       if (mode !== 'fixed' && mode !== 'sweep') return
@@ -1430,6 +1675,92 @@ export class GraveyardGame {
       this.sound.play('rotate')
       this.updateGhost(null)
     }
+  }
+
+  flipAim() {
+    if (this.state !== 'build') return
+    if (this.pendingPlace) {
+      this.pendingPlace.angle += Math.PI
+      this.ghostAngle = this.pendingPlace.angle
+      this.ghostAngleManual = true
+      this.sound.play('rotate')
+      this.updateGhost(null)
+      return
+    }
+    if (this.selectedTurret) {
+      const mode = this.selectedTurret.weapon.aimMode || 'fixed'
+      if (mode !== 'fixed' && mode !== 'sweep') return
+      this.selectedTurret.baseAngle += Math.PI
+      this.selectedTurret.angle = this.selectedTurret.baseAngle
+      this.selectedTurret.sprite.setRotation(this.selectedTurret.baseAngle)
+      this.sound.play('rotate')
+      if (this.ghostGfx) {
+        this.ghostGfx.clear()
+        this.drawTurretRangeOverlay(this.ghostGfx, this.selectedTurret, 1)
+      }
+      this.drawCoverageOverlay()
+      return
+    }
+    if (this.selectedWeapon) {
+      const w = WEAPONS.find(x => x.id === this.selectedWeapon)
+      const mode = w?.aimMode || 'fixed'
+      if (!w || (mode !== 'fixed' && mode !== 'sweep')) return
+      this.ghostAngleManual = true
+      this.ghostAngle += Math.PI
+      this.sound.play('rotate')
+      this.updateGhost(null)
+    }
+  }
+
+  snapAimToLane() {
+    if (this.state !== 'build') return
+    const target = this.pendingPlace || this.selectedTurret
+    if (!target) return
+    const mode = target.weapon.aimMode || 'fixed'
+    if (mode !== 'fixed' && mode !== 'sweep') return
+    // Cycle between nearest road point and up-lane/down-lane tangents so one tap always finds a killer angle!
+    const near = this.nearestRoutePoint(target.x, target.y)
+    const angToNear = Math.atan2(near.y - target.y, near.x - target.x)
+    const cands = [angToNear]
+    for (const route of this.map.routes || []) {
+      for (let i = 0; i < route.length - 1; i++) {
+        const s = segDist(target.x, target.y, route[i], route[i + 1])
+        if (s.d < (target.stats?.range || target.weapon.range || 300) * 0.92) {
+          cands.push(Math.atan2(route[i][1] - target.y, route[i][0] - target.x))
+          cands.push(Math.atan2(route[i + 1][1] - target.y, route[i + 1][0] - target.x))
+        }
+      }
+    }
+    // Deduplicate angles within ~16 degrees
+    const unique = []
+    for (const a of cands) {
+      if (!unique.some(u => Math.abs(angleLerp(0, a - u, 1)) < 0.28)) unique.push(a)
+    }
+    const cur = this.pendingPlace ? this.pendingPlace.angle : this.selectedTurret.baseAngle
+    let pickIdx = 0
+    for (let i = 0; i < unique.length; i++) {
+      if (Math.abs(angleLerp(0, cur - unique[i], 1)) < 0.28) {
+        pickIdx = (i + 1) % unique.length
+        break
+      }
+    }
+    const nextAng = unique[pickIdx]
+    if (this.pendingPlace) {
+      this.pendingPlace.angle = nextAng
+      this.ghostAngle = nextAng
+      this.ghostAngleManual = true
+      this.updateGhost(null)
+    } else {
+      this.selectedTurret.baseAngle = nextAng
+      this.selectedTurret.angle = nextAng
+      this.selectedTurret.sprite.setRotation(nextAng)
+      if (this.ghostGfx) {
+        this.ghostGfx.clear()
+        this.drawTurretRangeOverlay(this.ghostGfx, this.selectedTurret, 1)
+      }
+      this.drawCoverageOverlay()
+    }
+    this.sound.play('snap')
   }
 
   // ---------- abilities ----------

@@ -1012,17 +1012,40 @@
 }
 .gd-aim-bar-label { font-size: 10.5px; font-weight: 900; letter-spacing: 0.12em; color: var(--gold); padding: 0 2px; }
 .gd-aim-btn {
-  width: 40px;
+  min-width: 36px;
   height: 36px;
+  padding: 0 7px;
   border: 2.5px solid var(--ink);
   border-radius: 8px;
   background: var(--panel-raised);
   color: var(--cream);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 900;
+  white-space: nowrap;
   box-shadow: inset 0 2px 0 rgba(255, 246, 218, 0.14), 0 2px 0 var(--ink);
 }
 .gd-aim-btn:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ink); }
+.gd-aim-flip { background: #3e4d57; }
+.gd-aim-snap { background: #4c5a3e; }
+.gd-aim-confirm {
+  background: var(--emerald);
+  color: var(--cream);
+  padding: 0 11px;
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
+  box-shadow: inset 0 2px 0 rgba(255, 246, 218, 0.22), 0 2px 0 var(--ink);
+}
+.gd-aim-bar.gd-aim-confirming {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 12px);
+  border-color: var(--gold);
+  background: var(--panel-dark);
+  padding: 5px 6px;
+  gap: 4px;
+}
+.gd-aim-bar.gd-aim-confirming .gd-aim-btn { min-width: 34px; height: 38px; }
 .gd-aim-cancel { background: var(--crimson); }
 .gd-hud.gd-panel-open .gd-aim-bar { display: none !important; }
 
@@ -1638,8 +1661,10 @@
   .gd-auto-btn { width: 42px; height: 44px; font-size: 9px; }
   .gd-ability { width: 50px; height: 44px; }
   .gd-carnage-num, .gd-kills-num { font-size: 18px; }
-  .gd-aim-bar, .gd-hint, .gd-hud.gd-in-battle .gd-hint, .gd-minimap-box { bottom: calc(82px + var(--safe-b)); }
-  .gd-hud.gd-aim-open .gd-hint { bottom: calc(142px + var(--safe-b)); }
+  .gd-aim-bar, .gd-hint, .gd-hud.gd-in-battle .gd-hint, .gd-minimap-box { bottom: calc(88px + var(--safe-b)); }
+  .gd-aim-bar.gd-aim-confirming { padding: 4px 6px; }
+  .gd-aim-bar.gd-aim-confirming .gd-aim-btn { height: 32px; }
+  .gd-hud.gd-aim-open .gd-hint { bottom: calc(140px + var(--safe-b)); }
   .gd-turret-panel {
     top: 38px;
     right: 6px;
@@ -1666,7 +1691,7 @@
   .gd-turret-stat-label { font-size: 7px; line-height: 1.05; }
   .gd-turret-aim { margin-bottom: 4px; gap: 4px; }
   .gd-turret-aim-label { font-size: 9.5px; }
-  .gd-turret-aim .gd-aim-btn { width: 34px; height: 22px; font-size: 11px; border-width: 2px; border-radius: 6px; padding: 0; box-shadow: 0 1px 0 var(--ink); }
+  .gd-turret-aim .gd-aim-btn { width: 32px; min-width: 32px; height: 22px; font-size: 11px; border-width: 2px; border-radius: 6px; padding: 0; box-shadow: 0 1px 0 var(--ink); }
   .gd-overclock-row { gap: 4px; margin-bottom: 3px; }
   .gd-oc-btn { min-height: 30px; padding: 2px 3px; font-size: 9.5px; border-width: 2px; border-radius: 7px; }
   .gd-oc-badge { min-height: 32px; padding: 2px 4px; font-size: 8px; border-width: 2px; border-radius: 7px; }

@@ -642,9 +642,12 @@ export class UI {
         </div>
 
         <div class="gd-aim-bar" data-ref="aimBar" hidden>
-          <span class="gd-aim-bar-label">AIM</span>
-          <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="-1" aria-label="Rotate placement aim left">◀</button>
-          <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="1" aria-label="Rotate placement aim right">▶</button>
+          <span class="gd-aim-bar-label" data-ref="aimBarLabel">AIM</span>
+          <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="-1" aria-label="Rotate aim left">◀</button>
+          <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="1" aria-label="Rotate aim right">▶</button>
+          <button type="button" class="gd-aim-btn gd-aim-flip" data-act="turret-flip" title="Flip 180°" aria-label="Flip aim 180 degrees">⇄</button>
+          <button type="button" class="gd-aim-btn gd-aim-snap" data-act="turret-snap" title="Snap to road" aria-label="Snap aim to lane">◎</button>
+          <button type="button" class="gd-aim-btn gd-aim-confirm" data-act="weapon-confirm" data-ref="aimConfirm" hidden aria-label="Confirm placement">✓ PLACE</button>
           <button type="button" class="gd-aim-btn gd-aim-cancel" data-act="weapon-cancel" aria-label="Cancel placement">✕</button>
         </div>
 
@@ -708,7 +711,7 @@ export class UI {
       streakBox: q('streakBox'), streakNum: q('streakNum'),
       killsBox: q('killsBox'), killsBattle: q('killsBattle'), pctBattle: q('pctBattle'),
       banner: q('banner'), bannerTitle: q('bannerTitle'), bannerSub: q('bannerSub'),
-      abilities: q('abilities'), aimBar: q('aimBar'), turretPanel: q('turretPanel'), hint: q('hint'),
+      abilities: q('abilities'), aimBar: q('aimBar'), aimBarLabel: q('aimBarLabel'), aimConfirm: q('aimConfirm'), turretPanel: q('turretPanel'), hint: q('hint'),
       hotbar: q('hotbar'), hotbarMore: q('hotbarMore'),
       startWave: q('startWave'), startWaveSub: q('startWaveSub'),
       speedBtn: q('speedBtn'),
@@ -926,6 +929,9 @@ export class UI {
         break;
       case 'turret-sell': cb.onSellTurret?.(); break;
       case 'turret-rotate': cb.onRotateAim?.(Number(id) || 0); break;
+      case 'turret-flip': cb.onFlipAim?.(); break;
+      case 'turret-snap': cb.onSnapAim?.(); break;
+      case 'weapon-confirm': cb.onConfirmPlace?.(); break;
       case 'turret-close':
         cb.onClosePanel?.();
         if (!this.el.turretPanel.hidden) this.hideTurretPanel();
@@ -1186,8 +1192,8 @@ export class UI {
         <div class="gd-howto">
           <section><h3>Hold every realm</h3>
             <p>Defend 10 realms across 6 biomes. Build between waves on stone bastion pads — if gate HP hits zero, you fall.</p></section>
-          <section><h3>Turret aim modes</h3>
-            <p>Fixed-lane guns hold straight down a choke; Sweepers strafe an arc; Track, 360° Aura &amp; Spin towers need no aiming.</p></section>
+          <section><h3>Place &amp; aim instantly</h3>
+            <p>Tap a pad with a fixed or sweeping turret, then drag anywhere to rotate it. Use ⇄ flip, ◎ snap to lane, and ✓ PLACE to lock in. 360° towers need no aiming.</p></section>
           <section><h3>Road traps</h3>
             <p>Place pit holes, whirlpools, or briar snares directly on the road to swallow enemies until the trap fills up.</p></section>
           <section><h3>Biome bonuses</h3>
@@ -1309,6 +1315,7 @@ export class UI {
     this.clearToast();
     this.el.hud.hidden = false;
     this.el.hud.classList.remove('gd-low-hp', 'gd-in-battle', 'gd-aim-open');
+    this._pendingAim = false;
     this.el.hud.classList.add('gd-in-build');
     this.el.startWave.hidden = false;
     this.el.waveProgress.hidden = true;
@@ -1515,6 +1522,11 @@ export class UI {
     if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
+  setPendingAim(on) {
+    this._pendingAim = !!on;
+    this._syncAimBar();
+  }
+
   _syncAimBar() {
     if (!this.el.aimBar) return;
     const inBuild = this.el.hud.classList.contains('gd-in-build') || !this.el.hud.classList.contains('gd-in-battle');
@@ -1523,8 +1535,12 @@ export class UI {
       : null;
     const mode = selW ? String(selW.aimMode || (isTrapWeapon(selW) ? 'trap' : '')).toLowerCase() : '';
     const canAim = !!selW && !isTrapWeapon(selW) && (mode === 'fixed' || mode === 'sweep');
-    const show = !!(inBuild && canAim);
+    const pending = !!this._pendingAim && inBuild;
+    const show = !!(inBuild && (canAim || pending));
     this.el.aimBar.hidden = !show;
+    this.el.aimBar.classList.toggle('gd-aim-confirming', pending);
+    if (this.el.aimConfirm) this.el.aimConfirm.hidden = !pending;
+    if (this.el.aimBarLabel) this._setText(this.el.aimBarLabel, pending ? 'ROTATE' : 'AIM');
     this.el.hud.classList.toggle('gd-aim-open', show);
   }
 
@@ -1685,6 +1701,8 @@ export class UI {
         <span class="gd-turret-aim-label">AIM</span>
         <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="-1" aria-label="Rotate aim left">◀</button>
         <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="1" aria-label="Rotate aim right">▶</button>
+        <button type="button" class="gd-aim-btn gd-aim-flip" data-act="turret-flip" title="Flip 180°" aria-label="Flip aim 180 degrees">⇄</button>
+        <button type="button" class="gd-aim-btn gd-aim-snap" data-act="turret-snap" title="Snap to road" aria-label="Snap aim to lane">◎</button>
       </div>`}
       ${actionsHtml}`;
     this.el.turretPanel.hidden = false;

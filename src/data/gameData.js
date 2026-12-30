@@ -1,7 +1,8 @@
 // Graveyard Defense — all design data & balance (see CONTRACT.md for the API).
 //
 // Conventions the engine can rely on:
-//  - World is 1920x1080 per map. Routes are full spawn -> exit polylines inside it.
+//  - World is 1920x1080 in landscape (WORLD_L) or 1080x1720 in portrait (WORLD_P).
+//    Routes are full spawn -> exit polylines inside it; orientMap(map, portrait) maps them.
 //  - Colors are '#rrggbb' strings (canvas fillStyle / CSS friendly; convert for Phaser Graphics).
 //  - Enemy `reward` may be fractional: coins are a float economy, display floored.
 //    (Wave 1 = ~300 kills funding ~2-4 cheap turrets forces sub-1 rewards.)
@@ -13,6 +14,56 @@
 //  - upgradeCost(weapon, 5) returns Infinity (already max level).
 
 // ---------------------------------------------------------------------------
+// WORLD & ORIENTATION — adaptive landscape (1920x1080) & portrait (1080x1720).
+// ---------------------------------------------------------------------------
+
+export const WORLD_L = { w: 1920, h: 1080 };
+export const WORLD_P = { w: 1080, h: 1720 };
+
+export function orientPoint(x, y, portrait) {
+  return portrait ? [Math.round(y), Math.round(x * (WORLD_P.h / WORLD_L.w))] : [x, y];
+}
+
+export function orientMap(map, portrait) {
+  if (!portrait || !map) return map;
+  const routes = (map.routes || []).map((route) =>
+    Array.isArray(route) ? route.map(([x, y]) => orientPoint(x, y, true)) : route
+  );
+  const islands = (map.islands || []).map((isl) => {
+    if (Array.isArray(isl)) {
+      const [ix, iy] = orientPoint(isl[0], isl[1], true);
+      return [ix, iy, isl[2]];
+    }
+    return isl;
+  });
+  let mechanic = map.mechanic;
+  if (mechanic && typeof mechanic === 'object') {
+    mechanic = { ...mechanic };
+    if (mechanic.x != null && mechanic.y != null) {
+      const [mx, my] = orientPoint(mechanic.x, mechanic.y, true);
+      mechanic.x = mx;
+      mechanic.y = my;
+    }
+    if (Array.isArray(mechanic.zones)) {
+      mechanic.zones = mechanic.zones.map((z) => {
+        if (Array.isArray(z)) {
+          const [zx, zy] = orientPoint(z[0], z[1], true);
+          return z.length > 2 ? [zx, zy, z[2], ...z.slice(3)] : [zx, zy];
+        }
+        return z;
+      });
+    }
+    if (Array.isArray(mechanic.bridgeZone)) {
+      const [bx, by] = orientPoint(mechanic.bridgeZone[0], mechanic.bridgeZone[1], true);
+      mechanic.bridgeZone = mechanic.bridgeZone.length > 2
+        ? [bx, by, mechanic.bridgeZone[2], ...mechanic.bridgeZone.slice(3)]
+        : [bx, by];
+    }
+  }
+  return { ...map, routes, islands, mechanic };
+}
+
+// ---------------------------------------------------------------------------
 // MAPS — 5 campaign graveyards, each with a unique mechanic.
 // ---------------------------------------------------------------------------
 
@@ -20,14 +71,15 @@ export const MAPS = [
   {
     id: 'boot-hill',
     name: 'Boot Hill Hollow',
+    difficulty: 'HARD',
     desc: 'Three carved canyon tunnels split and merge past sunken bone ridges. Hold every choke with capped turret pads.',
     waves: 10,
     startCoins: 110, // tight opening — early runs are meant to hurt until meta upgrades kick in
     health: 16,
     unlockAfter: null,
     palette: {
-      wall: '#62694f', wallDark: '#3c4230', path: '#8f6c47', pathEdge: '#4f3a25',
-      pathLight: '#a98359', accent: '#c8b280', decor: '#4a5539',
+      wall: '#2f3834', wallDark: '#1d2421', path: '#5c4a38', pathEdge: '#2e241b',
+      pathLight: '#735e48', accent: '#d8b664', decor: '#3e4c42',
     },
     // Three diverging/reconverging canyon tunnels creating dense tactical peninsulas & kill-boxes.
     routes: [
@@ -55,14 +107,15 @@ export const MAPS = [
   {
     id: 'flooded-crypts',
     name: 'The Flooded Crypts',
+    difficulty: 'BRUTAL',
     desc: 'Four drowned shafts pour into twin flood basins before the gate. Time the surge.',
     waves: 10,
     startCoins: 135,
     health: 18,
     unlockAfter: 'boot-hill',
     palette: {
-      wall: '#4c5750', wallDark: '#2f3732', path: '#7c654a', pathEdge: '#453626',
-      pathLight: '#967c5c', accent: '#7d9b8a', decor: '#3d4a41',
+      wall: '#2a3338', wallDark: '#1a2125', path: '#52463a', pathEdge: '#2b241d',
+      pathLight: '#68594b', accent: '#8ab4b8', decor: '#39474d',
     },
     routes: [
       [[0, 160], [340, 160], [580, 290], [820, 440], [1120, 470], [1420, 500], [1680, 540], [1920, 540]],
@@ -88,14 +141,15 @@ export const MAPS = [
   {
     id: 'hollow-bell',
     name: 'Chapel of the Hollow Bell',
+    difficulty: 'SAVAGE',
     desc: 'Twin roads wrap the haunted chapel twice. When the bell tolls, the dead freeze.',
     waves: 10,
     startCoins: 160,
     health: 20,
     unlockAfter: 'flooded-crypts',
     palette: {
-      wall: '#645443', wallDark: '#3d3328', path: '#8c6b47', pathEdge: '#4d3a24',
-      pathLight: '#a6825a', accent: '#c09c56', decor: '#4e4132',
+      wall: '#3a322c', wallDark: '#231e1a', path: '#614d3b', pathEdge: '#33281e',
+      pathLight: '#7a624b', accent: '#d8b054', decor: '#4d4238',
     },
     routes: [
       [[0, 240], [380, 240], [640, 170], [1020, 170], [1280, 310], [1340, 540], [1220, 780], [920, 860], [620, 740], [560, 520], [740, 380], [1060, 410], [1460, 500], [1720, 540], [1920, 540]],
@@ -117,14 +171,15 @@ export const MAPS = [
   {
     id: 'moonlit-mausoleum',
     name: 'Moonlit Mausoleum',
+    difficulty: 'RELENTLESS',
     desc: 'Crossed grave roads under a heavy moon. Three lanes collide in the central killing box.',
     waves: 10,
     startCoins: 180,
     health: 22,
     unlockAfter: 'hollow-bell',
     palette: {
-      wall: '#4d5857', wallDark: '#2e3636', path: '#857051', pathEdge: '#473a29',
-      pathLight: '#a08864', accent: '#c9c2a3', decor: '#3d4745',
+      wall: '#2a3236', wallDark: '#191f23', path: '#554c3e', pathEdge: '#2b261f',
+      pathLight: '#6d6250', accent: '#d8d2b4', decor: '#3b464a',
     },
     routes: [
       [[0, 170], [420, 220], [720, 380], [960, 540], [1220, 700], [1540, 840], [1920, 870]],
@@ -148,14 +203,15 @@ export const MAPS = [
   {
     id: 'sunken-king',
     name: "The Sunken King's Gate",
+    difficulty: 'NIGHTMARE',
     desc: 'Three siege roads, portal ambushers, and a collapsing bridge. Only upgraded garrisons survive.',
     waves: 10,
     startCoins: 205,
     health: 24,
     unlockAfter: 'moonlit-mausoleum',
     palette: {
-      wall: '#574a3e', wallDark: '#332b23', path: '#8a6b47', pathEdge: '#473623',
-      pathLight: '#a6845b', accent: '#c8a246', decor: '#44392e',
+      wall: '#362e29', wallDark: '#201b18', path: '#5e4937', pathEdge: '#30241b',
+      pathLight: '#785e47', accent: '#deb14a', decor: '#4a3e35',
     },
     routes: [
       [[0, 160], [420, 160], [700, 260], [940, 420], [1220, 480], [1500, 510], [1740, 540], [1920, 540]],

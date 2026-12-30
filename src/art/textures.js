@@ -3,14 +3,18 @@
 // NO gradients, NO neon. All textures are generated once and cached by Phaser.
 //
 //   createTextures(scene, data)  data = { WEAPONS, ENEMIES, ABILITIES } (all optional)
-//   drawMapTexture(scene, map)   creates `map_<id>` (1920x1080) + `minimap_<id>` (192x108)
+//   drawMapTexture(scene, map, opts)  creates `map_<id>` (1920x1080) + `minimap_<id>` (192x108),
+//                                     or with `{ portrait: true }`: `map_<id>_p` (1080x1720) + `minimap_<id>_p` (108x172)
 //
 // Enemy sheets: `enemy_<id>`, 4 walk frames of 36x44 (frame names 0..3).
 // Turrets:      `turret_<id>`, 56x56, pointing RIGHT (engine rotates).
-// Effects:      proj_*, corpse, explosion, zap, flame, frostNova, beam, spawnRing, ghostRing, coin.
+// Effects:      proj_*, corpse, explosion, zap, flame, frostNova, beam, spawnRing, ghostRing, coin,
+//               muzzle, airstrike_glider, puff_white, vortex_ring, muzzle_cone, torch_pool.
 
-const OUTLINE = '#1b140d';
-const BONE = '#e9e0c8';
+import { WORLD_L, WORLD_P, orientMap } from '../data/gameData.js';
+
+const OUTLINE = '#140f0a';
+const BONE = '#f2ebd6';
 const BONE_SHADE = '#c9bb98';
 const WOOD = '#7a5636';
 const WOOD_DARK = '#54391f';
@@ -971,6 +975,133 @@ const FX_BUILDERS = {
     star(17, 14, 10.5, 4.6, '#f2d98c', 0.7);
     circ(ctx, 17, 14, 3.6, '#fdf3d0');
   }),
+  airstrike_glider: () => fxCanvas(96, 72, (ctx) => {
+    const cy = 36;
+    // tail stabilizers (swept siege-raven feathers)
+    poly(ctx, [
+      [28, cy - 3], [11, cy - 19], [6, cy - 15], [16, cy],
+      [6, cy + 15], [11, cy + 19], [28, cy + 3],
+    ], '#d9ccb0', OUTLINE, 2.4);
+    line(ctx, 11, cy - 14, 24, cy - 4, '#a83a2a', 2.8);
+    line(ctx, 11, cy + 14, 24, cy + 4, '#a83a2a', 2.8);
+    // swept bone-ivory main wings
+    poly(ctx, [
+      [65, cy - 4], [28, 4], [18, 9], [37, cy - 6],
+      [37, cy + 6], [18, 63], [28, 68], [65, cy + 4],
+    ], BONE, OUTLINE, 2.8);
+    // wing feather shading strips & war stripes
+    poly(ctx, [[56, cy - 6], [30, 8], [24, 11], [43, cy - 5]], '#dfd3b6');
+    poly(ctx, [[56, cy + 6], [30, 64], [24, 61], [43, cy + 5]], '#dfd3b6');
+    // crimson & charcoal war-glider wing stripes
+    poly(ctx, [[45, 22], [35, 11], [29, 13], [39, 24]], '#a83a2a', OUTLINE, 1.3);
+    poly(ctx, [[45, 50], [35, 61], [29, 59], [39, 48]], '#a83a2a', OUTLINE, 1.3);
+    poly(ctx, [[32, 10], [26, 6], [21, 9], [27, 13]], '#2e2720');
+    poly(ctx, [[32, 62], [26, 66], [21, 63], [27, 59]], '#2e2720');
+    // timber spar ribs
+    line(ctx, 52, cy - 4, 26, 12, WOOD_DARK, 2);
+    line(ctx, 52, cy + 4, 26, 60, WOOD_DARK, 2);
+    // narrow fuselage + raven-beak prow pointing right
+    poly(ctx, [
+      [12, cy], [26, cy - 6], [66, cy - 6.5], [91, cy],
+      [66, cy + 6.5], [26, cy + 6],
+    ], BONE, OUTLINE, 2.6);
+    poly(ctx, [[66, cy - 6.5], [91, cy], [66, cy + 6.5]], '#8c7e65', OUTLINE, 2.2);
+    line(ctx, 68, cy, 88, cy, '#f7f2e4', 1.6);
+    // cockpit slate visor + brass rivets
+    ell(ctx, 53, cy, 7.5, 3.6, '#2b3136', OUTLINE, 1.5);
+    ell(ctx, 55, cy - 1, 3, 1.3, '#8ab4b8');
+    rrect(ctx, 34, cy - 4.6, 4.5, 9.2, 1.4, BRASS, OUTLINE, 1.2);
+    circ(ctx, 22, cy, 2.2, '#a83a2a', OUTLINE, 1);
+  }),
+  puff_white: () => fxCanvas(72, 72, (ctx) => {
+    const lobes = [
+      [36, 36, 18], [22, 33, 12.5], [50, 31, 13],
+      [29, 21, 11.5], [45, 21, 11.5], [25, 46, 11.5],
+      [47, 46, 12], [36, 49, 10.5],
+    ];
+    // outer comic outline pass
+    for (const [x, y, r] of lobes) circ(ctx, x, y, r + 2.8, OUTLINE);
+    // base shadow cream layer
+    for (const [x, y, r] of lobes) circ(ctx, x, y, r, '#dfd5be');
+    // upper-left bright billowing puffs
+    for (const [x, y, r] of lobes) circ(ctx, x - 1.6, y - 2.2, r * 0.82, '#f7f2e4');
+    circ(ctx, 35, 32, 13, '#f7f2e4');
+    // subtle comic contour lines inside the cloud
+    ctx.strokeStyle = '#c8bca2'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(28, 37, 8, 0.35, 2.35); ctx.stroke();
+    ctx.beginPath(); ctx.arc(44, 38, 7.5, 0.65, 2.6); ctx.stroke();
+    ctx.beginPath(); ctx.arc(36, 26, 7, 3.6, 5.5); ctx.stroke();
+    // small detached comic pufflets
+    for (const [x, y, r] of [[10, 21, 4.4], [62, 22, 4.1], [60, 53, 4.6]]) {
+      circ(ctx, x, y, r, '#f7f2e4', OUTLINE, 2.2);
+      circ(ctx, x + 0.8, y + 0.9, r * 0.45, '#dfd5be');
+    }
+  }),
+  vortex_ring: () => fxCanvas(148, 148, (ctx) => {
+    const cx = 74, cy = 74;
+    const arcStroke = (r, a0, a1, color, lw) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, a0, a1);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    };
+    // outer deep slate-teal swirl arcs
+    arcStroke(64, 0.15, 1.85, '#5c8c96', 9);
+    arcStroke(64, 2.25, 3.85, '#5c8c96', 8);
+    arcStroke(64, 4.35, 5.95, '#5c8c96', 9);
+    // subtle inner swirl discs for tornado body
+    circ(ctx, cx, cy, 52, alpha('#5c8c96', 0.14));
+    circ(ctx, cx, cy, 34, alpha('#8ecad4', 0.14));
+    // mid turquoise whirlwind bands
+    arcStroke(54, 0.65, 2.25, '#8ecad4', 7.5);
+    arcStroke(54, 2.75, 4.45, '#8ecad4', 7);
+    arcStroke(54, 4.9, 6.45, '#8ecad4', 7.5);
+    arcStroke(42, 1.1, 2.85, '#5c8c96', 6);
+    arcStroke(42, 3.3, 4.95, '#8ecad4', 6.5);
+    arcStroke(42, 5.3, 6.85, '#5c8c96', 5.5);
+    // crisp ivory-mist fast inner arcs
+    arcStroke(32, 0.2, 1.7, '#d8eef0', 4.6);
+    arcStroke(32, 2.3, 3.7, '#d8eef0', 4.4);
+    arcStroke(32, 4.2, 5.8, '#d8eef0', 4.6);
+    arcStroke(21, 1.0, 2.9, '#8ecad4', 3.8);
+    arcStroke(21, 3.9, 5.9, '#d8eef0', 3.4);
+    arcStroke(12, 0.4, 2.4, '#d8eef0', 2.8);
+    // orbiting flat soul-dust specks
+    const motes = [
+      [0.3, 68, 3.2, '#d8eef0'], [1.9, 62, 2.8, '#8ecad4'],
+      [3.1, 69, 3.4, '#d8eef0'], [4.7, 61, 2.8, '#8ecad4'],
+      [5.5, 48, 2.6, '#d8eef0'], [2.5, 48, 2.4, '#d8eef0'],
+      [0.9, 37, 2.2, '#d8eef0'], [3.8, 36, 2.2, '#d8eef0'],
+    ];
+    for (const [a, r, s, c] of motes) {
+      circ(ctx, cx + Math.cos(a) * r, cy + Math.sin(a) * r, s, c);
+    }
+  }),
+  muzzle_cone: () => fxCanvas(110, 60, (ctx) => {
+    const cy = 30;
+    // outer soft cream-amber cone
+    poly(ctx, [[4, cy], [90, 4], [108, cy], [90, 56]], 'rgba(248,220,140,0.32)');
+    ell(ctx, 50, cy, 46, 23, 'rgba(248,220,140,0.32)');
+    // mid bright amber-cream flash
+    poly(ctx, [[4, cy], [72, 12], [95, cy], [72, 48]], 'rgba(255,236,178,0.52)');
+    ell(ctx, 36, cy, 32, 13.5, 'rgba(255,236,178,0.52)');
+    // hot ivory core spike
+    poly(ctx, [[5, cy], [42, 21], [68, cy], [42, 39]], '#fff8df');
+    ell(ctx, 18, cy, 13, 6.8, '#fff8df');
+    // tiny spark flecks downrange
+    circ(ctx, 84, 21, 2.2, '#fff8df');
+    circ(ctx, 80, 40, 1.8, '#fff8df');
+    circ(ctx, 97, 30, 1.6, 'rgba(255,236,178,0.85)');
+  }),
+  torch_pool: () => fxCanvas(260, 260, (ctx) => {
+    const cx = 130, cy = 130;
+    circ(ctx, cx, cy, 124, 'rgba(235,176,88,0.10)');
+    circ(ctx, cx, cy, 96, 'rgba(235,176,88,0.12)');
+    circ(ctx, cx, cy, 68, 'rgba(235,176,88,0.14)');
+    circ(ctx, cx, cy, 40, 'rgba(235,176,88,0.16)');
+  }),
 };
 
 // ------------------------------------------------------------- createTextures
@@ -1036,7 +1167,6 @@ export function createTextures(scene, data) {
 
 // --------------------------------------------------------------------- maps
 
-const WORLD_W = 1920, WORLD_H = 1080;
 const PATH_W = 136; // carved canyon trench width in world px
 
 const DEFAULT_PALETTE = {
@@ -1399,6 +1529,29 @@ function drawMechanic(ctx, zone, routes, pal, rand) {
 // ---- spawn cave & exit checker ----
 
 function drawCave(ctx, x, y, ang) {
+  // Upright cave mouth entering from the top edge in portrait (pointing down into the canyon).
+  if (Math.abs(Math.sin(ang)) > 0.7 && Math.sin(ang) > 0) {
+    ctx.save(); ctx.translate(x, Math.max(0, y));
+    // outer rocky hill brow behind and flanking the mouth
+    ell(ctx, 0, 10, PATH_W * 0.56, 36, '#575c58', OUTLINE, 3.4);
+    ell(ctx, -PATH_W * 0.36, 22, 32, 24, '#6a6f68', OUTLINE, 2.6);
+    ell(ctx, PATH_W * 0.36, 22, 32, 24, '#6a6f68', OUTLINE, 2.6);
+    // dark recessed cavern opening facing down
+    ell(ctx, 0, 12, PATH_W * 0.41, 32, '#241c14', OUTLINE, 3);
+    ell(ctx, 0, 8, PATH_W * 0.33, 25, '#120d08');
+    // stalactite teeth hanging down along the brow
+    for (let i = -3; i <= 3; i++) {
+      const tx = i * PATH_W * 0.11, ty = 6 + Math.abs(i) * 2.2;
+      poly(ctx, [[tx - 8, ty - 6], [tx, ty + 14], [tx + 8, ty - 6]], '#4e524b', OUTLINE, 1.4);
+    }
+    // bones at the threshold
+    circ(ctx, -PATH_W * 0.3, 46, 6, BONE_SHADE, OUTLINE, 1.6);
+    circ(ctx, PATH_W * 0.28, 50, 5.2, BONE, OUTLINE, 1.6);
+    line(ctx, -PATH_W * 0.18, 52, -PATH_W * 0.06, 56, BONE, 3.2);
+    ctx.restore();
+    return;
+  }
+
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
   // rocky rim behind the mouth (mouth faces +x, into the map)
   ell(ctx, -6, 0, PATH_W * 0.46, PATH_W * 0.5, '#6e6a5e', OUTLINE, 3.4);
@@ -1407,7 +1560,6 @@ function drawCave(ctx, x, y, ang) {
   ell(ctx, -4, 0, PATH_W * 0.37, PATH_W * 0.41, '#241c14', OUTLINE, 3);
   ell(ctx, 2, 0, PATH_W * 0.28, PATH_W * 0.33, '#120d08');
   // stalactite teeth along the top of the mouth
-  ctx.fillStyle = '#57534a';
   for (let i = -3; i <= 3; i++) {
     const tx = -4 + Math.abs(i) * 3.4, ty = i * PATH_W * 0.115;
     poly(ctx, [[tx - 7, ty - 8], [tx + 12, ty], [tx - 7, ty + 8]], '#57534a', OUTLINE, 1.4);
@@ -1418,13 +1570,92 @@ function drawCave(ctx, x, y, ang) {
   ctx.restore();
 }
 
-function drawExit(ctx, x, y, ang, _pal) {
+function clampExit(x, y, ang, worldW, worldH) {
   let px = x, py = y;
-  for (let i = 0; i < 60 && (px > WORLD_W - 44 || px < 44 || py > WORLD_H - 44 || py < 44); i++) {
+  for (let i = 0; i < 60 && (px > worldW - 44 || px < 44 || py > worldH - 44 || py < 44); i++) {
     px -= Math.cos(ang) * 6; py -= Math.sin(ang) * 6;
   }
+  return [px, py];
+}
+
+function drawExitGlow(ctx, x, y, ang, worldW = WORLD_L.w, worldH = WORLD_L.h) {
+  const [px, py] = clampExit(x, y, ang, worldW, worldH);
+  // Warm flat-layered hearth glow in front of the Exit Gatehouse (NO gradients).
+  if (Math.abs(Math.sin(ang)) > 0.7) {
+    const dir = Math.sin(ang) > 0 ? -1 : 1;
+    const gy = py + dir * 82;
+    ell(ctx, px, gy, 136, 78, 'rgba(235,176,88,0.10)');
+    ell(ctx, px, gy, 96, 56, 'rgba(240,186,96,0.13)');
+    ell(ctx, px, gy, 58, 34, 'rgba(248,208,120,0.16)');
+    return;
+  }
   ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
+  ell(ctx, -82, 0, 78, 136, 'rgba(235,176,88,0.10)');
+  ell(ctx, -82, 0, 56, 96, 'rgba(240,186,96,0.13)');
+  ell(ctx, -82, 0, 34, 58, 'rgba(248,208,120,0.16)');
+  ctx.restore();
+}
+
+function drawExit(ctx, x, y, ang, _pal, worldW = WORLD_L.w, worldH = WORLD_L.h) {
+  const [px, py] = clampExit(x, y, ang, worldW, worldH);
   const half = PATH_W / 2 + 12;
+
+  // Upright horizontal gatehouse for vertical canyon mouths (portrait bottom exit).
+  if (Math.abs(Math.sin(ang)) > 0.7) {
+    const dir = Math.sin(ang) > 0 ? -1 : 1; // -1 = canyon is north (above gate)
+    const w = 28, cell = 14;
+    const stripY = dir < 0 ? py - 22 - w : py + 22;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(px - half + 10, stripY, (half - 10) * 2, w); ctx.clip();
+    const cols = Math.ceil((half * 2) / cell);
+    for (let cIdx = 0; cIdx < cols; cIdx++) {
+      for (let row = 0; row < 2; row++) {
+        ctx.fillStyle = (row + cIdx) % 2 ? '#e9ddbd' : '#9c3626';
+        ctx.fillRect(px - half + 10 + cIdx * cell, stripY + row * cell, cell, cell);
+      }
+    }
+    ctx.restore();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.4;
+    ctx.strokeRect(px - half + 10, stripY, (half - 10) * 2, w);
+
+    // 2.5D cast shadow beneath the upright gatehouse wall & towers
+    shadow(ctx, px, py + 14, half + 28, 30, 0.36);
+
+    // south-facing arch skirt & overhead stone lintel
+    rrect(ctx, px - half - 4, py - 8, (half + 4) * 2, 24, 4, '#484b44', OUTLINE, 3);
+    rrect(ctx, px - half - 4, py - 22, (half + 4) * 2, 22, 4, '#6d7066', OUTLINE, 3);
+    rrect(ctx, px - half + 6, py - 18, (half - 6) * 2, 8, 2, '#8b8d82');
+    // upright crenellations across the lintel parapet
+    for (let bx = px - half + 12; bx < px + half - 18; bx += 26) {
+      rrect(ctx, bx, py - 26, 13, 8, 1.5, '#8b8d82', OUTLINE, 1.6);
+    }
+    // dark iron portcullis bars across the gate mouth
+    ctx.fillStyle = '#241c14';
+    for (let xx = px - half + 16; xx < px + half - 14; xx += 18) {
+      ctx.fillRect(xx, py - 1, 6, 11);
+    }
+
+    // west & east upright bastion gate towers with south-facing skirts
+    for (const sgn of [-1, 1]) {
+      const tx = px + sgn * (half + 10);
+      rrect(ctx, tx - 22, py - 16, 44, 42, 6, '#484b44', OUTLINE, 3); // south skirt
+      rrect(ctx, tx - 22, py - 30, 44, 38, 6, '#7d8076', OUTLINE, 3); // top deck
+      // upright corner battlements
+      for (const bx of [-17, 7]) {
+        for (const by of [-25, -5]) {
+          rrect(ctx, tx + bx, py + by, 10, 9, 1.5, '#92958a', OUTLINE, 1.6);
+        }
+      }
+      // lit brazier finial + warm flat ember ring
+      circ(ctx, tx, py - 11, 17, 'rgba(235,176,88,0.18)');
+      circ(ctx, tx, py - 11, 6.8, '#b08a3e', OUTLINE, 2);
+      circ(ctx, tx, py - 11, 3.6, '#f0b64a');
+      circ(ctx, tx, py - 11, 1.8, '#fdf3d0');
+    }
+    return;
+  }
+
+  ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
   // checker defense line just inside the gate
   const w = 28, cell = 14;
   ctx.save();
@@ -1439,11 +1670,11 @@ function drawExit(ctx, x, y, ang, _pal) {
   ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.4;
   ctx.strokeRect(-w - 22, -half + 10, w, (half - 10) * 2);
   // 2.5D cast shadow from gate towers
-  shadow(ctx, -6, 12, 34, half + 20, 0.32);
+  shadow(ctx, -6, 12, 34, half + 20, 0.34);
   // overhead stone arch lintel + portcullis bars
   rrect(ctx, -20, -half - 4, 28, (half + 4) * 2, 4, '#6d7066', OUTLINE, 3);
   rrect(ctx, -16, -half + 6, 8, (half - 6) * 2, 2, '#8b8d82');
-  ctx.fillStyle = '#2a2219';
+  ctx.fillStyle = '#241c14';
   for (let yy = -half + 18; yy < half - 14; yy += 18) {
     ctx.fillRect(-1, yy, 6, 10);
   }
@@ -1458,41 +1689,50 @@ function drawExit(ctx, x, y, ang, _pal) {
         rrect(ctx, bx, ty + by, 10, 9, 1.5, '#92958a', OUTLINE, 1.6);
       }
     }
-    // brass finial / brazier ember
-    circ(ctx, -7, ty - 6, 6, '#b08a3e', OUTLINE, 2);
-    circ(ctx, -7, ty - 6, 3, '#e8a83e');
+    // brass finial / brazier ember + warm flat ring
+    circ(ctx, -7, ty - 6, 17, 'rgba(235,176,88,0.18)');
+    circ(ctx, -7, ty - 6, 6.6, '#b08a3e', OUTLINE, 2);
+    circ(ctx, -7, ty - 6, 3.4, '#f0b64a');
+    circ(ctx, -7, ty - 6, 1.6, '#fdf3d0');
   }
   ctx.restore();
 }
 
 // ---- the map itself ----
 
-export function drawMapTexture(scene, map) {
+export function drawMapTexture(scene, map, opts = {}) {
   if (!scene || !scene.textures || !map || !map.id) return;
-  const pal = { ...DEFAULT_PALETTE };
-  if (map.palette) for (const k of Object.keys(DEFAULT_PALETTE)) pal[k] = col(map.palette[k], pal[k]);
-  const routes = (map.routes || []).filter((r) => Array.isArray(r) && r.length >= 2);
-  const islands = map.islands || [];
-  const rand = rng(hashStr(map.id));
+  const portrait = !!(opts && opts.portrait);
+  const worldW = portrait ? WORLD_P.w : WORLD_L.w;
+  const worldH = portrait ? WORLD_P.h : WORLD_L.h;
+  const m = orientMap(map, portrait);
+  const mapKey = portrait ? 'map_' + map.id + '_p' : 'map_' + map.id;
+  const miniKey = portrait ? 'minimap_' + map.id + '_p' : 'minimap_' + map.id;
 
-  const c = mkCanvas(WORLD_W, WORLD_H);
+  const pal = { ...DEFAULT_PALETTE };
+  if (m.palette) for (const k of Object.keys(DEFAULT_PALETTE)) pal[k] = col(m.palette[k], pal[k]);
+  const routes = (m.routes || []).filter((r) => Array.isArray(r) && r.length >= 2);
+  const islands = m.islands || [];
+  const rand = rng(hashStr(map.id + (portrait ? '_p' : '')));
+
+  const c = mkCanvas(worldW, worldH);
   const ctx = c.getContext('2d');
 
   // Helper to paint a solid tinted silhouette of a masked canvas
   const tintMask = (maskCanvas, color) => {
-    const tc = mkCanvas(WORLD_W, WORLD_H);
+    const tc = mkCanvas(worldW, worldH);
     const tctx = tc.getContext('2d');
     tctx.drawImage(maskCanvas, 0, 0);
     tctx.globalCompositeOperation = 'source-in';
     tctx.fillStyle = color;
-    tctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    tctx.fillRect(0, 0, worldW, worldH);
     return tc;
   };
 
   // -- LAYER 1: sunken matte canyon trench floor
   const trenchFloor = shade(pal.path, -0.09);
   ctx.fillStyle = trenchFloor;
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  ctx.fillRect(0, 0, worldW, worldH);
   // calm worn center lanes & wheel ruts
   for (const route of routes) {
     strokeRoute(ctx, route, alpha(shade(pal.pathLight, -0.06), 0.34), PATH_W * 0.58);
@@ -1507,7 +1747,7 @@ export function drawMapTexture(scene, map) {
         const py = y + Math.cos(ang) * side * PATH_W * 0.22;
         if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
       });
-      ctx.strokeStyle = alpha(shade(trenchFloor, -0.14), 0.32);
+      ctx.strokeStyle = alpha(shade(trenchFloor, -0.14), 0.34);
       ctx.lineWidth = 4.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       ctx.stroke();
     }
@@ -1528,11 +1768,11 @@ export function drawMapTexture(scene, map) {
   // faint directional chevrons showing horde direction down every branch
   for (const route of routes) {
     sampleRoute(route, 220, (x, y, ang) => {
-      if (x < 110 || x > WORLD_W - 140) return;
+      if (portrait ? (y < 110 || y > worldH - 150) : (x < 110 || x > worldW - 140)) return;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(ang);
-      ctx.strokeStyle = alpha(pal.pathLight, 0.32);
+      ctx.strokeStyle = alpha(pal.pathLight, 0.38);
       ctx.lineWidth = 4.6;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -1546,28 +1786,28 @@ export function drawMapTexture(scene, map) {
   }
 
   // -- BUILD RAISED PLATEAU MASK (entire world minus carved multi-branch canyon trenches)
-  const platCanvas = mkCanvas(WORLD_W, WORLD_H);
+  const platCanvas = mkCanvas(worldW, worldH);
   const pctx = platCanvas.getContext('2d');
   pctx.fillStyle = pal.wall;
-  pctx.fillRect(0, 0, WORLD_W, WORLD_H);
-  // broad organic earth & moss tonal patches (zero gradients)
+  pctx.fillRect(0, 0, worldW, worldH);
+  // broad organic earth & slate tonal patches (zero gradients)
   for (let i = 0; i < 42; i++) {
-    const x = rand() * WORLD_W, y = rand() * WORLD_H;
+    const x = rand() * worldW, y = rand() * worldH;
     ell(pctx, x, y, 90 + rand() * 220, 60 + rand() * 140,
-      alpha(rand() < 0.52 ? pal.wallDark : shade(pal.wall, 0.06), 0.3));
+      alpha(rand() < 0.52 ? pal.wallDark : shade(pal.wall, 0.06), 0.32));
   }
   // stippled matte texture grain
   for (let i = 0; i < 3200; i++) {
-    const x = rand() * WORLD_W, y = rand() * WORLD_H;
+    const x = rand() * worldW, y = rand() * worldH;
     const s = 2 + (rand() < 0.25 ? 2 : 1);
-    pctx.fillStyle = alpha(rand() < 0.55 ? shade(pal.wallDark, -0.04) : shade(pal.wall, 0.09), 0.44);
+    pctx.fillStyle = alpha(rand() < 0.55 ? shade(pal.wallDark, -0.04) : shade(pal.wall, 0.08), 0.42);
     pctx.fillRect(x, y, s, s);
   }
   // sparse weathered terrace flagstones
   for (let i = 0; i < 44; i++) {
-    const x = 40 + rand() * (WORLD_W - 80), y = 40 + rand() * (WORLD_H - 80);
+    const x = 40 + rand() * (worldW - 80), y = 40 + rand() * (worldH - 80);
     rrect(pctx, x, y, 22 + rand() * 24, 11 + rand() * 10, 3,
-      alpha(shade(pal.wall, 0.08), 0.45), alpha(pal.wallDark, 0.55), 1.4);
+      alpha(shade(pal.wall, 0.08), 0.45), alpha(pal.wallDark, 0.65), 1.4);
   }
   // Carve the multi-branch canyon silhouette cleanly out of the plateau
   pctx.globalCompositeOperation = 'destination-out';
@@ -1579,20 +1819,20 @@ export function drawMapTexture(scene, map) {
   pctx.globalCompositeOperation = 'source-over';
 
   // -- LAYER 2: solid cast ambient drop shadow onto the sunken trench floor
-  const cliffShadow = tintMask(platCanvas, '#17100a');
+  const cliffShadow = tintMask(platCanvas, '#0e0a06');
   ctx.save();
-  ctx.globalAlpha = 0.36;
-  ctx.drawImage(cliffShadow, 0, 36);
+  ctx.globalAlpha = 0.42;
+  ctx.drawImage(cliffShadow, 0, 38);
   ctx.restore();
 
-  // -- LAYER 3: true 2.5D vertical striated cliff faces (extruded south 28px in flat rock strata!)
+  // -- LAYER 3: true 2.5D vertical striated cliff faces (extruded south 30px in flat rock strata!)
   const cliffBase = tintMask(platCanvas, OUTLINE);
-  const cliffDeep = tintMask(platCanvas, shade(pal.wallDark, -0.22));
-  const cliffMid = tintMask(platCanvas, shade(pal.wallDark, -0.10));
-  const cliffLedge = tintMask(platCanvas, shade(pal.pathEdge, -0.02));
-  ctx.drawImage(cliffBase, 0, 28);
-  ctx.drawImage(cliffDeep, 0, 24);
-  ctx.drawImage(cliffMid, 0, 17);
+  const cliffDeep = tintMask(platCanvas, shade(pal.wallDark, -0.08));
+  const cliffMid = tintMask(platCanvas, shade(pal.wallDark, 0.04));
+  const cliffLedge = tintMask(platCanvas, shade(pal.pathEdge, 0.05));
+  ctx.drawImage(cliffBase, 0, 30);
+  ctx.drawImage(cliffDeep, 0, 25);
+  ctx.drawImage(cliffMid, 0, 18);
   ctx.drawImage(cliffLedge, 0, 10);
   ctx.drawImage(cliffBase, 0, 4);
 
@@ -1607,7 +1847,7 @@ export function drawMapTexture(scene, map) {
         const px = x + Math.sin(ang) * (PATH_W / 2 + 2);
         const py = y - Math.cos(ang) * (PATH_W / 2 + 2);
         if (distToRoutes(routes, px, py) >= PATH_W / 2 - 2) {
-          line(ctx, px, py + 4, px, py + 23, alpha(OUTLINE, 0.45), 2.2);
+          line(ctx, px, py + 4, px, py + 25, alpha(OUTLINE, 0.5), 2.2);
         }
       }
       for (const side of [-1, 1]) {
@@ -1615,7 +1855,7 @@ export function drawMapTexture(scene, map) {
         const bx = x - Math.sin(ang) * side * (PATH_W / 2 + 12) + (rand() - 0.5) * 4;
         const by = y + Math.cos(ang) * side * (PATH_W / 2 + 12) + (rand() - 0.5) * 4;
         if (distToRoutes(routes, bx, by) < PATH_W / 2 + 5) continue;
-        ell(ctx, bx, by, 7 + rand() * 5, 4.5 + rand() * 3, shade(pal.wallDark, -0.06), OUTLINE, 1.6, ang + (rand() - 0.5) * 0.4);
+        ell(ctx, bx, by, 7 + rand() * 5, 4.5 + rand() * 3, shade(pal.wallDark, 0.02), OUTLINE, 1.8, ang + (rand() - 0.5) * 0.4);
       }
     });
   }
@@ -1627,13 +1867,13 @@ export function drawMapTexture(scene, map) {
     const r = ir || 56;
     // deep grounded cast shadow
     hexPath(ctx, ix, iy + 22, r + 4);
-    ctx.fillStyle = 'rgba(18,12,6,0.38)'; ctx.fill();
+    ctx.fillStyle = 'rgba(14,10,6,0.44)'; ctx.fill();
     // tall 2.5D stone cliff pedestal skirt
     hexPath(ctx, ix, iy + 14, r);
-    ctx.fillStyle = shade(pal.wallDark, -0.2); ctx.fill();
+    ctx.fillStyle = shade(pal.wallDark, -0.08); ctx.fill();
     ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.stroke();
     hexPath(ctx, ix, iy + 7, r);
-    ctx.fillStyle = shade(pal.wallDark, -0.08); ctx.fill();
+    ctx.fillStyle = shade(pal.wallDark, 0.04); ctx.fill();
     ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
     // top bastion deck
     hexPath(ctx, ix, iy, r);
@@ -1641,11 +1881,11 @@ export function drawMapTexture(scene, map) {
     ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.2; ctx.lineJoin = 'round'; ctx.stroke();
     // warm top bevel ring
     hexPath(ctx, ix, iy, r * 0.84);
-    ctx.strokeStyle = alpha(pal.accent, 0.55); ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.strokeStyle = alpha(pal.accent, 0.62); ctx.lineWidth = 2.2; ctx.stroke();
     // crisp turret mounting socket (unmistakable slot!)
     const padR = Math.min(28, r * 0.48);
     circ(ctx, ix, iy, padR, '#3d362d', OUTLINE, 2.5);
-    circ(ctx, ix, iy, padR * 0.72, '#4d4438', alpha(pal.accent, 0.78), 2);
+    circ(ctx, ix, iy, padR * 0.72, '#4d4438', alpha(pal.accent, 0.82), 2);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
       line(ctx,
@@ -1657,9 +1897,9 @@ export function drawMapTexture(scene, map) {
   }
 
   // -- LAYER 7: dense graveyard diorama props strictly on the raised plateau ridges
-  const zones = mechanicZones(map);
+  const zones = mechanicZones(m);
   const clearOf = (x, y, margin) => {
-    if (x < 40 || y < 40 || x > WORLD_W - 40 || y > WORLD_H - 40) return false;
+    if (x < 40 || y < 40 || x > worldW - 40 || y > worldH - 40) return false;
     if (routes.length && distToRoutes(routes, x, y) < PATH_W / 2 + margin) return false;
     for (const isl of islands) {
       const [ix, iy, ir] = Array.isArray(isl) ? isl : [isl.x, isl.y, isl.r || 56];
@@ -1674,8 +1914,8 @@ export function drawMapTexture(scene, map) {
   const tryPlace = (count, margin, minGap, draw) => {
     let done = 0, guard = count * 80;
     while (done < count && guard-- > 0) {
-      const x = 44 + rand() * (WORLD_W - 88);
-      const y = 44 + rand() * (WORLD_H - 88);
+      const x = 44 + rand() * (worldW - 88);
+      const y = 44 + rand() * (worldH - 88);
       if (!clearOf(x, y, margin)) continue;
       if (placed.some(([px, py]) => Math.hypot(x - px, y - py) < minGap)) continue;
       placed.push([x, y]);
@@ -1689,7 +1929,7 @@ export function drawMapTexture(scene, map) {
   tryPlace(9, 28, 165, (x, y) => drawFence(ctx, x, y, 0.95 + rand() * 0.45, rand));
   tryPlace(14, 18, 92, (x, y) => drawBones(ctx, x, y, 1.1 + rand() * 0.65, rand));
   for (let i = 0; i < 210; i++) {
-    const x = 24 + rand() * (WORLD_W - 48), y = 24 + rand() * (WORLD_H - 48);
+    const x = 24 + rand() * (worldW - 48), y = 24 + rand() * (worldH - 48);
     if (routes.length && distToRoutes(routes, x, y) < PATH_W / 2 + 12) continue;
     drawGrassTuft(ctx, x, y, 0.75 + rand() * 0.8, rand, pal);
   }
@@ -1697,54 +1937,65 @@ export function drawMapTexture(scene, map) {
   // -- static mechanic visuals (bell tower, floodgate, moonlight, portals, bridge)
   for (const z of zones) drawMechanic(ctx, z, routes, pal, rand);
 
-  // -- spawn caves + exit checkers on top
+  // -- collect unique exit gatehouses so translucent hearth glow does not stack on converging lanes
+  const exits = [];
+  for (const route of routes) {
+    const [ex, ey] = route[route.length - 1];
+    const prev = route[route.length - 2];
+    const eAng = Math.atan2(ey - prev[1], ex - prev[0]);
+    if (!exits.some((e) => Math.hypot(e.x - ex, e.y - ey) < 24)) {
+      exits.push({ x: ex, y: ey, ang: eAng });
+    }
+  }
+  for (const e of exits) drawExitGlow(ctx, e.x, e.y, e.ang, worldW, worldH);
+
+  // -- spawn caves + exit gatehouses on top
   for (const route of routes) {
     const [sx, sy] = route[0];
     const sAng = Math.atan2(route[1][1] - sy, route[1][0] - sx);
     drawCave(ctx, sx, sy, sAng);
-    const [ex, ey] = route[route.length - 1];
-    const prev = route[route.length - 2];
-    const eAng = Math.atan2(ey - prev[1], ex - prev[0]);
-    drawExit(ctx, ex, ey, eAng, pal);
   }
+  for (const e of exits) drawExit(ctx, e.x, e.y, e.ang, pal, worldW, worldH);
 
   // vignette-free edge frame
   ctx.strokeStyle = alpha(shade(pal.wallDark, -0.2), 0.9);
   ctx.lineWidth = 6;
-  ctx.strokeRect(3, 3, WORLD_W - 6, WORLD_H - 6);
+  ctx.strokeRect(3, 3, worldW - 6, worldH - 6);
 
-  addCanvas(scene, 'map_' + map.id, c, true);
+  addCanvas(scene, mapKey, c, true);
 
-  // -- minimap 192x108
-  const mc = mkCanvas(192, 108);
-  const m = mc.getContext('2d');
-  const S = 192 / WORLD_W;
-  m.fillStyle = pal.wall;
-  m.fillRect(0, 0, 192, 108);
+  // -- minimap (portrait 108x172, landscape 192x108)
+  const miniW = portrait ? 108 : 192;
+  const miniH = portrait ? 172 : 108;
+  const mc = mkCanvas(miniW, miniH);
+  const mctx = mc.getContext('2d');
+  const S = miniW / worldW;
+  mctx.fillStyle = pal.wall;
+  mctx.fillRect(0, 0, miniW, miniH);
   for (const route of routes) {
     const scaled = route.map(([x, y]) => [x * S, y * S]);
-    strokeRoute(m, scaled, pal.pathEdge, PATH_W * S + 3);
-    strokeRoute(m, scaled, pal.path, PATH_W * S);
-    strokeRoute(m, scaled, alpha(pal.pathLight, 0.6), PATH_W * S * 0.5);
+    strokeRoute(mctx, scaled, pal.pathEdge, PATH_W * S + 3);
+    strokeRoute(mctx, scaled, pal.path, PATH_W * S);
+    strokeRoute(mctx, scaled, alpha(pal.pathLight, 0.6), PATH_W * S * 0.5);
   }
   for (const isl of islands) {
     const [ix, iy, ir] = Array.isArray(isl) ? isl : [isl.x, isl.y, isl.r || 70];
     if (ix == null) continue;
-    hexPath(m, ix * S, iy * S, Math.max(4, (ir || 70) * S));
-    m.fillStyle = shade(pal.wall, 0.08); m.fill();
-    m.strokeStyle = shade(pal.wallDark, -0.16); m.lineWidth = 1.4; m.stroke();
+    hexPath(mctx, ix * S, iy * S, Math.max(4, (ir || 70) * S));
+    mctx.fillStyle = shade(pal.wall, 0.1); mctx.fill();
+    mctx.strokeStyle = shade(pal.wallDark, -0.14); mctx.lineWidth = 1.4; mctx.stroke();
   }
   for (const z of zones) {
-    circ(m, z.x * S, z.y * S, 3.4, pal.accent, OUTLINE, 1);
+    circ(mctx, z.x * S, z.y * S, 3.4, pal.accent, OUTLINE, 1);
   }
   const clampM = (v, max) => Math.max(5, Math.min(max - 5, v));
   for (const route of routes) {
-    circ(m, clampM(route[0][0] * S, 192), clampM(route[0][1] * S, 108), 4.4, '#241c14', '#e8dcc0', 1.2);
+    circ(mctx, clampM(route[0][0] * S, miniW), clampM(route[0][1] * S, miniH), 4.4, '#140f0a', '#f2ebd6', 1.2);
     const e = route[route.length - 1];
-    rrect(m, clampM(e[0] * S, 192) - 3.4, clampM(e[1] * S, 108) - 3.4, 6.8, 6.8, 1.4, '#a83a2a', '#efe3c2', 1.2);
+    rrect(mctx, clampM(e[0] * S, miniW) - 3.4, clampM(e[1] * S, miniH) - 3.4, 6.8, 6.8, 1.4, '#a83a2a', '#f2ebd6', 1.2);
   }
-  m.strokeStyle = alpha(shade(pal.wallDark, -0.2), 0.9);
-  m.lineWidth = 2;
-  m.strokeRect(1, 1, 190, 106);
-  addCanvas(scene, 'minimap_' + map.id, mc, true);
+  mctx.strokeStyle = alpha(shade(pal.wallDark, -0.2), 0.9);
+  mctx.lineWidth = 2;
+  mctx.strokeRect(1, 1, miniW - 2, miniH - 2);
+  addCanvas(scene, miniKey, mc, true);
 }

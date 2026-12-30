@@ -73,6 +73,11 @@ const THROTTLE = {
   rotate:     { gap: 45,   voices: 2, dur: 0.05, jitter: 0.08 },
   ready:      { gap: 350,  voices: 1, dur: 0.45, jitter: 0.00, prio: true },
   killGolden: { gap: 240,  voices: 2, dur: 0.70, jitter: 0.03, prio: true },
+  airstrike:  { gap: 380,  voices: 2, dur: 0.80, jitter: 0.04, prio: true },
+  vortex:     { gap: 400,  voices: 2, dur: 0.90, jitter: 0.03, prio: true },
+  streak:     { gap: 280,  voices: 2, dur: 0.72, jitter: 0.02, prio: true },
+  snap:       { gap: 55,   voices: 3, dur: 0.16, jitter: 0.07 },
+  warning:    { gap: 600,  voices: 1, dur: 0.70, jitter: 0.01, prio: true },
 };
 const GLOBAL_VOICE_CAP = 36;
 
@@ -402,10 +407,11 @@ export class SoundBank {
         this._tone(d, { type: 'square', f: 880 * p, f1: 520 * p, t, dur: 0.06, vol: 0.06, filter: 2600 });
         break;
 
-      case 'cannon': // deep thump + muzzle blast (shell/mortar launch)
-        this._tone(d, { type: 'sine', f: 150 * p, f1: 46 * p, t, dur: 0.4, vol: 0.65 });
-        this._noise(d, { t, dur: 0.32, vol: 0.4, f: 1600, f1: 180 });
-        this._noise(d, { t, dur: 0.05, vol: 0.18, type: 'highpass', f: 2500 });
+      case 'cannon': // deep tight thump + punchy body + muzzle blast crack
+        this._tone(d, { type: 'sine', f: 175 * p, f1: 42 * p, t, dur: 0.32, vol: 0.66, attack: 0.002 });
+        this._tone(d, { type: 'triangle', f: 320 * p, f1: 90 * p, t, dur: 0.07, vol: 0.22, attack: 0.001 });
+        this._noise(d, { t, dur: 0.28, vol: 0.38, f: 1700, f1: 160, attack: 0.002 });
+        this._noise(d, { t, dur: 0.042, vol: 0.28, type: 'highpass', f: 2900, attack: 0.001 });
         break;
 
       case 'zap': // electric crackle: saw with random stepped pitch + sparkle
@@ -430,13 +436,16 @@ export class SoundBank {
         this._tone(d, { type: 'sine', f: 3300 * p, f1: 760 * p, t, dur: 0.18, vol: 0.045 });
         break;
 
-      case 'explosion': // noise blast + sub drop + initial crack
-        this._noise(d, { t, dur: 0.8, vol: 0.55, f: 1100, f1: 70, attack: 0.004 });
-        this._tone(d, { type: 'sine', f: 105 * p, f1: 30 * p, t, dur: 0.75, vol: 0.7 });
-        this._noise(d, { t, dur: 0.09, vol: 0.25, type: 'highpass', f: 1800 });
+      case 'explosion': // crisp crack + tight sub slam + mid punch + roaring blast
+        this._noise(d, { t, dur: 0.78, vol: 0.52, f: 1250, f1: 68, attack: 0.003 });
+        this._tone(d, { type: 'sine', f: 135 * p, f1: 28 * p, t, dur: 0.64, vol: 0.68, attack: 0.002 });
+        this._tone(d, { type: 'triangle', f: 210 * p, f1: 52 * p, t, dur: 0.12, vol: 0.22, attack: 0.001 });
+        this._noise(d, { t, dur: 0.07, vol: 0.32, type: 'highpass', f: 2200, attack: 0.001 });
         break;
 
-      case 'death': { // skeleton bone clatter: staggered dry bandpass ticks
+      case 'death': { // crisp shatter snap + tight pop thump + staggered bone clatter
+        this._noise(d, { t, dur: 0.03, vol: 0.17, type: 'highpass', f: 3100 * p, attack: 0.001 });
+        this._tone(d, { type: 'sine', f: 195 * p, f1: 58 * p, t, dur: 0.09, vol: 0.16, attack: 0.002 });
         const hits = 3 + (Math.random() < 0.5 ? 1 : 0);
         for (let i = 0; i < hits; i++) {
           this._noise(d, {
@@ -450,7 +459,7 @@ export class SoundBank {
           });
         }
         if (Math.random() < 0.4) { // skull thud on the dirt
-          this._tone(d, { type: 'sine', f: 150 * p, f1: 70 * p, t: t + 0.05, dur: 0.12, vol: 0.14 });
+          this._tone(d, { type: 'sine', f: 150 * p, f1: 70 * p, t: t + 0.05, dur: 0.11, vol: 0.11, attack: 0.002 });
         }
         break;
       }
@@ -516,11 +525,13 @@ export class SoundBank {
         this._tone(d, { type: 'sine', f: 660 * p, f1: 220 * p, t, dur: 0.8, vol: 0.12 });
         break;
 
-      case 'meteor': // falling whistle, then impact boom
-        this._tone(d, { type: 'sine', f: 1700 * p, f1: 240 * p, t, dur: 0.5, vol: 0.13 });
-        this._noise(d, { t, dur: 0.5, vol: 0.1, type: 'bandpass', f: 2400, f1: 500, q: 1.5, attack: 0.06 });
-        this._noise(d, { t: t + 0.48, dur: 0.7, vol: 0.5, f: 1000, f1: 65 });
-        this._tone(d, { type: 'sine', f: 98 * p, f1: 29 * p, t: t + 0.48, dur: 0.68, vol: 0.65 });
+      case 'meteor': // falling whistle, then tight sub slam + crisp impact crack
+        this._tone(d, { type: 'sine', f: 1750 * p, f1: 210 * p, t, dur: 0.5, vol: 0.13 });
+        this._noise(d, { t, dur: 0.5, vol: 0.12, type: 'bandpass', f: 2600, f1: 480, q: 1.6, attack: 0.06 });
+        this._noise(d, { t: t + 0.48, dur: 0.68, vol: 0.48, f: 1150, f1: 62, attack: 0.002 });
+        this._tone(d, { type: 'sine', f: 130 * p, f1: 28 * p, t: t + 0.48, dur: 0.6, vol: 0.68, attack: 0.002 });
+        this._tone(d, { type: 'triangle', f: 220 * p, f1: 55 * p, t: t + 0.48, dur: 0.11, vol: 0.22, attack: 0.001 });
+        this._noise(d, { t: t + 0.48, dur: 0.065, vol: 0.3, type: 'highpass', f: 2300, attack: 0.001 });
         break;
 
       case 'sniper': // razor rail crack + high metallic ring
@@ -574,6 +585,41 @@ export class SoundBank {
         this._noise(d, { t: t + 0.12, dur: 0.26, vol: 0.04, type: 'highpass', f: 6500 });
         break;
 
+      case 'airstrike': // descending-then-passing turbine roar + low doppler hum (0.75s)
+        this._airstrike(d, t, p);
+        break;
+
+      case 'vortex': // swirling LFO bandpass wind + eerie minor fifth shimmer (0.85s)
+        this._vortex(d, t, p);
+        break;
+
+      case 'streak': // rising crunchy arcade brass/bell triad chime for milestones
+        this._tone(d, { type: 'triangle', f: midiHz(57) * p, t, dur: 0.25, vol: 0.14, attack: 0.005 });
+        this._seq(d, [[69, 0, 0.16], [73, 0.075, 0.16], [76, 0.15, 0.22], [81, 0.225, 0.44]],
+          { t, pitch: p, vol: 0.13, type: 'sawtooth', filter: 2600, attack: 0.008, sustain: true, release: 0.09 });
+        this._seq(d, [[81, 0, 0.18], [85, 0.075, 0.18], [88, 0.15, 0.24], [93, 0.225, 0.46]],
+          { t, pitch: p, vol: 0.065, type: 'sine', attack: 0.004 });
+        this._noise(d, { t: t + 0.22, dur: 0.38, vol: 0.04, type: 'highpass', f: 6800, attack: 0.02 });
+        break;
+
+      case 'snap': // crisp mechanical stone-and-iron lock clack (0.14s)
+        this._tone(d, { type: 'sine', f: 280 * p, f1: 95 * p, t, dur: 0.085, vol: 0.34, attack: 0.002 });
+        this._noise(d, { t, dur: 0.055, vol: 0.2, type: 'bandpass', f: 1800 * p, f1: 650 * p, q: 2.2, attack: 0.002 });
+        this._noise(d, { t: t + 0.042, dur: 0.08, vol: 0.17, type: 'bandpass', f: 3600 * p, q: 7, attack: 0.001 });
+        this._tone(d, { type: 'triangle', f: 1480 * p, f1: 1080 * p, t: t + 0.042, dur: 0.095, vol: 0.085, attack: 0.001 });
+        break;
+
+      case 'warning': // tense two-pulse horn/bell alert (0.65s)
+        this._brass(d, 57, t, 0.26, 0.15, p);
+        this._tone(d, { type: 'sine', f: 440 * p, t, dur: 0.28, vol: 0.14, attack: 0.003 });
+        this._tone(d, { type: 'sine', f: 440 * 2.76 * p, t, dur: 0.16, vol: 0.06, attack: 0.003 });
+        this._tone(d, { type: 'sine', f: 110 * p, f1: 55 * p, t, dur: 0.14, vol: 0.18, attack: 0.003 });
+        this._brass(d, 58, t + 0.3, 0.33, 0.17, p);
+        this._tone(d, { type: 'sine', f: 466.16 * p, t: t + 0.3, dur: 0.35, vol: 0.16, attack: 0.003 });
+        this._tone(d, { type: 'sine', f: 466.16 * 2.76 * p, t: t + 0.3, dur: 0.2, vol: 0.07, attack: 0.003 });
+        this._tone(d, { type: 'sine', f: 116 * p, f1: 58 * p, t: t + 0.3, dur: 0.14, vol: 0.2, attack: 0.003 });
+        break;
+
       default:
         break;
     }
@@ -619,6 +665,111 @@ export class SoundBank {
       });
     }
     this._tone(dest, { type: 'sine', f: f / 2, t, dur, vol: vol * 0.5, attack: 0.05, sustain: true, release: 0.14 });
+  }
+
+  // Descending-then-passing flyover: bandpass turbine sweep + low doppler saw.
+  _airstrike(dest, t, p) {
+    const ctx = this._ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this._noiseBuf;
+    src.loop = true;
+
+    const flt = ctx.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.Q.value = 1.6;
+    flt.frequency.setValueAtTime(Math.min(16000, Math.max(40, 2600 * p)), t);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(40, 1150 * p), t + 0.34);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(40, 320 * p), t + 0.75);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.36, t + 0.28);
+    g.gain.exponentialRampToValueAtTime(0.26, t + 0.42);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(dest);
+    src.start(t, Math.random() * 1.5);
+    src.stop(t + 0.8);
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(Math.max(20, 148 * p), t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, 108 * p), t + 0.34);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, 56 * p), t + 0.74);
+
+    const humFlt = ctx.createBiquadFilter();
+    humFlt.type = 'lowpass';
+    humFlt.Q.value = 1.8;
+    humFlt.frequency.setValueAtTime(780, t);
+    humFlt.frequency.exponentialRampToValueAtTime(210, t + 0.74);
+
+    const humG = ctx.createGain();
+    humG.gain.setValueAtTime(0.0001, t);
+    humG.gain.linearRampToValueAtTime(0.15, t + 0.28);
+    humG.gain.exponentialRampToValueAtTime(0.1, t + 0.44);
+    humG.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+
+    osc.connect(humFlt);
+    humFlt.connect(humG);
+    humG.connect(dest);
+    osc.start(t);
+    osc.stop(t + 0.8);
+
+    this._noise(dest, { t, dur: 0.75, vol: 0.22, f: 920, f1: 240, attack: 0.24, sustain: true, release: 0.34 });
+    this._tone(dest, { type: 'sine', f: 74 * p, f1: 34 * p, t, dur: 0.75, vol: 0.24, attack: 0.22, sustain: true, release: 0.34 });
+    this._tone(dest, { type: 'sine', f: 920 * p, f1: 350 * p, t, dur: 0.74, vol: 0.05, attack: 0.22, sustain: true, release: 0.34 });
+  }
+
+  // Swirling wind vortex: LFO-modulated bandpass noise + eerie A-minor fifth shimmer.
+  _vortex(dest, t, p) {
+    const ctx = this._ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this._noiseBuf;
+    src.loop = true;
+
+    const flt = ctx.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.Q.value = 3.6;
+    flt.frequency.setValueAtTime(Math.min(16000, Math.max(40, 560 * p)), t);
+    flt.frequency.exponentialRampToValueAtTime(Math.min(16000, Math.max(40, 1020 * p)), t + 0.35);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(40, 480 * p), t + 0.85);
+
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(5.5, t);
+    lfo.frequency.exponentialRampToValueAtTime(9.8, t + 0.42);
+    lfo.frequency.exponentialRampToValueAtTime(4.6, t + 0.85);
+
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.setValueAtTime(170 * p, t);
+    lfoGain.gain.linearRampToValueAtTime(260 * p, t + 0.4);
+    lfoGain.gain.linearRampToValueAtTime(110 * p, t + 0.85);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.3, t + 0.16);
+    g.gain.exponentialRampToValueAtTime(0.24, t + 0.52);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(flt.frequency);
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(dest);
+
+    lfo.start(t);
+    lfo.stop(t + 0.9);
+    src.start(t, Math.random() * 1.5);
+    src.stop(t + 0.9);
+
+    this._noise(dest, { t, dur: 0.85, vol: 0.16, f: 280, f1: 140, attack: 0.16, sustain: true, release: 0.34 });
+    this._noise(dest, { t, dur: 0.82, vol: 0.065, type: 'highpass', f: 3200, attack: 0.14, sustain: true, release: 0.35 });
+    this._tone(dest, { type: 'triangle', f: midiHz(69) * p, f1: midiHz(69) * 1.03 * p, t, dur: 0.82, vol: 0.065, attack: 0.16, sustain: true, release: 0.36, filter: 1600 });
+    this._tone(dest, { type: 'sine', f: midiHz(72) * p, f1: midiHz(72) * 1.03 * p, t: t + 0.04, dur: 0.78, vol: 0.042, attack: 0.18, sustain: true, release: 0.36 });
+    this._tone(dest, { type: 'sine', f: midiHz(76) * p, f1: midiHz(76) * 1.03 * p, t, dur: 0.84, vol: 0.048, attack: 0.18, sustain: true, release: 0.38, detune: -10 });
+    this._tone(dest, { type: 'sine', f: midiHz(76) * p, f1: midiHz(76) * 1.03 * p, t, dur: 0.84, vol: 0.048, attack: 0.18, sustain: true, release: 0.38, detune: 10 });
   }
 
   // ------------------------------------------------------------------ music

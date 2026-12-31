@@ -84,6 +84,9 @@ export function metaEffects(save, metaUpgrades) {
     waveHeal: 0,
     upgradeDiscountPct: 0,
     streakBonusPct: 0,
+    startSpots: 0,
+    startWeapons: 0,
+    draftRerolls: 0,
   }
   for (const up of metaUpgrades || []) {
     const lvl = metaLevel(save, up.id)

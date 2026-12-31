@@ -201,13 +201,6 @@ function starSvg(filled = true, size = 16) {
   </svg>`;
 }
 
-function starsHtml(n, cls = '', size = 16) {
-  const filled = Math.max(0, Math.min(3, Math.round(Number(n) || 0)));
-  let out = `<span class="gd-stars ${cls}" aria-label="${filled} of 3 stars">`;
-  for (let i = 0; i < 3; i++) out += `<span class="gd-star-item">${starSvg(i < filled, size)}</span>`;
-  return out + '</span>';
-}
-
 function playSvg(size = 16, fill = '#f5eedc') {
   return `<svg viewBox="0 0 20 20" width="${size}" height="${size}" aria-hidden="true">
     <polygon points="5,3 17,10 5,17" fill="${fill}" stroke="#120e0a" stroke-width="1.8" stroke-linejoin="round"/>
@@ -246,6 +239,151 @@ function lockSvg(size = 13) {
     <path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="#f5eedc" stroke-width="2"/>
     <rect x="3" y="7" width="10" height="7" rx="2" fill="#9a8b74" stroke="#120e0a" stroke-width="1.4"/>
   </svg>`;
+}
+
+function pauseSvg(size = 14) {
+  return `<svg viewBox="0 0 20 20" width="${size}" height="${size}" aria-hidden="true">
+    <rect x="4" y="3" width="4.5" height="14" rx="1.2" fill="#f5eedc" stroke="#0c1218" stroke-width="1.2"/>
+    <rect x="11.5" y="3" width="4.5" height="14" rx="1.2" fill="#f5eedc" stroke="#0c1218" stroke-width="1.2"/>
+  </svg>`;
+}
+
+function spotPinSvg(size = 13, color = '#e8b84b', withPlus = false) {
+  const plus = withPlus
+    ? `<circle cx="18" cy="6.5" r="5" fill="#57a85d" stroke="#120e0a" stroke-width="1.8"/>
+       <path d="M18 4v5M15.5 6.5h5" stroke="#f5eedc" stroke-width="2" stroke-linecap="round"/>`
+    : '';
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">
+    <circle cx="11.5" cy="13.5" r="7.5" fill="none" stroke="${color}" stroke-width="2.6"/>
+    <circle cx="11.5" cy="13.5" r="3" fill="${color}"/>
+    <path d="M11.5 3.5v3M11.5 20.5v2M1.5 13.5h3M18.5 13.5h2" stroke="${color}" stroke-width="2.2" stroke-linecap="round"/>
+    ${plus}
+  </svg>`;
+}
+
+function crownSvg(size = 15, fill = '#eab94e') {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">
+    <polygon points="3,18 4.5,7 9.5,12 12,5 14.5,12 19.5,7 21,18" fill="${fill}" stroke="#120e0a" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="3" y="18" width="18" height="3" rx="1" fill="#c98e26" stroke="#120e0a" stroke-width="1.8"/>
+  </svg>`;
+}
+
+function rerollSvg(size = 15, stroke = '#f5eedc') {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">
+    <path d="M20 12a8 8 0 1 1-2.3-5.6" fill="none" stroke="${stroke}" stroke-width="2.6" stroke-linecap="round"/>
+    <polygon points="18.5,2.5 20.5,8.5 14.2,7.5" fill="${stroke}"/>
+  </svg>`;
+}
+
+function arsenalSvg(size = 38) {
+  return `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true">
+    <rect x="8" y="8" width="32" height="32" rx="7" fill="#2b3d4a" stroke="#120e0a" stroke-width="2.8"/>
+    <path d="M15 33 L33 15" stroke="#eab94e" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M15 15 L33 33" stroke="#d8cebb" stroke-width="4.5" stroke-linecap="round"/>
+    <polygon points="35,13 28,14 34,20" fill="#eab94e" stroke="#120e0a" stroke-width="1.8"/>
+    <polygon points="13,13 20,14 14,20" fill="#d8cebb" stroke="#120e0a" stroke-width="1.8"/>
+    <circle cx="24" cy="24" r="4" fill="#c95c32" stroke="#120e0a" stroke-width="2"/>
+  </svg>`;
+}
+
+const ABILITY_KIND_BY_ID = {
+  missile: 'missile',
+  soul_nova: 'nova',
+  deep_freeze: 'freeze',
+  meteor: 'meteor',
+};
+
+const DRAFT_CAT_META = {
+  new_weapon: { label: 'NEW WEAPON', color: '#57a85d' },
+  add_spot: { label: 'WEAPON SPOT', color: '#e8b84b' },
+  weapon_upgrade: { label: 'UPGRADE', color: '#4f94b8' },
+  relic: { label: 'RELIC', color: '#b8764a' },
+  ability: { label: 'SKILL', color: '#7d6bb3' },
+  economy: { label: 'SUPPLY', color: '#c9a24b' },
+};
+
+function relicSvg(idOrIcon = '', size = 18) {
+  const key = String(idOrIcon || '').toLowerCase();
+  const ink = '#120e0a';
+  const shapes = {
+    chain_spark: `<polygon points="14,2 5,13 11,13 9,22 19,10 13,10" fill="#f0d35c" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M18 5l3-2M20 14h3" stroke="#8fd2e6" stroke-width="2" stroke-linecap="round"/>`,
+    volatile_burn: `<path d="M12 2.5C15.5 7 19 10 19 14.5a7 7 0 1 1-14 0C5 10 8.5 7 12 2.5z" fill="#e06b34" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M12 10c1.6 2 3 3.2 3 5.2a3 3 0 1 1-6 0c0-2 1.4-3.2 3-5.2z" fill="#f2cf6c"/>`,
+    necro_banner: `<path d="M6 3v18" stroke="#c9b489" stroke-width="2.4" stroke-linecap="round"/>
+      <polygon points="7,4 19,4 17,10 19,15 7,15" fill="#2e6b66" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="12.5" cy="9" r="2.6" fill="#9ce6da" stroke="${ink}" stroke-width="1.2"/>
+      <circle cx="11.6" cy="8.8" r="0.6" fill="${ink}"/><circle cx="13.4" cy="8.8" r="0.6" fill="${ink}"/>`,
+    cliff_ricochet: `<path d="M4 19h16" stroke="#8a6b45" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M5 7l7 9 7-10" fill="none" stroke="#e8ddba" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <polygon points="20.5,3.5 16,6 19.5,8.5" fill="#eab94e" stroke="${ink}" stroke-width="1.2"/>`,
+    blood_ledger: `<rect x="5" y="3" width="14" height="18" rx="2" fill="#8f2e24" stroke="${ink}" stroke-width="1.9"/>
+      <path d="M8.5 3v18" stroke="#4a1812" stroke-width="2"/>
+      <path d="M11 8l6 8M16.5 8l-5.5 7.5" stroke="#f2cf6c" stroke-width="2" stroke-linecap="round"/>`,
+    frost_shatter: `<polygon points="12,2 20,12 12,22 4,12" fill="#73afc4" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M8 9l4 3 5-2M12 12l-2 6" fill="none" stroke="#eef7fa" stroke-width="1.9" stroke-linecap="round"/>`,
+    executioner: `<path d="M12 3v18" stroke="#9d6b47" stroke-width="2.8" stroke-linecap="round"/>
+      <path d="M12 5h7c2 3 2 7 0 10h-7z" fill="#c9c2b4" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M18.5 6c1.4 2.4 1.4 5.6 0 8" stroke="#bf4132" stroke-width="2" fill="none"/>`,
+    gold_interest: `<ellipse cx="12" cy="17" rx="7" ry="3.2" fill="#c98e26" stroke="${ink}" stroke-width="1.6"/>
+      <ellipse cx="12" cy="13" rx="7" ry="3.2" fill="#d49c2f" stroke="${ink}" stroke-width="1.6"/>
+      <ellipse cx="12" cy="9" rx="7" ry="3.2" fill="#eab94e" stroke="${ink}" stroke-width="1.6"/>`,
+    lucky_dice: `<rect x="4" y="4" width="16" height="16" rx="3.2" fill="#f5eedc" stroke="${ink}" stroke-width="2"/>
+      <circle cx="8.5" cy="8.5" r="1.7" fill="${ink}"/>
+      <circle cx="15.5" cy="8.5" r="1.7" fill="${ink}"/>
+      <circle cx="12" cy="12" r="1.7" fill="#bf4132"/>
+      <circle cx="8.5" cy="15.5" r="1.7" fill="${ink}"/>
+      <circle cx="15.5" cy="15.5" r="1.7" fill="${ink}"/>`,
+    vampiric_keep: `<path d="M12 3l8 3v6c0 5-3.4 8-8 9.5C7.4 20 4 17 4 12V6z" fill="#4f2020" stroke="${ink}" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M12 16.5s-4-2.5-4-5.4a2.3 2.3 0 0 1 4-1.4 2.3 2.3 0 0 1 4 1.4c0 2.9-4 5.4-4 5.4z" fill="#ef6b58" stroke="${ink}" stroke-width="1.2"/>`,
+    overcharge_bolts: `<polygon points="10,2 3,12 8.5,12 7,21 15,9.5 9.5,9.5" fill="#eab94e" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="18,6 13.5,13 17,13 15.8,20 21.5,11 18,11" fill="#ef6b58" stroke="${ink}" stroke-width="1.4" stroke-linejoin="round"/>`,
+    rapid_gears: `<circle cx="9.5" cy="13.5" r="5.5" fill="#9fb0bd" stroke="${ink}" stroke-width="1.8"/>
+      <circle cx="9.5" cy="13.5" r="2" fill="#1b2630"/>
+      <circle cx="16.5" cy="7.5" r="3.8" fill="#eab94e" stroke="${ink}" stroke-width="1.6"/>
+      <circle cx="16.5" cy="7.5" r="1.4" fill="#1b2630"/>`,
+    long_optics: `<circle cx="12" cy="12" r="8" fill="#233747" stroke="${ink}" stroke-width="2"/>
+      <circle cx="12" cy="12" r="4.5" fill="none" stroke="#eab94e" stroke-width="1.8"/>
+      <path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="#f5eedc" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="12" cy="12" r="1.6" fill="#ef6b58"/>`,
+    ability_surge: `<polygon points="12,2 14.5,8.5 21.5,7 16.5,12 21.5,17 14.5,15.5 12,22 9.5,15.5 2.5,17 7.5,12 2.5,7 9.5,8.5"
+      fill="#7d6bb3" stroke="${ink}" stroke-width="1.7" stroke-linejoin="round"/>
+      <circle cx="12" cy="12" r="3" fill="#eab94e" stroke="${ink}" stroke-width="1.2"/>`,
+  };
+  const body = shapes[key] || `<polygon points="12,3 20,9 17,20 7,20 4,9" fill="#b8764a" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+    <circle cx="12" cy="12" r="3.2" fill="#eab94e" stroke="${ink}" stroke-width="1.2"/>`;
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${body}</svg>`;
+}
+
+function draftIconHtml(card = {}) {
+  const cat = String(card.category || '').toLowerCase();
+  const iconKey = String(card.iconKey || '').trim();
+  const p = card.payload || {};
+  if (cat === 'new_weapon' || cat === 'weapon_upgrade') {
+    const wId = p.weaponId || iconKey;
+    const wMatch = WEAPON_BY_ID[wId] || {};
+    return weaponIconHtml({ id: wId, kind: wMatch.kind || card.kind, color: card.color || wMatch.color }, wMatch.kind || 'stream', card.color || wMatch.color);
+  }
+  if (cat === 'add_spot' || iconKey === 'add_spot' || iconKey === 'spot' || iconKey === 'turret_spot') {
+    return spotPinSvg(34, '#e8b84b', true);
+  }
+  if (cat === 'relic') {
+    return relicSvg(p.relicId || iconKey, 34);
+  }
+  if (cat === 'ability') {
+    const aKind = ABILITY_KIND_BY_ID[p.abilityId || iconKey] || iconKey || 'missile';
+    return iconSvg(aKind, card.color || KIND_COLORS[aKind] || '#7d6bb3');
+  }
+  if (cat === 'economy') {
+    if (p.maxHp || p.heal || iconKey === 'heart' || iconKey === 'hp' || iconKey === 'repair') return heartSvg(30);
+    if (p.chargeAbilities || iconKey === 'surge' || iconKey === 'charge') return relicSvg('ability_surge', 32);
+    return coinSvg(32);
+  }
+  if (iconKey && WEAPON_BY_ID[iconKey]) {
+    return weaponIconHtml(iconKey, WEAPON_BY_ID[iconKey].kind, WEAPON_BY_ID[iconKey].color);
+  }
+  if (iconKey && KIND_COLORS[iconKey]) return iconSvg(iconKey, card.color || KIND_COLORS[iconKey]);
+  return relicSvg(iconKey, 32);
 }
 
 function iconSvg(kind, color) {
@@ -411,10 +549,11 @@ function metaCategory(u) {
   if (
     id.startsWith('unlock_')
     || id.includes('garrison')
+    || id.includes('arsenal')
     || id.includes('tower')
     || id.includes('trap')
     || id.includes('biome')
-    || keys.some((k) => k.startsWith('unlockWeapon') || k === 'turretCap' || k === 'rangePct' || k === 'biomeBonusPct' || k === 'trapCapBonus')
+    || keys.some((k) => k.startsWith('unlockWeapon') || k === 'turretCap' || k === 'startSpots' || k === 'startWeapons' || k === 'rangePct' || k === 'biomeBonusPct' || k === 'trapCapBonus')
   ) {
     return 'turrets';
   }
@@ -428,7 +567,8 @@ function metaCategory(u) {
     || id.includes('carnage')
     || id.includes('streak')
     || id.includes('discount')
-    || keys.some((k) => k === 'startCoins' || k === 'coinPct' || k === 'sellPct' || k === 'interestPct' || k === 'metaPct' || k === 'upgradeDiscountPct' || k === 'streakBonusPct')
+    || id.includes('reroll')
+    || keys.some((k) => k === 'startCoins' || k === 'coinPct' || k === 'sellPct' || k === 'interestPct' || k === 'metaPct' || k === 'upgradeDiscountPct' || k === 'streakBonusPct' || k === 'draftRerolls')
   ) {
     return 'economy';
   }
@@ -445,6 +585,9 @@ function metaIconSvg(uOrId = '') {
     const spec = META_UNLOCK_WEAPONS[key] || WEAPON_BY_ID[wId] || {};
     return weaponIconHtml({ id: wId, kind: spec.kind, color: spec.color }, spec.kind, spec.color);
   }
+  if (perKeys.includes('startSpots') || key.includes('garrison')) return spotPinSvg(36, '#e8b84b', true);
+  if (perKeys.includes('startWeapons') || key.includes('arsenal')) return arsenalSvg(38);
+  if (perKeys.includes('draftRerolls') || key.includes('reroll')) return relicSvg('lucky_dice', 34);
   if (key.includes('trap')) return weaponIconHtml('burrow-pit', 'pit', '#7d6242');
   if (key.includes('biome')) {
     return `<svg viewBox="0 0 48 48" aria-hidden="true">
@@ -488,7 +631,6 @@ function metaIconSvg(uOrId = '') {
       <circle cx="24" cy="30" r="7.5" fill="#eab94e" stroke="#120e0a" stroke-width="2.2"/>
     </svg>`;
   }
-  if (key.includes('garrison')) return iconSvg('mortar', '#889c78');
   if (key.includes('coin') || key.includes('chest') || key.includes('robber')) return coinSvg(38);
   if (key.includes('soul')) return skullSvg(36, '#eab94e');
   if (key.includes('gate') || key.includes('health')) {
@@ -506,14 +648,17 @@ function metaIconSvg(uOrId = '') {
 
 const EFFECT_LABELS = {
   startCoins: (v) => `+${fmtNum(v)} starting coins`,
-  health: (v) => `+${fmtNum(v)} gate health`,
+  startSpots: (v) => `+${fmtNum(v)} starting weapon spot`,
+  startWeapons: (v) => `+${fmtNum(v)} starting weapon type`,
+  draftRerolls: (v) => `+${fmtNum(v)} draft reroll/run`,
+  health: (v) => `+${fmtNum(v)} keep health`,
   damagePct: (v) => `+${fmtNum(pct(v))}% turret damage`,
   ratePct: (v) => `+${fmtNum(pct(v))}% fire rate`,
   rangePct: (v) => `+${fmtNum(pct(v))}% turret range`,
   coinPct: (v) => `+${fmtNum(pct(v))}% coins earned`,
   abilityCdPct: (v) => `${v > 0 ? '−' : '+'}${fmtNum(Math.abs(pct(v)))}% skill cooldown`,
   sellPct: (v) => `+${fmtNum(pct(v))}% sell value`,
-  interestPct: (v) => `+${fmtNum(pct(v))}% wave interest`,
+  interestPct: (v) => `+${fmtNum(pct(v))}% raid interest`,
   turretCap: (v) => `+${fmtNum(v)} turret cap`,
   metaPct: (v) => `+${fmtNum(pct(v))}% skulls earned`,
   biomeBonusPct: (v) => `+${fmtNum(pct(v))}% realm weapon dmg`,
@@ -523,7 +668,7 @@ const EFFECT_LABELS = {
   aoePct: (v) => `+${fmtNum(pct(v))}% blast radius`,
   dotPct: (v) => `+${fmtNum(pct(v))}% burn & poison dmg`,
   abilityDmgPct: (v) => `+${fmtNum(pct(v))}% skill damage`,
-  waveHeal: (v) => `+${fmtNum(v)} gate heal/wave`,
+  waveHeal: (v) => `+${fmtNum(v)} keep heal/raid`,
   upgradeDiscountPct: (v) => `−${fmtNum(pct(v))}% upgrade cost`,
   streakBonusPct: (v) => `+${fmtNum(pct(v))}% streak bonus`,
 };
@@ -553,6 +698,23 @@ function mapPreviewSvg(map) {
   const edge = colorCss(p.pathEdge, '#4f3a25');
   const accent = colorCss(p.accent, '#5f705c');
   const routes = Array.isArray(map.routes) ? map.routes : [];
+  if (map.mesaMode) {
+    const spotFill = colorCss(p.wallAlt, '#e8ddba');
+    const channels = routes.concat(Array.isArray(map.carveChannels) ? map.carveChannels : []);
+    const carved = channels.map((poly) => {
+      if (!Array.isArray(poly) || poly.length < 2) return '';
+      const pts = poly.map(([x, y]) => `${(Number(x) / 10).toFixed(1)},${(Number(y) / 10).toFixed(1)}`).join(' ');
+      return `<polyline points="${pts}" fill="none" stroke="${path}" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }).join('');
+    const spots = (Array.isArray(map.islands) ? map.islands : []).map(([x, y]) =>
+      `<circle cx="${(Number(x) / 10).toFixed(1)}" cy="${(Number(y) / 10).toFixed(1)}" r="2.4" fill="${spotFill}" opacity="0.88"/>`).join('');
+    const keepPt = Array.isArray(map.keepPos) ? map.keepPos : routes[0]?.[routes[0].length - 1];
+    const keepDot = keepPt
+      ? `<circle cx="${(Number(keepPt[0]) / 10).toFixed(1)}" cy="${(Number(keepPt[1]) / 10).toFixed(1)}" r="5" fill="#4b6b84" stroke="#140f0a" stroke-width="1.6"/>`
+      : '';
+    return `<svg viewBox="0 0 192 108" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="192" height="108" fill="${bg}"/>${carved}${spots}${keepDot}</svg>`;
+  }
   const lines = routes.map((route) => {
     if (!Array.isArray(route) || route.length < 2) return '';
     const pts = route.map(([x, y]) => `${(Number(x) / 10).toFixed(1)},${(Number(y) / 10).toFixed(1)}`).join(' ');
@@ -581,8 +743,8 @@ export class UI {
     this._mapBiome = null;
     this._metaUpgrades = [];
     this._metaTab = 'all';
-    this._mode = 'campaign';
-    this._screen = null;      // 'title' | 'maps' | 'meta' | 'settings' | 'howto' | 'report' | 'pause'
+    this._mode = 'run';
+    this._screen = null;      // 'title' | 'maps' | 'meta' | 'settings' | 'howto' | 'report' | 'pause' | 'draft'
     this._returnTo = 'title';
     this._weapons = [];
     this._selectedId = null;
@@ -592,6 +754,7 @@ export class UI {
     this._unlockedIds = null;
     this._abilities = [];
     this._abilitySig = '';
+    this._relicSig = '';
     this._cooldowns = {};
     this._armedId = null;
     this._turret = null;
@@ -611,28 +774,44 @@ export class UI {
       <div class="gd-hud" hidden>
         <div class="gd-hud-top">
           <div class="gd-hud-left">
-            <div class="gd-float-chip gd-coins-chip">
-              <span class="gd-coin-ico">${coinSvg(18)}</span>
+            <span class="gd-top-pill gd-wave-chip" data-ref="wave">RAID 1</span>
+            <div class="gd-top-pill gd-hp-pill" data-ref="healthBox">
+              <div class="gd-health-fill" data-ref="healthFill"></div>
+              <span class="gd-health-text">${heartSvg(11)}<span data-ref="healthLabel">16/16</span></span>
+            </div>
+            <div class="gd-top-pill gd-coins-chip">
+              <span class="gd-coin-ico">${coinSvg(13)}</span>
               <span class="gd-coins-val" data-ref="coins">0</span>
             </div>
-            <button type="button" class="gd-ctl-btn gd-ctl-gear" data-act="pause" aria-label="Pause and menu">${gearSvg(20)}</button>
-            <button type="button" class="gd-ctl-btn gd-supply-btn" data-act="supply-ad" data-ref="supplyBtn" hidden aria-label="Watch ad for bonus coins">
-              <span class="gd-ad-badge">AD</span><span class="gd-supply-amt" data-ref="supplyAmt">+110c</span>
-            </button>
-            <div class="gd-float-chip gd-meta-chip" data-ref="metaLine" hidden>
-              ${skullSvg(13, '#eab94e')}+<span data-ref="metaEarned">0</span>
+            <div class="gd-top-pill gd-spots-chip" data-ref="spotsChip" aria-label="Weapon spots filled">
+              <span class="gd-spot-ico">${spotPinSvg(12, '#e8b84b')}</span>
+              <span data-ref="spotsVal">0/5</span>
             </div>
           </div>
           <div class="gd-hud-right">
-            <div class="gd-wave-row">
-              <span class="gd-float-chip gd-wave-chip" data-ref="wave">W1/10</span>
-              <button type="button" class="gd-ctl-btn gd-ctl-speed" data-act="speed-cycle" data-ref="speedBtn" aria-label="Cycle game speed">1×</button>
+            <button type="button" class="gd-ctl-btn gd-ctl-pause" data-act="pause" aria-label="Pause and menu">${pauseSvg(13)}</button>
+            <button type="button" class="gd-ctl-btn gd-ctl-speed" data-act="speed-cycle" data-ref="speedBtn" aria-label="Cycle game speed">1×</button>
+          </div>
+          <div class="gd-wave-progress" data-ref="waveProgress" hidden>
+            <div class="gd-wave-progress-fill" data-ref="waveProgressFill"></div>
+          </div>
+        </div>
+
+        <div class="gd-hud-sub">
+          <div class="gd-sub-left">
+            <div class="gd-relic-bar" data-ref="relicBar" aria-label="Owned relics" hidden></div>
+            <div class="gd-sub-chip gd-meta-chip" data-ref="metaLine" hidden>
+              ${skullSvg(11, '#eab94e')}+<span data-ref="metaEarned">0</span>
             </div>
-            <div class="gd-sub-row">
-              <span class="gd-float-chip gd-threat-chip" data-ref="threatChip" hidden></span>
-              <span class="gd-float-chip gd-rem-chip" data-ref="remainingLine" hidden>${skullSvg(12, '#ef9c88')}<span data-ref="remaining">0</span></span>
-              <span class="gd-float-chip gd-kills-chip">K:<span data-ref="kills">0</span></span>
-            </div>
+          </div>
+          <div class="gd-sub-right">
+            <span class="gd-sub-chip gd-threat-chip" data-ref="threatChip" hidden></span>
+            <button type="button" class="gd-sub-chip gd-supply-btn" data-act="supply-ad" data-ref="supplyBtn" hidden aria-label="Watch ad for bonus coins">
+              <span class="gd-ad-badge">AD</span><span class="gd-supply-amt" data-ref="supplyAmt">+110c</span>
+            </button>
+            <span class="gd-sub-chip gd-carnage" data-ref="streakBox" hidden><span class="gd-carnage-num" data-ref="streakNum">0×</span><span class="gd-carnage-label">STREAK</span></span>
+            <span class="gd-sub-chip gd-rem-chip" data-ref="remainingLine" hidden>${skullSvg(11, '#ef9c88')}<span data-ref="remaining">0</span></span>
+            <span class="gd-sub-chip gd-kills-chip">K:<span data-ref="kills">0</span></span>
           </div>
         </div>
 
@@ -659,44 +838,22 @@ export class UI {
         <div class="gd-hint" data-ref="hint" hidden></div>
 
         <div class="gd-dock">
-          <div class="gd-dock-seam">
-            <div class="gd-health" data-ref="healthBox">
-              <div class="gd-health-track">
-                <div class="gd-health-fill" data-ref="healthFill"></div>
-                <span class="gd-health-text">${heartSvg(13)}<span data-ref="healthLabel">16 / 16</span></span>
-              </div>
-            </div>
-            <div class="gd-wave-progress" data-ref="waveProgress" hidden>
-              <div class="gd-wave-progress-fill" data-ref="waveProgressFill"></div>
-            </div>
-          </div>
-
           <div class="gd-dock-build">
             <div class="gd-hotbar-wrap">
               <div class="gd-hotbar" data-ref="hotbar" role="toolbar" aria-label="Turrets and traps"></div>
               <button type="button" class="gd-hotbar-more" data-act="hotbar-more" data-ref="hotbarMore" aria-label="Show more turrets" hidden>›</button>
             </div>
             <button type="button" class="gd-start-wave" data-act="start-wave" data-ref="startWave">
-              <span class="gd-fight-main">${playSvg(16, '#f5eedc')} FIGHT</span>
-              <span class="gd-fight-sub" data-ref="startWaveSub">WAVE 1</span>
+              <span class="gd-fight-main">${playSvg(14, '#f5eedc')} <span data-ref="startWaveSub">RAID 1</span></span>
             </button>
           </div>
 
           <div class="gd-dock-battle">
-            <div class="gd-battle-stats" data-ref="battleStats">
-              <div class="gd-carnage" data-ref="streakBox" hidden>
-                <span class="gd-carnage-num" data-ref="streakNum">0×</span>
-                <span class="gd-carnage-label">STREAK</span>
-              </div>
-              <div class="gd-kills-readout" data-ref="killsBox">
-                <span class="gd-kills-label">KILLS</span>
-                <span class="gd-kills-row">
-                  <span class="gd-kills-num" data-ref="killsBattle">0</span>
-                  <span class="gd-kills-pct" data-ref="pctBattle">0%</span>
-                </span>
-              </div>
-            </div>
             <div class="gd-abilities" data-ref="abilities"></div>
+            <div class="gd-kills-compat" data-ref="killsBox" hidden>
+              <span data-ref="killsBattle">0</span>
+              <span data-ref="pctBattle">0%</span>
+            </div>
           </div>
         </div>
       </div>
@@ -709,6 +866,7 @@ export class UI {
       hud: rootEl.querySelector('.gd-hud'),
       screen: q('screen'), pause: q('pause'), toast: q('toast'),
       coins: q('coins'), kills: q('kills'), metaLine: q('metaLine'), metaEarned: q('metaEarned'),
+      spotsChip: q('spotsChip'), spotsVal: q('spotsVal'), relicBar: q('relicBar'),
       supplyBtn: q('supplyBtn'), supplyAmt: q('supplyAmt'), threatChip: q('threatChip'),
       healthBox: q('healthBox'), healthLabel: q('healthLabel'), healthFill: q('healthFill'),
       waveProgress: q('waveProgress'), waveProgressFill: q('waveProgressFill'),
@@ -865,17 +1023,17 @@ export class UI {
         break;
       case 'back': this._back(); break;
       case 'mode':
-        this._mode = id === 'endless' ? 'endless' : 'campaign';
+        this._mode = 'run';
         if (this._screen === 'maps') this.showMapSelect(this._save, this._maps);
         break;
-      case 'map': cb.onMap?.(id, this._mode); break;
+      case 'map': cb.onMap?.(id, 'run'); break;
       case 'map-locked': this.toast(btn.dataset.msg || 'Locked — clear the earlier realm first.'); break;
       case 'meta-buy': cb.onMetaBuy?.(id); break;
       case 'weapon': this._selectWeapon(id); break;
       case 'ability': this._useAbility(id); break;
       case 'start-wave': cb.onStartWave?.(); break;
       case 'speed': {
-        const n = Number(id) || 1;
+        const n = Math.max(1, Math.min(3, Number(id) || 1));
         this._markSpeed(n);
         cb.onSpeed?.(n);
         break;
@@ -939,6 +1097,10 @@ export class UI {
       case 'weapon-confirm': cb.onConfirmPlace?.(); break;
       case 'supply-ad': cb.onSupplyAd?.(); break;
       case 'double-skulls': cb.onDoubleSkulls?.(); break;
+      case 'draft-pick': cb.onDraftPick?.(id); break;
+      case 'draft-reroll': cb.onDraftReroll?.(); break;
+      case 'draft-skip': cb.onDraftSkip?.(); break;
+      case 'relic-info': cb.onRelicInfo?.(id); break;
       case 'perk-pick': cb.onChoosePerk?.(id); break;
       case 'perk-skip': cb.onSkipPerk?.(); break;
       case 'revive-ad': cb.onReviveAd?.(); break;
@@ -964,11 +1126,13 @@ export class UI {
   }
 
   _markSpeed(n) {
-    this._speed = n;
+    const spd = Math.max(1, Math.min(3, Number(n) || 1));
+    this._speed = spd;
     if (this.el.speedBtn) {
-      this._setText(this.el.speedBtn, `${n}×`);
-      this.el.speedBtn.classList.toggle('gd-ctl-on', n > 1);
-      this.el.speedBtn.setAttribute('aria-label', `Game speed ${n}x, tap to cycle`);
+      this._setText(this.el.speedBtn, `${spd}×`);
+      this.el.speedBtn.classList.toggle('gd-ctl-on', spd > 1);
+      this.el.speedBtn.classList.toggle('gd-speed-3', spd >= 3);
+      this.el.speedBtn.setAttribute('aria-label', `Game speed ${spd}x, tap to cycle`);
     }
   }
 
@@ -980,7 +1144,7 @@ export class UI {
     this.el.hud.hidden = true;
     this.el.pause.hidden = true;
     this._clearBanner();
-    const totalStars = Object.values(this._save.stars || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+    const maxBest = Math.max(0, ...Object.values(this._save.bestWave || {}).map((v) => Number(v) || 0));
     const hasAffordable = opts?.hasAffordableMeta !== undefined
       ? !!opts.hasAffordableMeta
       : (Number(this._save.meta) || 0) >= 35;
@@ -989,7 +1153,7 @@ export class UI {
       <div class="gd-title-topbar">
         <div class="gd-title-stats">
           ${this._skullsChip(this._save)}
-          ${totalStars > 0 ? `<span class="gd-chip gd-chip-stars">${starSvg(true, 15)}<span>${fmt(totalStars)}</span><span class="gd-chip-label">STARS</span></span>` : ''}
+          ${maxBest > 0 ? `<span class="gd-chip gd-chip-best">${crownSvg(15, '#eab94e')}<span>R${fmt(maxBest)}</span><span class="gd-chip-label">BEST RAID</span></span>` : ''}
         </div>
         <div class="gd-title-utils">
           <button type="button" class="gd-util-btn" data-act="howto" aria-label="How to Play" title="How to Play">?</button>
@@ -1032,10 +1196,6 @@ export class UI {
           <h2 class="gd-screen-title">Choose a Realm</h2>
         </div>
         <div class="gd-spacer"></div>
-        <div class="gd-segmented" role="group" aria-label="Game mode">
-          <button type="button" data-act="mode" data-id="campaign" class="${this._mode === 'campaign' ? 'gd-seg-on' : ''}">Campaign</button>
-          <button type="button" data-act="mode" data-id="endless" class="${this._mode === 'endless' ? 'gd-seg-on' : ''}">Endless</button>
-        </div>
         ${this._skullsChip(this._save)}
       </div>
       <div class="gd-biome-filters" role="group" aria-label="Filter realms by biome">${pills}</div>
@@ -1053,36 +1213,35 @@ export class UI {
   _mapCard(map) {
     const save = this._save || {};
     const unlocked = this._mapUnlocked(map);
-    const stars = save.stars?.[map.id] || 0;
-    const best = save.bestWave?.[map.id] || 0;
+    const best = Number(save.bestWave?.[map.id]) || 0;
+    const skullMult = Number(map.skullBonus) || 1;
     const prevName = this._maps.find((m) => m.id === map.unlockAfter)?.name;
-    const lockMsg = prevName ? `Clear ${prevName} to unlock` : 'Clear earlier realm to unlock';
+    const lockMsg = prevName ? `Play ${prevName} to unlock` : 'Unlock earlier realm first';
     const biome = String(map.biome || 'graveyard').toLowerCase().replace(/[^a-z]/g, '') || 'graveyard';
     const biomeBadge = `<span class="gd-map-biome gd-biome-${esc(biome)}">${esc(BIOME_LABELS[biome] || biome.toUpperCase())}</span>`;
-    const mech = map.mechanic ? `<span class="gd-map-mech">${esc(map.mechanic.name || map.mechanic.type)}</span>` : '';
+    const mech = !map.mesaMode && map.mechanic ? `<span class="gd-map-mech">${esc(map.mechanic.name || map.mechanic.type)}</span>` : '';
     const diffRaw = map.difficulty ? String(map.difficulty).trim() : '';
     const diffCls = diffRaw.toLowerCase().replace(/[^a-z]/g, '');
     const diffBadge = diffRaw ? `<span class="gd-map-diff gd-diff-${esc(diffCls)}">${esc(diffRaw.toUpperCase())}</span>` : '';
 
     return `
       <article class="gd-map-card ${unlocked ? '' : 'gd-locked'}" data-biome="${esc(biome)}"
-        ${unlocked ? `data-act="map" data-id="${esc(map.id)}" role="button" tabindex="0" aria-label="Defend ${esc(map.name)}"`
+        ${unlocked ? `data-act="map" data-id="${esc(map.id)}" role="button" tabindex="0" aria-label="Start run on ${esc(map.name)}"`
                    : `data-act="map-locked" data-msg="${esc(lockMsg)}"`}>
         <div class="gd-map-preview">${mapPreviewSvg(map)}${biomeBadge}${diffBadge}${mech}</div>
         <div class="gd-map-body">
           <div class="gd-map-top-row">
             <div class="gd-map-name">${esc(map.name || map.id)}</div>
-            <div class="gd-map-stars">${starsHtml(stars, '', 14)}</div>
+            ${best > 0 ? `<span class="gd-map-best">BEST R${fmt(best)}</span>` : ''}
           </div>
           <div class="gd-map-desc">${esc(map.desc || '')}</div>
           <div class="gd-map-meta">
-            <span><span class="gd-map-meta-label">WAVES</span> ${this._mode === 'endless' ? '∞' : fmt(map.waves)}</span>
-            ${best > 0 ? `<span><span class="gd-map-meta-label">BEST</span> W${fmt(best)}</span>` : ''}
+            <span class="gd-map-skull-mult">${skullSvg(12, '#eab94e')} <span class="gd-map-meta-label">SKULLS</span> ×${fmtNum(skullMult)}</span>
             ${map.startCoins != null ? `<span><span class="gd-map-meta-label">COINS</span> ${fmt(map.startCoins)}</span>` : ''}
             ${map.health != null ? `<span><span class="gd-map-meta-label">HP</span> ${fmt(map.health)}</span>` : ''}
           </div>
           ${unlocked
-            ? `<button type="button" class="gd-map-play" data-act="map" data-id="${esc(map.id)}">${playSvg(14, '#f5eedc')} ${this._mode === 'endless' ? 'ENDLESS' : 'DEFEND'}</button>`
+            ? `<button type="button" class="gd-map-play" data-act="map" data-id="${esc(map.id)}">${playSvg(14, '#f5eedc')} START RUN</button>`
             : `<div class="gd-map-lock">${lockSvg(13)} ${esc(lockMsg)}</div>`}
         </div>
       </article>`;
@@ -1201,18 +1360,18 @@ export class UI {
       <div class="gd-panel">
         <h2 class="gd-screen-title gd-panel-title">How to Play</h2>
         <div class="gd-howto">
-          <section><h3>Hold every realm</h3>
-            <p>Defend 10 realms across 6 biomes. Build between waves on stone bastion pads — if gate HP hits zero, you fall.</p></section>
-          <section><h3>Place &amp; aim instantly</h3>
-            <p>Tap a pad with a fixed or sweeping turret, then drag anywhere to rotate it. Use ⇄ flip, ◎ snap to lane, and ✓ PLACE to lock in. 360° towers need no aiming.</p></section>
-          <section><h3>Road traps</h3>
-            <p>Place pit holes, whirlpools, or briar snares directly on the road to swallow enemies until the trap fills up.</p></section>
-          <section><h3>Biome bonuses</h3>
-            <p>Each realm unlocks its native weapons free (marked REALM) and grants them +15% damage on their home biome.</p></section>
-          <section><h3>Lv 5 Overclock</h3>
-            <p>Max a turret to Lv 5, then specialize it into POWER (heavy damage/AoE) or RAPID (faster fire &amp; longer range).</p></section>
-          <section><h3>Skills, Skulls &amp; Controls</h3>
-            <p>Tap skills or AUTO in battle. Earn Skulls every run for permanent Upgrades. Drag to pan, pinch to zoom; Pause holds Sound, Minimap &amp; realm rules.</p></section>
+          <section><h3>Cliff edges</h3>
+            <p>Hold the high mesas above the dark river channel. Place turrets along open cliff-edge spots overlooking curves — if Keep HP hits zero, the run ends.</p></section>
+          <section><h3>Shared spots</h3>
+            <p>All placed turrets share your Run Spot cap (shown at top as used/max). Upgrade turrets to Lv 5 and specialize into POWER or RAPID.</p></section>
+          <section><h3>Raid drafts</h3>
+            <p>Every cleared raid lets you draft 1 of 3 rewards: new weapons, +Weapon Spots, upgrades, relics, active skills, or supplies. Reroll or Skip for coins.</p></section>
+          <section><h3>Relics &amp; synergies</h3>
+            <p>Stack build-defining relics along the top sub-strip — tap any badge to inspect its effect on chain sparks, burn explosions, cliff ricochets, and more.</p></section>
+          <section><h3>Place &amp; aim</h3>
+            <p>Tap an open spot with a turret selected, drag to rotate fixed or sweeping cones, then tap ✓ PLACE. Aura and nova turrets cover 360° automatically.</p></section>
+          <section><h3>Skills &amp; Skulls</h3>
+            <p>Cast active skills or toggle AUTO during battle. Every run earns Skulls (scaled by realm multiplier) for permanent Upgrades between runs.</p></section>
         </div>
         <div class="gd-panel-actions">
           ${this._backBtn()}
@@ -1277,12 +1436,9 @@ export class UI {
 
   showReport(report = {}) {
     const r = report || {};
-    const victory = !!r.victory;
-    const stars = Math.max(0, Math.min(3, Math.round(Number(r.stars) || 0)));
-    let starsRow = '';
-    for (let i = 0; i < 3; i++) {
-      starsRow += `<span class="gd-star-pop">${starSvg(i < stars, 36)}</span>`;
-    }
+    const raid = Number(r.raid ?? r.waves) || 1;
+    const bestRaid = Math.max(raid, Number(r.bestRaid ?? r.raid ?? r.waves) || raid);
+    const isNewBest = !!r.isNewBest;
     const metaHighlight = r.hasAffordableMeta !== undefined
       ? !!r.hasAffordableMeta
       : (Number(r.metaEarned) || 0) >= 35;
@@ -1290,17 +1446,18 @@ export class UI {
     this.el.pause.hidden = true;
     this.hideTurretPanel();
     this._clearBanner();
+    this.clearToast();
     this._showScreen('report', 'gd-screen-dim', `
       <div class="gd-panel gd-report">
-        <div class="gd-report-crest ${victory ? 'gd-crest-win' : 'gd-crest-lose'}">
-          <h2 class="gd-report-title">${victory ? 'VICTORY!' : 'OVERRUN!'}</h2>
-          <p class="gd-report-sub">${esc(r.mapName || '')}${r.mode ? ` · ${r.mode === 'endless' ? 'ENDLESS' : 'CAMPAIGN'}` : ''}</p>
+        <div class="gd-report-crest gd-crest-lose">
+          ${isNewBest ? '<div class="gd-new-best-badge">NEW BEST!</div>' : ''}
+          <h2 class="gd-report-title">KEEP FALLEN</h2>
+          <p class="gd-report-sub">${esc(r.mapName || '')}</p>
         </div>
-        <div class="gd-report-stars" aria-label="${stars} of 3 stars">${starsRow}</div>
         <div class="gd-report-grid">
-          <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(r.waves)}</div><div class="gd-report-stat-label">Waves</div></div>
+          <div class="gd-report-stat"><div class="gd-report-stat-value">R${fmt(raid)}</div><div class="gd-report-stat-label">Raid</div></div>
+          <div class="gd-report-stat ${isNewBest ? 'gd-stat-best' : ''}"><div class="gd-report-stat-value">R${fmt(bestRaid)}</div><div class="gd-report-stat-label">Best</div></div>
           <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(r.kills)}</div><div class="gd-report-stat-label">Kills</div></div>
-          <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(r.coinsEarned)}</div><div class="gd-report-stat-label">Coins</div></div>
           <div class="gd-report-stat gd-stat-skulls"><div class="gd-report-stat-value">${skullSvg(16, '#eab94e')} +${fmt(r.metaEarned)}</div><div class="gd-report-stat-label">Skulls</div></div>
         </div>
         ${r.canDoubleSkulls ? `
@@ -1313,7 +1470,7 @@ export class UI {
             ${skullSvg(17, '#1f1c1a')} UPGRADES
             ${metaHighlight ? '<span class="gd-alert-dot" aria-label="Upgrades available">!</span>' : ''}
           </button>
-          <button type="button" class="gd-btn gd-btn-primary" data-act="restart">↻ PLAY AGAIN</button>
+          <button type="button" class="gd-btn gd-btn-primary" data-act="restart">↻ RUN AGAIN</button>
         </div>
         <div class="gd-report-actions-sub">
           <button type="button" class="gd-btn gd-btn-small" data-act="report-maps">Realms</button>
@@ -1322,30 +1479,71 @@ export class UI {
       </div>`);
   }
 
-  showPerkDraft(choices = [], wave = 2) {
+  showRewardDraft(opts = {}) {
+    const raid = Number(opts.raid ?? opts.wave) || 1;
+    const choices = Array.isArray(opts.choices) ? opts.choices : [];
+    const rerollsLeft = Math.max(0, Math.floor(Number(opts.rerollsLeft) || 0));
+    const skipCoins = Math.max(0, Math.round(Number(opts.skipCoins) || 0));
     this.hideTurretPanel();
-    const cards = choices.map((p) => `
-      <button type="button" class="gd-perk-card" data-act="perk-pick" data-id="${esc(p.id)}" data-tag="${esc(p.tag || 'TACTICS')}">
-        <span class="gd-perk-tag">${esc(p.tag || 'PERK')}</span>
-        <span class="gd-perk-name">${esc(p.name)}</span>
-        <span class="gd-perk-desc">${esc(p.desc)}</span>
-      </button>
-    `).join('');
-    this._showScreen('perk', 'gd-screen-dim', `
-      <div class="gd-panel gd-perk-modal">
-        <div class="gd-perk-head">
-          <h2 class="gd-perk-title">FIELD PERK · W${fmt(wave)}</h2>
-          <p class="gd-perk-sub">Pick 1 bonus for the rest of this run</p>
+    this.clearToast();
+    this._hudState.nextRaid = raid + 1;
+    this._setText(this.el.startWaveSub, `RAID ${fmt(raid + 1)}`);
+
+    const cards = choices.map((raw) => {
+      const c = raw || {};
+      const cat = String(c.category || 'relic').toLowerCase();
+      const meta = DRAFT_CAT_META[cat] || { label: c.tag || 'REWARD', color: '#b8764a' };
+      const title = c.title || c.name || c.id || 'Reward';
+      const subtitle = c.subtitle || '';
+      const rarity = String(c.rarity || 'common').toLowerCase();
+      const rarityBadge = (rarity === 'rare' || rarity === 'epic')
+        ? `<span class="gd-draft-rarity gd-rarity-${rarity}">${rarity.toUpperCase()}</span>`
+        : '';
+      return `
+        <button type="button" class="gd-draft-card" data-act="draft-pick" data-id="${esc(c.id)}" data-cat="${esc(cat)}">
+          <div class="gd-draft-stripe" style="background:${meta.color}">
+            <span class="gd-draft-tag">${esc(c.tag || meta.label)}</span>
+            ${rarityBadge}
+          </div>
+          <div class="gd-draft-body">
+            <div class="gd-draft-icon" style="border-color:${meta.color}">${draftIconHtml(c)}</div>
+            <div class="gd-draft-text">
+              <span class="gd-draft-title">${esc(title)}</span>
+              ${subtitle ? `<span class="gd-draft-subtitle">${esc(subtitle)}</span>` : ''}
+              <span class="gd-draft-desc">${esc(c.desc || '')}</span>
+            </div>
+          </div>
+        </button>`;
+    }).join('');
+
+    this._showScreen('draft', 'gd-screen-dim gd-draft-screen', `
+      <div class="gd-panel gd-draft-modal">
+        <div class="gd-draft-head">
+          <h2 class="gd-draft-heading">RAID ${fmt(raid)} CLEARED</h2>
+          <p class="gd-draft-sub">Choose 1 Reward</p>
         </div>
-        <div class="gd-perk-grid">${cards}</div>
-        <div class="gd-perk-foot">
-          <button type="button" class="gd-btn gd-btn-small" data-act="perk-skip">Skip</button>
+        <div class="gd-draft-grid">${cards}</div>
+        <div class="gd-draft-foot">
+          <button type="button" class="gd-btn gd-btn-small gd-draft-reroll" data-act="draft-reroll" ${rerollsLeft <= 0 ? 'disabled' : ''}>
+            ${rerollSvg(14, rerollsLeft <= 0 ? '#8c8172' : '#f5eedc')} REROLL (${rerollsLeft})
+          </button>
+          <button type="button" class="gd-btn gd-btn-small gd-draft-skip" data-act="draft-skip">
+            SKIP (+${fmt(skipCoins)}c)
+          </button>
         </div>
       </div>`);
   }
 
+  hideRewardDraft() {
+    if (this._screen === 'draft' || this._screen === 'perk') this.hideScreens();
+  }
+
+  showPerkDraft(choices = [], wave = 2) {
+    this.showRewardDraft({ raid: wave, choices, rerollsLeft: 0, skipCoins: 0 });
+  }
+
   hidePerkDraft() {
-    if (this._screen === 'perk') this.hideScreens();
+    this.hideRewardDraft();
   }
 
   showReviveOffer(heal = 8, wave = 1) {
@@ -1353,10 +1551,10 @@ export class UI {
     this._showScreen('revive', 'gd-screen-dim', `
       <div class="gd-panel gd-revive-modal">
         <div class="gd-revive-crest">
-          <h2 class="gd-report-title">GATE BREACHED!</h2>
-          <p class="gd-report-sub">Wave ${fmt(wave)} · One-time Last Stand</p>
+          <h2 class="gd-report-title">KEEP BREACHED!</h2>
+          <p class="gd-report-sub">Raid ${fmt(wave)} · One-time Last Stand</p>
         </div>
-        <p class="gd-revive-desc">Restore <strong>${fmt(heal)} Gate HP</strong> and freeze the entire horde for 2.6 seconds.</p>
+        <p class="gd-revive-desc">Restore <strong>${fmt(heal)} Keep HP</strong> and freeze the entire horde for 2.6 seconds.</p>
         <div class="gd-revive-actions">
           <button type="button" class="gd-btn gd-btn-ad-double" data-act="revive-ad">
             <span class="gd-ad-badge">AD</span> REVIVE (+${fmt(heal)} HP)
@@ -1380,10 +1578,23 @@ export class UI {
     this.el.hud.hidden = false;
     this.el.hud.classList.remove('gd-low-hp', 'gd-in-battle', 'gd-aim-open');
     this._pendingAim = false;
+    this._hudState.raid = null;
+    this._hudState.nextRaid = null;
+    this._hudState.usedSpots = null;
+    this._hudState.maxSpots = null;
+    this._hudState.relics = [];
+    this._hudState.streak = 0;
+    this._relicSig = '';
+    if (this.el.relicBar) {
+      this.el.relicBar.innerHTML = '';
+      this.el.relicBar.hidden = true;
+    }
+    if (this.el.spotsChip) this.el.spotsChip.classList.remove('gd-spots-full');
     this.el.hud.classList.add('gd-in-build');
     this.el.startWave.hidden = false;
     this.el.waveProgress.hidden = true;
     this.el.remainingLine.hidden = true;
+    if (this.el.streakBox) this.el.streakBox.hidden = true;
   }
 
   showBanner(title, sub = '', tone = 'wave') {
@@ -1405,6 +1616,20 @@ export class UI {
       el.classList.remove('gd-banner-show');
       el.hidden = true;
     }, 1450);
+  }
+
+  _updateSpotsChip(used, max) {
+    if (!this.el.spotsChip) return;
+    const u = Math.max(0, Number(used) || 0);
+    const m = Number(max);
+    if (!Number.isFinite(m) || m <= 0) {
+      this.el.spotsChip.hidden = true;
+      return;
+    }
+    this.el.spotsChip.hidden = false;
+    this._setText(this.el.spotsVal, `${fmt(u)}/${fmt(m)}`);
+    this.el.spotsChip.classList.toggle('gd-spots-full', u >= m);
+    this.el.spotsChip.setAttribute('aria-label', `${u} of ${m} weapon spots filled`);
   }
 
   updateHUD(state = {}) {
@@ -1429,12 +1654,27 @@ export class UI {
       this.el.metaLine.hidden = !(Number(s.metaEarned) > 0);
       this._setText(this.el.metaEarned, fmt(s.metaEarned));
     }
+    if (s.usedSpots != null || s.maxSpots != null) {
+      this._updateSpotsChip(this._hudState.usedSpots, this._hudState.maxSpots);
+    }
+    if (Array.isArray(s.relics) && this.el.relicBar) {
+      const sig = s.relics.map((r) => `${r.id}:${r.name || ''}`).join('|');
+      if (sig !== this._relicSig) {
+        this._relicSig = sig;
+        this.el.relicBar.innerHTML = s.relics.map((r) => `
+          <button type="button" class="gd-relic-badge" data-act="relic-info" data-id="${esc(r.id)}"
+            title="${esc([r.name, r.desc].filter(Boolean).join(' — '))}" aria-label="${esc(r.name || r.id)}">
+            ${relicSvg(r.id || r.icon, 15)}
+          </button>`).join('');
+        this.el.relicBar.hidden = s.relics.length === 0;
+      }
+    }
 
     const health = Number(this._hudState.health);
     const maxHealth = Number(this._hudState.maxHealth);
     if (Number.isFinite(health) && Number.isFinite(maxHealth) && maxHealth > 0) {
       const frac = Math.max(0, Math.min(1, health / maxHealth));
-      this._setText(this.el.healthLabel, `${fmt(Math.max(0, health))} / ${fmt(maxHealth)}`);
+      this._setText(this.el.healthLabel, `${fmt(Math.max(0, health))}/${fmt(maxHealth)}`);
       const w = `${Math.round(frac * 1000) / 10}%`;
       if (this.el.healthFill.style.width !== w) this.el.healthFill.style.width = w;
       const low = frac <= 0.3;
@@ -1442,12 +1682,17 @@ export class UI {
       this.el.hud.classList.toggle('gd-low-hp', low);
     }
 
-    if (s.wave != null || s.wavesTotal != null || s.mode != null) {
-      const wave = Number(this._hudState.wave) || 1;
-      const total = Number(this._hudState.wavesTotal);
-      const endless = this._hudState.mode === 'endless' || !Number.isFinite(total) || total <= 0;
-      this._setText(this.el.wave, endless ? `W${fmt(wave)} ∞` : `W${fmt(wave)}/${fmt(total)}`);
-      this._setText(this.el.startWaveSub, `WAVE ${fmt(wave)}`);
+    if (s.raid != null || s.wave != null || s.nextRaid != null || s.wavesTotal != null || s.mode != null) {
+      const raid = s.raid != null
+        ? (Number(s.raid) || 1)
+        : (s.wave != null ? (Number(s.wave) || 1) : (Number(this._hudState.raid ?? this._hudState.wave) || 1));
+      const nextRaid = s.nextRaid != null
+        ? (Number(s.nextRaid) || 1)
+        : (this._hudState.nextRaid ?? raid);
+      this._hudState.raid = raid;
+      this._hudState.nextRaid = nextRaid;
+      this._setText(this.el.wave, `RAID ${fmt(raid)}`);
+      this._setText(this.el.startWaveSub, `RAID ${fmt(nextRaid)}`);
     }
 
     const st = String(this._hudState.state || '').toLowerCase();
@@ -1463,9 +1708,12 @@ export class UI {
       this._syncHotbarMore();
     }
 
-    if (s.remaining != null) {
+    if (s.remaining != null || s.coming != null || s.alive != null) {
+      const rem = (s.alive != null || s.coming != null)
+        ? (Number(this._hudState.alive) || 0) + (Number(this._hudState.coming) || 0)
+        : Number(this._hudState.remaining) || 0;
       this.el.remainingLine.hidden = !inBattle;
-      this._setText(this.el.remaining, fmt(s.remaining));
+      this._setText(this.el.remaining, fmt(rem));
     }
 
     if (s.waveProgress != null) {
@@ -1475,12 +1723,14 @@ export class UI {
       this._setText(this.el.pctBattle, `${Math.round(wp * 100)}%`);
     }
 
-    if (s.streak != null || s.kills != null) {
+    if (s.streak != null || s.kills != null || s.state != null) {
       const streak = Number(this._hudState.streak) || 0;
-      const hot = streak >= 5;
-      this.el.streakBox.hidden = !hot;
-      this.el.killsBox.hidden = hot;
-      if (hot) this._setText(this.el.streakNum, `${fmt(streak)}×`);
+      const hot = inBattle && streak >= 5;
+      if (this.el.streakBox) {
+        this.el.streakBox.hidden = !hot;
+        if (hot) this._setText(this.el.streakNum, `${fmt(streak)}×`);
+      }
+      if (this.el.killsBox) this.el.killsBox.hidden = true;
     }
 
     if (s.speed != null) this._markSpeed(Number(s.speed) || 1);
@@ -1536,13 +1786,18 @@ export class UI {
     }
   }
 
-  showHotbar(weapons = [], selectedId = null, coins = 0, unlockedIds = null, counts = {}, caps = {}, mapBiome = null) {
+  showHotbar(weapons = [], selectedId = null, coins = 0, unlockedIds = null, counts = {}, caps = {}, mapBiome = null, spots = null) {
     this._weapons = Array.isArray(weapons) ? weapons : [];
     this._selectedId = selectedId ?? null;
     this._counts = counts || {};
     this._caps = caps || {};
     if (mapBiome != null) this._mapBiome = String(mapBiome || '').toLowerCase() || null;
     if (coins != null) this._coins = Number(coins) || 0;
+    if (spots && typeof spots === 'object') {
+      this._hudState.usedSpots = spots.used;
+      this._hudState.maxSpots = spots.max;
+      this._updateSpotsChip(spots.used, spots.max);
+    }
     this._unlockedIds = unlockedIds == null ? null
       : (unlockedIds instanceof Set ? unlockedIds : new Set(unlockedIds));
 
@@ -1551,6 +1806,7 @@ export class UI {
     this.el.hotbar.innerHTML = visible.map((w, i) => {
       const cap = this._caps[w.id];
       const count = this._counts[w.id] || 0;
+      const capLabel = Number.isFinite(cap) ? `${count}/${cap}` : (count > 0 ? String(count) : '');
       const trap = isTrapWeapon(w);
       const native = this._isBiomeNative(w);
       const tip = [w.name, w.desc].filter(Boolean).join(' — ');
@@ -1562,13 +1818,13 @@ export class UI {
           title="${esc(tip)}" aria-label="${esc(w.name || w.id)}, ${fmt(w.cost)} coins">
           ${i < 8 ? `<span class="gd-weapon-key">${i + 1}</span>` : ''}
           ${native ? '<span class="gd-weapon-realm">REALM</span>' : ''}
-          ${Number.isFinite(cap) ? `<span class="gd-weapon-cap" data-cap-for="${esc(w.id)}">${count}/${cap}</span>` : ''}
+          <span class="gd-weapon-cap" data-cap-for="${esc(w.id)}">${capLabel}</span>
           <span class="gd-weapon-icon">${weaponIconHtml(w, trap ? 'pit' : 'stream')}</span>
           <span class="gd-weapon-name">${esc(shortName)}</span>
           <span class="gd-weapon-cost">${coinSvg(11)}${fmt(w.cost)}</span>
         </button>`;
     }).join('');
-    this.updateHotbar(this._coins, this._selectedId, this._counts, this._caps);
+    this.updateHotbar(this._coins, this._selectedId, this._counts, this._caps, spots);
     this._syncHotbarMore();
   }
 
@@ -1587,7 +1843,7 @@ export class UI {
     return true;
   }
 
-  updateHotbar(coins, selectedId, counts, caps) {
+  updateHotbar(coins, selectedId, counts, caps, spots = null) {
     if (coins != null) {
       this._coins = Number(coins) || 0;
       this._setText(this.el.coins, fmt(this._coins));
@@ -1595,6 +1851,11 @@ export class UI {
     if (selectedId !== undefined) this._selectedId = selectedId;
     if (counts) this._counts = counts;
     if (caps) this._caps = caps;
+    if (spots && typeof spots === 'object') {
+      this._hudState.usedSpots = spots.used;
+      this._hudState.maxSpots = spots.max;
+      this._updateSpotsChip(spots.used, spots.max);
+    }
     this._refreshHotbarAfford();
     this._syncAimBar();
     const sel = this.el.hotbar.querySelector('.gd-selected');

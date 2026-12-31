@@ -1,7 +1,7 @@
 // Horde Defense — all design data & balance (see CONTRACT.md for the API).
 //
 // Conventions the engine can rely on:
-//  - World is 1920x1080 in landscape (WORLD_L) or 1080x1720 in portrait (WORLD_P).
+//  - World is 1920x1080 in landscape (WORLD_L) or 1080x1920 in portrait (WORLD_P).
 //    Routes are full spawn -> exit polylines inside it; orientMap(map, portrait) maps them.
 //  - Colors are '#rrggbb' strings (canvas fillStyle / CSS friendly; convert for Phaser Graphics).
 //  - Enemy `reward` may be fractional: coins are a float economy, display floored.
@@ -15,14 +15,14 @@
 //  - overclockCost(weapon) returns the coin cost for a Level 5 POWER/RAPID spec.
 
 // ---------------------------------------------------------------------------
-// WORLD & ORIENTATION — adaptive landscape (1920x1080) & portrait (1080x1720).
+// WORLD & ORIENTATION — adaptive landscape (1920x1080) & portrait (1080x1920).
 // ---------------------------------------------------------------------------
 
 export const WORLD_L = { w: 1920, h: 1080 };
-export const WORLD_P = { w: 1080, h: 1720 };
+export const WORLD_P = { w: 1080, h: 1920 };
 
 export function orientPoint(x, y, portrait) {
-  return portrait ? [Math.round(y), Math.round(x * (WORLD_P.h / WORLD_L.w))] : [x, y];
+  return portrait ? [Math.round(y), Math.round(x)] : [x, y];
 }
 
 function orientCoordList(list) {
@@ -72,12 +72,210 @@ export function orientMap(map, portrait) {
         : [bx, by];
     }
   }
-  return { ...map, routes, islands, mechanic };
+  const oriented = { ...map, routes, islands, mechanic };
+  if (Array.isArray(map.carveChannels)) {
+    oriented.carveChannels = map.carveChannels.map((poly) =>
+      Array.isArray(poly) ? poly.map(([x, y]) => orientPoint(x, y, true)) : poly
+    );
+  }
+  if (Array.isArray(map.accentMesaSeeds)) {
+    oriented.accentMesaSeeds = map.accentMesaSeeds.map(([x, y]) => orientPoint(x, y, true));
+  }
+  if (Array.isArray(map.keepPos) && map.keepPos.length >= 2) {
+    oriented.keepPos = orientPoint(map.keepPos[0], map.keepPos[1], true);
+  }
+  if (Array.isArray(map.widenZones)) {
+    oriented.widenZones = map.widenZones.map((zone) => {
+      if (!Array.isArray(zone) || zone.length < 2) return zone;
+      const [ox, oy] = orientPoint(zone[0], zone[1], true);
+      return [ox, oy, ...zone.slice(2)];
+    });
+  }
+  if (Array.isArray(map.terraceBlobs)) {
+    oriented.terraceBlobs = map.terraceBlobs.map((blob) => {
+      if (!Array.isArray(blob) || blob.length < 4) return blob;
+      const [ox, oy] = orientPoint(blob[0], blob[1], true);
+      return [ox, oy, blob[3], blob[2], ...blob.slice(4)];
+    });
+  }
+  return oriented;
 }
 
 // ---------------------------------------------------------------------------
+// SPLINE & VARIABLE-WIDTH CHANNEL HELPERS (Mesa maps)
+// ---------------------------------------------------------------------------
+
+export const CHANNEL_BASE_W = 128;
+
+export function channelHalfWidthAt(routeIdx, t, baseW = CHANNEL_BASE_W, widenZones = null, x = 0, y = 0, isCarve = false) {
+  let factor = isCarve
+    ? Math.max(
+      0.90,
+      Math.min(1.15, 1 + 0.08 * Math.sin(t * Math.PI * 1.4 + routeIdx * 1.7 + 0.4)),
+    )
+    : Math.max(
+      0.82,
+      Math.min(
+        1.38,
+        1 + 0.12 * Math.sin(t * Math.PI * 2.2 + routeIdx * 1.9 + 0.5)
+          + 0.05 * Math.cos(t * Math.PI * 3.8 + routeIdx * 1.1),
+      ),
+    );
+  if (Array.isArray(widenZones)) {
+    for (let i = 0; i < widenZones.length; i++) {
+      const z = widenZones[i];
+      if (!Array.isArray(z) || z.length < 4) continue;
+      const [zx, zy, zr, mul] = z;
+      if (!zr || zr <= 0) continue;
+      const d = Math.hypot(x - zx, y - zy);
+      if (d < zr) {
+        const w = 0.5 * (1 + Math.cos((Math.PI * d) / zr));
+        factor = Math.max(factor, 1 + (mul - 1) * w);
+      }
+    }
+  }
+  return (baseW * Math.min(1.48, factor)) * 0.5;
+}
+
+export function buildSplineRoute(route, step = 14, routeIdx = 0, baseW = CHANNEL_BASE_W, widenZones = null, isCarve = false) {
+  if (!Array.isArray(route) || route.length === 0) return [];
+  if (route.length === 1) {
+    const [x, y] = route[0];
+    return [{
+      x, y, tx: 1, ty: 0, nx: 0, ny: 1, t: 0,
+      halfW: channelHalfWidthAt(routeIdx, 0, baseW, widenZones, x, y, isCarve),
+    }];
+  }
+  const n = route.length;
+  const gp = (i) => route[Math.max(0, Math.min(n - 1, i))];
+  const dense = [];
+  let cumLen = 0;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = gp(i - 1);
+    const p1 = gp(i);
+    const p2 = gp(i + 1);
+    const p3 = gp(i + 2);
+    const segLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const sub = Math.max(12, Math.ceil(segLen / 3));
+    for (let j = i === 0 ? 0 : 1; j <= sub; j++) {
+      const u = j / sub;
+      const u2 = u * u;
+      const u3 = u2 * u;
+      const x = 0.5 * (
+        2 * p1[0]
+        + (-p0[0] + p2[0]) * u
+        + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * u2
+        + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * u3
+      );
+      const y = 0.5 * (
+        2 * p1[1]
+        + (-p0[1] + p2[1]) * u
+        + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * u2
+        + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * u3
+      );
+      if (dense.length > 0) {
+        const prev = dense[dense.length - 1];
+        cumLen += Math.hypot(x - prev.x, y - prev.y);
+      }
+      dense.push({ x, y, s: cumLen });
+    }
+  }
+  const totalLen = cumLen;
+  const safeStep = Math.max(2, step);
+  const count = Math.max(2, Math.round(totalLen / safeStep) + 1);
+  const pts = [];
+  let di = 0;
+  for (let k = 0; k < count; k++) {
+    const target = totalLen * (k / (count - 1));
+    while (di < dense.length - 2 && dense[di + 1].s < target) di++;
+    const a = dense[di];
+    const b = dense[di + 1] || a;
+    const span = b.s - a.s;
+    const f = span > 1e-6 ? Math.max(0, Math.min(1, (target - a.s) / span)) : 0;
+    const x = a.x + (b.x - a.x) * f;
+    const y = a.y + (b.y - a.y) * f;
+    const t = totalLen > 0 ? target / totalLen : 0;
+    pts.push({ x, y, t });
+  }
+  const out = new Array(pts.length);
+  for (let k = 0; k < pts.length; k++) {
+    const prev = pts[Math.max(0, k - 1)];
+    const next = pts[Math.min(pts.length - 1, k + 1)];
+    const dx = next.x - prev.x;
+    const dy = next.y - prev.y;
+    const len = Math.hypot(dx, dy);
+    const tx = len > 1e-6 ? dx / len : 1;
+    const ty = len > 1e-6 ? dy / len : 0;
+    const nx = -ty;
+    const ny = tx;
+    const { x, y, t } = pts[k];
+    out[k] = {
+      x, y, tx, ty, nx, ny, t,
+      halfW: channelHalfWidthAt(routeIdx, t, baseW, widenZones, x, y, isCarve),
+    };
+  }
+  return out;
+}
+
+export function distToSplineSamples(samplesList, x, y) {
+  if (!Array.isArray(samplesList) || samplesList.length === 0) {
+    return { dist: Infinity, signedClearance: Infinity, sample: null };
+  }
+  const lists = Array.isArray(samplesList[0]) ? samplesList : [samplesList];
+  let bestSigned = Infinity;
+  let bestDist = Infinity;
+  let bestSample = null;
+  for (let i = 0; i < lists.length; i++) {
+    const arr = lists[i];
+    if (!Array.isArray(arr)) continue;
+    for (let j = 0; j < arr.length; j++) {
+      const s = arr[j];
+      const d = Math.hypot(x - s.x, y - s.y);
+      const sc = d - s.halfW;
+      if (sc < bestSigned) {
+        bestSigned = sc;
+        bestDist = d;
+        bestSample = s;
+      }
+    }
+  }
+  return { dist: bestDist, signedClearance: bestSigned, sample: bestSample };
+}
+
+// ---------------------------------------------------------------------------
+// BIOME_MESA_PALETTES — flat-shaded 6-biome palettes (no gradients, no neon).
+// ---------------------------------------------------------------------------
+
+export const BIOME_MESA_PALETTES = {
+  graveyard: {
+    wall: '#8fbf6a', wallAlt: '#e8ddba', cliff: '#8a6b45', wallDark: '#6c5335',
+    path: '#10222e', pathEdge: '#08131b', pathLight: '#183040', accent: '#f2ebd6', decor: '#5d7d44',
+  },
+  desert: {
+    wall: '#f2b33d', wallAlt: '#f6cb6b', cliff: '#c96a2e', wallDark: '#9e4f1e',
+    path: '#131c33', pathEdge: '#0b1020', pathLight: '#1d2a4a', accent: '#45b8ac', decor: '#c98e24',
+  },
+  undersea: {
+    wall: '#57c8b4', wallAlt: '#82dfd0', cliff: '#2e7d78', wallDark: '#1f5956',
+    path: '#0a1a2e', pathEdge: '#050e1a', pathLight: '#112a46', accent: '#e87872', decor: '#3a9c8b',
+  },
+  volcano: {
+    wall: '#e07a3f', wallAlt: '#f09c5a', cliff: '#8c3b26', wallDark: '#632717',
+    path: '#160f14', pathEdge: '#0b070a', pathLight: '#241820', accent: '#f2cc4b', decor: '#a65324',
+  },
+  tundra: {
+    wall: '#eef4f2', wallAlt: '#dce9e8', cliff: '#9db8c4', wallDark: '#75919e',
+    path: '#16283a', pathEdge: '#0c1824', pathLight: '#1f3852', accent: '#3e7a56', decor: '#b5ccd6',
+  },
+  jungle: {
+    wall: '#6fbf4a', wallAlt: '#95d466', cliff: '#4a6b2e', wallDark: '#334c1e',
+    path: '#0e2418', pathEdge: '#07140d', pathLight: '#163825', accent: '#e8668b', decor: '#4d8c32',
+  },
+};
+
+// ---------------------------------------------------------------------------
 // MAPS — 10 multi-biome realms across 6 biomes, each with a unique mechanic.
-// Every island sits inside [90..1830] x [90..990] with distToRoutes >= 84.
+// Boot Hill Hollow (MAPS[0]) uses the Phase-1 organic mesa layout (mesaMode).
 // ---------------------------------------------------------------------------
 
 export const MAPS = [
@@ -86,26 +284,39 @@ export const MAPS = [
     name: 'Boot Hill Hollow',
     biome: 'graveyard',
     difficulty: 'HARD',
-    desc: 'Three carved canyon tunnels split and merge past sunken bone ridges. Hold every choke with capped turret pads.',
+    mesaMode: true,
+    skullBonus: 1.0,
+    desc: 'An organic S-bend splits around a sunken mesa island before converging on the Keep. Hold every cliff edge.',
     waves: 10,
-    startCoins: 175,
+    startCoins: 115,
     health: 16,
     unlockAfter: null,
     bossId: 'grave_king',
-    palette: {
-      wall: '#2f3834', wallDark: '#1d2421', path: '#5c4a38', pathEdge: '#2e241b',
-      pathLight: '#735e48', accent: '#d8b664', decor: '#3e4c42',
-    },
+    palette: BIOME_MESA_PALETTES.graveyard,
     routes: [
-      [[0, 200], [340, 200], [560, 280], [820, 210], [1160, 210], [1400, 340], [1640, 480], [1920, 520]],
-      [[0, 540], [300, 540], [520, 450], [740, 560], [1040, 560], [1260, 460], [1480, 540], [1920, 520]],
-      [[0, 880], [360, 880], [640, 800], [880, 880], [1220, 860], [1460, 700], [1640, 560], [1920, 520]],
+      [[0, 350], [140, 330], [320, 160], [500, 180], [650, 430], [820, 600], [960, 560], [1080, 820], [1270, 860], [1470, 680], [1610, 520], [1730, 480]],
+      [[0, 350], [140, 330], [320, 160], [500, 180], [650, 430], [845, 575], [955, 340], [1070, 175], [1270, 195], [1460, 360], [1610, 520], [1730, 480]],
     ],
+    carveChannels: [
+      [[130, 620], [190, 840], [290, 1080]],
+      [[620, 620], [645, 850], [590, 1080]],
+      [[1250, 860], [1290, 990], [1260, 1080]],
+      [[1610, 520], [1740, 720], [1920, 760]],
+      [[1710, 180], [1840, 270], [1920, 260]],
+      [[940, 0], [1070, 175]],
+    ],
+    accentMesaSeeds: [[430, 860], [1520, 930]],
+    terraceBlobs: [[415, 880, 92, 130]],
+    keepPos: [1775, 475],
+    widenZones: [[910, 550, 130, 1.32], [1210, 840, 120, 1.24], [1615, 510, 130, 1.28]],
     islands: [
-      [250, 370, 56], [460, 120, 54], [690, 370, 62], [960, 385, 62],
-      [1210, 345, 56], [1560, 305, 56], [240, 710, 56], [560, 645, 58],
-      [880, 710, 62], [1180, 705, 60], [1480, 855, 54], [1740, 360, 56],
-      [1740, 690, 56], [1030, 110, 54],
+      [78, 232, 36], [188, 142, 36], [374, 54, 36], [82, 467, 36],
+      [214, 414, 36], [374, 244, 36], [570, 108, 36], [654, 224, 36],
+      [742, 360, 36], [521, 441, 36], [574, 516, 36], [784, 712, 36],
+      [862, 716, 36], [998, 866, 36], [1070, 530, 36], [1048, 378, 36],
+      [1300, 346, 36], [1440, 484, 36], [1330, 664, 36], [1118, 710, 36],
+      [1168, 58, 36], [1348, 122, 36], [1490, 250, 36], [1118, 963, 36],
+      [1420, 879, 36], [1521, 796, 36], [1660, 384, 36], [1781, 585, 36],
     ],
     mechanic: {
       type: 'burrow',
@@ -120,6 +331,7 @@ export const MAPS = [
     name: 'Abyssal Reef Trench',
     biome: 'undersea',
     difficulty: 'HARD',
+    skullBonus: 1.05,
     desc: 'Three diverging seabed trenches weave between coral ridges as tidal undertows surge every 22 seconds.',
     waves: 10,
     startCoins: 185,
@@ -156,6 +368,7 @@ export const MAPS = [
     name: 'Ember Caldera',
     biome: 'volcano',
     difficulty: 'HARD',
+    skullBonus: 1.1,
     desc: 'Three charred lava-rim trails converge across active vents that erupt in scorching magma geysers.',
     waves: 10,
     startCoins: 195,
@@ -193,6 +406,7 @@ export const MAPS = [
     name: 'The Flooded Crypts',
     biome: 'graveyard',
     difficulty: 'BRUTAL',
+    skullBonus: 1.2,
     desc: 'Four drowned shafts pour into twin flood basins before the gate. Time the surge.',
     waves: 10,
     startCoins: 210,
@@ -229,6 +443,7 @@ export const MAPS = [
     name: 'Sunken Galleon Shoals',
     biome: 'undersea',
     difficulty: 'BRUTAL',
+    skullBonus: 1.3,
     desc: 'Four wreck trenches funnel past a shattered galleon hull. Open abyssal whirlpools to swallow the horde.',
     waves: 10,
     startCoins: 225,
@@ -266,6 +481,7 @@ export const MAPS = [
     name: 'Frostbite Glacier',
     biome: 'tundra',
     difficulty: 'BRUTAL',
+    skullBonus: 1.4,
     desc: 'Twin glacial switchbacks wind through carved slate ice. Every 24 seconds a blizzard chills the whole valley.',
     waves: 10,
     startCoins: 235,
@@ -301,6 +517,7 @@ export const MAPS = [
     name: 'Overgrown Ziggurat',
     biome: 'jungle',
     difficulty: 'SAVAGE',
+    skullBonus: 1.55,
     desc: 'Three tangled clay trails wind past sunken temple stones. Plant briar snares to trap raiding packs.',
     waves: 10,
     startCoins: 255,
@@ -337,6 +554,7 @@ export const MAPS = [
     name: 'Scorched Sun Dunes',
     biome: 'desert',
     difficulty: 'SAVAGE',
+    skullBonus: 1.65,
     desc: 'Crossed sandstone roads collide in quicksand basins that slow and grind desert swarms down.',
     waves: 10,
     startCoins: 270,
@@ -372,6 +590,7 @@ export const MAPS = [
     name: 'Chapel of the Hollow Bell',
     biome: 'graveyard',
     difficulty: 'RELENTLESS',
+    skullBonus: 1.8,
     desc: 'Twin roads wrap the haunted chapel twice. When the bell tolls, the dead freeze.',
     waves: 10,
     startCoins: 285,
@@ -404,6 +623,7 @@ export const MAPS = [
     name: 'The Obsidian Throne',
     biome: 'volcano',
     difficulty: 'NIGHTMARE',
+    skullBonus: 2.0,
     desc: 'Three volcanic siege roads, portal ambushers, and a collapsing bridge. Only overclocked garrisons survive.',
     waves: 10,
     startCoins: 315,
@@ -840,8 +1060,8 @@ export const ABILITIES = [
 ];
 
 // ---------------------------------------------------------------------------
-// META_UPGRADES — 32 permanent upgrades bought with Skulls earned win or lose.
-// Preserves all 14 legacy IDs + 8 weapon unlocks + 10 new effect upgrades.
+// META_UPGRADES — 34 permanent upgrades bought with Skulls earned win or lose.
+// Preserves all 14 legacy IDs + 11 weapon unlocks + 12 effect/roguelike upgrades.
 // ---------------------------------------------------------------------------
 
 export const META_UPGRADES = [
@@ -929,8 +1149,16 @@ export const META_UPGRADES = [
     desc: 'Earn 2% interest on unspent coins after each wave.', perLevel: { interestPct: 2 },
   },
   {
-    id: 'war_garrisons', name: 'War Garrisons', max: 4, baseCost: 55, growth: 1.75,
-    desc: '+1 max placed cap for every turret type.', perLevel: { turretCap: 1 },
+    id: 'war_garrisons', name: 'War Garrisons', max: 5, baseCost: 55, growth: 1.75,
+    desc: '+1 starting weapon spot on every run.', perLevel: { startSpots: 1 },
+  },
+  {
+    id: 'starting_arsenal', name: 'Starting Arsenal', max: 2, baseCost: 110, growth: 2.0,
+    desc: 'Start runs with +1 extra weapon type.', perLevel: { startWeapons: 1 },
+  },
+  {
+    id: 'draft_rerolls', name: 'Draft Rerolls', max: 3, baseCost: 70, growth: 1.8,
+    desc: '+1 free draft reroll per run.', perLevel: { draftRerolls: 1 },
   },
   {
     id: 'soul_harvester', name: 'Soul Harvester', max: 6, baseCost: 45, growth: 1.55,
@@ -1026,34 +1254,26 @@ function resolveMap(map) {
 }
 
 /**
- * Plan one wave.
- * Brutal incremental curve: difficulty tiers scale smoothly across all 10 realms
- * so the 3 starter biomes begin equally tense and Skulls upgrades feel transformative.
+ * Plan one raid (scales indefinitely — no campaign wave cap).
  */
-export function wavePlan(map, wave, endless = false) {
+export function wavePlan(map, raid) {
   const m = resolveMap(map);
   const tier = DIFF_TIER[m.difficulty] ?? 0;
-  const w = Math.max(1, Math.floor(wave) || 1);
+  const r = Math.max(1, Math.floor(raid) || 1);
 
-  const growth = w <= 10 ? Math.pow(1.20, w - 1) : Math.pow(1.20, 9) * Math.pow(1.13, w - 10);
-  const total = Math.min(2800, Math.round(380 * growth * (1 + tier * 0.12)));
+  const total = Math.min(3600, Math.round(120 * Math.pow(1.24, r - 1) * (1 + tier * 0.12)));
+  const interval = Math.max(0.024, 0.14 - r * 0.008 - tier * 0.004);
+  const hpMul = (0.85 + (r - 1) * 0.28 + Math.max(0, r - 4) ** 2 * 0.14) * (1 + tier * 0.3);
+  const speedMul = Math.min(1.75, 1.0 + (r - 1) * 0.03 + tier * 0.02);
+  const armorBonus = Math.floor(Math.max(0, r - 3) / 2) + Math.floor(tier / 2);
+  const eliteChance = r < 3 ? 0 : Math.min(0.35, 0.05 + (r - 3) * 0.025 + tier * 0.015);
 
-  const interval = Math.max(0.032, 0.115 - w * 0.007 - tier * 0.004);
-
-  let hpMul = (1.32 + (w - 1) * 0.36 + Math.max(0, w - 4) ** 2 * 0.11) * (1 + tier * 0.35);
-  if (w > 10) hpMul *= Math.pow(1.24, w - 10);
-  if (endless && w <= 10) hpMul *= 1.15;
-
-  const speedMul = Math.min(1.62, 1.08 + (w - 1) * 0.025 + tier * 0.025);
-  const armorBonus = Math.floor(Math.max(0, w - 2) / 2) + Math.floor(tier / 2);
-  const eliteChance = w < 3 ? 0 : Math.min(0.28, 0.04 + (w - 3) * 0.022 + tier * 0.015);
-
-  let boss = 0;
-  if (w % 5 === 0) boss = endless || w > 10 ? 1 + Math.floor(w / 10) : (w === 10 ? 2 : 1);
+  const boss = r % 5 === 0 ? Math.min(4, Math.floor(r / 5)) : 0;
+  const bossHpMul = hpMul * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45);
   const bossId = m.bossId || 'grave_king';
 
   const mixTable = BIOME_MIX[m.biome] || BIOME_MIX.graveyard;
-  const effectiveWave = w + tier * 2;
+  const effectiveWave = r + tier * 2;
   const mix = [];
   let weightSum = 0;
   for (const e of ENEMIES) {
@@ -1070,7 +1290,7 @@ export function wavePlan(map, wave, endless = false) {
     mix.push({ enemy: 'skeleton', weight: 1 });
   }
 
-  return { total, interval, mix, hpMul, speedMul, armorBonus, eliteChance, boss, bossId };
+  return { total, interval, mix, hpMul, bossHpMul, speedMul, armorBonus, eliteChance, boss, bossId };
 }
 
 // ---------------------------------------------------------------------------
@@ -1181,20 +1401,419 @@ export const ELITE_MODS = [
 ];
 
 // ---------------------------------------------------------------------------
-// RUN_PERKS — Orc Problem-style mid-run field perk draft cards (pick 1 of 3)
+// RUN_CONFIG — core roguelike run parameters
 // ---------------------------------------------------------------------------
 
-export const RUN_PERKS = [
-  { id: 'hollow_bolts', name: 'Hollow-Point Bolts', tag: 'OFFENSE', desc: '+18% damage for all turrets this run.', fx: { damagePct: 0.18 } },
-  { id: 'greased_gears', name: 'Greased Gears', tag: 'OFFENSE', desc: '+15% fire rate for all turrets this run.', fx: { ratePct: 0.15 } },
-  { id: 'long_sights', name: 'Brass Optics', tag: 'TACTICS', desc: '+12% turret range this run.', fx: { rangePct: 0.12 } },
-  { id: 'armor_shred', name: 'Barbed Iron', tag: 'OFFENSE', desc: 'All hits ignore +2 enemy armor this run.', fx: { armorPen: 2 } },
-  { id: 'vital_edges', name: 'Keen Edges', tag: 'OFFENSE', desc: '+12% chance for double-damage crits.', fx: { critChancePct: 0.12 } },
-  { id: 'shrapnel', name: 'Packed Powder', tag: 'OFFENSE', desc: '+22% splash & aura radius this run.', fx: { aoePct: 0.22 } },
-  { id: 'scourge_vials', name: 'Virulent Vials', tag: 'TACTICS', desc: '+30% burn, venom & acid DoT damage.', fx: { dotPct: 0.30 } },
-  { id: 'plunderers', name: 'Bounty Ledger', tag: 'ECONOMY', desc: '+25% coins from kills & wave clears.', fx: { coinPct: 0.25 } },
-  { id: 'deep_pockets', name: 'Quartermaster', tag: 'ECONOMY', desc: '+5% wave interest on saved coins.', fx: { interestPct: 0.05 } },
-  { id: 'iron_gate', name: 'Ironclad Gate', tag: 'DEFENSE', desc: '+6 max Gate HP and repair 6 HP now.', fx: { health: 6 } },
-  { id: 'quick_relics', name: 'Eager Relics', tag: 'TACTICS', desc: '-18% active ability cooldowns.', fx: { abilityCdPct: 0.18 } },
-  { id: 'field_bonus', name: 'War Spoils', tag: 'ECONOMY', desc: '+180 coins immediately & +10% streak gold.', fx: { instantCoins: 180, streakBonusPct: 0.10 } },
+export const RUN_CONFIG = {
+  startWeapons: ['ballista', 'cannon'],
+  startAbilities: ['missile'],
+  startSpots: 5,
+  maxSpotsCap: 24,
+  startRerolls: 1,
+  skipCoinsBase: 60,
+  skipCoinsPerRaid: 15,
+  maxAliveEnemies: 320,
+};
+
+// ---------------------------------------------------------------------------
+// RELICS — 14 build-defining roguelike relics (RUN_PERKS kept as alias)
+// ---------------------------------------------------------------------------
+
+export const RELICS = [
+  { id: 'chain_spark', name: 'Arc Coil', icon: 'lightning', tag: 'OFFENSE', desc: 'Every 4th turret hit arcs lightning to 1 nearby foe for 55% damage.', fx: { chainSpark: 1 } },
+  { id: 'volatile_burn', name: 'Pyre Ash', icon: 'flame', tag: 'OFFENSE', desc: 'Burning foes explode on death for AoE fire damage.', fx: { volatileBurn: 1 } },
+  { id: 'necro_banner', name: 'Ossuary Banner', icon: 'banner', tag: 'TACTICS', desc: 'Every 6th kill raises an allied skeleton marching back to burst.', fx: { necroBanner: 1 } },
+  { id: 'cliff_ricochet', name: 'Cliff Ricochet', icon: 'ricochet', tag: 'OFFENSE', desc: 'Projectiles ricochet off mesa walls once for +20% damage.', fx: { cliffRicochet: 1 } },
+  { id: 'blood_ledger', name: 'Blood Ledger', icon: 'ledger', tag: 'ECONOMY', desc: '+45% coins from kills & clears, but leaks deal +1 Keep damage.', fx: { coinPct: 0.45, bloodLedger: 1 } },
+  { id: 'frost_shatter', name: 'Rime Shatter', icon: 'frost', tag: 'OFFENSE', desc: 'Slowed or stunned enemies take +35% damage from all hits.', fx: { frostShatter: 1 } },
+  { id: 'executioner', name: "Headsman's Mark", icon: 'skull', tag: 'OFFENSE', desc: 'Elites and bosses below 50% HP take +45% damage.', fx: { executioner: 1 } },
+  { id: 'gold_interest', name: 'Iron Vault', icon: 'coin', tag: 'ECONOMY', desc: 'Earn +8% extra interest on unspent coins after every raid.', fx: { interestPct: 0.08 } },
+  { id: 'lucky_dice', name: 'Bone Dice', icon: 'dice', tag: 'TACTICS', desc: '+1 draft reroll per run and +10% crit chance.', fx: { draftRerolls: 1, critChancePct: 0.10 } },
+  { id: 'vampiric_keep', name: 'Siphon Gate', icon: 'heart', tag: 'DEFENSE', desc: 'Every 120 kills restores +1 Keep HP (up to max).', fx: { vampiricKeep: 1 } },
+  { id: 'overcharge_bolts', name: 'Overcharge Bolts', icon: 'bolt', tag: 'OFFENSE', desc: 'All turrets deal +22% damage and ignore +1 enemy armor.', fx: { damagePct: 0.22, armorPen: 1 } },
+  { id: 'rapid_gears', name: 'Rapid Gears', icon: 'gear', tag: 'OFFENSE', desc: 'All turrets fire +18% faster.', fx: { ratePct: 0.18 } },
+  { id: 'long_optics', name: 'Brass Optics', icon: 'optics', tag: 'TACTICS', desc: 'All turrets gain +15% range and +12% blast radius.', fx: { rangePct: 0.15, aoePct: 0.12 } },
+  { id: 'ability_surge', name: 'Relic Surge', icon: 'surge', tag: 'TACTICS', desc: 'Abilities recharge 22% faster and deal +25% damage.', fx: { abilityCdPct: 0.22, abilityDmgPct: 0.25 } },
 ];
+
+export const RUN_PERKS = RELICS;
+
+// ---------------------------------------------------------------------------
+// DRAFT GENERATOR — 3 distinct roguelike reward cards after every raid clear
+// ---------------------------------------------------------------------------
+
+const DRAFT_COLORS = {
+  new_weapon: '#57a85d',
+  add_spot: '#e8b84b',
+  weapon_upgrade: '#4f94b8',
+  relic: '#b8764a',
+  ability: '#7d6bb3',
+  economy: '#c9a24b',
+};
+
+const EPIC_RELICS = new Set([
+  'necro_banner', 'cliff_ricochet', 'chain_spark', 'volatile_burn', 'executioner', 'blood_ledger',
+]);
+
+function pickWeightedEntry(entries, rng) {
+  if (!entries.length) return null;
+  let total = 0;
+  for (let i = 0; i < entries.length; i++) total += Math.max(0.01, entries[i].weight || 1);
+  let roll = rng() * total;
+  for (let i = 0; i < entries.length; i++) {
+    roll -= Math.max(0.01, entries[i].weight || 1);
+    if (roll <= 0) return entries[i];
+  }
+  return entries[entries.length - 1];
+}
+
+function buildSpotCard(amount, rarity) {
+  return {
+    card: {
+      id: `add_spot_${amount}`,
+      category: 'add_spot',
+      tag: 'SPOT',
+      title: `+${amount} Weapon Spot${amount > 1 ? 's' : ''}`,
+      subtitle: amount > 1 ? 'Major Expansion' : 'Expansion',
+      desc: `Place up to ${amount} more turret${amount > 1 ? 's' : ''} on cliff edges this run.`,
+      rarity,
+      iconKey: 'spot',
+      color: DRAFT_COLORS.add_spot,
+      payload: { amount },
+    },
+    weight: amount > 1 ? 1.4 : 2.1,
+    immediate: true,
+  };
+}
+
+export function generateDraftChoices(ctx = {}) {
+  const rng = typeof ctx.rand === 'function' ? ctx.rand : Math.random;
+  const raid = Math.max(1, Math.floor(ctx.raid) || 1);
+  const mapObj = resolveMap(ctx.map);
+  const mapBiome = mapObj?.biome || 'graveyard';
+  const maxSpotsCap = ctx.maxSpotsCap || RUN_CONFIG.maxSpotsCap;
+  const maxSpots = ctx.maxSpots ?? RUN_CONFIG.startSpots;
+  const remainingSpots = Math.max(0, maxSpotsCap - maxSpots);
+  const ownedWeapons = new Set(ctx.ownedWeapons || RUN_CONFIG.startWeapons);
+  const ownedAbilities = new Set(ctx.ownedAbilities || RUN_CONFIG.startAbilities);
+  const ownedRelics = new Set(ctx.ownedRelics || []);
+  const prevIds = new Set(ctx.prevCardIds || []);
+  const turretCounts = ctx.turretCounts || {};
+
+  const pool = [];
+  const weaponEntries = [];
+  let spotOneEntry = null;
+  const spotEntries = [];
+
+  // 1. New unowned weapons (biome-matching weighted higher)
+  for (const w of WEAPONS) {
+    if (ownedWeapons.has(w.id)) continue;
+    const weight = w.biome === mapBiome ? 3.0 : (w.biome === null ? 1.6 : 1.0);
+    const entry = {
+      card: {
+        id: `new_weapon_${w.id}`,
+        category: 'new_weapon',
+        tag: 'WEAPON',
+        title: w.name,
+        subtitle: `${w.cost}c · ${w.biome ? w.biome.toUpperCase() : 'CORE'}`,
+        desc: w.desc,
+        rarity: w.cost >= 95 ? 'rare' : 'common',
+        iconKey: w.id,
+        color: DRAFT_COLORS.new_weapon,
+        payload: { weaponId: w.id },
+      },
+      weight,
+      immediate: false,
+    };
+    weaponEntries.push(entry);
+    pool.push(entry);
+  }
+
+  // 2. Shared spot expansion (never offered at or above maxSpotsCap)
+  if (remainingSpots > 0) {
+    spotOneEntry = buildSpotCard(1, 'common');
+    spotEntries.push(spotOneEntry);
+    pool.push(spotOneEntry);
+    if (raid >= 4 && remainingSpots >= 2) {
+      const spotTwoEntry = buildSpotCard(2, 'rare');
+      spotEntries.push(spotTwoEntry);
+      pool.push(spotTwoEntry);
+    }
+  }
+
+  // 3. Weapon upgrades for owned weapons (cap+rate / free level-up all / type mod)
+  for (const wid of ownedWeapons) {
+    const w = WEAPONS.find((item) => item.id === wid);
+    if (!w) continue;
+    const placed = turretCounts[wid] || 0;
+
+    pool.push({
+      card: {
+        id: `upg_cap_${wid}`,
+        category: 'weapon_upgrade',
+        tag: 'UPGRADE',
+        title: `${w.shortName} Garrison`,
+        subtitle: '+1 Cap · +12% Rate',
+        desc: `Raise ${w.name} cap by +1 and boost fire rate +12%.`,
+        rarity: 'common',
+        iconKey: wid,
+        color: DRAFT_COLORS.weapon_upgrade,
+        payload: { weaponId: wid, addCap: 1, mod: { rateMul: 1.12 } },
+      },
+      weight: 1.25,
+      immediate: true,
+    });
+
+    if (placed > 0) {
+      pool.push({
+        card: {
+          id: `upg_lvl_${wid}`,
+          category: 'weapon_upgrade',
+          tag: 'UPGRADE',
+          title: `${w.shortName} Promotion`,
+          subtitle: `${placed} Placed +1 Lv`,
+          desc: `Upgrade every placed ${w.name} by +1 level for free (max Lv 5).`,
+          rarity: 'rare',
+          iconKey: wid,
+          color: DRAFT_COLORS.weapon_upgrade,
+          payload: { weaponId: wid, levelUpAll: 1 },
+        },
+        weight: 1.85,
+        immediate: true,
+      });
+    }
+
+    let mod;
+    let subtitle;
+    let desc;
+    if (w.aoe > 0) {
+      mod = { dmgMul: 1.18, splash: 1.18 };
+      subtitle = '+18% DMG · +18% Blast';
+      desc = `Enhance ${w.name} with +18% damage and +18% blast radius.`;
+    } else if (w.chain > 0) {
+      mod = { dmgMul: 1.15, chain: 1 };
+      subtitle = '+15% DMG · +1 Chain';
+      desc = `Enhance ${w.name} with +15% damage and +1 chain jump.`;
+    } else if (w.slow > 0) {
+      mod = { rateMul: 1.15, slow: 0.08 };
+      subtitle = '+15% Rate · +8% Slow';
+      desc = `Enhance ${w.name} with +15% fire rate and +8% deeper slow.`;
+    } else {
+      mod = { dmgMul: 1.24, rateMul: 1.08 };
+      subtitle = '+24% DMG · +8% Rate';
+      desc = `Enhance ${w.name} with +24% damage and +8% fire rate.`;
+    }
+    pool.push({
+      card: {
+        id: `upg_mod_${wid}`,
+        category: 'weapon_upgrade',
+        tag: 'UPGRADE',
+        title: `${w.shortName} Retrofit`,
+        subtitle,
+        desc,
+        rarity: 'rare',
+        iconKey: wid,
+        color: DRAFT_COLORS.weapon_upgrade,
+        payload: { weaponId: wid, mod },
+      },
+      weight: placed > 0 ? 1.55 : 0.95,
+      immediate: true,
+    });
+  }
+
+  // 4. Relics (never offer already owned relics)
+  for (const r of RELICS) {
+    if (ownedRelics.has(r.id)) continue;
+    pool.push({
+      card: {
+        id: `relic_${r.id}`,
+        category: 'relic',
+        tag: 'RELIC',
+        title: r.name,
+        subtitle: r.tag,
+        desc: r.desc,
+        rarity: EPIC_RELICS.has(r.id) ? 'epic' : 'rare',
+        iconKey: r.icon,
+        color: DRAFT_COLORS.relic,
+        payload: { relicId: r.id },
+      },
+      weight: 1.6,
+      immediate: true,
+    });
+  }
+
+  // 5. Abilities (unlock new or upgrade existing)
+  for (const a of ABILITIES) {
+    if (!ownedAbilities.has(a.id)) {
+      pool.push({
+        card: {
+          id: `abil_unlock_${a.id}`,
+          category: 'ability',
+          tag: 'ABILITY',
+          title: a.name,
+          subtitle: 'New Ability',
+          desc: a.desc,
+          rarity: 'rare',
+          iconKey: a.kind,
+          color: DRAFT_COLORS.ability,
+          payload: { abilityId: a.id, unlock: true },
+        },
+        weight: raid >= 2 ? 1.7 : 0.9,
+        immediate: true,
+      });
+    } else {
+      pool.push({
+        card: {
+          id: `abil_upg_${a.id}`,
+          category: 'ability',
+          tag: 'ABILITY',
+          title: `${a.name} +`,
+          subtitle: '-20% CD · +25% DMG',
+          desc: `Upgrade ${a.name}: 20% faster recharge and +25% damage.`,
+          rarity: 'common',
+          iconKey: a.kind,
+          color: DRAFT_COLORS.ability,
+          payload: { abilityId: a.id, cdPct: 0.20, dmgPct: 0.25 },
+        },
+        weight: 0.95,
+        immediate: true,
+      });
+    }
+  }
+
+  // 6. Economy cards (max 1 per draft)
+  const coinAmt = 110 + raid * 25;
+  pool.push({
+    card: {
+      id: 'econ_coins',
+      category: 'economy',
+      tag: 'ECONOMY',
+      title: 'War Chest',
+      subtitle: `+${coinAmt} Coins`,
+      desc: `Claim ${coinAmt} coins immediately for builds and upgrades.`,
+      rarity: 'common',
+      iconKey: 'coin',
+      color: DRAFT_COLORS.economy,
+      payload: { coins: coinAmt },
+    },
+    weight: 1.15,
+    immediate: true,
+  });
+
+  pool.push({
+    card: {
+      id: 'econ_keep',
+      category: 'economy',
+      tag: 'ECONOMY',
+      title: 'Masonry Crew',
+      subtitle: '+2 Max HP · Heal 5',
+      desc: 'Fortify the Keep: +2 max HP and repair 5 HP immediately.',
+      rarity: 'common',
+      iconKey: 'heart',
+      color: DRAFT_COLORS.economy,
+      payload: { heal: 5, maxHp: 2 },
+    },
+    weight: 0.95,
+    immediate: true,
+  });
+
+  const surgeCoins = 75 + raid * 15;
+  pool.push({
+    card: {
+      id: 'econ_surge',
+      category: 'economy',
+      tag: 'ECONOMY',
+      title: 'Arcane Cache',
+      subtitle: `+${surgeCoins}c · Reset CDs`,
+      desc: `Gain ${surgeCoins} coins and recharge all active abilities now.`,
+      rarity: 'rare',
+      iconKey: 'surge',
+      color: DRAFT_COLORS.economy,
+      payload: { coins: surgeCoins, chargeAbilities: true },
+    },
+    weight: 0.85,
+    immediate: true,
+  });
+
+  const picked = [];
+  const usedIds = new Set();
+  const catCounts = {};
+  const addEntry = (entry) => {
+    if (!entry || usedIds.has(entry.card.id)) return false;
+    picked.push(entry);
+    usedIds.add(entry.card.id);
+    const cat = entry.card.category;
+    catCounts[cat] = (catCounts[cat] || 0) + 1;
+    return true;
+  };
+
+  const candidatesFor = (list, allowPrev, allowDupCat, limitRepeatCats = true) =>
+    list.filter((e) => {
+      const { id, category } = e.card;
+      if (usedIds.has(id)) return false;
+      if (category === 'economy' && (catCounts.economy || 0) >= 1) return false;
+      if (category === 'add_spot' && (catCounts.add_spot || 0) >= 1) return false;
+      if (!allowPrev && prevIds.has(id)) return false;
+      if (!allowDupCat && (catCounts[category] || 0) >= 1) return false;
+      if (limitRepeatCats && category === 'new_weapon' && (catCounts.new_weapon || 0) >= 1) return false;
+      return true;
+    });
+
+  // Raid 1 clear guarantees BOTH a new_weapon AND +1 Weapon Spot
+  if (raid === 1) {
+    if (weaponEntries.length > 0) {
+      const freshWeapons = weaponEntries.filter((e) => !prevIds.has(e.card.id));
+      const choice = pickWeightedEntry(freshWeapons.length ? freshWeapons : weaponEntries, rng);
+      addEntry(choice);
+    }
+    if (spotOneEntry) addEntry(spotOneEntry);
+  } else if (!ctx.seenSpotCard && raid <= 3 && spotEntries.length > 0) {
+    const freshSpots = spotEntries.filter((e) => !prevIds.has(e.card.id));
+    const choice = pickWeightedEntry(freshSpots.length ? freshSpots : spotEntries, rng);
+    addEntry(choice);
+  }
+
+  // Fill remaining slots up to 3 respecting uniqueness, reroll avoidance & category variety
+  const tiers = [
+    [false, false, true],
+    [false, true, true],
+    [false, true, false],
+    [true, false, true],
+    [true, true, true],
+    [true, true, false],
+  ];
+  while (picked.length < 3) {
+    let added = false;
+    for (const [allowPrev, allowDupCat, limitRepeat] of tiers) {
+      const avail = candidatesFor(pool, allowPrev, allowDupCat, limitRepeat);
+      if (avail.length > 0) {
+        addEntry(pickWeightedEntry(avail, rng));
+        added = true;
+        break;
+      }
+    }
+    if (!added) break;
+  }
+
+  // Ensure at least 1 card is immediately usable right now
+  if (picked.length > 0 && !picked.some((e) => e.immediate)) {
+    const immPool = pool.filter(
+      (e) => e.immediate && !usedIds.has(e.card.id)
+        && (e.card.category !== 'economy' || (catCounts.economy || 0) < 1)
+        && (e.card.category !== 'add_spot' || (catCounts.add_spot || 0) < 1)
+    );
+    const immFresh = immPool.filter((e) => !prevIds.has(e.card.id));
+    const replacement = pickWeightedEntry(immFresh.length ? immFresh : immPool, rng);
+    if (replacement) picked[picked.length - 1] = replacement;
+  }
+
+  // Shuffle presentation order using rng
+  for (let i = picked.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = picked[i];
+    picked[i] = picked[j];
+    picked[j] = tmp;
+  }
+
+  return picked.map((e) => e.card);
+}

@@ -14,11 +14,17 @@
 //               beam, spawnRing, ghostRing, coin, muzzle, airstrike_glider, puff_white, vortex_ring,
 //               muzzle_cone, torch_pool.
 
-import { WORLD_L, WORLD_P, orientMap } from '../data/gameData.js';
+import {
+  WORLD_L, WORLD_P, orientMap,
+  CHANNEL_BASE_W, buildSplineRoute, distToSplineSamples,
+} from '../data/gameData.js';
 
 const OUTLINE = '#140f0a';
 const BONE = '#f2ebd6';
 const BONE_SHADE = '#c9bb98';
+const BONE_BRIGHT = '#f6f0de';
+const BONE_BRIGHT_SHADE = '#d4c9ab';
+const ALLY_BONE = '#9ce6da';
 const WOOD = '#7a5636';
 const WOOD_DARK = '#54391f';
 const WOOD_LIGHT = '#9a744a';
@@ -204,8 +210,8 @@ function drawMiniBone(ctx, x, y, len, ang, fillColor) {
 // ------------------------------------------------------------------ enemies
 
 const ENEMY_STYLE = {
-  normal: { tunic: '#2f2820', accent: '#99482c', eye: '#e6ae4c', bodyW: 9.4 },
-  runner: { tunic: '#3e2d1e', accent: '#a83c28', eye: '#edb64c', bodyW: 8.4, lean: 2 },
+  normal: { tunic: '#363e47', accent: '#99482c', eye: '#e6ae4c', bodyW: 9.4 },
+  runner: { tunic: '#363e47', accent: '#a83c28', eye: '#edb64c', bodyW: 8.4, lean: 2 },
   armored: { tunic: '#2d3337', accent: '#949ca3', eye: '#e6ae4c', bodyW: 10.2 },
   brute: { tunic: '#291e17', accent: '#824c28', eye: '#d95830', bodyW: 12.2, big: 1 },
   shield: { tunic: '#332b21', accent: '#755a3a', eye: '#e6ae4c', bodyW: 9.4 },
@@ -235,8 +241,11 @@ function behaviorOf(enemy) {
 }
 
 function drawSkull(ctx, cx, cy, r, style, behavior, boneColor) {
-  const base = boneColor || (behavior === 'ghost' ? '#e2eae4' : BONE);
-  const dark = boneColor ? shade(boneColor, -0.14) : (behavior === 'ghost' ? '#d7e0da' : BONE_SHADE);
+  const isBright = behavior === 'normal' || behavior === 'runner';
+  const base = boneColor || (behavior === 'ghost' ? '#e2eae4' : isBright ? BONE_BRIGHT : BONE);
+  const dark = boneColor
+    ? shade(boneColor, -0.14)
+    : (behavior === 'ghost' ? '#d7e0da' : isBright ? BONE_BRIGHT_SHADE : BONE_SHADE);
   rrect(ctx, cx - r * 0.62, cy + r * 0.42, r * 1.24, r * 0.72, r * 0.3, dark, OUTLINE, 1.8);
   ell(ctx, cx, cy, r, r * 1.06, base, OUTLINE, 2);
   ell(ctx, cx + r * 0.52, cy + r * 0.34, r * 0.34, r * 0.44, alpha(dark, 0.58));
@@ -733,11 +742,15 @@ function drawBiomeEnemy(ctx, ox, id, frame) {
   }
 }
 
-function drawEnemyFrame(ctx, ox, behavior, frame, tint, id) {
+function drawEnemyFrame(ctx, ox, behavior, frame, tint, id, opts) {
   if (id && drawBiomeEnemy(ctx, ox, id, frame)) return;
 
-  const st = ENEMY_STYLE[behavior] || ENEMY_STYLE.normal;
-  const tunic = tint ? col(tint, st.tunic) : st.tunic;
+  const baseSt = ENEMY_STYLE[behavior] || ENEMY_STYLE.normal;
+  const st = opts && opts.style ? { ...baseSt, ...opts.style } : baseSt;
+  const tunic = (opts && opts.tunic) ? col(opts.tunic, st.tunic) : (tint ? col(tint, st.tunic) : st.tunic);
+  const isBright = behavior === 'normal' || behavior === 'runner';
+  const boneCol = (opts && opts.bone) ? opts.bone : (isBright ? BONE_BRIGHT : BONE);
+  const boneShadeCol = (opts && opts.bone) ? shade(opts.bone, -0.14) : (isBright ? BONE_BRIGHT_SHADE : BONE_SHADE);
   const swing = [-1, 0, 1, 0][frame];
   const bob = [0, -1.4, 0, -1.4][frame];
   const lean = st.lean || 0;
@@ -775,15 +788,15 @@ function drawEnemyFrame(ctx, ox, behavior, frame, tint, id) {
   if (behavior !== 'ghost' && behavior !== 'necro') {
     const stride = behavior === 'runner' ? 6.5 : 4.6;
     const liftL = swing < 0 ? 2.4 : 0, liftR = swing > 0 ? 2.4 : 0;
-    limb(ctx, cx - 3.4 * big, hipY, cx - 3.4 * big + swing * stride, footY - liftL, 3);
-    limb(ctx, cx + 3.4 * big, hipY, cx + 3.4 * big - swing * stride, footY - liftR, 3);
-    ell(ctx, cx - 3.4 * big + swing * stride + 1.4, footY - liftL + 0.6, 3, 1.7, BONE, OUTLINE, 1.3);
-    ell(ctx, cx + 3.4 * big - swing * stride + 1.4, footY - liftR + 0.6, 3, 1.7, BONE, OUTLINE, 1.3);
+    limb(ctx, cx - 3.4 * big, hipY, cx - 3.4 * big + swing * stride, footY - liftL, 3, boneCol);
+    limb(ctx, cx + 3.4 * big, hipY, cx + 3.4 * big - swing * stride, footY - liftR, 3, boneCol);
+    ell(ctx, cx - 3.4 * big + swing * stride + 1.4, footY - liftL + 0.6, 3, 1.7, boneCol, OUTLINE, 1.3);
+    ell(ctx, cx + 3.4 * big - swing * stride + 1.4, footY - liftR + 0.6, 3, 1.7, boneCol, OUTLINE, 1.3);
   }
 
   const armSwing = swing * (behavior === 'runner' ? 5 : 3.6);
   if (behavior !== 'shield' && behavior !== 'bomber') {
-    limb(ctx, cx - bodyW + 1, shoulderY + 1.5, cx - bodyW - 2.4 + armSwing, shoulderY + 10.5 * big, st.big ? 3.8 : 2.8);
+    limb(ctx, cx - bodyW + 1, shoulderY + 1.5, cx - bodyW - 2.4 + armSwing, shoulderY + 10.5 * big, st.big ? 3.8 : 2.8, boneCol);
   }
 
   if (behavior === 'ghost') {
@@ -834,13 +847,16 @@ function drawEnemyFrame(ctx, ox, behavior, frame, tint, id) {
       circ(ctx, cx - bodyW + 3.6, shoulderY + 1.6, 1.1, BRASS_LIGHT);
       circ(ctx, cx + bodyW - 3.6, shoulderY + 1.6, 1.1, BRASS_LIGHT);
     } else {
-      ctx.strokeStyle = BONE; ctx.lineWidth = 2;
-      for (let i = 0; i < 2; i++) {
+      const ribCount = (isBright || (opts && opts.bone)) ? 3 : 2;
+      const ribStart = ribCount === 3 ? shoulderY + 1.3 : shoulderY + 2.2;
+      const ribStep = ribCount === 3 ? 2.9 : 3.6;
+      ctx.strokeStyle = boneCol; ctx.lineWidth = 2;
+      for (let i = 0; i < ribCount; i++) {
         ctx.beginPath();
-        ctx.arc(cx, shoulderY + 2.2 + i * 3.6, 5.6 * big - i * 0.8, 0.3, Math.PI - 0.3);
+        ctx.arc(cx, ribStart + i * ribStep, 5.7 * big - i * 0.65, 0.28, Math.PI - 0.28);
         ctx.stroke();
       }
-      line(ctx, cx, shoulderY - 1, cx, shoulderY + 8.5, BONE_SHADE, 2);
+      line(ctx, cx, shoulderY - 1, cx, shoulderY + 8.5, boneShadeCol, 2);
       rrect(ctx, cx - bodyW + 0.5, hipY - 2.6, (bodyW - 0.5) * 2, 3.4, 1.2, WOOD_DARK, OUTLINE, 1.2);
       rrect(ctx, cx - 2.2, hipY - 2.9, 4.4, 4, 1, BRASS, OUTLINE, 1.1);
     }
@@ -867,8 +883,8 @@ function drawEnemyFrame(ctx, ox, behavior, frame, tint, id) {
     const spark = frame % 2 === 0 ? 2.6 : 1.7;
     circ(ctx, bx + 8.9, by - 14.6, spark, '#e8a83e');
     circ(ctx, bx + 8.9, by - 14.6, spark * 0.45, '#f6e3ae');
-    limb(ctx, cx - bodyW + 1, shoulderY + 1, bx - 10, by + 1, 2.8);
-    limb(ctx, cx + bodyW - 1, shoulderY + 1, bx + 10, by + 1, 2.8);
+    limb(ctx, cx - bodyW + 1, shoulderY + 1, bx - 10, by + 1, 2.8, boneCol);
+    limb(ctx, cx + bodyW - 1, shoulderY + 1, bx + 10, by + 1, 2.8, boneCol);
   } else if (behavior === 'shield') {
     const sx = cx + 2.5, sy = shoulderY - 1;
     ctx.beginPath();
@@ -885,12 +901,12 @@ function drawEnemyFrame(ctx, ox, behavior, frame, tint, id) {
     rrect(ctx, sx - 8, sy, 16, 3.6, 1.4, IRON, OUTLINE, 1.3);
     circ(ctx, sx, sy + 9.5, 3.6, IRON_LIGHT, OUTLINE, 1.6);
     circ(ctx, sx, sy + 9.5, 1.5, BRASS);
-    limb(ctx, cx - bodyW + 1, shoulderY + 1.5, cx - bodyW - 2.6 - armSwing, shoulderY + 10.5, 2.8);
+    limb(ctx, cx - bodyW + 1, shoulderY + 1.5, cx - bodyW - 2.6 - armSwing, shoulderY + 10.5, 2.8, boneCol);
   } else if (behavior !== 'necro') {
-    limb(ctx, cx + bodyW - 1, shoulderY + 1.5, cx + bodyW + 2.4 - armSwing, shoulderY + 10.5 * big, st.big ? 3.8 : 2.8);
+    limb(ctx, cx + bodyW - 1, shoulderY + 1.5, cx + bodyW + 2.4 - armSwing, shoulderY + 10.5 * big, st.big ? 3.8 : 2.8, boneCol);
   } else {
-    limb(ctx, cx + bodyW - 2, shoulderY + 1.5, cx + bodyW + 3.4, shoulderY + 8, 2.8);
-    limb(ctx, cx - bodyW + 1, shoulderY + 1.5, cx - bodyW - 2.2 + armSwing, shoulderY + 10, 2.8);
+    limb(ctx, cx + bodyW - 2, shoulderY + 1.5, cx + bodyW + 3.4, shoulderY + 8, 2.8, boneCol);
+    limb(ctx, cx - bodyW + 1, shoulderY + 1.5, cx - bodyW - 2.2 + armSwing, shoulderY + 10, 2.8, boneCol);
   }
 
   if (behavior === 'necro') {
@@ -902,7 +918,7 @@ function drawEnemyFrame(ctx, ox, behavior, frame, tint, id) {
     poly(ctx, [[cx - headR + 2, headY - 4.5], [cx - headR - 7.5, headY - 7.5], [cx - headR - 6, headY - 1.5], [cx - headR + 2.5, headY - 0.5]], hc, OUTLINE, 1.6);
     poly(ctx, [[cx + headR - 2, headY - 4.5], [cx + headR + 7.5, headY - 7.5], [cx + headR + 6, headY - 1.5], [cx + headR - 2.5, headY - 0.5]], hc, OUTLINE, 1.6);
   }
-  drawSkull(ctx, cx, headY, headR, st, behavior);
+  drawSkull(ctx, cx, headY, headR, st, behavior, opts && opts.bone ? opts.bone : undefined);
   if (id && /wolf|hound/.test(id)) {
     poly(ctx, [[cx - headR + 0.5, headY - headR + 2.5], [cx - headR - 1.6, headY - headR - 4.6], [cx - headR + 4.6, headY - headR + 0.4]], BONE_SHADE, OUTLINE, 1.5);
     poly(ctx, [[cx + headR - 0.5, headY - headR + 2.5], [cx + headR + 1.6, headY - headR - 4.6], [cx + headR - 4.6, headY - headR + 0.4]], BONE_SHADE, OUTLINE, 1.5);
@@ -950,6 +966,18 @@ function enemySheet(behavior, tint, id) {
   const c = mkCanvas(36 * 4, 44);
   const ctx = c.getContext('2d');
   for (let f = 0; f < 4; f++) drawEnemyFrame(ctx, f * 36, behavior, f, tint, id);
+  return c;
+}
+
+function allySkeletonSheet() {
+  const c = mkCanvas(36 * 4, 44);
+  const ctx = c.getContext('2d');
+  const allyOpts = {
+    bone: ALLY_BONE,
+    tunic: '#1f4547',
+    style: { eye: '#e4fff9', accent: '#56c4b4' },
+  };
+  for (let f = 0; f < 4; f++) drawEnemyFrame(ctx, f * 36, 'normal', f, null, null, allyOpts);
   return c;
 }
 
@@ -2297,6 +2325,10 @@ export function createTextures(scene, data) {
     addSheet(scene, key, enemySheet(behaviorOf(e), tint, e.id), 36, 44);
   }
 
+  if (!scene.textures.exists('ally_skeleton')) {
+    addSheet(scene, 'ally_skeleton', allySkeletonSheet(), 36, 44);
+  }
+
   const seenWeapon = new Set();
   for (const w of weapons) {
     if (!w || !w.id || seenWeapon.has(w.id)) continue;
@@ -3388,10 +3420,593 @@ function drawExit(ctx, x, y, ang, _pal, worldW, worldH, biome) {
   ctx.restore();
 }
 
+// ---- inverted 2.5D flat-shaded mesa renderer (ZERO gradients, ZERO glow, ZERO hex pads) ----
+
+const MESA_DEFAULT_PALETTE = {
+  wall: '#8fbf6a',
+  wallAlt: '#e8ddba',
+  cliff: '#8a6b45',
+  wallDark: '#6c5335',
+  path: '#10222e',
+  pathEdge: '#08131b',
+  pathLight: '#183040',
+  accent: '#f2ebd6',
+  decor: '#5d7d44',
+};
+
+function mesaTintMask(maskCanvas, color, w, h) {
+  const tc = mkCanvas(w, h);
+  const tctx = tc.getContext('2d');
+  tctx.drawImage(maskCanvas, 0, 0);
+  tctx.globalCompositeOperation = 'source-in';
+  tctx.fillStyle = color;
+  tctx.fillRect(0, 0, w, h);
+  return tc;
+}
+
+function mesaShiftBand(maskCanvas, dyBottom, dyTop, color, w, h) {
+  const bc = mkCanvas(w, h);
+  const bctx = bc.getContext('2d');
+  bctx.drawImage(maskCanvas, 0, dyBottom);
+  bctx.globalCompositeOperation = 'destination-out';
+  bctx.drawImage(maskCanvas, 0, dyTop);
+  bctx.globalCompositeOperation = 'source-in';
+  bctx.fillStyle = color;
+  bctx.fillRect(0, 0, w, h);
+  return bc;
+}
+
+function buildAccentMesaMask(platMask, seeds, worldW, worldH) {
+  if (!Array.isArray(seeds) || seeds.length === 0) return null;
+  const scale = 4;
+  const sw = Math.ceil(worldW / scale);
+  const sh = Math.ceil(worldH / scale);
+  const small = mkCanvas(sw, sh);
+  const sctx = small.getContext('2d');
+  sctx.imageSmoothingEnabled = false;
+  sctx.drawImage(platMask, 0, 0, sw, sh);
+  const img = sctx.getImageData(0, 0, sw, sh).data;
+  const total = sw * sh;
+  const isOpaque = (idx) => img[idx * 4 + 3] >= 128;
+
+  const selected = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let anySelected = false;
+
+  for (const seed of seeds) {
+    if (!Array.isArray(seed) || seed.length < 2) continue;
+    let gx = Math.max(0, Math.min(sw - 1, Math.round(seed[0] / scale)));
+    let gy = Math.max(0, Math.min(sh - 1, Math.round(seed[1] / scale)));
+    if (!isOpaque(gy * sw + gx)) {
+      let found = false;
+      for (let r = 1; r <= 20 && !found; r++) {
+        for (let dy = -r; dy <= r && !found; dy++) {
+          for (let dx = -r; dx <= r && !found; dx++) {
+            if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+            const nx = gx + dx;
+            const ny = gy + dy;
+            if (nx < 0 || ny < 0 || nx >= sw || ny >= sh) continue;
+            if (isOpaque(ny * sw + nx)) {
+              gx = nx;
+              gy = ny;
+              found = true;
+            }
+          }
+        }
+      }
+      if (!found) continue;
+    }
+
+    const startIdx = gy * sw + gx;
+    if (selected[startIdx]) continue;
+    let head = 0;
+    let tail = 0;
+    selected[startIdx] = 1;
+    queue[tail++] = startIdx;
+    anySelected = true;
+
+    while (head < tail) {
+      const idx = queue[head++];
+      const x = idx % sw;
+      const y = (idx - x) / sw;
+      if (x > 0) {
+        const n = idx - 1;
+        if (!selected[n] && isOpaque(n)) { selected[n] = 1; queue[tail++] = n; }
+      }
+      if (x + 1 < sw) {
+        const n = idx + 1;
+        if (!selected[n] && isOpaque(n)) { selected[n] = 1; queue[tail++] = n; }
+      }
+      if (y > 0) {
+        const n = idx - sw;
+        if (!selected[n] && isOpaque(n)) { selected[n] = 1; queue[tail++] = n; }
+      }
+      if (y + 1 < sh) {
+        const n = idx + sw;
+        if (!selected[n] && isOpaque(n)) { selected[n] = 1; queue[tail++] = n; }
+      }
+    }
+  }
+
+  if (!anySelected) return null;
+
+  // Dilate strictly into non-opaque channel pixels so upscaled curved edges have zero slivers
+  // and neighboring mesas can never be bled into across tight chokes.
+  const outBuf = new Uint8Array(selected);
+  for (let y = 0; y < sh; y++) {
+    const row = y * sw;
+    for (let x = 0; x < sw; x++) {
+      const idx = row + x;
+      if (!selected[idx]) continue;
+      if (x > 0 && !isOpaque(idx - 1)) outBuf[idx - 1] = 1;
+      if (x + 1 < sw && !isOpaque(idx + 1)) outBuf[idx + 1] = 1;
+      if (y > 0 && !isOpaque(idx - sw)) outBuf[idx - sw] = 1;
+      if (y + 1 < sh && !isOpaque(idx + sw)) outBuf[idx + sw] = 1;
+      if (x > 0 && y > 0 && !isOpaque(idx - sw - 1)) outBuf[idx - sw - 1] = 1;
+      if (x + 1 < sw && y > 0 && !isOpaque(idx - sw + 1)) outBuf[idx - sw + 1] = 1;
+      if (x > 0 && y + 1 < sh && !isOpaque(idx + sw - 1)) outBuf[idx + sw - 1] = 1;
+      if (x + 1 < sw && y + 1 < sh && !isOpaque(idx + sw + 1)) outBuf[idx + sw + 1] = 1;
+    }
+  }
+
+  const lowCanvas = mkCanvas(sw, sh);
+  const lctx = lowCanvas.getContext('2d');
+  const outImg = lctx.createImageData(sw, sh);
+  const outData = outImg.data;
+  for (let i = 0; i < total; i++) {
+    if (!outBuf[i]) continue;
+    const o = i * 4;
+    outData[o] = 255;
+    outData[o + 1] = 255;
+    outData[o + 2] = 255;
+    outData[o + 3] = 255;
+  }
+  lctx.putImageData(outImg, 0, 0);
+
+  const fullMask = mkCanvas(worldW, worldH);
+  const fctx = fullMask.getContext('2d');
+  fctx.imageSmoothingEnabled = false;
+  fctx.drawImage(lowCanvas, 0, 0, sw * scale, sh * scale);
+  fctx.globalCompositeOperation = 'destination-in';
+  fctx.drawImage(platMask, 0, 0);
+  fctx.globalCompositeOperation = 'source-over';
+  return fullMask;
+}
+
+function traceSmoothClosed(ctx, pts, oy) {
+  const n = pts.length;
+  const mx0 = (pts[n - 1][0] + pts[0][0]) * 0.5;
+  const my0 = (pts[n - 1][1] + pts[0][1]) * 0.5 + oy;
+  ctx.beginPath();
+  ctx.moveTo(mx0, my0);
+  for (let i = 0; i < n; i++) {
+    const curr = pts[i];
+    const next = pts[(i + 1) % n];
+    const mx = (curr[0] + next[0]) * 0.5;
+    const my = (curr[1] + next[1]) * 0.5 + oy;
+    ctx.quadraticCurveTo(curr[0], curr[1] + oy, mx, my);
+  }
+  ctx.closePath();
+}
+
+function drawTerraceBlob(ctx, blob, rand) {
+  const bx = Array.isArray(blob) ? blob[0] : blob.x;
+  const by = Array.isArray(blob) ? blob[1] : blob.y;
+  const rx = (Array.isArray(blob) ? blob[2] : blob.rx) || 90;
+  const ry = (Array.isArray(blob) ? blob[3] : blob.ry) || rx * 0.72;
+  if (bx == null || by == null) return;
+
+  const ph1 = rand() * Math.PI * 2;
+  const ph2 = rand() * Math.PI * 2;
+  const ph3 = rand() * Math.PI * 2;
+  const pts = [];
+  const n = 16;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const wobble = 1
+      + Math.sin(a * 2 + ph1) * 0.08
+      + Math.sin(a * 3 + ph2) * 0.06
+      + Math.cos(a * 5 + ph3) * 0.025;
+    pts.push([bx + Math.cos(a) * rx * wobble, by + Math.sin(a) * ry * wobble]);
+  }
+
+  traceSmoothClosed(ctx, pts, 20);
+  ctx.fillStyle = alpha('#4a3d24', 0.16);
+  ctx.fill();
+
+  ctx.fillStyle = '#4e422b';
+  ctx.strokeStyle = '#4e422b';
+  ctx.lineWidth = 4;
+  ctx.lineJoin = 'round';
+  for (let oy = 16; oy >= 2; oy -= 2) {
+    traceSmoothClosed(ctx, pts, oy);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#b9ab86';
+  for (let oy = 16; oy >= 2; oy -= 2) {
+    traceSmoothClosed(ctx, pts, oy);
+    ctx.fill();
+  }
+  traceSmoothClosed(ctx, pts, 0);
+  ctx.fillStyle = '#f1e9cf';
+  ctx.fill();
+  ctx.strokeStyle = '#6c5d40';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function drawMesaDeadTree(ctx, x, y, s, rand) {
+  ell(ctx, x, y + 4 * s, 13 * s, 3.4 * s, 'rgba(18,22,14,0.2)');
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  ctx.strokeStyle = '#2b1e16';
+  ctx.lineCap = 'round';
+  const branch = (bx, by, ang, len, w, depth) => {
+    const mx = bx + Math.cos(ang + (rand() - 0.5) * 0.25) * (len * 0.52);
+    const my = by + Math.sin(ang + (rand() - 0.5) * 0.25) * (len * 0.52);
+    const ex = bx + Math.cos(ang) * len;
+    const ey = by + Math.sin(ang) * len;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.quadraticCurveTo(mx, my, ex, ey);
+    ctx.stroke();
+    if (depth <= 0) return;
+    branch(ex, ey, ang - 0.44 - rand() * 0.28, len * 0.72, Math.max(1.4, w * 0.65), depth - 1);
+    branch(ex, ey, ang + 0.4 + rand() * 0.28, len * 0.68, Math.max(1.4, w * 0.65), depth - 1);
+  };
+  line(ctx, 0, 2, -10, 5.5, '#2b1e16', 3.4);
+  line(ctx, 0, 2, 10, 5.5, '#2b1e16', 3.4);
+  branch(0, 3, -Math.PI / 2 + (rand() - 0.5) * 0.16, 26, 7, 3);
+  ctx.restore();
+}
+
+function drawMesaTombstone(ctx, x, y, s, rand) {
+  ell(ctx, x, y + 12 * s, 10.5 * s, 2.8 * s, 'rgba(18,22,14,0.2)');
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((rand() - 0.5) * 0.16);
+  ctx.scale(s, s);
+  ctx.beginPath();
+  ctx.moveTo(-9.5, 13);
+  ctx.lineTo(-9.5, -5);
+  ctx.quadraticCurveTo(-9.5, -15, 0, -15);
+  ctx.quadraticCurveTo(9.5, -15, 9.5, -5);
+  ctx.lineTo(9.5, 13);
+  ctx.closePath();
+  ctx.fillStyle = '#b5b5a8';
+  ctx.fill();
+  ctx.fillStyle = '#969688';
+  ctx.fillRect(-8.5, 6, 17, 6);
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  line(ctx, 0, -9, 0, 2, '#626258', 2.2);
+  line(ctx, -4, -5, 4, -5, '#626258', 2.2);
+  ctx.restore();
+}
+
+function drawMesaKeep(ctx, x, y) {
+  // Subtle flat cream courtyard disc tucked on bottom Keep mesa
+  ell(ctx, x, y + 4, 76, 76, 'rgba(20,16,8,0.22)');
+  circ(ctx, x, y, 76, '#d8cca6', '#5d503a', 2);
+  arcStroke(ctx, x, y, 60, 0.25, Math.PI - 0.25, '#bfb28c', 1.6);
+  arcStroke(ctx, x, y, 60, Math.PI + 0.35, Math.PI * 2 - 0.35, '#bfb28c', 1.6);
+  rrect(ctx, x - 12, y + 26, 24, 34, 3, '#c8bc96', '#9a8e6c', 1.2);
+
+  // Flanking stone wall & turret caps ground shadow
+  ell(ctx, x, y + 18, 62, 16, 'rgba(20,16,8,0.22)');
+
+  // Flanking battlement walls
+  for (const sgn of [-1, 1]) {
+    const wx = sgn < 0 ? x - 54 : x + 22;
+    rrect(ctx, wx, y - 6, 32, 24, 2, '#a9a494', OUTLINE, 2);
+    ctx.fillStyle = '#847f70';
+    ctx.fillRect(wx + 1, y + 9, 30, 8);
+    for (let i = 0; i < 3; i++) {
+      rrect(ctx, wx + 2 + i * 10, y - 12, 8, 7, 1, '#bdb8a6', OUTLINE, 1.5);
+    }
+    // Corner bartizan turret
+    const tx = sgn < 0 ? x - 52 : x + 52;
+    rrect(ctx, tx - 12, y - 24, 24, 44, 3, '#bdb8a6', OUTLINE, 2);
+    ctx.fillStyle = '#96917f';
+    ctx.fillRect(tx + 1, y - 23, 10, 42);
+    line(ctx, tx - 12, y + 10, tx + 12, y + 10, '#787362', 1.6);
+    rrect(ctx, tx - 2.2, y - 12, 4.4, 8, 1, '#f2cb68', OUTLINE, 1.3);
+    // Slate-blue conical turret cap with flat facet highlight
+    poly(ctx, [[tx - 15, y - 22], [tx, y - 48], [tx + 15, y - 22]], '#395368', OUTLINE, 2);
+    poly(ctx, [[tx - 13, y - 23], [tx, y - 45], [tx - 1, y - 23]], '#4b6b84');
+    line(ctx, tx - 14, y - 22, tx + 14, y - 22, '#283b4a', 2);
+  }
+
+  // Central Keep ground shadow
+  ell(ctx, x, y + 29, 34, 10, 'rgba(20,16,8,0.28)');
+
+  // Main Keep stone base
+  rrect(ctx, x - 28, y - 22, 56, 50, 3, '#c6c1aa', OUTLINE, 2.2);
+  ctx.fillStyle = '#9e9984';
+  ctx.fillRect(x + 8, y - 21, 19, 48);
+  line(ctx, x - 27, y + 2, x + 27, y + 2, '#8b8672', 1.4);
+  line(ctx, x - 27, y + 15, x + 27, y + 15, '#8b8672', 1.4);
+
+  // Lower stone doorstep
+  rrect(ctx, x - 14, y + 26, 28, 7, 2, '#aba694', OUTLINE, 1.6);
+
+  // Arched timber doorway
+  ctx.beginPath();
+  ctx.moveTo(x - 10, y + 28);
+  ctx.lineTo(x - 10, y + 12);
+  ctx.arc(x, y + 12, 10, Math.PI, 0, false);
+  ctx.lineTo(x + 10, y + 28);
+  ctx.closePath();
+  ctx.fillStyle = '#4a3220';
+  ctx.fill();
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  line(ctx, x - 4, y + 4, x - 4, y + 27, '#322014', 1.4);
+  line(ctx, x + 4, y + 4, x + 4, y + 27, '#322014', 1.4);
+  line(ctx, x - 9, y + 16, x + 9, y + 16, '#3b3f42', 2);
+  circ(ctx, x + 4.5, y + 20, 1.8, BRASS_LIGHT, OUTLINE, 0.9);
+
+  // Flanking flat warm window slits (NO glow halo)
+  rrect(ctx, x - 20, y - 10, 6, 10, 1.5, '#f2cb68', OUTLINE, 1.4);
+  rrect(ctx, x + 14, y - 10, 6, 10, 1.5, '#f2cb68', OUTLINE, 1.4);
+
+  // Stone parapet overhang + merlons
+  rrect(ctx, x - 32, y - 28, 64, 10, 2, '#d0cbb5', OUTLINE, 2);
+  ctx.fillStyle = '#8b8672';
+  ctx.fillRect(x - 31, y - 22, 62, 3);
+  for (let i = -2; i <= 2; i++) {
+    rrect(ctx, x + i * 12 - 4, y - 34, 8, 7, 1, '#c6c1aa', OUTLINE, 1.5);
+  }
+
+  // Upper Keep tower
+  rrect(ctx, x - 20, y - 50, 40, 24, 2, '#c6c1aa', OUTLINE, 2);
+  ctx.fillStyle = '#9e9984';
+  ctx.fillRect(x + 6, y - 49, 13, 22);
+  rrect(ctx, x - 11, y - 43, 5.5, 9, 1.2, '#f2cb68', OUTLINE, 1.3);
+  rrect(ctx, x + 5.5, y - 43, 5.5, 9, 1.2, '#f2cb68', OUTLINE, 1.3);
+
+  // Conical slate-blue roof with crisp flat facet highlight
+  poly(ctx, [[x - 26, y - 48], [x, y - 82], [x + 26, y - 48]], '#395368', OUTLINE, 2.2);
+  poly(ctx, [[x - 23, y - 49], [x, y - 78], [x - 2, y - 49]], '#4b6b84');
+  line(ctx, x - 25, y - 48, x + 25, y - 48, '#283b4a', 2.2);
+
+  // Tiny flagpole + crimson/gold pennant
+  line(ctx, x, y - 82, x, y - 98, '#2c241c', 2.2);
+  poly(ctx, [[x + 1, y - 98], [x + 18, y - 93], [x + 1, y - 87]], '#b64432', OUTLINE, 1.4);
+  line(ctx, x + 2, y - 92.6, x + 13, y - 92.6, '#f2cb68', 2);
+  circ(ctx, x, y - 98.5, 2.2, '#e2bc5a', OUTLINE, 1);
+}
+
+function drawMesaMapTexture(scene, map, opts = {}) {
+  const portrait = !!(opts && opts.portrait);
+  const worldW = portrait ? WORLD_P.w : WORLD_L.w;
+  const worldH = portrait ? WORLD_P.h : WORLD_L.h;
+  const m = orientMap(map, portrait);
+  const biome = String(m.biome || 'graveyard').toLowerCase();
+  const mapKey = portrait ? 'map_' + map.id + '_p' : 'map_' + map.id;
+  const miniKey = portrait ? 'minimap_' + map.id + '_p' : 'minimap_' + map.id;
+
+  const pal = { ...MESA_DEFAULT_PALETTE };
+  if (m.palette) {
+    for (const k of Object.keys(MESA_DEFAULT_PALETTE)) pal[k] = col(m.palette[k], pal[k]);
+  }
+  const routes = (m.routes || []).filter((r) => Array.isArray(r) && r.length >= 2);
+  const carveChannels = (m.carveChannels || []).filter((r) => Array.isArray(r) && r.length >= 2);
+  const islands = m.islands || [];
+  const terraceBlobs = Array.isArray(m.terraceBlobs) ? m.terraceBlobs : [];
+  const rand = rng(hashStr(map.id + (portrait ? '_mesa_p' : '_mesa')));
+
+  const routeSplines = routes.map((routePts, i) =>
+    buildSplineRoute(routePts, 4, i, CHANNEL_BASE_W, m.widenZones, false)
+  );
+  const carveSplines = carveChannels.map((channelPts, i) =>
+    buildSplineRoute(channelPts, 4, routes.length + i, CHANNEL_BASE_W, m.widenZones, true)
+  );
+  const allSplines = [...routeSplines, ...carveSplines];
+
+  const keepPos = Array.isArray(m.keepPos) && m.keepPos.length >= 2
+    ? m.keepPos
+    : (routes.length ? routes[0][routes[0].length - 1] : [worldW * 0.5, worldH - 180]);
+
+  const c = mkCanvas(worldW, worldH);
+  const ctx = c.getContext('2d');
+
+  // -- Layer 1: Pure crisp flat navy channel floor (no ruts, chevrons, cobbles, ripples)
+  ctx.fillStyle = pal.path;
+  ctx.fillRect(0, 0, worldW, worldH);
+
+  // -- Plateau Mask: opaque white minus organic spline-width channel circles
+  const platMask = mkCanvas(worldW, worldH);
+  const pmCtx = platMask.getContext('2d');
+  pmCtx.fillStyle = '#ffffff';
+  pmCtx.fillRect(0, 0, worldW, worldH);
+  pmCtx.globalCompositeOperation = 'destination-out';
+  pmCtx.fillStyle = '#000000';
+  for (const spline of allSplines) {
+    for (const s of spline) {
+      pmCtx.beginPath();
+      pmCtx.arc(s.x, s.y, Math.max(1, s.halfW || CHANNEL_BASE_W * 0.5), 0, Math.PI * 2);
+      pmCtx.fill();
+    }
+  }
+  pmCtx.globalCompositeOperation = 'source-over';
+
+  // -- Clean Plateau Top: bright sage base + BFS cream mesas + stepped terraces + ultra-sparse speckle
+  const platTop = mkCanvas(worldW, worldH);
+  const ptCtx = platTop.getContext('2d');
+  ptCtx.fillStyle = pal.wall;
+  ptCtx.fillRect(0, 0, worldW, worldH);
+
+  const accentFull = buildAccentMesaMask(platMask, m.accentMesaSeeds, worldW, worldH);
+  if (accentFull) {
+    const accentPainted = mesaTintMask(accentFull, pal.wallAlt, worldW, worldH);
+    ptCtx.drawImage(accentPainted, 0, 0);
+  }
+
+  for (const blob of terraceBlobs) {
+    drawTerraceBlob(ptCtx, blob, rand);
+  }
+
+  // Ultra-sparse subtle speckle (~120 tiny 2px dots at alpha 0.06)
+  for (let i = 0; i < 120; i++) {
+    const sx = rand() * worldW;
+    const sy = rand() * worldH;
+    ptCtx.fillStyle = rand() < 0.6 ? 'rgba(38,30,18,0.06)' : 'rgba(255,252,240,0.06)';
+    ptCtx.fillRect(sx, sy, 2, 2);
+  }
+
+  ptCtx.globalCompositeOperation = 'destination-in';
+  ptCtx.drawImage(platMask, 0, 0);
+  ptCtx.globalCompositeOperation = 'source-over';
+
+  // -- Layer 2: Soft flat cast shadow on channel floor
+  const castShadow = mesaTintMask(platMask, '#060d14', worldW, worldH);
+  ctx.save();
+  ctx.globalAlpha = 0.35;
+  ctx.drawImage(castShadow, 0, 34);
+  ctx.restore();
+
+  // Subtle 2px outer dark outline at cliff base for crisp comic separation
+  const baseOutline = mesaTintMask(platMask, '#0a1219', worldW, worldH);
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  ctx.drawImage(baseOutline, 0, 32);
+  ctx.restore();
+
+  // -- Layer 3: ONE sheer flat cliff band (zero gradients, zero 6-layer banding)
+  const cliffRaw = mkCanvas(worldW, worldH);
+  const crCtx = cliffRaw.getContext('2d');
+  for (let dy = 30; dy >= 2; dy -= 2) {
+    crCtx.drawImage(platMask, 0, dy);
+  }
+  crCtx.globalCompositeOperation = 'source-in';
+  crCtx.fillStyle = pal.cliff;
+  crCtx.fillRect(0, 0, worldW, worldH);
+  crCtx.globalCompositeOperation = 'destination-out';
+  crCtx.drawImage(platMask, 0, 0);
+
+  // 2 faint horizontal strata bands + crisp darker cliff-base rim clipped to cliffBand
+  crCtx.globalCompositeOperation = 'source-atop';
+  crCtx.save();
+  crCtx.globalAlpha = 0.13;
+  crCtx.drawImage(mesaShiftBand(platMask, 10, 8, '#261a0e', worldW, worldH), 0, 0);
+  crCtx.drawImage(mesaShiftBand(platMask, 20, 18, '#261a0e', worldW, worldH), 0, 0);
+  crCtx.restore();
+  crCtx.save();
+  crCtx.globalAlpha = 0.42;
+  crCtx.drawImage(mesaShiftBand(platMask, 30, 27, '#221810', worldW, worldH), 0, 0);
+  crCtx.restore();
+  crCtx.globalCompositeOperation = 'source-over';
+
+  ctx.drawImage(cliffRaw, 0, 0);
+
+  // -- Layer 4: Crisp 2px rim lip + clean flat plateau surface (NO hex turret pads)
+  ctx.drawImage(mesaTintMask(platMask, shade(pal.decor, -0.06), worldW, worldH), 0, 2);
+  if (accentFull) {
+    ctx.drawImage(mesaTintMask(accentFull, shade(pal.wallDark, -0.06), worldW, worldH), 0, 2);
+  }
+  ctx.drawImage(platTop, 0, 0);
+
+  // -- Sparse tiny props (density cut ~85%, strictly off cliff rims, islands, and keep)
+  const placedProps = [];
+  const nearTerraceRim = (x, y) => {
+    for (const blob of terraceBlobs) {
+      const bx = Array.isArray(blob) ? blob[0] : blob.x;
+      const by = Array.isArray(blob) ? blob[1] : blob.y;
+      const rx = (Array.isArray(blob) ? blob[2] : blob.rx) || 90;
+      const ry = (Array.isArray(blob) ? blob[3] : blob.ry) || rx * 0.72;
+      if (bx == null || by == null) continue;
+      const nd = Math.hypot((x - bx) / rx, (y - by) / ry);
+      if (nd >= 0.78 && nd <= 1.24) return true;
+    }
+    return false;
+  };
+  const clearMesaProp = (x, y, minGap) => {
+    if (x < 46 || y < 46 || x > worldW - 46 || y > worldH - 46) return false;
+    if (allSplines.length && distToSplineSamples(allSplines, x, y).signedClearance < 38) return false;
+    for (const isl of islands) {
+      const [ix, iy] = Array.isArray(isl) ? isl : [isl.x, isl.y];
+      if (ix != null && Math.hypot(x - ix, y - iy) < 54) return false;
+    }
+    if (Math.hypot(x - keepPos[0], y - keepPos[1]) < 115) return false;
+    if (nearTerraceRim(x, y)) return false;
+    for (const [px, py] of placedProps) {
+      if (Math.hypot(x - px, y - py) < minGap) return false;
+    }
+    return true;
+  };
+  const tryPlaceMesa = (count, minGap, draw) => {
+    let done = 0;
+    let guard = count * 140;
+    while (done < count && guard-- > 0) {
+      const x = 48 + rand() * (worldW - 96);
+      const y = 48 + rand() * (worldH - 96);
+      if (!clearMesaProp(x, y, minGap)) continue;
+      placedProps.push([x, y]);
+      draw(x, y);
+      done++;
+    }
+  };
+
+  if (biome === 'graveyard') {
+    const treeCount = 3 + (rand() < 0.5 ? 1 : 0);
+    const tombCount = 8 + Math.floor(rand() * 3);
+    tryPlaceMesa(treeCount, 180, (x, y) => drawMesaDeadTree(ctx, x, y, 0.68 + rand() * 0.17, rand));
+    tryPlaceMesa(tombCount, 85, (x, y) => drawMesaTombstone(ctx, x, y, 0.55 + rand() * 0.17, rand));
+  } else if (biome === 'undersea') {
+    tryPlaceMesa(3, 180, (x, y) => drawCoralFan(ctx, x, y, 0.62 + rand() * 0.16, rand));
+    tryPlaceMesa(8, 85, (x, y) => drawGiantClam(ctx, x, y, 0.55 + rand() * 0.15));
+  } else if (biome === 'volcano') {
+    tryPlaceMesa(3, 180, (x, y) => drawObsidianSpire(ctx, x, y, 0.62 + rand() * 0.16, rand));
+    tryPlaceMesa(8, 85, (x, y) => drawCharredRibs(ctx, x, y, 0.5 + rand() * 0.16, rand));
+  } else if (biome === 'tundra') {
+    tryPlaceMesa(4, 180, (x, y) => drawSnowPine(ctx, x, y, 0.62 + rand() * 0.16, rand));
+    tryPlaceMesa(8, 85, (x, y) => drawIceCluster(ctx, x, y, 0.55 + rand() * 0.16, rand));
+  } else if (biome === 'jungle') {
+    tryPlaceMesa(4, 180, (x, y) => drawPalmTree(ctx, x, y, 0.62 + rand() * 0.16, rand));
+    tryPlaceMesa(8, 85, (x, y) => drawJungleTotem(ctx, x, y, 0.52 + rand() * 0.16));
+  } else if (biome === 'desert') {
+    tryPlaceMesa(4, 180, (x, y) => drawDesertPalm(ctx, x, y, 0.62 + rand() * 0.16, rand));
+    tryPlaceMesa(8, 85, (x, y) => drawBuriedPots(ctx, x, y, 0.58 + rand() * 0.16, rand));
+  }
+
+  // -- Original flat-shaded medieval Keep fortress (NO exit glow, NO cave mouths, NO barricade)
+  drawMesaKeep(ctx, keepPos[0], keepPos[1]);
+
+  addCanvas(scene, mapKey, c, true);
+
+  // -- Minimap: flat navy basin + scaled platTop + Keep dot & spawn dots
+  const miniW = portrait ? 108 : 192;
+  const miniH = portrait ? Math.round(miniW * (worldH / worldW)) : 108;
+  const mc = mkCanvas(miniW, miniH);
+  const mctx = mc.getContext('2d');
+  const sx = miniW / worldW;
+  const sy = miniH / worldH;
+  mctx.fillStyle = pal.path;
+  mctx.fillRect(0, 0, miniW, miniH);
+  mctx.drawImage(platTop, 0, 0, miniW, miniH);
+
+  const clampM = (v, max) => Math.max(4, Math.min(max - 4, v));
+  for (const route of routes) {
+    circ(mctx, clampM(route[0][0] * sx, miniW), clampM(route[0][1] * sy, miniH), 3.4, pal.accent, OUTLINE, 1);
+  }
+  circ(mctx, clampM(keepPos[0] * sx, miniW), clampM(keepPos[1] * sy, miniH), 4.2, '#f2cb68', OUTLINE, 1.2);
+  addCanvas(scene, miniKey, mc, true);
+}
+
 // ---- the map itself ----
 
 export function drawMapTexture(scene, map, opts = {}) {
   if (!scene || !scene.textures || !map || !map.id) return;
+  if (map.mesaMode) {
+    drawMesaMapTexture(scene, map, opts);
+    return;
+  }
   const portrait = !!(opts && opts.portrait);
   const worldW = portrait ? WORLD_P.w : WORLD_L.w;
   const worldH = portrait ? WORLD_P.h : WORLD_L.h;

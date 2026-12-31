@@ -3025,10 +3025,10 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   const rand = rng(hashStr(map.id + (portrait ? '_mesa_p' : '_mesa')));
 
   const routeSplines = routes.map((routePts, i) =>
-    buildSplineRoute(routePts, 4, i, CHANNEL_BASE_W, m.widenZones, false)
+    buildSplineRoute(routePts, 4, i, m.channelW || CHANNEL_BASE_W, m.widenZones, false)
   );
   const carveSplines = carveChannels.map((channelPts, i) =>
-    buildSplineRoute(channelPts, 4, routes.length + i, CHANNEL_BASE_W, m.widenZones, true)
+    buildSplineRoute(channelPts, 4, routes.length + i, m.channelW || CHANNEL_BASE_W, m.widenZones, true)
   );
   const allSplines = [...routeSplines, ...carveSplines];
 

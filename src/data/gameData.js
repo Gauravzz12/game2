@@ -295,92 +295,228 @@ export const BIOME_MESA_PALETTES = {
 
 
 // ---------------------------------------------------------------------------
-// SERPENTINE BRAID GRAPHS — smaller mesas, more pathways, longer routes.
-// Designed in PORTRAIT space (1080x1920, gates top -> keep bottom), stored in
-// landscape coords (swap x/y; orientMap transposes back for portrait).
-// 2-3 gates -> fork around island -> merge -> fork -> merge -> fork -> keep:
-// ~5,300 world units gate-to-keep (was ~2,200 on Boot Hill/desert), 3 forks,
-// 3 merges, channel network fills the screen like the reference screenshots.
+// DISTINCT MAP LAYOUTS — hand-designed route graphs, one identity per map.
+// Designed in PORTRAIT space (1080x1920), stored in landscape coords
+// (swap x/y; orientMap transposes back for portrait). Every graph is a DAG
+// directed toward the keep: gates -> forks/merges -> keep, no cycles.
 // ---------------------------------------------------------------------------
 
-const BRAID_EDGES = [
-  // [id, from, to, portrait pts]
-  ['gateA', 'gateA', 'f1', [[150, -80], [150, 210], [330, 300], [650, 300]]],
-  ['gateB', 'gateB', 'f1', [[930, -80], [930, 210], [800, 300], [650, 300]]],
-  ['f1-upper', 'f1', 'n1', [[650, 300], [905, 345], [955, 505], [760, 560]]],
-  ['f1-lower', 'f1', 'n1', [[650, 300], [690, 440], [705, 560], [760, 560]]],
-  ['n1-row', 'n1', 'f2', [[760, 560], [430, 640], [175, 705], [145, 865], [360, 920]]],
-  ['f2-upper', 'f2', 'n2', [[360, 920], [650, 865], [915, 905], [945, 1095], [720, 1150]]],
-  ['f2-lower', 'f2', 'n2', [[360, 920], [520, 1030], [635, 1120], [720, 1150]]],
-  ['n2-row', 'n2', 'f3', [[720, 1150], [400, 1230], [170, 1295], [145, 1455], [420, 1520]]],
-  ['f3-upper', 'f3', 'm', [[420, 1520], [760, 1455], [935, 1575], [680, 1690]]],
-  ['f3-lower', 'f3', 'm', [[420, 1520], [560, 1620], [680, 1690]]],
-  ['m-keep', 'm', 'keep', [[680, 1690], [545, 1790], [540, 1870]]],
+// Edge tuple: [id, from, to, portraitPts, weight?]
+const MAP_LAYOUTS = [
+  { // 0 Boot Hill — twin gates, fork around island, second fork
+    identity: 'Twin-Gate Fork', channelW: 122, keep: [540, 1810],
+    spawns: ['gateA', 'gateB'],
+    edges: [
+      ['gateA', 'gateA', 'merge', [[170, -80], [180, 190], [350, 300], [540, 330]]],
+      ['gateB', 'gateB', 'merge', [[910, -80], [900, 190], [730, 300], [540, 330]]],
+      ['merge-fork', 'merge', 'fork', [[540, 330], [500, 500], [540, 650]]],
+      ['fork-left', 'fork', 'mid', [[540, 650], [250, 730], [190, 920], [330, 1040], [540, 1060]]],
+      ['fork-right', 'fork', 'mid', [[540, 650], [830, 730], [890, 920], [750, 1040], [540, 1060]]],
+      ['mid-fork2', 'mid', 'fork2', [[540, 1060], [580, 1200], [540, 1330]]],
+      ['fork2-left', 'fork2', 'low', [[540, 1330], [300, 1400], [280, 1540], [540, 1620]]],
+      ['fork2-right', 'fork2', 'low', [[540, 1330], [780, 1400], [800, 1540], [540, 1620]]],
+      ['low-keep', 'low', 'keep', [[540, 1620], [540, 1740], [540, 1810]]],
+    ],
+    widen: [[540, 330, 150, 1.18], [540, 1060, 150, 1.15], [540, 1620, 140, 1.12]],
+    carve: [[[-40, 520], [120, 560]], [[1120, 1180], [950, 1210]]],
+  },
+  { // 1 Abyssal Reef — ring around the keep, final approach from below
+    identity: 'Keep Ring', channelW: 132, keep: [540, 960],
+    spawns: ['gateA', 'gateB', 'gateC'],
+    edges: [
+      ['gateA', 'gateA', 'nw', [[140, -80], [170, 220], [300, 430]]],
+      ['gateB', 'gateB', 'n', [[540, -80], [540, 180], [540, 330]]],
+      ['gateC', 'gateC', 'ne', [[940, -80], [910, 220], [780, 430]]],
+      ['n-ne', 'n', 'ne', [[540, 330], [680, 360], [780, 430]]],
+      ['nw-w', 'nw', 'w', [[300, 430], [220, 650], [250, 900]]],
+      ['ne-e', 'ne', 'e', [[780, 430], [860, 650], [830, 900]]],
+      ['w-sw', 'w', 'sw', [[250, 900], [260, 1160], [340, 1340]]],
+      ['e-se', 'e', 'se', [[830, 900], [820, 1160], [740, 1340]]],
+      ['sw-s', 'sw', 's', [[340, 1340], [430, 1480], [540, 1520]]],
+      ['se-s', 'se', 's', [[740, 1340], [650, 1480], [540, 1520]]],
+      ['s-keep', 's', 'keep', [[540, 1520], [540, 1240], [540, 1040], [540, 960]]],
+    ],
+    widen: [[540, 1520, 160, 1.18], [250, 900, 140, 1.1], [830, 900, 140, 1.1]],
+    carve: [[[540, 330], [430, 430]], [[1120, 1520], [920, 1560]]],
+  },
+  { // 2 Ember Caldera — one gate, three-way delta braid
+    identity: 'Delta Braid', channelW: 138, keep: [540, 1810],
+    spawns: ['gateA'],
+    edges: [
+      ['gateA', 'gateA', 'delta', [[540, -80], [540, 160], [540, 300]]],
+      ['delta-left', 'delta', 'left', [[540, 300], [320, 430], [190, 660]]],
+      ['delta-mid', 'delta', 'mid', [[540, 300], [540, 500], [540, 700]]],
+      ['delta-right', 'delta', 'right', [[540, 300], [760, 430], [890, 660]]],
+      ['left-center', 'left', 'center', [[190, 660], [260, 920], [430, 1060], [540, 1100]]],
+      ['mid-right', 'mid', 'rightlow', [[540, 700], [680, 880], [770, 1060], [760, 1160]]],
+      ['right-center', 'right', 'center', [[890, 660], [820, 920], [650, 1060], [540, 1100]]],
+      ['center-fork', 'center', 'fork', [[540, 1100], [500, 1260], [540, 1400]]],
+      ['rightlow-fork', 'rightlow', 'fork', [[760, 1160], [680, 1300], [540, 1400]]],
+      ['fork-left', 'fork', 'low', [[540, 1400], [300, 1470], [300, 1600], [540, 1660]]],
+      ['fork-right', 'fork', 'low', [[540, 1400], [780, 1470], [780, 1600], [540, 1660]]],
+      ['low-keep', 'low', 'keep', [[540, 1660], [540, 1760], [540, 1810]]],
+    ],
+    widen: [[540, 300, 170, 1.2], [540, 1100, 160, 1.15]],
+    carve: [[[-40, 1050], [130, 1080]], [[1120, 1050], [950, 1080]]],
+  },
+  { // 3 Flooded Crypts — X crossroads
+    identity: 'X Crossroads', channelW: 116, keep: [540, 1810],
+    spawns: ['gateA', 'gateB'],
+    edges: [
+      ['gateA', 'gateA', 'cross', [[160, -80], [280, 260], [540, 620]]],
+      ['gateB', 'gateB', 'cross', [[920, -80], [800, 260], [540, 620]]],
+      ['cross-left', 'cross', 'left', [[540, 620], [330, 820], [190, 1060]]],
+      ['cross-right', 'cross', 'right', [[540, 620], [750, 820], [890, 1060]]],
+      ['left-merge', 'left', 'merge', [[190, 1060], [280, 1260], [540, 1360]]],
+      ['right-merge', 'right', 'merge', [[890, 1060], [800, 1260], [540, 1360]]],
+      ['merge-fork', 'merge', 'fork', [[540, 1360], [540, 1480]]],
+      ['fork-left', 'fork', 'low', [[540, 1480], [330, 1540], [350, 1660], [540, 1690]]],
+      ['fork-right', 'fork', 'low', [[540, 1480], [750, 1540], [730, 1660], [540, 1690]]],
+      ['low-keep', 'low', 'keep', [[540, 1690], [540, 1780], [540, 1810]]],
+    ],
+    widen: [[540, 620, 170, 1.22], [540, 1360, 150, 1.15]],
+    carve: [[[-40, 760], [110, 790]], [[1120, 760], [970, 790]]],
+  },
+  { // 4 Sunken Galleon — wide funnel into a narrow choke, hull split
+    identity: 'Funnel Choke', channelW: 118, keep: [540, 1810],
+    spawns: ['gateA', 'gateB', 'gateC'],
+    edges: [
+      ['gateA', 'gateA', 'funnel', [[170, -80], [240, 300], [430, 540], [540, 640]]],
+      ['gateB', 'gateB', 'funnel', [[540, -80], [540, 300], [540, 640]]],
+      ['gateC', 'gateC', 'funnel', [[910, -80], [840, 300], [650, 540], [540, 640]]],
+      ['funnel-fork', 'funnel', 'fork', [[540, 640], [540, 800]]],
+      ['fork-left', 'fork', 'merge', [[540, 800], [260, 900], [220, 1120], [400, 1240], [540, 1260]]],
+      ['fork-right', 'fork', 'merge', [[540, 800], [820, 900], [860, 1120], [680, 1240], [540, 1260]]],
+      ['merge-choke', 'merge', 'choke', [[540, 1260], [540, 1420], [540, 1540]]],
+      ['choke-keep', 'choke', 'keep', [[540, 1540], [540, 1700], [540, 1810]]],
+    ],
+    widen: [[240, 300, 190, 1.28], [840, 300, 190, 1.28], [540, 640, 130, 1.05]],
+    carve: [[[-40, 1420], [150, 1460]], [[1120, 1420], [930, 1460]]],
+  },
+  { // 5 Frostbite — zigzag switchbacks + late side gate
+    identity: 'Switchbacks', channelW: 104, keep: [540, 1810],
+    spawns: ['gateA', 'gateC'],
+    edges: [
+      ['gateA', 'gateA', 'r1', [[150, -80], [160, 180], [420, 270], [900, 300]]],
+      ['r1-down', 'r1', 'r2', [[900, 300], [920, 460], [820, 560]]],
+      ['r2-left', 'r2', 'fork', [[820, 560], [520, 640], [330, 700]]],
+      ['fork-upper', 'fork', 'r3', [[330, 700], [190, 780], [190, 950], [330, 1020]]],
+      ['fork-lower', 'fork', 'r3', [[330, 700], [430, 830], [430, 970], [330, 1020]]],
+      ['r3-right', 'r3', 'r4', [[330, 1020], [650, 1090], [900, 1100]]],
+      ['gateC', 'gateC', 'r4', [[1160, 1100], [1020, 1100], [900, 1100]], 0.75],
+      ['r4-down', 'r4', 'r5', [[900, 1100], [920, 1280], [800, 1380]]],
+      ['r5-left', 'r5', 'low', [[800, 1380], [520, 1460], [300, 1520]]],
+      ['low-keep', 'low', 'keep', [[300, 1520], [380, 1680], [540, 1810]]],
+    ],
+    widen: [[900, 300, 130, 1.12], [330, 1020, 130, 1.12], [900, 1100, 130, 1.12]],
+    carve: [[[540, 460], [540, 560]], [[540, 1240], [540, 1340]]],
+  },
+  { // 6 Overgrown Ziggurat — spiral inward to a central keep
+    identity: 'Spiral Keep', channelW: 112, keep: [540, 980],
+    spawns: ['gateA'],
+    edges: [
+      ['gateA', 'gateA', 'o1', [[540, -80], [420, 120], [200, 300]]],
+      ['o1-o2', 'o1', 'o2', [[200, 300], [140, 620], [150, 950]]],
+      ['o2-o3', 'o2', 'o3', [[150, 950], [190, 1330], [340, 1580]]],
+      ['o3-o4', 'o3', 'o4', [[340, 1580], [650, 1660], [880, 1600]]],
+      ['o4-o5', 'o4', 'o5', [[880, 1600], [950, 1250], [940, 900]]],
+      ['o5-o6', 'o5', 'o6', [[940, 900], [920, 590], [810, 430]]],
+      ['o6-i1', 'o6', 'i1', [[810, 430], [620, 500], [430, 570]]],
+      ['i1-i2', 'i1', 'i2', [[430, 570], [340, 800], [340, 1060]]],
+      ['i2-i3', 'i2', 'i3', [[340, 1060], [430, 1280], [660, 1330]]],
+      ['i3-i4', 'i3', 'i4', [[660, 1330], [770, 1180], [765, 980]]],
+      ['i4-keep', 'i4', 'keep', [[765, 980], [650, 980], [540, 980]]],
+    ],
+    widen: [[150, 950, 140, 1.12], [940, 900, 140, 1.12], [660, 1330, 130, 1.1]],
+    carve: [[[540, 300], [540, 400]]],
+  },
+  { // 7 Scorched Dunes — long S-canyon + side gate + dune fork
+    identity: 'S-Canyon', channelW: 126, keep: [540, 1810],
+    spawns: ['gateA', 'gateC'],
+    edges: [
+      ['gateA', 'gateA', 's1', [[210, -80], [260, 200], [560, 300], [780, 380]]],
+      ['s1-s2', 's1', 's2', [[780, 380], [760, 580], [470, 680], [300, 740]]],
+      ['s2-fork', 's2', 'fork', [[300, 740], [360, 900], [520, 980]]],
+      ['fork-upper', 'fork', 's3', [[520, 980], [760, 960], [840, 1080]]],
+      ['fork-lower', 'fork', 's3', [[520, 980], [650, 1120], [840, 1080]]],
+      ['gateC', 'gateC', 's3', [[1160, 900], [1000, 990], [840, 1080]], 0.7],
+      ['s3-s4', 's3', 's4', [[840, 1080], [720, 1280], [420, 1380], [280, 1440]]],
+      ['s4-keep', 's4', 'keep', [[280, 1440], [330, 1640], [540, 1810]]],
+    ],
+    widen: [[780, 380, 150, 1.14], [300, 740, 150, 1.14], [840, 1080, 150, 1.14]],
+    carve: [[[-40, 1180], [140, 1210]], [[1120, 560], [950, 590]]],
+  },
+  { // 8 Hollow Bell — concentric terrace arcs, inner approach
+    identity: 'Terrace Arcs', channelW: 108, keep: [540, 1520],
+    spawns: ['gateA', 'gateB'],
+    edges: [
+      ['gateA', 'gateA', 'ol', [[170, -80], [180, 320], [190, 720]]],
+      ['gateB', 'gateB', 'or', [[910, -80], [900, 320], [890, 720]]],
+      ['ol-obl', 'ol', 'obl', [[190, 720], [210, 1120], [320, 1460]]],
+      ['or-obr', 'or', 'obr', [[890, 720], [870, 1120], [760, 1460]]],
+      ['obl-bottom', 'obl', 'bottom', [[320, 1460], [430, 1580], [540, 1600]]],
+      ['obr-bottom', 'obr', 'bottom', [[760, 1460], [650, 1580], [540, 1600]]],
+      ['bottom-il', 'bottom', 'il', [[540, 1600], [420, 1400], [350, 1160]]],
+      ['bottom-ir', 'bottom', 'ir', [[540, 1600], [660, 1400], [730, 1160]]],
+      ['il-top', 'il', 'top', [[350, 1160], [370, 920], [540, 780]]],
+      ['ir-top', 'ir', 'top', [[730, 1160], [710, 920], [540, 780]]],
+      ['top-keep', 'top', 'keep', [[540, 780], [540, 1080], [540, 1360], [540, 1520]]],
+    ],
+    widen: [[540, 1600, 150, 1.16], [540, 780, 140, 1.12]],
+    carve: [[[540, 420], [540, 540]]],
+  },
+  { // 9 Obsidian Throne — figure-8, centre cross, twin lower loops
+    identity: 'Figure-8', channelW: 118, keep: [540, 1810],
+    spawns: ['gateA', 'gateB'],
+    edges: [
+      ['gateA', 'gateA', 'ul', [[200, -80], [220, 240], [280, 450]]],
+      ['gateB', 'gateB', 'ur', [[880, -80], [860, 240], [800, 450]]],
+      ['ul-cross', 'ul', 'cross', [[280, 450], [400, 620], [540, 760]]],
+      ['ur-cross', 'ur', 'cross', [[800, 450], [680, 620], [540, 760]]],
+      ['cross-lr', 'cross', 'lr', [[540, 760], [700, 960], [810, 1200]]],
+      ['cross-ll', 'cross', 'll', [[540, 760], [380, 960], [270, 1200]]],
+      ['lr-low', 'lr', 'low', [[810, 1200], [780, 1470], [640, 1620], [540, 1660]]],
+      ['ll-low', 'll', 'low', [[270, 1200], [300, 1470], [440, 1620], [540, 1660]]],
+      ['low-keep', 'low', 'keep', [[540, 1660], [540, 1760], [540, 1810]]],
+    ],
+    widen: [[540, 760, 175, 1.24], [540, 1660, 140, 1.12]],
+    carve: [[[-40, 900], [110, 930]], [[1120, 900], [970, 930]]],
+  },
 ];
-const BRAID_NODES = { f1: [650, 300], n1: [760, 560], f2: [360, 920], n2: [720, 1150], f3: [420, 1520], m: [680, 1690] };
 
-function serpentineMap(idx, mechanic) {
-  const mirror = idx % 2 === 1;
-  const sideGate = [1, 4, 6, 9].includes(idx);
-  // Deterministic per-map jitter on interior points (nodes stay exact so
-  // edges still meet); mirrored maps flow the other way across the screen.
-  const jit = (x, y, k) => {
-    const s = Math.sin(idx * 127.1 + k * 311.7) * 43758.5453;
-    const r = (s - Math.floor(s)) - 0.5;
-    const s2 = Math.sin(idx * 269.5 + k * 183.3) * 28001.8384;
-    const r2 = (s2 - Math.floor(s2)) - 0.5;
-    return [x + r * 56, y + r2 * 44];
-  };
-  const nodeSet = new Set(Object.values(BRAID_NODES).map(([x, y]) => x + ',' + y));
-  const tf = ([x, y], k) => {
-    let px = x, py = y;
-    if (k > 0 && !nodeSet.has(x + ',' + y) && y > 0 && y < 1800) [px, py] = jit(x, y, k);
-    if (mirror) px = 1080 - px;
-    return [Math.round(py), Math.round(px)]; // portrait -> landscape storage
-  };
-  const edges = BRAID_EDGES.map(([id, from, to, pts], ei) => ({
-    id, from, to, w: 1, pts: pts.map((p, pi) => tf(p, ei * 10 + pi)),
-  }));
-  const spawns = ['gateA', 'gateB'];
-  if (sideGate) {
-    edges.push({ id: 'gateC', from: 'gateC', to: 'n1', w: 0.8, pts: [[1160, 560], [985, 560], [760, 560]].map((p, pi) => tf(p, 900 + pi)) });
-    spawns.push('gateC');
-  }
-  const nodeLand = {};
-  for (const [name, p] of Object.entries(BRAID_NODES)) nodeLand[name] = tf(p, 0);
-  const carvePortrait = [
-    [[1120, 760], [905, 770], [825, 835]],
-    [[-40, 1090], [130, 1125], [215, 1185]],
-    [[1120, 1345], [935, 1375], [860, 1435]],
-    [[-40, 470], [105, 500]],
-  ];
+function layoutMap(idx, mechanic) {
+  const L = MAP_LAYOUTS[idx] || MAP_LAYOUTS[0];
+  const tf = ([x, y]) => [Math.round(y), Math.round(x)]; // portrait -> landscape storage
+  const edges = L.edges.map(([id, from, to, pts, w]) => ({ id, from, to, w: w || 1, pts: pts.map(tf) }));
   const out = {
-    graph: { spawns, edges },
+    layoutName: L.identity,
+    channelW: L.channelW,
+    graph: { spawns: [...L.spawns], edges },
     routes: [],
-    carveChannels: carvePortrait.map((poly, ci) => poly.map((p, pi) => tf(p, 700 + ci * 10 + pi))),
+    carveChannels: (L.carve || []).map((poly) => poly.map(tf)),
     accentMesaSeeds: [],
     terraceBlobs: [],
-    keepPos: tf([540, 1810], 0),
-    widenZones: ['f1', 'n1', 'f2', 'n2', 'f3', 'm'].map((n) => [...nodeLand[n], 130, 1.12]),
+    keepPos: tf(L.keep),
+    widenZones: (L.widen || []).map(([x, y, r, mul]) => [...tf([x, y]), r, mul]),
     islands: [],
     mechanic: mechanic || null,
   };
-  if (out.mechanic && Array.isArray(out.mechanic.zoneNodes)) {
-    out.mechanic = {
-      ...out.mechanic,
-      zones: out.mechanic.zoneNodes.map((n) => [...nodeLand[n], out.mechanic.zoneRadius || 180]),
-    };
-    delete out.mechanic.zoneNodes;
-    delete out.mechanic.zoneRadius;
-  }
-  if (out.mechanic && out.mechanic.nodeXY) {
-    const [nx, ny] = nodeLand[out.mechanic.nodeXY];
-    out.mechanic = { ...out.mechanic, x: nx, y: ny };
-    delete out.mechanic.nodeXY;
-  }
-  if (out.mechanic && out.mechanic.bridgeNode) {
-    out.mechanic = { ...out.mechanic, bridgeZone: [...nodeLand[out.mechanic.bridgeNode], 145] };
-    delete out.mechanic.bridgeNode;
+  if (out.mechanic) {
+    out.mechanic = { ...out.mechanic };
+    if (Array.isArray(out.mechanic.zonePts)) {
+      out.mechanic.zones = out.mechanic.zonePts.map(([x, y]) => [...tf([x, y]), out.mechanic.zoneRadius || 180]);
+      delete out.mechanic.zonePts;
+      delete out.mechanic.zoneRadius;
+    }
+    if (out.mechanic.point) {
+      const [nx, ny] = tf(out.mechanic.point);
+      out.mechanic = { ...out.mechanic, x: nx, y: ny };
+      delete out.mechanic.point;
+    }
+    if (out.mechanic.bridgePt) {
+      out.mechanic.bridgeZone = [...tf(out.mechanic.bridgePt), 145];
+      delete out.mechanic.bridgePt;
+    }
   }
   return out;
 }
@@ -393,9 +529,9 @@ export const MAPS = [
     difficulty: 'HARD',
     mesaMode: true,
     skullBonus: 1.0,
-    desc: 'An organic S-bend splits around a sunken mesa island before converging on the Keep. Hold every cliff edge.',
+    desc: 'Twin gates merge, fork around a mesa island, then fork again. Cover both branches or the river finds the gap.',
     waves: 10,
-    startCoins: 115,
+    startCoins: 150,
     health: 16,
     unlockAfter: null,
     unlockRule: null,
@@ -404,7 +540,11 @@ export const MAPS = [
     // Route GRAPH: 2 spawn gates -> forks f1/f2 (split around mesa islands)
     // -> merge basin M -> fork f3 -> keep. Enemies choose branches by
     // flowing through forks; weights shift per raid.
-    ...serpentineMap(0, null),
+    ...layoutMap(0, {
+      type: 'bell', name: 'Grave Bell', interval: 35, radius: 430, stunDur: 1.1,
+      point: [540, 1060],
+      desc: 'Every 35s the grave bell tolls at the island merge, briefly stunning goblins there.',
+    }),
   },
   {
     id: 'abyssal-reef',
@@ -413,19 +553,19 @@ export const MAPS = [
     difficulty: 'HARD',
     mesaMode: true,
     skullBonus: 1.05,
-    desc: 'Twin coral trenches curve past staggered reef mesas before converging in a tidal basin above the Keep.',
+    desc: 'Three gates feed a ring channel around the Keep itself. The river circles you, then strikes from below.',
     waves: 10,
-    startCoins: 120,
+    startCoins: 155,
     health: 16,
     unlockAfter: null,
     unlockRule: null,
     bossId: 'leviathan',
     palette: BIOME_MESA_PALETTES.undersea,
-    ...serpentineMap(1, {
+    ...layoutMap(1, {
       type: 'undertow',
       name: 'Tidal Undertow',
       interval: 22,
-      zoneNodes: ['f1', 'n2'], zoneRadius: 185,
+      zonePts: [[250, 900], [830, 900]], zoneRadius: 185,
       damage: 36,
       push: 155,
       desc: 'Ocean currents surge every 22s, damaging & pushing sea hordes back.'
@@ -438,19 +578,19 @@ export const MAPS = [
     difficulty: 'HARD',
     mesaMode: true,
     skullBonus: 1.1,
-    desc: 'A single north gorge splits into three sweeping volcanic channels around a great central caldera mesa.',
+    desc: 'One gate, three-way delta. The braid crosses itself — pressure can come down any channel.',
     waves: 10,
-    startCoins: 125,
+    startCoins: 160,
     health: 16,
     unlockAfter: null,
     unlockRule: { bestRaid: 4, skullsSpent: 80 },
     bossId: 'molten_titan',
     palette: BIOME_MESA_PALETTES.volcano,
-    ...serpentineMap(2, {
+    ...layoutMap(2, {
       type: 'geyser',
       name: 'Magma Geysers',
       interval: 20,
-      zoneNodes: ['f1', 'n2'], zoneRadius: 185,
+      zonePts: [[540, 700], [540, 1100]], zoneRadius: 185,
       damage: 45,
       dot: 14,
       dotDur: 3,
@@ -464,20 +604,20 @@ export const MAPS = [
     difficulty: 'BRUTAL',
     mesaMode: true,
     skullBonus: 1.2,
-    desc: 'Twin drowned crypt mouths pour into a central flood basin, then split around a sunken diamond vault.',
+    desc: 'Two gates cross in an X at the flood basin, split wide, and rejoin at the vault fork.',
     waves: 10,
-    startCoins: 135,
+    startCoins: 170,
     health: 16,
     unlockAfter: null,
     unlockRule: { bestRaid: 6, skullsSpent: 120 },
     bossId: 'grave_king',
     palette: BIOME_MESA_PALETTES.graveyard,
-    ...serpentineMap(3, {
+    ...layoutMap(3, {
       type: 'floodgate',
       name: 'Floodgate Surge',
       desc: 'Every 25 seconds the crypt gates burst, damaging goblins in the flood zones and washing them back.',
       interval: 25,
-      zoneNodes: ['f1', 'n2'], zoneRadius: 185,
+      zonePts: [[540, 620], [540, 1360]], zoneRadius: 185,
       damage: 38,
       push: 140
     }),
@@ -489,15 +629,20 @@ export const MAPS = [
     difficulty: 'BRUTAL',
     mesaMode: true,
     skullBonus: 1.3,
-    desc: 'A figure-8 archipelago wraps two elongated reef mesas across a treacherous central cross-cut choke.',
+    desc: 'Three wide mouths funnel into one narrow choke. Hold the choke — then survive the hull split.',
     waves: 10,
-    startCoins: 140,
+    startCoins: 175,
     health: 18,
     unlockAfter: null,
     unlockRule: { bestRaid: 8, skullsSpent: 220 },
     bossId: 'leviathan',
     palette: BIOME_MESA_PALETTES.undersea,
-    ...serpentineMap(4, null),
+    ...layoutMap(4, {
+      type: 'undertow', name: 'Choke Undertow', interval: 24,
+      zonePts: [[540, 640], [540, 1540]], zoneRadius: 170,
+      damage: 30, push: 170,
+      desc: 'Currents flush both chokes every 24s, shoving the river back.',
+    }),
   },
   {
     id: 'frostbite-glacier',
@@ -506,15 +651,15 @@ export const MAPS = [
     difficulty: 'BRUTAL',
     mesaMode: true,
     skullBonus: 1.4,
-    desc: 'A triple-hairpin glacial canyon winds through carved snow mesas while periodic blizzards chill the pass.',
+    desc: 'Narrow zigzag switchbacks with a late side gate. Long exposure — if your arcs actually cover the rows.',
     waves: 10,
-    startCoins: 145,
+    startCoins: 180,
     health: 18,
     unlockAfter: null,
     unlockRule: { bestRaid: 10, skullsSpent: 350 },
     bossId: 'frost_lord',
     palette: BIOME_MESA_PALETTES.tundra,
-    ...serpentineMap(5, {
+    ...layoutMap(5, {
       type: 'blizzard',
       name: 'Blizzard Gust',
       interval: 24,
@@ -531,15 +676,19 @@ export const MAPS = [
     difficulty: 'SAVAGE',
     mesaMode: true,
     skullBonus: 1.55,
-    desc: 'Twin jungle tributaries feed a split river wrapping a grand stepped temple mesa before converging on the Keep.',
+    desc: 'One gate spirals inward around the temple to a central Keep. Every ring is a new front line.',
     waves: 10,
-    startCoins: 155,
+    startCoins: 190,
     health: 18,
     unlockAfter: null,
     unlockRule: { bestRaid: 12, skullsSpent: 520 },
     bossId: 'grave_king',
     palette: BIOME_MESA_PALETTES.jungle,
-    ...serpentineMap(6, null),
+    ...layoutMap(6, {
+      type: 'quicksand', name: 'Briar Mire', zonePts: [[340, 1060], [660, 1330]], zoneRadius: 175,
+      slowPct: 40, dps: 10,
+      desc: 'Briar mire on the inner spiral drags goblins to a crawl and wears them down.',
+    }),
   },
   {
     id: 'scorched-dunes',
@@ -548,18 +697,18 @@ export const MAPS = [
     difficulty: 'SAVAGE',
     mesaMode: true,
     skullBonus: 1.65,
-    desc: 'Sweeping sandstone S-bends wind around twin rounded dunes into a vast quicksand basin before the Keep.',
+    desc: 'A long S-canyon with a side gate and a dune fork. The river changes direction five times.',
     waves: 10,
-    startCoins: 160,
+    startCoins: 195,
     health: 18,
     unlockAfter: null,
     unlockRule: { bestRaid: 14, skullsSpent: 750 },
     bossId: 'dune_pharaoh',
     palette: BIOME_MESA_PALETTES.desert,
-    ...serpentineMap(7, {
+    ...layoutMap(7, {
       type: 'quicksand',
       name: 'Quicksand Basins',
-      zoneNodes: ['f1', 'n2'], zoneRadius: 185,
+      zonePts: [[300, 740], [840, 1080]], zoneRadius: 185,
       slowPct: 45,
       dps: 12,
       desc: 'Shifting sand basins drag enemies to a crawl and wear them down.'
@@ -572,22 +721,22 @@ export const MAPS = [
     difficulty: 'RELENTLESS',
     mesaMode: true,
     skullBonus: 1.8,
-    desc: 'Twin roads merge and wrap three-quarters around a haunted chapel mesa. Every 30 seconds the bell tolls.',
+    desc: 'Concentric terrace arcs: outer ring, inner ring, then straight down the chapel nave to the Keep.',
     waves: 10,
-    startCoins: 170,
+    startCoins: 205,
     health: 20,
     unlockAfter: null,
     unlockRule: { bestRaid: 16, skullsSpent: 1050 },
     bossId: 'grave_king',
     palette: BIOME_MESA_PALETTES.graveyard,
-    ...serpentineMap(8, {
+    ...layoutMap(8, {
       type: 'bell',
       name: 'The Hollow Bell',
       desc: 'The chapel bell tolls every 30 seconds, stunning every goblin within earshot.',
       interval: 30,
       radius: 520,
       stunDur: 2.5,
-      nodeXY: 'f2'
+      point: [540, 780]
     }),
   },
   {
@@ -597,22 +746,22 @@ export const MAPS = [
     difficulty: 'NIGHTMARE',
     mesaMode: true,
     skullBonus: 2,
-    desc: 'Three obsidian canyons funnel through a collapsing central bridge into a scorching caldera before the Keep.',
+    desc: 'A figure-8: twin upper loops cross at the centre, twin lower loops race to the Throne.',
     waves: 10,
-    startCoins: 185,
+    startCoins: 220,
     health: 20,
     unlockAfter: null,
     unlockRule: { bestRaid: 20, skullsSpent: 1500 },
     bossId: 'molten_titan',
     palette: BIOME_MESA_PALETTES.volcano,
-    ...serpentineMap(9, {
+    ...layoutMap(9, {
       type: 'portal',
       name: 'Grave Portals',
       desc: 'Portals spit golden goblins worth a fortune. The center bridge periodically collapses.',
       interval: 18,
-      zoneNodes: ['f1', 'n2'], zoneRadius: 185,
+      zonePts: [[540, 760], [540, 1660]], zoneRadius: 185,
       bonusReward: 40,
-      bridgeNode: 'n1',
+      bridgePt: [540, 760],
       bridgeCollapseInterval: 40,
       bridgeDownDur: 12
     }),
@@ -674,7 +823,7 @@ export const WEAPONS = [
   {
     id: 'ballista', name: 'Ballista', shortName: 'Ballista', kind: 'stream', aimMode: 'fixed',
     biome: 'graveyard', biomeNative: false, cost: 25, maxPlaced: 3,
-    range: 310, damage: 5, rate: 4, arc: 26, sweep: 0, projSpeed: 980,
+    range: 340, damage: 6, rate: 4, arc: 62, sweep: 0, projSpeed: 980,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 2,
     pellets: 0, knockback: 0, stunDur: 0,
     unlock: null, color: '#2f7fe0',
@@ -683,8 +832,8 @@ export const WEAPONS = [
   {
     id: 'cannon', name: 'Siege Cannon', shortName: 'Cannon', kind: 'shell', aimMode: 'fixed',
     biome: 'graveyard', biomeNative: false, cost: 60, maxPlaced: 2,
-    range: 340, damage: 26, rate: 0.55, arc: 28, sweep: 0, projSpeed: 660,
-    aoe: 72, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
+    range: 370, damage: 32, rate: 0.55, arc: 62, sweep: 0, projSpeed: 660,
+    aoe: 92, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
     unlock: null, color: '#e06a2a',
     desc: 'Heavy fixed-lane shells that burst in a packed road. Big hits shrug off armor.',
@@ -710,7 +859,7 @@ export const WEAPONS = [
   {
     id: 'harpoon', name: 'Abyssal Harpoon', shortName: 'Harpoon', kind: 'harpoon', aimMode: 'fixed',
     biome: 'undersea', biomeNative: true, cost: 65, maxPlaced: 2,
-    range: 360, damage: 22, rate: 1.15, arc: 24, sweep: 0, projSpeed: 1020,
+    range: 390, damage: 26, rate: 1.15, arc: 54, sweep: 0, projSpeed: 1020,
     aoe: 0, slow: 0.32, slowDur: 1.8, dot: 0, dotDur: 0, chain: 0, pierce: 5,
     pellets: 0, knockback: 70, stunDur: 0,
     unlock: null, color: '#1fb6a6',
@@ -881,6 +1030,82 @@ export const WEAPONS = [
     desc: 'Stationary bell that stuns all nearby foes and cracks both ghost and shield alike.',
   },
 ];
+
+// Weapon roles — every turret has one clear job, shown on cards/panels.
+export const WEAPON_ROLES = {
+  ballista: ['PIERCE', 'Bolts punch through a line. Best down a straight channel.'],
+  cannon: ['BLAST', 'Big AoE explosion. Best where the river packs at forks/chokes.'],
+  frost: ['SLOW', 'Chills a whole zone. Put before your kill zone so guns get more shots.'],
+  gatling: ['SHRED', 'Rapid single-target fire. Melts the front of the river.'],
+  harpoon: ['ANCHOR', 'Pierces, slows and drags brutes back. Anti-brute insurance.'],
+  hydro_jet: ['PUSH', 'Sweeps, chills and shoves the river backwards.'],
+  torpedo: ['BLAST', 'Homing heavy blast. Reliable AoE anywhere in range.'],
+  coral_spire: ['SHOCK', '360° shock pulses + venom. Covers merges from an island.'],
+  flamer: ['BURN', 'Fire cone + burning DoT. Ignores armor.'],
+  magma: ['BLAST+BURN', 'Lobbed blast leaving a burning pool on the floor.'],
+  mortar: ['BLAST', 'Huge lobbed shells. Slow, devastating on packed bends.'],
+  tesla: ['CHAIN', 'Lightning jumps foe to foe. Best in dense river.'],
+  rail: ['PIERCE', 'One corridor, massive pierce. Deletes brutes/bosses in line.'],
+  flak: ['BLAST', 'Tracking airburst. Bonus vs runners and sneakers.'],
+  blowdart: ['VENOM', 'Fast poison darts, DoT ignores armor.'],
+  acid: ['MELT', 'Acid puddle: slow + armor-melting DoT.'],
+  cryo_lance: ['FREEZE', 'Piercing lance, deep chill + brief freeze.'],
+  scatter: ['PUSH', 'Five knockback slugs in a cone. Point-blank river stopper.'],
+  beam: ['PIERCE', 'Sustained beam down one corridor.'],
+  shredder: ['SHRED', 'Spinning saw ring around a tight bend.'],
+  quake: ['STUN', 'Shockwave: stun + knockback in every direction.'],
+  nova: ['BLAST', '360° shockwave covering multiple branches.'],
+  holy: ['STUN', 'Bell stuns everything nearby. Buys your line time.'],
+};
+export function weaponRole(w) {
+  const r = WEAPON_ROLES[w?.id] || ['DAMAGE', w?.desc || ''];
+  return { tag: r[0], explain: r[1] };
+}
+export function weaponStatLine(w) {
+  if (!w) return '';
+  const bits = [`DMG ${w.damage}`, `RNG ${w.range}`, `${w.rate}/s`];
+  if (w.aoe) bits.push(`BLAST ${w.aoe}`);
+  if (w.pierce) bits.push(`PIERCE ${w.pierce}`);
+  if (w.chain) bits.push(`CHAIN ${w.chain}`);
+  if (w.slow) bits.push(`SLOW ${Math.round(w.slow * 100)}%`);
+  if (w.dot) bits.push(`DoT ${w.dot}/s`);
+  return bits.join(' · ');
+}
+
+// Enemy guide — plain-words bestiary for threat preview / how-to-play.
+export const ENEMY_GUIDE = [
+  { behavior: 'normal', name: 'Goblin', color: '#f5f1e2', desc: 'The river itself. Weak alone, lethal in thousands.' },
+  { behavior: 'runner', name: 'Runner', color: '#7ee06a', desc: 'Fast. Slips past slow cannons — frost/repeater food.' },
+  { behavior: 'armored', name: 'Armored', color: '#c8ccd4', desc: 'Flat armor eats small hits. Use BLAST, BURN or VENOM.' },
+  { behavior: 'bomber', name: 'Bomber', color: '#ff9a3c', desc: 'Explodes on death, hurting its own river. Triple leak damage.' },
+  { behavior: 'brute', name: 'Brute', color: '#d63a4a', desc: 'Big dark-red tank. Needs focused fire, harpoon or rail.' },
+  { behavior: 'shield', name: 'Shield', color: '#9fb6c9', desc: 'Blocks frontal bolts. Crossfire, blast and stun ignore it.' },
+  { behavior: 'necro', name: 'Shaman', color: '#c99aff', desc: 'Raises fallen goblins. Kill it first.' },
+  { behavior: 'healer', name: 'Healer', color: '#8fe08a', desc: 'Heals the river around it. Focus it early.' },
+  { behavior: 'ghost', name: 'Sneak', color: '#bfe8ff', desc: 'Phases through bolts. Chain, beam, frost and stun hold it.' },
+  { behavior: 'splitter', name: 'Splitter', color: '#ff7a3c', desc: 'Shatters into fast imps when killed.' },
+  { behavior: 'boss', name: 'Boss', color: '#f2b81e', desc: 'Huge gold tank every 5 raids. Everything on it, now.' },
+  { behavior: 'golden', name: 'Golden', color: '#f5c542', desc: 'Bonus runner worth a fortune. Harmless if it leaks.' },
+];
+
+/** Threat preview for the next raid: count, event, incoming types. */
+export function threatPreview(map, raid) {
+  const plan = wavePlan(map, raid);
+  const types = plan.mix
+    .filter((m) => m.weight > 0.02)
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 5)
+    .map((m) => {
+      const def = ENEMIES.find((e) => e.id === m.enemy);
+      const guide = ENEMY_GUIDE.find((g) => g.behavior === def?.behavior) || ENEMY_GUIDE[0];
+      return { id: m.enemy, name: def?.name || m.enemy, behavior: def?.behavior, share: m.weight, color: guide.color, desc: guide.desc };
+    });
+  const eventText = plan.event === 'boss' ? 'BOSS RAID'
+    : plan.event === 'elite-surge' ? 'ELITE SURGE — one branch gets heavy'
+    : plan.event === 'golden-rush' ? 'GOLDEN RUSH — catch the gold goblins'
+    : null;
+  return { raid, total: plan.total, event: plan.event, eventText, types, armorBonus: plan.armorBonus, eliteChance: plan.eliteChance, boss: plan.boss };
+}
 
 // ---------------------------------------------------------------------------
 // ENEMIES — 27 enemies across 6 biomes.
@@ -1118,7 +1343,7 @@ export const META_UPGRADES = [
   // Economy & garrison (11 legacy)
   {
     id: 'war_chest', name: 'War Chest', max: 5, baseCost: 40, growth: 1.6,
-    desc: '+25 starting coins on every map.', perLevel: { startCoins: 25 },
+    desc: '+25 starting coins on every map.', perLevel: { startCoins: 60 },
   },
   {
     id: 'gate_reinforcement', name: 'Gate Reinforcement', max: 5, baseCost: 40, growth: 1.6,
@@ -1270,11 +1495,11 @@ export function wavePlan(map, raid) {
   // same band while the channel visually fills shoulder-to-shoulder.
   const total = Math.min(90000, Math.round(3400 * Math.pow(1.24, r - 1) * (1 + tier * 0.12)));
   const interval = 0.0026; // per-goblin spawn pacing; packs stream continuously
-  const hpMul = (0.46 + (r - 1) * 0.17 + Math.max(0, r - 4) ** 2 * 0.040) * (1 + tier * 0.3);
-  const rewardMul = 0.034 * Math.pow(0.92, r - 1);
-  const speedMul = Math.min(2.2, 1.62 + (r - 1) * 0.035 + tier * 0.02);
-  const armorBonus = Math.floor(Math.max(0, r - 2) / 2) + Math.floor(tier / 2);
-  const eliteChance = r < 2 ? 0 : Math.min(0.40, 0.06 + (r - 2) * 0.03 + tier * 0.015);
+  const hpMul = (0.46 + (r - 1) * 0.175 + Math.max(0, r - 4) ** 2 * 0.06) * (1 + tier * 0.3);
+  const rewardMul = 0.05 * Math.pow(0.94, r - 1);
+  const speedMul = Math.min(2.45, 1.74 + (r - 1) * 0.045 + tier * 0.03);
+  const armorBonus = Math.floor(Math.max(0, r - 1) / 2) + Math.floor(tier / 2);
+  const eliteChance = r < 2 ? 0.015 : Math.min(0.48, 0.09 + (r - 2) * 0.04 + tier * 0.02);
 
   const boss = r % 5 === 0 ? Math.min(4, Math.floor(r / 5)) : 0;
   const bossHpMul = (1.05 + (r - 1) * 0.34 + Math.max(0, r - 4) ** 2 * 0.14) * (1 + tier * 0.3) * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45);
@@ -1298,7 +1523,8 @@ export function wavePlan(map, raid) {
     mix.push({ enemy: 'skeleton', weight: 1 });
   }
 
-  return { total, interval, mix, hpMul, bossHpMul, rewardMul, speedMul, armorBonus, eliteChance, boss, bossId };
+  const event = boss ? 'boss' : (r % 4 === 3 ? 'elite-surge' : (r % 3 === 2 ? 'golden-rush' : null));
+  return { total, interval, mix, hpMul, bossHpMul, rewardMul, speedMul, armorBonus, eliteChance, boss, bossId, event };
 }
 
 // ---------------------------------------------------------------------------
@@ -1523,8 +1749,9 @@ export function generateDraftChoices(ctx = {}) {
         category: 'new_weapon',
         tag: 'WEAPON',
         title: w.name,
-        subtitle: `${w.cost}c · ${w.biome ? w.biome.toUpperCase() : 'CORE'}`,
-        desc: w.desc,
+        subtitle: `${weaponRole(w).tag} · ${w.cost}c`,
+        desc: `${weaponRole(w).explain} ${weaponStatLine(w)}`,
+        synergy: w.aoe ? 'Synergy: SLOW before it packs the river tighter.' : w.pierce ? 'Synergy: aim down the longest straight.' : w.slow ? 'Synergy: place before BLAST/SHRED kill zones.' : w.chain ? 'Synergy: dense forks and merges.' : 'Synergy: cover a fork your other guns miss.',
         rarity: w.cost >= 95 ? 'rare' : 'common',
         iconKey: w.id,
         color: DRAFT_COLORS.new_weapon,

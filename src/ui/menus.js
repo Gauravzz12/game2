@@ -3,7 +3,7 @@
 // No CSS gradients, no neon, no emojis as game art — real sprite data URLs with crisp inline SVG fallbacks.
 
 import { getWeaponIconDataUrl } from '../art/textures.js';
-import { isRealmUnlocked, realmUnlockStatus } from '../data/gameData.js';
+import { isRealmUnlocked, realmUnlockStatus, ENEMY_GUIDE, WEAPONS, weaponRole } from '../data/gameData.js';
 
 const BUILD_STATES = new Set(['build', 'building', 'prep', 'prepare', 'idle', 'placement', 'ready']);
 const BIOME_FILTERS = ['all', 'graveyard', 'undersea', 'volcano', 'tundra', 'jungle', 'desert'];
@@ -702,57 +702,23 @@ function mapPreviewSvg(map) {
   const p = map.palette || {};
   const bg = colorCss(p.wall, '#62694f');
   const path = colorCss(p.path, '#8f6c47');
-  const edge = colorCss(p.pathEdge, '#4f3a25');
-  const accent = colorCss(p.accent, '#5f705c');
-  const routes = Array.isArray(map.routes) ? map.routes : [];
-  if (map.mesaMode) {
-    const KEEP_COLORS = {
-      graveyard: '#4b6b84',
-      desert: '#45b8ac',
-      undersea: '#3d8c92',
-      volcano: '#6b3c35',
-      tundra: '#548c6c',
-      jungle: '#528a4c',
-    };
-    const biome = String(map.biome || 'graveyard').toLowerCase();
-    const keepFill = KEEP_COLORS[biome] || '#4b6b84';
-    const channels = routes.concat(Array.isArray(map.carveChannels) ? map.carveChannels : []);
-    const carved = channels.map((poly) => {
-      if (!Array.isArray(poly) || poly.length < 2) return '';
-      const pts = poly
-        .filter((pt) => Array.isArray(pt) && pt.length >= 2)
-        .map(([x, y]) => `${(Number(x) / 10).toFixed(1)},${(Number(y) / 10).toFixed(1)}`)
-        .join(' ');
-      if (!pts) return '';
-      const cliffCol = colorCss(p.cliff, '#8a6b45');
-      return `<polyline points="${pts}" fill="none" stroke="${cliffCol}" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" transform="translate(0 2.6)"/>`
-        + `<polyline points="${pts}" fill="none" stroke="${path}" stroke-width="11.5" stroke-linejoin="round" stroke-linecap="round"/>`;
-    }).join('');
-    const spots = '';
-    const fallbackEnd = Array.isArray(routes[0]) && routes[0].length > 0 ? routes[0][routes[0].length - 1] : null;
-    const keepPt = Array.isArray(map.keepPos) && map.keepPos.length >= 2 ? map.keepPos : fallbackEnd;
-    const keepDot = Array.isArray(keepPt) && keepPt.length >= 2
-      ? `<circle cx="${(Number(keepPt[0]) / 10).toFixed(1)}" cy="${(Number(keepPt[1]) / 10).toFixed(1)}" r="5" fill="${keepFill}" stroke="#140f0a" stroke-width="1.6"/>`
-      : '';
-    return `<svg viewBox="0 0 192 108" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <rect width="192" height="108" fill="${bg}"/>${carved}${spots}${keepDot}</svg>`;
-  }
-  const lines = routes.map((route) => {
-    if (!Array.isArray(route) || route.length < 2) return '';
-    const pts = route.map(([x, y]) => `${(Number(x) / 10).toFixed(1)},${(Number(y) / 10).toFixed(1)}`).join(' ');
-    return `<polyline points="${pts}" fill="none" stroke="${edge}" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
-            <polyline points="${pts}" fill="none" stroke="${path}" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>`;
-  }).join('');
-  const islands = (Array.isArray(map.islands) ? map.islands : []).map(([x, y, r]) =>
-    `<circle cx="${Number(x) / 10}" cy="${Number(y) / 10}" r="${Math.max(4, Number(r) / 10)}" fill="${accent}" stroke="${edge}" stroke-width="2"/>`).join('');
-  const first = routes[0]?.[0];
-  const last = routes[0]?.[routes[0].length - 1];
-  const dots = (first && last)
-    ? `<circle cx="${first[0] / 10}" cy="${first[1] / 10}" r="5.5" fill="#bf4132" stroke="#120e0a" stroke-width="2"/>
-       <circle cx="${last[0] / 10}" cy="${last[1] / 10}" r="5.5" fill="#4d8c3e" stroke="#120e0a" stroke-width="2"/>`
-    : '';
-  return `<svg viewBox="0 0 192 108" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect width="192" height="108" fill="${bg}"/>${lines}${islands}${dots}</svg>`;
+  const cliffCol = colorCss(p.cliff, '#8a6b45');
+  const horde = colorCss(p.horde, '#f5f1e2');
+  // Stored landscape coords are transposed portrait design: preview in
+  // portrait (x = stored y, y = stored x) so layout identity reads true.
+  const edges = (map.graph?.edges?.length ? map.graph.edges.map((e) => e.pts) : (map.routes || []))
+    .filter((r) => Array.isArray(r) && r.length >= 2);
+  const carve = (map.carveChannels || []).filter((r) => Array.isArray(r) && r.length >= 2);
+  const pt = ([x, y]) => `${(Number(y) / 10).toFixed(1)},${(Number(x) / 10).toFixed(1)}`;
+  const chan = (poly, w, col, dy = 0) => `<polyline points="${poly.map(pt).join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" transform="translate(0 ${dy})"/>`;
+  const carved = carve.map((poly) => chan(poly, 10, path)).join('')
+    + edges.map((poly) => chan(poly, 13.5, cliffCol, 2.4) + chan(poly, 11, path)).join('');
+  const spawnIds = new Set(map.graph?.spawns || []);
+  const gates = (map.graph?.edges || []).filter((e) => spawnIds.has(e.id))
+    .map((e) => { const [gx, gy] = pt(e.pts[0]).split(','); return `<circle cx="${gx}" cy="${Math.max(4, Number(gy))}" r="4.2" fill="${horde}" stroke="#140f0a" stroke-width="1.4"/>`; }).join('');
+  const keepPt = Array.isArray(map.keepPos) ? pt(map.keepPos).split(',') : null;
+  const keepDot = keepPt ? `<rect x="${Number(keepPt[0]) - 5}" y="${Number(keepPt[1]) - 5}" width="10" height="10" rx="2" fill="#f2cb68" stroke="#140f0a" stroke-width="1.6"/>` : '';
+  return `<svg viewBox="-80 0 268 192" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="-80" width="268" height="192" fill="${bg}"/>${carved}${gates}${keepDot}</svg>`;
 }
 
 export class UI {
@@ -1291,6 +1257,12 @@ export class UI {
     const biomeBadge = `<span class="gd-map-biome gd-biome-${esc(biome)}">${esc(BIOME_LABELS[biome] || biome.toUpperCase())}</span>`;
     const showMech = map.mechanic && !['burrow', 'whirlpool', 'briar'].includes(map.mechanic.type);
     const mech = showMech ? `<span class="gd-map-mech">${esc(map.mechanic.name || map.mechanic.type)}</span>` : '';
+    const gateCount = map.graph?.spawns?.length || 0;
+    const outCount = {};
+    for (const e of map.graph?.edges || []) outCount[e.from] = (outCount[e.from] || 0) + 1;
+    const forkCount = Object.values(outCount).filter((n) => n > 1).length;
+    const identityLine = `<div class="gd-map-identity">${esc(map.layoutName || 'Mesa Map')} · ${gateCount} gate${gateCount === 1 ? '' : 's'} · ${forkCount} fork${forkCount === 1 ? '' : 's'}</div>`
+      + (showMech && map.mechanic.desc ? `<div class="gd-map-mech-desc">${esc(map.mechanic.name)}: ${esc(map.mechanic.desc)}</div>` : '');
     const diffRaw = map.difficulty ? String(map.difficulty).trim() : '';
     const diffCls = diffRaw.toLowerCase().replace(/[^a-z]/g, '');
     const diffBadge = diffRaw ? `<span class="gd-map-diff gd-diff-${esc(diffCls)}">${esc(diffRaw.toUpperCase())}</span>` : '';
@@ -1305,6 +1277,7 @@ export class UI {
             <div class="gd-map-name">${esc(map.name || map.id)}</div>
             ${best > 0 ? `<span class="gd-map-best">BEST R${fmt(best)}</span>` : ''}
           </div>
+          ${identityLine}
           <div class="gd-map-desc">${esc(map.desc || '')}</div>
           <div class="gd-map-meta">
             <span class="gd-map-skull-mult">${skullSvg(12, '#eab94e')} <span class="gd-map-meta-label">FANGS</span> ×${fmtNum(skullMult)}</span>
@@ -1430,23 +1403,26 @@ export class UI {
   }
 
   showHowTo() {
+    const loop = [
+      ['1 · BUILD', 'Place turrets on cliff-edge spots. You start with 2 weapon types and 5 spots. Fixed guns aim down one corridor — drag to rotate.'],
+      ['2 · RAID', 'Thousands of goblins pour from the gates as a river. It forks around mesas — one gun cannot cover every branch.'],
+      ['3 · DRAFT', 'Clear a raid, draft 1 of 3: new weapon type, +1 spot, upgrade, relic or ability. This is how your build grows.'],
+      ['4 · ESCALATE', 'Every raid: more goblins, more HP, more armor, more elites. Boss every 5 raids. Events: elite surge, golden rush.'],
+      ['5 · FALL', 'The Keep will fall. Depth reached is your score. Fangs bank either way.'],
+      ['6 · META', 'Spend Fangs on permanent upgrades + new maps, then run again stronger.'],
+    ].map(([h, b]) => `<section><h3>${h}</h3><p>${b}</p></section>`).join('');
+    const enemies = ENEMY_GUIDE.map((g) =>
+      `<div class="gd-guide-row"><span class="gd-guide-dot" style="background:${g.color}"></span><b>${esc(g.name)}</b><span>${esc(g.desc)}</span></div>`).join('');
+    const roles = [...new Map(WEAPONS.map((w) => [weaponRole(w).tag, weaponRole(w).explain])).entries()]
+      .map(([tag, ex]) => `<div class="gd-guide-row"><b class="gd-role-tag">${esc(tag)}</b><span>${esc(ex)}</span></div>`).join('');
     this._showScreen('howto', 'gd-screen-dim', `
-      <div class="gd-panel">
+      <div class="gd-panel gd-howto-panel">
         <h2 class="gd-screen-title gd-panel-title">How to Play</h2>
-        <div class="gd-howto">
-          <section><h3>Cliff edges</h3>
-            <p>Hold the high mesas above the dark river channel. Place turrets along open cliff-edge spots overlooking curves — if Keep HP hits zero, the run ends.</p></section>
-          <section><h3>Shared spots</h3>
-            <p>All placed turrets share your Run Spot cap (shown at top as used/max). Upgrade turrets to Lv 5 and specialize into POWER or RAPID.</p></section>
-          <section><h3>Raid drafts</h3>
-            <p>Every cleared raid lets you draft 1 of 3 rewards: new weapons, +Weapon Spots, upgrades, relics, active skills, or supplies. Reroll or Skip for coins.</p></section>
-          <section><h3>Relics &amp; synergies</h3>
-            <p>Stack build-defining relics along the top sub-strip — tap any badge to inspect its effect on chain sparks, burn explosions, cliff ricochets, and more.</p></section>
-          <section><h3>Place &amp; aim</h3>
-            <p>Tap an open spot with a turret selected, drag to rotate fixed or sweeping cones, then tap ✓ PLACE. Aura and nova turrets cover 360° automatically.</p></section>
-          <section><h3>Skills &amp; Fangs</h3>
-            <p>Cast active skills or toggle AUTO during battle. Every run earns Fangs (scaled by map multiplier) for permanent Upgrades between runs.</p></section>
-        </div>
+        <div class="gd-howto">${loop}</div>
+        <h3 class="gd-guide-head">Know the river</h3>
+        <div class="gd-guide">${enemies}</div>
+        <h3 class="gd-guide-head">Weapon jobs</h3>
+        <div class="gd-guide">${roles}</div>
         <div class="gd-panel-actions">
           ${this._backBtn()}
           <button type="button" class="gd-btn gd-btn-primary gd-btn-small" data-act="play">${playSvg(13, '#f5eedc')} PLAY</button>
@@ -1534,6 +1510,8 @@ export class UI {
           <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(r.kills)}</div><div class="gd-report-stat-label">Kills</div></div>
           <div class="gd-report-stat gd-stat-skulls"><div class="gd-report-stat-value">${skullSvg(16, '#eab94e')} +${fmt(r.metaEarned)}</div><div class="gd-report-stat-label">Fangs</div></div>
         </div>
+        ${r.leakSource ? `<p class="gd-report-leak">${esc(r.leakSource)}</p>` : ''}
+        ${r.buildRecap ? `<p class="gd-report-build">${esc(r.buildRecap)}</p>` : ''}
         ${r.canDoubleFangs ? `
           <button type="button" class="gd-btn gd-btn-ad-double" data-act="double-skulls">
             <span class="gd-ad-badge">AD</span> 2× FANGS (+${fmt(r.metaEarned)})
@@ -1585,6 +1563,7 @@ export class UI {
               <span class="gd-draft-title">${esc(title)}</span>
               ${subtitle ? `<span class="gd-draft-subtitle">${esc(subtitle)}</span>` : ''}
               <span class="gd-draft-desc">${esc(c.desc || '')}</span>
+              ${c.synergy ? `<span class="gd-draft-synergy">${esc(c.synergy)}</span>` : ''}
             </div>
           </div>
         </button>`;

@@ -822,7 +822,7 @@ export const WEAPONS = [
   // Starters (5)
   {
     id: 'ballista', name: 'Ballista', shortName: 'Ballista', kind: 'stream', aimMode: 'fixed',
-    biome: 'graveyard', biomeNative: false, cost: 25, maxPlaced: 3,
+    biome: 'graveyard', biomeNative: false, cost: 25, maxPlaced: 4,
     range: 340, damage: 6, rate: 4, arc: 62, sweep: 0, projSpeed: 980,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 2,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -831,7 +831,7 @@ export const WEAPONS = [
   },
   {
     id: 'cannon', name: 'Siege Cannon', shortName: 'Cannon', kind: 'shell', aimMode: 'fixed',
-    biome: 'graveyard', biomeNative: false, cost: 60, maxPlaced: 2,
+    biome: 'graveyard', biomeNative: false, cost: 60, maxPlaced: 3,
     range: 370, damage: 32, rate: 0.55, arc: 62, sweep: 0, projSpeed: 660,
     aoe: 92, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -840,7 +840,7 @@ export const WEAPONS = [
   },
   {
     id: 'frost', name: 'Frost Spire', shortName: 'Frost', kind: 'frost', aimMode: 'aura',
-    biome: 'tundra', biomeNative: false, cost: 55, maxPlaced: 2,
+    biome: 'tundra', biomeNative: false, cost: 55, maxPlaced: 3,
     range: 255, damage: 3, rate: 1.6, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 255, slow: 0.45, slowDur: 2.2, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -849,7 +849,7 @@ export const WEAPONS = [
   },
   {
     id: 'gatling', name: 'Rotary Repeater', shortName: 'Repeater', kind: 'gatling', aimMode: 'sweep',
-    biome: null, biomeNative: false, cost: 75, maxPlaced: 2,
+    biome: null, biomeNative: false, cost: 75, maxPlaced: 3,
     range: 315, damage: 4.2, rate: 7.5, arc: 72, sweep: 58, projSpeed: 1120,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 1,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -858,7 +858,7 @@ export const WEAPONS = [
   },
   {
     id: 'harpoon', name: 'Abyssal Harpoon', shortName: 'Harpoon', kind: 'harpoon', aimMode: 'fixed',
-    biome: 'undersea', biomeNative: true, cost: 65, maxPlaced: 2,
+    biome: 'undersea', biomeNative: true, cost: 65, maxPlaced: 3,
     range: 390, damage: 26, rate: 1.15, arc: 54, sweep: 0, projSpeed: 1020,
     aoe: 0, slow: 0.32, slowDur: 1.8, dot: 0, dotDur: 0, chain: 0, pierce: 5,
     pellets: 0, knockback: 70, stunDur: 0,
@@ -869,7 +869,7 @@ export const WEAPONS = [
   // Biome-native & unlockable (18)
   {
     id: 'hydro_jet', name: 'Tidal Sweeper', shortName: 'Hydro Jet', kind: 'hydro', aimMode: 'sweep',
-    biome: 'undersea', biomeNative: true, cost: 80, maxPlaced: 2,
+    biome: 'undersea', biomeNative: true, cost: 80, maxPlaced: 3,
     range: 295, damage: 6.5, rate: 4.2, arc: 68, sweep: 46, projSpeed: 0,
     aoe: 0, slow: 0.35, slowDur: 1.6, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 115, stunDur: 0,
@@ -878,7 +878,7 @@ export const WEAPONS = [
   },
   {
     id: 'torpedo', name: 'Depth Torpedo', shortName: 'Torpedo', kind: 'torpedo', aimMode: 'track',
-    biome: 'undersea', biomeNative: true, cost: 95, maxPlaced: 2,
+    biome: 'undersea', biomeNative: true, cost: 95, maxPlaced: 3,
     range: 410, damage: 38, rate: 0.65, arc: 360, sweep: 0, projSpeed: 580,
     aoe: 95, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -887,7 +887,7 @@ export const WEAPONS = [
   },
   {
     id: 'coral_spire', name: 'Reef Shockspire', shortName: 'Shockspire', kind: 'coral', aimMode: 'aura',
-    biome: 'undersea', biomeNative: false, cost: 85, maxPlaced: 2,
+    biome: 'undersea', biomeNative: false, cost: 85, maxPlaced: 3,
     range: 275, damage: 16, rate: 1.1, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 275, slow: 0, slowDur: 0, dot: 8, dotDur: 2.5, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -896,7 +896,7 @@ export const WEAPONS = [
   },
   {
     id: 'flamer', name: 'Pyre Thrower', shortName: 'Pyre', kind: 'cone', aimMode: 'sweep',
-    biome: 'volcano', biomeNative: true, cost: 70, maxPlaced: 2,
+    biome: 'volcano', biomeNative: true, cost: 70, maxPlaced: 3,
     range: 275, damage: 4.5, rate: 5, arc: 56, sweep: 44, projSpeed: 0,
     aoe: 0, slow: 0, slowDur: 0, dot: 8, dotDur: 3, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -905,7 +905,7 @@ export const WEAPONS = [
   },
   {
     id: 'magma', name: 'Magma Lobber', shortName: 'Magma', kind: 'magma', aimMode: 'fixed',
-    biome: 'volcano', biomeNative: true, cost: 105, maxPlaced: 2,
+    biome: 'volcano', biomeNative: true, cost: 105, maxPlaced: 3,
     range: 400, damage: 34, rate: 0.42, arc: 30, sweep: 0, projSpeed: 480,
     aoe: 105, slow: 0, slowDur: 0, dot: 13, dotDur: 4, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -914,7 +914,7 @@ export const WEAPONS = [
   },
   {
     id: 'mortar', name: 'Stone Mortar', shortName: 'Mortar', kind: 'mortar', aimMode: 'fixed',
-    biome: 'graveyard', biomeNative: false, cost: 95, maxPlaced: 2,
+    biome: 'graveyard', biomeNative: false, cost: 95, maxPlaced: 3,
     range: 430, damage: 44, rate: 0.36, arc: 30, sweep: 0, projSpeed: 470,
     aoe: 116, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -923,7 +923,7 @@ export const WEAPONS = [
   },
   {
     id: 'tesla', name: 'Tesla Spire', shortName: 'Tesla', kind: 'zap', aimMode: 'aura',
-    biome: null, biomeNative: false, cost: 85, maxPlaced: 2,
+    biome: null, biomeNative: false, cost: 85, maxPlaced: 3,
     range: 305, damage: 9.5, rate: 2.2, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 0, slow: 0.15, slowDur: 0.6, dot: 0, dotDur: 0, chain: 5, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -932,7 +932,7 @@ export const WEAPONS = [
   },
   {
     id: 'rail', name: 'Widow Rail', shortName: 'Rail', kind: 'sniper', aimMode: 'fixed',
-    biome: 'graveyard', biomeNative: false, cost: 90, maxPlaced: 1,
+    biome: 'graveyard', biomeNative: false, cost: 90, maxPlaced: 2,
     range: 450, damage: 78, rate: 0.42, arc: 18, sweep: 0, projSpeed: 1800,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 8,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -941,7 +941,7 @@ export const WEAPONS = [
   },
   {
     id: 'flak', name: 'Iron Flak', shortName: 'Flak', kind: 'flak', aimMode: 'track',
-    biome: null, biomeNative: false, cost: 85, maxPlaced: 2,
+    biome: null, biomeNative: false, cost: 85, maxPlaced: 3,
     range: 355, damage: 14, rate: 2.1, arc: 360, sweep: 0, projSpeed: 1120,
     aoe: 58, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -950,7 +950,7 @@ export const WEAPONS = [
   },
   {
     id: 'blowdart', name: 'Venom Spitter', shortName: 'Venom', kind: 'venom', aimMode: 'fixed',
-    biome: 'jungle', biomeNative: true, cost: 50, maxPlaced: 3,
+    biome: 'jungle', biomeNative: true, cost: 50, maxPlaced: 4,
     range: 325, damage: 3.5, rate: 4.6, arc: 24, sweep: 0, projSpeed: 860,
     aoe: 0, slow: 0, slowDur: 0, dot: 9, dotDur: 4.5, chain: 0, pierce: 1,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -959,7 +959,7 @@ export const WEAPONS = [
   },
   {
     id: 'acid', name: 'Bile Lobber', shortName: 'Bile', kind: 'acid', aimMode: 'fixed',
-    biome: 'jungle', biomeNative: false, cost: 75, maxPlaced: 2,
+    biome: 'jungle', biomeNative: false, cost: 75, maxPlaced: 3,
     range: 330, damage: 6.5, rate: 0.82, arc: 28, sweep: 0, projSpeed: 580,
     aoe: 90, slow: 0.2, slowDur: 1.6, dot: 12, dotDur: 4, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -968,7 +968,7 @@ export const WEAPONS = [
   },
   {
     id: 'cryo_lance', name: 'Glacier Lance', shortName: 'Cryo', kind: 'cryo', aimMode: 'fixed',
-    biome: 'tundra', biomeNative: true, cost: 95, maxPlaced: 2,
+    biome: 'tundra', biomeNative: true, cost: 95, maxPlaced: 3,
     range: 390, damage: 36, rate: 0.78, arc: 20, sweep: 0, projSpeed: 1100,
     aoe: 0, slow: 0.65, slowDur: 2.6, dot: 0, dotDur: 0, chain: 0, pierce: 4,
     pellets: 0, knockback: 0, stunDur: 0.85,
@@ -977,7 +977,7 @@ export const WEAPONS = [
   },
   {
     id: 'scatter', name: 'Dune Scattergun', shortName: 'Scatter', kind: 'scatter', aimMode: 'fixed',
-    biome: 'desert', biomeNative: true, cost: 70, maxPlaced: 2,
+    biome: 'desert', biomeNative: true, cost: 70, maxPlaced: 3,
     range: 265, damage: 9.5, rate: 1.15, arc: 46, sweep: 0, projSpeed: 920,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 5, knockback: 110, stunDur: 0,
@@ -986,7 +986,7 @@ export const WEAPONS = [
   },
   {
     id: 'beam', name: 'Sunbeam Reliquary', shortName: 'Sunbeam', kind: 'beam', aimMode: 'fixed',
-    biome: 'desert', biomeNative: true, cost: 120, maxPlaced: 1,
+    biome: 'desert', biomeNative: true, cost: 120, maxPlaced: 2,
     range: 420, damage: 17, rate: 4, arc: 18, sweep: 0, projSpeed: 0,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 12,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -995,7 +995,7 @@ export const WEAPONS = [
   },
   {
     id: 'shredder', name: 'Saw Shredder', shortName: 'Shredder', kind: 'shredder', aimMode: 'spin',
-    biome: 'graveyard', biomeNative: false, cost: 65, maxPlaced: 2,
+    biome: 'graveyard', biomeNative: false, cost: 65, maxPlaced: 3,
     range: 245, damage: 7.5, rate: 5, arc: 360, sweep: 220, projSpeed: 0,
     aoe: 245, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1004,7 +1004,7 @@ export const WEAPONS = [
   },
   {
     id: 'quake', name: 'Seismic Slammer', shortName: 'Quake', kind: 'quake', aimMode: 'aura',
-    biome: 'volcano', biomeNative: false, cost: 110, maxPlaced: 1,
+    biome: 'volcano', biomeNative: false, cost: 110, maxPlaced: 2,
     range: 270, damage: 46, rate: 0.48, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 270, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 165, stunDur: 0.9,
@@ -1013,7 +1013,7 @@ export const WEAPONS = [
   },
   {
     id: 'nova', name: 'Soul Nova', shortName: 'Nova', kind: 'nova', aimMode: 'aura',
-    biome: null, biomeNative: false, cost: 110, maxPlaced: 1,
+    biome: null, biomeNative: false, cost: 110, maxPlaced: 2,
     range: 290, damage: 30, rate: 0.5, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 290, slow: 0.3, slowDur: 1.2, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1022,7 +1022,7 @@ export const WEAPONS = [
   },
   {
     id: 'holy', name: 'Chapel Bell', shortName: 'Bell', kind: 'holy', aimMode: 'aura',
-    biome: 'graveyard', biomeNative: false, cost: 100, maxPlaced: 1,
+    biome: 'graveyard', biomeNative: false, cost: 100, maxPlaced: 2,
     range: 320, damage: 15, rate: 0.72, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 320, slow: 0.9, slowDur: 0.75, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1063,12 +1063,13 @@ export function weaponRole(w) {
 }
 export function weaponStatLine(w) {
   if (!w) return '';
-  const bits = [`DMG ${w.damage}`, `RNG ${w.range}`, `${w.rate}/s`];
-  if (w.aoe) bits.push(`BLAST ${w.aoe}`);
+  const num = (v) => String(Math.round(Number(v) * 10) / 10);
+  const bits = [`DMG ${num(w.damage)}`, `RNG ${num(w.range)}`, `${num(w.rate)}/s`];
+  if (w.aoe) bits.push(`BLAST ${num(w.aoe)}`);
   if (w.pierce) bits.push(`PIERCE ${w.pierce}`);
   if (w.chain) bits.push(`CHAIN ${w.chain}`);
   if (w.slow) bits.push(`SLOW ${Math.round(w.slow * 100)}%`);
-  if (w.dot) bits.push(`DoT ${w.dot}/s`);
+  if (w.dot) bits.push(`DoT ${num(w.dot)}/s`);
   return bits.join(' · ');
 }
 
@@ -1134,7 +1135,7 @@ export const ENEMIES = [
     desc: 'Explodes when killed, damaging goblins around it — and costing triple if it leaks.',
   },
   {
-    id: 'brute', name: 'Goblin Brute', hp: 175, speed: 55, reward: 3.6,
+    id: 'brute', name: 'Goblin Brute', hp: 130, speed: 55, reward: 3.6,
     damage: 5, scale: 1.45, fromWave: 4, behavior: 'brute', armor: 1,
     desc: 'A walking wall of bone. Rail spikes and focused fire, or it walks through.',
   },
@@ -1443,7 +1444,7 @@ export const META_UPGRADES = [
 
 const BIOME_MIX = {
   graveyard: {
-    skeleton: 0.48, runner: 0.16, armored: 0.11, bomber: 0.06, brute: 0.04,
+    skeleton: 0.52, runner: 0.16, armored: 0.09, bomber: 0.05, brute: 0.012,
     shield: 0.06, necro: 0.03, ghost: 0.06, direwolf: 0.055,
   },
   undersea: {
@@ -1493,16 +1494,16 @@ export function wavePlan(map, raid) {
   // Jam-packed river hordes: ~3.5x bodies vs the old trickle, each far weaker
   // and worth far less, so total raid HP pool and coin income stay in the
   // same band while the channel visually fills shoulder-to-shoulder.
-  const total = Math.min(90000, Math.round(3400 * Math.pow(1.24, r - 1) * (1 + tier * 0.12)));
-  const interval = 0.0026; // per-goblin spawn pacing; packs stream continuously
-  const hpMul = (0.46 + (r - 1) * 0.175 + Math.max(0, r - 4) ** 2 * 0.06) * (1 + tier * 0.3);
-  const rewardMul = 0.05 * Math.pow(0.94, r - 1);
-  const speedMul = Math.min(2.45, 1.74 + (r - 1) * 0.045 + tier * 0.03);
-  const armorBonus = Math.floor(Math.max(0, r - 1) / 2) + Math.floor(tier / 2);
-  const eliteChance = r < 2 ? 0.015 : Math.min(0.48, 0.09 + (r - 2) * 0.04 + tier * 0.02);
+  const total = Math.min(90000, Math.round(4200 * Math.pow(1.07, r - 1) * (1 + tier * 0.12)));
+  const interval = 0.0032; // per-goblin spawn pacing; packs stream continuously
+  const hpMul = (0.68 + (r - 1) * 0.055 + Math.max(0, r - 6) ** 2 * 0.06) * (1 + tier * 0.3);
+  const rewardMul = 0.055 * Math.pow(0.94, r - 1);
+  const speedMul = Math.min(2.35, 1.62 + (r - 1) * 0.03 + tier * 0.03);
+  const armorBonus = Math.floor(Math.max(0, r - 1) / 3) + Math.floor(tier / 2);
+  const eliteChance = r < 2 ? 0.015 : Math.min(0.26, 0.04 + (r - 2) * 0.018 + tier * 0.02);
 
   const boss = r % 5 === 0 ? Math.min(4, Math.floor(r / 5)) : 0;
-  const bossHpMul = (1.05 + (r - 1) * 0.34 + Math.max(0, r - 4) ** 2 * 0.14) * (1 + tier * 0.3) * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45);
+  const bossHpMul = (0.68 + (r - 1) * 0.30 + Math.max(0, r - 4) ** 2 * 0.14) * (1 + tier * 0.3) * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45);
   const bossId = m.bossId || 'grave_king';
 
   const mixTable = BIOME_MIX[m.biome] || BIOME_MIX.graveyard;
@@ -1590,8 +1591,8 @@ export function overclockCost(weapon) {
 // ---------------------------------------------------------------------------
 
 export const ECONOMY = {
-  waveClearBase: 45,
-  waveClearPerWave: 18,
+  waveClearBase: 70,
+  waveClearPerWave: 26,
   baseInterest: 0.06,
   baseSellPct: 0.75,
   bossBonus: 180,
@@ -1619,17 +1620,17 @@ export const ECONOMY = {
 export const ELITE_MODS = [
   {
     id: 'juggernaut', name: 'Ironclad', minWave: 2, weight: 0.45,
-    hpMul: 2.25, speedMul: 0.92, armorAdd: 2, scaleMul: 1.2,
+    hpMul: 3.2, speedMul: 0.92, armorAdd: 2, scaleMul: 1.2,
     rewardMul: 3.2, ringColor: '#c8a14a', tint: 0xd9c28a,
   },
   {
     id: 'frenzy', name: 'Frenzied', minWave: 2, weight: 0.35,
-    hpMul: 1.45, speedMul: 1.34, armorAdd: 0, scaleMul: 1.06,
+    hpMul: 2.2, speedMul: 1.34, armorAdd: 0, scaleMul: 1.06,
     rewardMul: 2.6, ringColor: '#c95b42', tint: 0xf09d82,
   },
   {
     id: 'warlord', name: 'Warlord', minWave: 4, weight: 0.20,
-    hpMul: 2.9, speedMul: 1.04, armorAdd: 3, scaleMul: 1.3,
+    hpMul: 4.2, speedMul: 1.04, armorAdd: 3, scaleMul: 1.3,
     rewardMul: 5.0, ringColor: '#e8c456', tint: 0xf7e396,
   },
 ];
@@ -1709,7 +1710,7 @@ function buildSpotCard(amount, rarity) {
       tag: 'SPOT',
       title: `+${amount} Weapon Spot${amount > 1 ? 's' : ''}`,
       subtitle: amount > 1 ? 'Major Expansion' : 'Expansion',
-      desc: `Place up to ${amount} more turret${amount > 1 ? 's' : ''} on cliff edges this run.`,
+      desc: `Place up to ${amount} more weapon${amount > 1 ? 's' : ''} free on any mesa top this run.`,
       rarity,
       iconKey: 'spot',
       color: DRAFT_COLORS.add_spot,
@@ -1749,7 +1750,7 @@ export function generateDraftChoices(ctx = {}) {
         category: 'new_weapon',
         tag: 'WEAPON',
         title: w.name,
-        subtitle: `${weaponRole(w).tag} · ${w.cost}c`,
+        subtitle: `${weaponRole(w).tag} · FREE placement`,
         desc: `${weaponRole(w).explain} ${weaponStatLine(w)}`,
         synergy: w.aoe ? 'Synergy: SLOW before it packs the river tighter.' : w.pierce ? 'Synergy: aim down the longest straight.' : w.slow ? 'Synergy: place before BLAST/SHRED kill zones.' : w.chain ? 'Synergy: dense forks and merges.' : 'Synergy: cover a fork your other guns miss.',
         rarity: w.cost >= 95 ? 'rare' : 'common',

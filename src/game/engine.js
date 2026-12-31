@@ -181,7 +181,7 @@ export class GraveyardGame {
         const m = this.map?.mechanic && !['burrow', 'whirlpool', 'briar'].includes(this.map.mechanic.type)
           ? this.map.mechanic
           : null
-        this.ui.toast(m ? `${m.name}: ${m.desc}` : `${this.map.name}: Place turrets on cliff spots and hold the keep.`)
+        this.ui.toast(m ? `${m.name}: ${m.desc}` : `${this.map.name}: Placement is FREE anywhere on a mesa top. Coins buy upgrades between raids.`)
       },
       onHowTo: () => this.ui.showHowTo(),
       onBack: () => this.showTitle(),
@@ -201,6 +201,9 @@ export class GraveyardGame {
       onUpgradeTurret: () => this.upgradeTurret(),
       onOverclockTurret: (spec) => this.overclockTurret(spec),
       onSellTurret: () => this.sellTurret(),
+      onMoveTurret: () => this.startMoveTurret(),
+      onOpenUpgrades: () => this.openUpgrades(),
+      onBuyUpgrade: (kind, id, stat) => this.buyRunUpgrade(kind, id, stat),
       onRotateAim: (dir) => this.rotateAim(dir),
       onClosePanel: () => this.selectTurret(null),
       onSupplyAd: () => this.watchAdSupplyCrate(),
@@ -222,6 +225,7 @@ export class GraveyardGame {
     this.runTypeCapBonus = {}
     this.weaponMods = {}
     this.abilityMods = {}
+    this.runUpgrades = {}
     this.draftRerollsLeft = RUN_CONFIG.startRerolls
     this.seenSpotCard = false
     this.currentDraft = null
@@ -1536,7 +1540,7 @@ export class GraveyardGame {
     this.coins += skipCoins
     this.coinsEarned += skipCoins
     this.sound.play('coin')
-    this.ui.toast(`Skipped draft · +${skipCoins}c`)
+    this.ui.toast(`Skipped draft · +${Math.round(skipCoins)}c`)
     this.closeRewardDraft()
     this.persistActiveRun()
   }
@@ -1552,7 +1556,7 @@ export class GraveyardGame {
     const amt = this.supplyAmount()
     const res = await showRewardedAd('supply_crate', {
       title: 'Supply Crate',
-      rewardLabel: `+${amt} coins`,
+      rewardLabel: `+${Math.round(amt)} coins`,
     })
     if (!res.rewarded) {
       if (res.cancelled) this.ui.toast('Supply drop cancelled')
@@ -1562,7 +1566,7 @@ export class GraveyardGame {
     this.coins += amt
     this.coinsEarned += amt
     this.sound.play('killGolden')
-    this.ui.toast(`Supply drop! +${amt} coins`)
+    this.ui.toast(`Supply drop! +${Math.round(amt)} coins`)
     this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
     this.pushHUD()
     this.persistActiveRun()
@@ -1573,7 +1577,7 @@ export class GraveyardGame {
     const bonus = this.metaEarned
     const res = await showRewardedAd('double_skulls', {
       title: 'Double Run Rewards',
-      rewardLabel: `+${bonus} Fangs`,
+      rewardLabel: `+${Math.round(bonus)} Fangs`,
     })
     if (!res.rewarded) return
     this.doubledFangs = true
@@ -1591,7 +1595,7 @@ export class GraveyardGame {
       }
       this.ui.showReport(this.lastReport)
     }
-    this.ui.toast(`Rewards doubled! +${bonus} Fangs`)
+    this.ui.toast(`Rewards doubled! +${Math.round(bonus)} Fangs`)
   }
 
   async watchAdRevive() {
@@ -1650,6 +1654,7 @@ export class GraveyardGame {
     this.runTypeCapBonus = {}
     this.weaponMods = {}
     this.abilityMods = {}
+    this.runUpgrades = {}
     this.draftRerollsLeft = RUN_CONFIG.startRerolls + (this.fx.draftRerolls || 0)
     this.seenSpotCard = false
     this.currentDraft = null
@@ -1699,7 +1704,7 @@ export class GraveyardGame {
     this.refreshHotbar()
     this.refreshAbilities()
     this.leakBy = {}; this.leaks = 0; this._hinted = {}
-    this.ui.setHint('Place turrets on cliff spots. Cover every fork — the river splits.')
+    this.ui.setHint('Placement FREE on any mesa top · Coins = upgrades only (UPGRADES button)')
     this.pushHUD()
 
     // Frame camera AFTER HUD & dock are fully rendered so entire map fits cleanly
@@ -1898,6 +1903,7 @@ export class GraveyardGame {
       runRelics: (this.runRelics || []).map(r => r.id),
       runTypeCapBonus: { ...this.runTypeCapBonus },
       weaponMods: JSON.parse(JSON.stringify(this.weaponMods || {})),
+      runUpgrades: JSON.parse(JSON.stringify(this.runUpgrades || {})),
       abilityMods: JSON.parse(JSON.stringify(this.abilityMods || {})),
       draftRerollsLeft: this.draftRerollsLeft,
       seenSpotCard: !!this.seenSpotCard,
@@ -1932,6 +1938,7 @@ export class GraveyardGame {
     this.maxSpots = clamp(Number(saved.maxSpots) || RUN_CONFIG.startSpots, 1, RUN_CONFIG.maxSpotsCap)
     this.runTypeCapBonus = saved.runTypeCapBonus && typeof saved.runTypeCapBonus === 'object' ? { ...saved.runTypeCapBonus } : {}
     this.weaponMods = saved.weaponMods ? JSON.parse(JSON.stringify(saved.weaponMods)) : {}
+    this.runUpgrades = saved.runUpgrades ? JSON.parse(JSON.stringify(saved.runUpgrades)) : {}
     this.abilityMods = saved.abilityMods ? JSON.parse(JSON.stringify(saved.abilityMods)) : {}
     this.draftRerollsLeft = Math.max(0, Number(saved.draftRerollsLeft) || 0)
     this.seenSpotCard = !!saved.seenSpotCard
@@ -2270,17 +2277,39 @@ export class GraveyardGame {
       return
     }
     if (this.state !== 'build') return
+    if (this.movingTurret) {
+      const t = this.movingTurret
+      if (this.placementValidAt(wx, wy, t)) {
+        t.x = wx; t.y = wy
+        t.sprite.setPosition(wx, wy)
+        const near = this.nearestRoutePoint(wx, wy)
+        if ((t.weapon.aimMode || 'fixed') === 'fixed' || (t.weapon.aimMode || 'fixed') === 'sweep') {
+          t.baseAngle = Math.atan2(near.y - wy, near.x - wx)
+          t.angle = t.baseAngle
+          t.sprite.setRotation(t.baseAngle)
+        }
+        this.movingTurret = null
+        this.ui.setHint('')
+        this.sound.play('snap')
+        this.selectTurret(t)
+        this.drawCoverageOverlay()
+        this.persistActiveRun()
+      } else {
+        this.sound.play('invalid')
+        this.ui.toast('Move onto a mesa top — not channel or cliff')
+      }
+      return
+    }
     if (this.pendingPlace) {
       const pp = this.pendingPlace
-      // Tapping the same pending pad confirms placement immediately
+      // Tapping the pending turret confirms placement immediately
       if (dist2(wx, wy, pp.x, pp.y) < 52 ** 2) {
         this.confirmPendingPlacement()
         return
       }
-      // Tapping a different open pad relocates the pending turret smoothly
-      const otherPad = this.nearestOpenPad(wx, wy, 88)
-      if (otherPad && dist2(otherPad.x, otherPad.y, pp.x, pp.y) > 36 ** 2) {
-        this.startPendingPlacement(otherPad, pp.weapon)
+      // Tapping another valid mesa-top point relocates the pending turret
+      if (this.placementValidAt(wx, wy)) {
+        this.startPendingPlacement({ x: wx, y: wy }, pp.weapon)
         return
       }
       // Otherwise tapping elsewhere points the pending turret straight toward your tap!
@@ -2302,13 +2331,12 @@ export class GraveyardGame {
       if (w && (mode === 'fixed' || mode === 'sweep')) {
         if (this.turrets.length >= this.maxSpots) {
           this.sound.play('invalid')
-          this.ui.toast(`All ${this.maxSpots}/${this.maxSpots} spots filled — draft +Spot!`)
+          this.ui.toast(`All ${this.maxSpots} weapon spots used — draft +Spot!`)
           return
         }
-        const pad = this.nearestOpenPad(wx, wy, 88)
-        if (!pad) {
+        if (!this.placementValidAt(wx, wy)) {
           this.sound.play('invalid')
-          this.ui.toast(this.baseMap?.mesaMode ? 'Tap an open cliff spot' : 'Tap an empty stone turret pad')
+          this.ui.toast('Place on a mesa top — not channel or cliff')
           this.shake(90, 0.0022)
           return
         }
@@ -2319,12 +2347,7 @@ export class GraveyardGame {
           this.ui.toast(`${w.name} cap reached (${placed}/${cap}) — draft +Cap!`)
           return
         }
-        if (this.coins < w.cost) {
-          this.sound.play('invalid')
-          this.ui.toast('Not enough coins')
-          return
-        }
-        this.startPendingPlacement(pad, w)
+        this.startPendingPlacement({ x: wx, y: wy }, w)
         return
       }
       this.tryPlace(wx, wy)
@@ -2340,7 +2363,7 @@ export class GraveyardGame {
     this.ghostAngle = angle
     this.ghostAngleManual = true
     this.ui.setPendingAim?.(true)
-    this.ui.setHint('Drag to aim · Tap spot or ✓ PLACE')
+    this.ui.setHint('FREE placement · Drag to aim · Tap turret or ✓ PLACE')
     this.sound.play('click')
     this.drawCoverageOverlay()
     this.updateGhost(null)
@@ -2364,7 +2387,7 @@ export class GraveyardGame {
     this.pendingPlace = null
     this.aimDragging = null
     this.ui.setPendingAim?.(false)
-    this.ui.setHint(this.selectedWeapon ? (this.baseMap?.mesaMode ? 'Tap an open cliff spot to build' : 'Tap a glowing stone bastion pad to build') : '')
+    this.ui.setHint(this.selectedWeapon ? 'Tap any mesa top to place — FREE' : '')
     this.sound.play('click')
     this.drawCoverageOverlay()
     this.updateGhost(null)
@@ -2395,7 +2418,7 @@ export class GraveyardGame {
     }
     if (id && w && !forceOff && this.turrets.length >= this.maxSpots) {
       this.sound.play('invalid')
-      this.ui.toast(`All ${this.maxSpots}/${this.maxSpots} spots filled — draft +Spot!`)
+      this.ui.toast(`All ${this.maxSpots} weapon spots used — draft +Spot!`)
       return
     }
     if (id && w && !forceOff && (this.weaponCounts()[w.id] || 0) >= this.weaponCap(w)) {
@@ -2412,9 +2435,7 @@ export class GraveyardGame {
       if (mode === 'aura' || mode === 'spin') this.ghost.setRotation(0)
       const spot = this.defaultGhostSpot()
       if (spot) this.ghost.setPosition(spot.x, spot.y)
-      this.ui.setHint((mode === 'fixed' || mode === 'sweep')
-        ? 'Tap a spot to place & rotate aim'
-        : (this.baseMap?.mesaMode ? 'Tap an open cliff spot to build' : 'Tap a glowing stone bastion pad to build'))
+      this.ui.setHint('Tap any mesa top to place — FREE · coins buy upgrades')
       this.sound.play('click')
       this.updateGhost(null)
     } else {
@@ -2437,8 +2458,34 @@ export class GraveyardGame {
     return best
   }
 
+  // FREE PLACEMENT: anywhere on mesa TOP. Valid = clear of channel floor
+  // and cliff band (clearance beyond channel edge), away from keep, min
+  // spacing from other turrets, inside world. No fixed spot points.
+  mesaClearanceAt(x, y) {
+    let best = Infinity
+    for (const sm of this.allCarveSplines || []) {
+      const dx = x - sm.x, dy = y - sm.y
+      if (dx > 260 || dx < -260 || dy > 260 || dy < -260) continue
+      const sc = Math.hypot(dx, dy) - (sm.halfW || 61)
+      if (sc < best) best = sc
+    }
+    return best
+  }
+
+  placementValidAt(x, y, ignoreTurret = null) {
+    if (x < 34 || y < 34 || x > this.worldW - 34 || y > this.worldH - 34) return false
+    if (this.mesaClearanceAt(x, y) < 26) return false // channel floor / cliff wall / rim
+    const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
+    if (Math.hypot(x - keep[0], y - keep[1]) < 96) return false
+    for (const t of this.turrets) {
+      if (t === ignoreTurret) continue
+      if (dist2(x, y, t.x, t.y) < 66 ** 2) return false
+    }
+    return true
+  }
+
   placementValid(x, y) {
-    return !!this.nearestOpenPad(x, y, 88)
+    return this.placementValidAt(x, y)
   }
 
   nearestRoutePoint(x, y) {
@@ -2457,7 +2504,7 @@ export class GraveyardGame {
     if (!w) return false
     if (this.turrets.length >= this.maxSpots) {
       this.sound.play('invalid')
-      this.ui.toast(`All ${this.maxSpots}/${this.maxSpots} spots filled — draft +Spot!`)
+      this.ui.toast(`All ${this.maxSpots} weapon spots used — draft +Spot!`)
       this.selectWeapon(null, true)
       return false
     }
@@ -2468,40 +2515,36 @@ export class GraveyardGame {
       this.ui.toast(`${w.name} cap reached (${placed}/${cap}) — draft +Cap!`)
       return false
     }
-    if (this.coins < w.cost) {
-      this.sound.play('invalid'); this.ui.toast('Not enough coins'); return false
-    }
-    const pad = this.nearestOpenPad(x, y, 88)
-    if (!pad) {
+    // Placement is FREE — coins are only for upgrades between raids.
+    if (!this.placementValidAt(x, y)) {
       this.sound.play('invalid')
-      this.ui.toast(this.baseMap?.mesaMode ? 'Tap an open cliff spot' : 'Tap an empty stone turret pad')
+      this.ui.toast('Place on a mesa top — not channel or cliff')
       this.shake(90, 0.0022)
       return false
     }
-    const near = this.nearestRoutePoint(pad.x, pad.y)
+    const near = this.nearestRoutePoint(x, y)
     const mode = w.aimMode || 'fixed'
     const baseAngle = (mode === 'aura' || mode === 'spin')
       ? 0
       : (forcedAngle != null
         ? forcedAngle
-        : (this.ghostAngleManual ? this.ghostAngle : Math.atan2(near.y - pad.y, near.x - pad.x)))
-    const sprite = this.scene.add.image(pad.x, pad.y, `turret_${w.id}`).setDepth(6).setRotation(baseAngle)
+        : (this.ghostAngleManual ? this.ghostAngle : Math.atan2(near.y - y, near.x - x)))
+    const sprite = this.scene.add.image(x, y, `turret_${w.id}`).setDepth(6).setRotation(baseAngle)
     this.turretLayer.add(sprite)
     const turret = {
-      weapon: w, level: 1, spec: null, x: pad.x, y: pad.y, sprite, baseAngle, angle: baseAngle,
+      weapon: w, level: 1, spec: null, x, y, sprite, baseAngle, angle: baseAngle,
       phase: Math.random() * Math.PI * 2, cooldown: Math.random() * 0.2,
-      invested: w.cost, placedWave: this.wave, stats: null, recoil: 0,
+      invested: 0, placedWave: this.wave, stats: null, recoil: 0,
     }
     turret.stats = this.computeStats(turret)
     this.turrets.push(turret)
-    this.coins -= w.cost
     const targetScale = this.turretBaseScale(turret)
     sprite.setScale(targetScale * 0.3)
     this.scene.tweens.add({ targets: sprite, scaleX: targetScale, scaleY: targetScale, duration: 160, ease: 'Back.Out' })
-    this.playAt('snap', pad.x)
+    this.playAt('snap', x)
     this.dismissToast()
-    this.burst(pad.x, pad.y, 0xd8c9a3, 10, 72)
-    this.addRing(pad.x, pad.y, this.baseMap?.mesaMode ? 32 : 44, 0xf0e6cc, 0.28, 3.5)
+    this.burst(x, y, 0xd8c9a3, 10, 72)
+    this.addRing(x, y, 32, 0xf0e6cc, 0.28, 3.5)
     this.selectWeapon(null, true)
     this.updateGhost(null)
     this.drawCoverageOverlay()
@@ -2521,6 +2564,10 @@ export class GraveyardGame {
       if (mod.chain) s.chain = (s.chain || 0) + mod.chain
       if (mod.slow) s.slow = Math.min(0.85, (s.slow || 0) + mod.slow)
     }
+    const ru = this.runUpgrades?.[turret.weapon.id] || {}
+    s.damage *= 1 + 0.25 * (ru.dmg || 0)
+    s.range *= 1 + 0.08 * (ru.range || 0)
+    s.rate *= 1 + 0.12 * (ru.rate || 0)
     s.damage *= 1 + (this.fx.damagePct || 0)
     if (turret.weapon.biome && turret.weapon.biome === this.baseMap?.biome) {
       s.damage *= 1.15 + (this.fx.biomeBonusPct || 0)
@@ -2645,38 +2692,6 @@ export class GraveyardGame {
     const g = this.coverageGfx
     g.clear()
     if (this.state !== 'build') return
-    const selActive = !!this.selectedWeapon && !this.isTrapId(this.selectedWeapon)
-    if (this.baseMap?.mesaMode) {
-      // Tiny flat stone spot discs on open cliff spots only; cleared completely in battle
-      for (const isl of this.placementSpots()) {
-        const [ix, iy] = Array.isArray(isl) ? isl : [isl.x, isl.y]
-        if (this.turrets.some(t => dist2(ix, iy, t.x, t.y) < 36 ** 2)) continue
-        if (selActive) {
-          g.fillStyle(0xf2cf6c, 0.20)
-          g.fillCircle(ix, iy, 21)
-          g.lineStyle(3, 0xf2cf6c, 0.95)
-          g.strokeCircle(ix, iy, 21)
-          g.fillStyle(0xfff6da, 0.9)
-          g.fillCircle(ix, iy, 4)
-        } else {
-          // idle: barely-there stone dot, no unfinished-looking rings
-          g.fillStyle(0x2c2114, 0.28)
-          g.fillCircle(ix, iy, 6)
-          g.fillStyle(0xe8ddba, 0.30)
-          g.fillCircle(ix, iy - 1.5, 4.5)
-        }
-      }
-    } else if (selActive) {
-      // Highlight all open bastion pads so players immediately see every valid turret slot
-      for (const isl of this.placementSpots()) {
-        const [ix, iy] = Array.isArray(isl) ? isl : [isl.x, isl.y]
-        if (this.turrets.some(t => dist2(ix, iy, t.x, t.y) < 36 ** 2)) continue
-        g.fillStyle(0xe8c15a, 0.16)
-        g.fillCircle(ix, iy, 36)
-        g.lineStyle(3.2, 0xf2cf6c, 0.88)
-        g.strokeCircle(ix, iy, 36)
-      }
-    }
     for (const t of this.turrets) {
       if (t === this.selectedTurret) continue
       const range = t.stats?.range || 300
@@ -2820,32 +2835,25 @@ export class GraveyardGame {
     }
     const w = WEAPONS.find(w => w.id === this.selectedWeapon)
     if (!w) return
-    const pad = p
-      ? this.nearestOpenPad(wx, wy, 140)
-      : (this.nearestOpenPad(wx, wy, 140) || this.defaultGhostSpot())
-    if (!pad && !p) {
-      this.ghost.setVisible(false)
-      return
-    }
-    const gx = pad ? pad.x : wx
-    const gy = pad ? pad.y : wy
+    const gx = wx
+    const gy = wy
     const spotsOk = this.turrets.length < this.maxSpots
     const capOk = (this.weaponCounts()[w.id] || 0) < this.weaponCap(w)
-    const valid = !!pad && this.coins >= w.cost && spotsOk && capOk
+    const valid = this.placementValidAt(gx, gy) && spotsOk && capOk
     const mode = w.aimMode || 'fixed'
     const near = this.nearestRoutePoint(gx, gy)
     if (!this.ghostAngleManual) this.ghostAngle = Math.atan2(near.y - gy, near.x - gx)
     this.ghost.setPosition(gx, gy).setVisible(true).setScale(this.turretBaseScale({ level: 1 })).setAlpha(0.85)
       .setRotation((mode === 'aura' || mode === 'spin') ? 0 : this.ghostAngle)
-      .setTint(valid ? 0xd8ffd0 : 0xff8a76)
+      .setTint(valid ? 0xb8ffb0 : 0xff6a55)
     const range = (w.range || 300) * (1 + (this.fx?.rangePct || 0))
     const aoeScaled = w.aoe ? w.aoe * (1 + (this.fx?.aoePct || 0)) : 0
-    const edgeCol = valid ? 0xf3e9d2 : 0xd9583a
+    const edgeCol = valid ? 0x7ee06a : 0xd9583a
     const fillCol = valid ? 0x5c8f45 : 0xc4452f
     this.drawAimShape(this.ghostGfx, gx, gy, this.ghostAngle, range, w, { aoe: aoeScaled }, edgeCol, fillCol, 0.2, 0.9, true)
     this.ghostGfx.lineStyle(5, 0x140f0a, 0.9)
     this.ghostGfx.strokeCircle(gx, gy, 22)
-    this.ghostGfx.lineStyle(2.8, valid ? 0xf2cf6c : 0xd9583a, 0.96)
+    this.ghostGfx.lineStyle(3.2, valid ? 0x7ee06a : 0xd9583a, 0.96)
     this.ghostGfx.strokeCircle(gx, gy, 22)
   }
 
@@ -2957,7 +2965,85 @@ export class GraveyardGame {
     this.persistActiveRun()
   }
 
+  startMoveTurret() {
+    const t = this.selectedTurret
+    if (!t || this.state !== 'build') return
+    this.movingTurret = t
+    this.ui.hideTurretPanel()
+    this.ui.setHint('Tap a mesa top to move — FREE · weapons are permanent')
+    this.sound.play('click')
+  }
+
+  // --- Upgrades OUTSIDE gameplay: coins spent between raids only ---
+  upgradeCostFor(level) { return Math.round(45 * Math.pow(1.5, level)) }
+
+  upgradePanelData() {
+    const weapons = (this.runWeapons || []).map(id => {
+      const w = WEAPONS.find(x => x.id === id)
+      const ru = this.runUpgrades?.[id] || {}
+      const row = (stat, label, per) => ({
+        stat, label, per, level: ru[stat] || 0,
+        cost: (ru[stat] || 0) >= 8 ? null : this.upgradeCostFor(ru[stat] || 0),
+      })
+      return {
+        id, name: w?.name || id, placed: this.weaponCounts()[id] || 0,
+        rows: [row('dmg', 'Damage', '+25%'), row('range', 'Range', '+8%'), row('rate', 'Fire rate', '+12%')],
+      }
+    })
+    const abilities = (this.runAbilities || []).map(id => {
+      const a = ABILITIES.find(x => x.id === id)
+      const mod = this.abilityMods?.[id] || {}
+      const lvl = Math.round((mod.dmgPct || 0) / 0.25)
+      return { id, name: a?.name || id, level: lvl, cost: lvl >= 8 ? null : this.upgradeCostFor(lvl) }
+    })
+    return {
+      coins: Math.floor(this.coins), health: this.health, maxHealth: this.maxHealth,
+      repairCost: this.health >= this.maxHealth ? null : 35,
+      weapons, abilities,
+    }
+  }
+
+  openUpgrades() {
+    if (this.state !== 'build') return
+    this.ui.showUpgrades?.(this.upgradePanelData())
+    this.sound.play('click')
+  }
+
+  buyRunUpgrade(kind, id, stat) {
+    if (this.state !== 'build') return
+    if (kind === 'repair') {
+      const cost = 35
+      if (this.health >= this.maxHealth || this.coins < cost) { this.sound.play('invalid'); return }
+      this.coins -= cost
+      this.health = Math.min(this.maxHealth, this.health + 6)
+    } else if (kind === 'ability') {
+      const cur = this.abilityMods?.[id] || { cdPct: 0, dmgPct: 0 }
+      const lvl = Math.round((cur.dmgPct || 0) / 0.25)
+      const cost = this.upgradeCostFor(lvl)
+      if (lvl >= 8 || this.coins < cost) { this.sound.play('invalid'); return }
+      this.coins -= cost
+      this.abilityMods[id] = { cdPct: (cur.cdPct || 0) + 0.08, dmgPct: (cur.dmgPct || 0) + 0.25 }
+    } else {
+      this.runUpgrades = this.runUpgrades || {}
+      const ru = this.runUpgrades[id] || {}
+      const lvl = ru[stat] || 0
+      const cost = this.upgradeCostFor(lvl)
+      if (lvl >= 8 || this.coins < cost) { this.sound.play('invalid'); return }
+      this.coins -= cost
+      ru[stat] = lvl + 1
+      this.runUpgrades[id] = ru
+      for (const t of this.turrets) if (t.weapon.id === id) t.stats = this.computeStats(t)
+    }
+    this.sound.play('upgrade')
+    this.ui.showUpgrades?.(this.upgradePanelData())
+    this.pushHUD()
+    this.persistActiveRun()
+  }
+
   sellTurret() {
+    // Weapons are permanent for the run — no selling. Move is free in build.
+    this.ui.toast('Weapons are permanent — use MOVE to reposition')
+    return
     const t = this.selectedTurret
     if (!t || this.state !== 'build') return
     const { value: val, isFullRefund } = this.turretSellInfo(t)
@@ -3707,23 +3793,25 @@ export class GraveyardGame {
     this.releaseEnemySprite(e.sprite)
     if (this.demoMode) return
     // Horde-scale leak: a speck costs a sliver, brutes/boss cost real HP.
-    const baseLeak = e.def.behavior === 'boss' ? 10 : e.def.behavior === 'brute' ? 2.4 : 0.04 * (e.def.damage || 1)
+    const baseLeak = e.def.behavior === 'boss' ? 10 : e.def.behavior === 'brute' ? 1.4 : 0.012 * (e.def.damage || 1)
     const leakDmg = baseLeak + (this.hasRelic('blood_ledger') ? 0.02 : 0)
     this.health -= leakDmg
     this.leakBy = this.leakBy || {}
     this.leakBy[e.def.behavior] = (this.leakBy[e.def.behavior] || 0) + leakDmg
     this.leaks = (this.leaks || 0) + 1
     if (leakDmg > 0) {
-      this.playAt('leak', e.x)
-      this.sound.play('squeak', { volume: 1.4 })
-      this.shake(120, 0.003)
+      // Subtle aggregated feedback only: -HP tick by the heart, throttled
+      // sound/shake. No center toast covering counters/map.
+      this.ui.leakTick?.(leakDmg)
+      if (leakDmg >= 1 || !this.lastLeakFx || this.time - this.lastLeakFx > 0.7) {
+        this.lastLeakFx = this.time
+        this.playAt('leak', e.x)
+        if (leakDmg >= 1) this.sound.play('squeak', { volume: 1.2 })
+        this.shake(90, leakDmg >= 1 ? 0.003 : 0.0012)
+      }
       if (!this.lowHpWarned && this.health > 0 && this.health <= this.maxHealth * 0.3) {
         this.lowHpWarned = true
         this.sound.play('warning')
-      }
-      if (!this.lastLeakToast || this.time - this.lastLeakToast > 4) {
-        this.lastLeakToast = this.time
-        this.ui.toast(`Enemy through! Health ${Math.max(0, this.health)}`)
       }
     }
     if (this.health <= 0) {
@@ -3832,7 +3920,6 @@ export class GraveyardGame {
           this.playAt('killGolden', e.x)
           this.playFxSheet('fx_coin', e.x, e.y, { size: 78, depth: 12 })
           this.floatText(e.x, e.y - 20, `+${Math.round(reward)}c!`, '#f8df7c')
-          this.ui.toast(`Golden goblin! +${Math.round(reward)} coins`)
         }
       }
       this.playAt('death', e.x)
@@ -3890,7 +3977,6 @@ export class GraveyardGame {
       this.shake(260, 0.0065)
       this.playAt('killGolden', e.x, { volume: 1.15 })
       this.floatText(e.x, e.y - 36, `+${bossBonus}c BOSS!`, '#ffe27c')
-      this.ui.toast(`${e.def.name.toUpperCase()} DOWN!`)
       this.coins += bossBonus
       this.coinsEarned += bossBonus
     }
@@ -4571,8 +4657,8 @@ export class GraveyardGame {
           this.damageEnemy(e, p.dmg, p.kind)
           // Patch-horde mass kill: a hit chews through the packed cluster
           // around the target, not one speck at a time (refs: swathes die).
-          for (const t of this.enemiesNear(e.x, e.y, 30)) {
-            if (t !== e && !t.dead) this.damageEnemy(t, p.dmg * 0.65, 'aoe')
+          for (const t of this.enemiesNear(e.x, e.y, 22)) {
+            if (t !== e && !t.dead) this.damageEnemy(t, p.dmg * 0.3, 'aoe')
           }
           if (p.pierce > 0) { p.pierce-- } else { p.dead = true; break }
         }
@@ -5300,8 +5386,8 @@ export class GraveyardGame {
       this.updateEffects(rawDt * 0.25)
       return
     }
-    const totalDt = rawDt * this.speed
-    const steps = Math.min(8, Math.max(1, Math.ceil(totalDt / (1 / 60))))
+    const totalDt = Math.min(rawDt, 0.05) * this.speed
+    const steps = Math.min(12, Math.max(1, Math.ceil(totalDt / (1 / 60))))
     const dt = totalDt / steps
     for (let step = 0; step < steps; step++) this.stepGame(dt)
   }

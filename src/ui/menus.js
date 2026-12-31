@@ -145,6 +145,13 @@ function fmtK(v) {
   return String(Math.round(n));
 }
 
+function fmtHp(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '0';
+  const r = Math.round(Math.max(0, n) * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+}
+
 function fmtNum(v) {
   const n = Number(v);
   if (!Number.isFinite(n)) return '0';
@@ -766,7 +773,7 @@ export class UI {
             <span class="gd-top-pill gd-wave-chip" data-ref="wave">RAID 1</span>
             <div class="gd-top-pill gd-hp-pill" data-ref="healthBox">
               <div class="gd-health-fill" data-ref="healthFill"></div>
-              <span class="gd-health-text">${heartSvg(11)}<span data-ref="healthLabel">16/16</span></span>
+              <span class="gd-health-text">${heartSvg(11)}<span data-ref="healthLabel">16/16</span><span class="gd-hp-tick" data-ref="hpTick" hidden></span></span>
             </div>
             <div class="gd-top-pill gd-coins-chip">
               <span class="gd-coin-ico">${coinSvg(13)}</span>
@@ -839,6 +846,7 @@ export class UI {
               <div class="gd-hotbar" data-ref="hotbar" role="toolbar" aria-label="Turrets and traps"></div>
               <button type="button" class="gd-hotbar-more" data-act="hotbar-more" data-ref="hotbarMore" aria-label="Show more turrets" hidden>›</button>
             </div>
+            <button type="button" class="gd-upgrades-btn" data-act="upgrades-open" aria-label="Upgrades — spend coins between raids">▲<span>UPGRADES</span></button>
             <button type="button" class="gd-start-wave" data-act="start-wave" data-ref="startWave">
               <span class="gd-fight-main">${playSvg(14, '#f5eedc')} <span data-ref="startWaveSub">RAID 1</span></span>
             </button>
@@ -864,7 +872,7 @@ export class UI {
       coins: q('coins'), kills: q('kills'), metaLine: q('metaLine'), metaEarned: q('metaEarned'),
       spotsChip: q('spotsChip'), spotsVal: q('spotsVal'), relicBar: q('relicBar'),
       supplyBtn: q('supplyBtn'), supplyAmt: q('supplyAmt'), threatChip: q('threatChip'),
-      healthBox: q('healthBox'), healthLabel: q('healthLabel'), healthFill: q('healthFill'),
+      healthBox: q('healthBox'), healthLabel: q('healthLabel'), healthFill: q('healthFill'), hpTick: q('hpTick'),
       waveProgress: q('waveProgress'), waveProgressFill: q('waveProgressFill'),
       wave: q('wave'), remainingLine: q('remainingLine'), remaining: q('remaining'),
       streakBox: q('streakBox'), streakNum: q('streakNum'), coinTick: q('coinTick'),
@@ -1087,6 +1095,10 @@ export class UI {
         if (id === 'power' || id === 'rapid') cb.onOverclockTurret?.(id);
         break;
       case 'turret-sell': cb.onSellTurret?.(); break;
+      case 'turret-move': cb.onMoveTurret?.(); break;
+      case 'upgrades-open': cb.onOpenUpgrades?.(); break;
+      case 'upgrades-close': this.hideScreens(); break;
+      case 'buy-upgrade': cb.onBuyUpgrade?.(btn.dataset.kind, id, btn.dataset.stat); break;
       case 'turret-rotate': cb.onRotateAim?.(Number(id) || 0); break;
       case 'turret-flip': cb.onFlipAim?.(); break;
       case 'turret-snap': cb.onSnapAim?.(); break;
@@ -1402,11 +1414,44 @@ export class UI {
     this.cb.onSettings?.({ ...this._settings });
   }
 
+  showUpgrades(data = {}) {
+    const coins = fmt(data.coins);
+    const weaponRows = (data.weapons || []).map((w) => `
+      <div class="gd-upg-weapon">
+        <div class="gd-upg-name">${esc(w.name)} <span>×${fmt(w.placed)} placed</span></div>
+        <div class="gd-upg-rows">${w.rows.map((r) => `
+          <button type="button" class="gd-upg-btn" data-act="buy-upgrade" data-kind="weapon" data-id="${esc(w.id)}" data-stat="${esc(r.stat)}"
+            ${r.cost == null || r.cost > data.coins ? 'disabled' : ''}>
+            ${esc(r.label)} ${esc(r.per)}<span>Lv ${fmt(r.level)}${r.cost == null ? ' · MAX' : ` · ${coinSvg(10)}${fmt(r.cost)}`}</span>
+          </button>`).join('')}
+        </div>
+      </div>`).join('');
+    const abilityRows = (data.abilities || []).map((a) => `
+      <button type="button" class="gd-upg-btn gd-upg-wide" data-act="buy-upgrade" data-kind="ability" data-id="${esc(a.id)}" data-stat="power"
+        ${a.cost == null || a.cost > data.coins ? 'disabled' : ''}>
+        ${esc(a.name)} power +25% · cooldown −8%<span>Lv ${fmt(a.level)}${a.cost == null ? ' · MAX' : ` · ${coinSvg(10)}${fmt(a.cost)}`}</span>
+      </button>`).join('');
+    this._showScreen('upgrades', 'gd-screen-dim', `
+      <div class="gd-panel gd-howto-panel">
+        <h2 class="gd-screen-title gd-panel-title">Upgrades</h2>
+        <p class="gd-upg-note">Placement is <b>FREE</b> on any mesa top. Coins buy upgrades only — here, between raids. Balance: ${coinSvg(12)} <b>${coins}</b></p>
+        <button type="button" class="gd-upg-btn gd-upg-wide" data-act="buy-upgrade" data-kind="repair" data-id="keep" data-stat="repair"
+          ${data.repairCost == null || data.repairCost > data.coins ? 'disabled' : ''}>
+          Repair Keep +6 HP (${fmtHp(data.health)}/${fmtHp(data.maxHealth)})<span>${data.repairCost == null ? 'FULL' : `${coinSvg(10)}${fmt(data.repairCost)}`}</span>
+        </button>
+        ${weaponRows}
+        ${abilityRows}
+        <div class="gd-panel-actions">
+          <button type="button" class="gd-btn gd-btn-primary gd-btn-small" data-act="upgrades-close">DONE</button>
+        </div>
+      </div>`);
+  }
+
   showHowTo() {
     const loop = [
-      ['1 · BUILD', 'Place turrets on cliff-edge spots. You start with 2 weapon types and 5 spots. Fixed guns aim down one corridor — drag to rotate.'],
+      ['1 · BUILD — PLACEMENT FREE', 'Tap a weapon, tap ANY mesa top to place it. No spot points, no coin cost. Limit is weapon spots (start 5, draft +Spot) and types you own. Weapons are permanent all run; MOVE repositions free between raids. Fixed guns aim down one corridor — drag to rotate.'],
       ['2 · RAID', 'Thousands of goblins pour from the gates as a river. It forks around mesas — one gun cannot cover every branch.'],
-      ['3 · DRAFT', 'Clear a raid, draft 1 of 3: new weapon type, +1 spot, upgrade, relic or ability. This is how your build grows.'],
+      ['3 · DRAFT + UPGRADES', 'Clear a raid, draft 1 of 3 free: new weapon type, +1 spot, relic or ability. Coins earned in raids buy UPGRADES only, outside battle: per-weapon damage/range/rate, ability power, keep repair (UPGRADES button between raids).'],
       ['4 · ESCALATE', 'Every raid: more goblins, more HP, more armor, more elites. Boss every 5 raids. Events: elite surge, golden rush.'],
       ['5 · FALL', 'The Keep will fall. Depth reached is your score. Fangs bank either way.'],
       ['6 · META', 'Spend Fangs on permanent upgrades + new maps, then run again stronger.'],
@@ -1669,6 +1714,31 @@ export class UI {
     }
   }
 
+  // Leak feedback: aggregated tiny -HP tick by the heart + pill pulse.
+  // No center toast, no per-leak spam, never covers counters/map.
+  leakTick(dmg) {
+    const d = Number(dmg) || 0;
+    if (d <= 0) return;
+    this._leakAgg = (this._leakAgg || 0) + d;
+    if (this.el.hpTick) {
+      this._setText(this.el.hpTick, `-${fmtHp(this._leakAgg)}`);
+      this.el.hpTick.hidden = false;
+      this.el.hpTick.classList.remove('gd-hp-tick-show');
+      void this.el.hpTick.offsetWidth;
+      this.el.hpTick.classList.add('gd-hp-tick-show');
+    }
+    if (this.el.healthBox) {
+      this.el.healthBox.classList.remove('gd-hp-pulse');
+      void this.el.healthBox.offsetWidth;
+      this.el.healthBox.classList.add('gd-hp-pulse');
+    }
+    clearTimeout(this._leakTickTimer);
+    this._leakTickTimer = setTimeout(() => {
+      this._leakAgg = 0;
+      if (this.el.hpTick) this.el.hpTick.hidden = true;
+    }, 1400);
+  }
+
   showBanner(title, sub = '', tone = 'wave') {
     const el = this.el.banner;
     if (!el || !title) return;
@@ -1687,7 +1757,7 @@ export class UI {
     this._bannerTimer = setTimeout(() => {
       el.classList.remove('gd-banner-show');
       el.hidden = true;
-    }, 1450);
+    }, 1100);
   }
 
   _updateSpotsChip(used, max) {
@@ -1746,7 +1816,7 @@ export class UI {
     const maxHealth = Number(this._hudState.maxHealth);
     if (Number.isFinite(health) && Number.isFinite(maxHealth) && maxHealth > 0) {
       const frac = Math.max(0, Math.min(1, health / maxHealth));
-      this._setText(this.el.healthLabel, `${fmt(Math.max(0, health))}/${fmt(maxHealth)}`);
+      this._setText(this.el.healthLabel, `${fmtHp(health)}/${fmtHp(maxHealth)}`);
       const w = `${Math.round(frac * 1000) / 10}%`;
       if (this.el.healthFill.style.width !== w) this.el.healthFill.style.width = w;
       const low = frac <= 0.3;
@@ -1892,13 +1962,13 @@ export class UI {
       return `
         <button type="button" class="${cls}"
           data-act="weapon" data-id="${esc(w.id)}" data-cost="${Number(w.cost) || 0}"
-          title="${esc(tip)}" aria-label="${esc(w.name || w.id)}, ${fmt(w.cost)} coins">
+          title="${esc(tip)}" aria-label="${esc(w.name || w.id)}, free placement">
           ${i < 8 ? `<span class="gd-weapon-key">${i + 1}</span>` : ''}
           ${native ? '<span class="gd-weapon-realm">MAP</span>' : ''}
           <span class="gd-weapon-cap" data-cap-for="${esc(w.id)}">${capLabel}</span>
           <span class="gd-weapon-icon">${weaponIconHtml(w, trap ? 'pit' : 'stream')}</span>
           <span class="gd-weapon-name">${esc(shortName)}</span>
-          <span class="gd-weapon-cost">${coinSvg(11)}${fmt(w.cost)}</span>
+          <span class="gd-weapon-cost gd-weapon-free">FREE</span>
         </button>`;
     }).join('');
     this.updateHotbar(this._coins, this._selectedId, this._counts, this._caps, spots);
@@ -1968,7 +2038,7 @@ export class UI {
       const count = this._counts?.[id] || 0;
       const capped = Number.isFinite(cap) && count >= cap;
       btn.classList.toggle('gd-selected', id === String(this._selectedId));
-      btn.classList.toggle('gd-unaffordable', Number(btn.dataset.cost) > this._coins);
+      btn.classList.toggle('gd-unaffordable', false); // placement is free
       btn.classList.toggle('gd-capped', capped);
       const capEl = btn.querySelector('.gd-weapon-cap');
       if (capEl && Number.isFinite(cap)) this._setText(capEl, `${count}/${cap}`);
@@ -2064,8 +2134,8 @@ export class UI {
       actionsHtml = `
       <div class="gd-turret-actions">
         <div class="gd-oc-badge gd-oc-${esc(spec)}">${starSvg(true, 12)} OVERCLOCKED · ${esc(spec.toUpperCase())}</div>
-        <button type="button" class="gd-turret-sell" data-act="turret-sell">
-          ${t.sellFull ? 'REFUND' : 'SELL'}<span class="gd-turret-btn-sub">+${fmt(t.sellValue)}</span>
+        <button type="button" class="gd-turret-sell" data-act="turret-move">
+          MOVE<span class="gd-turret-btn-sub">FREE</span>
         </button>
       </div>`;
     } else if (canOverclock) {
@@ -2079,8 +2149,8 @@ export class UI {
         </button>
       </div>
       <div class="gd-turret-actions">
-        <button type="button" class="gd-turret-sell gd-turret-sell-full" data-act="turret-sell">
-          ${t.sellFull ? 'REFUND' : 'SELL'} +${fmt(t.sellValue)}
+        <button type="button" class="gd-turret-sell gd-turret-sell-full" data-act="turret-move">
+          MOVE · FREE
         </button>
       </div>`;
     } else {
@@ -2089,8 +2159,8 @@ export class UI {
         <button type="button" class="gd-turret-upgrade" data-act="turret-upgrade" data-ref="turretUpgrade">
           ${maxed ? `${starSvg(true, 13)} MAX` : `▲ UPGRADE<span class="gd-turret-btn-sub">${coinSvg(12)}${fmt(t.upgradeCost)}</span>`}
         </button>
-        <button type="button" class="gd-turret-sell" data-act="turret-sell">
-          ${t.sellFull ? 'REFUND' : 'SELL'}<span class="gd-turret-btn-sub">+${fmt(t.sellValue)}</span>
+        <button type="button" class="gd-turret-sell" data-act="turret-move">
+          MOVE<span class="gd-turret-btn-sub">FREE</span>
         </button>
       </div>`;
     }
@@ -2148,11 +2218,11 @@ export class UI {
 
   toast(msg) {
     if (!msg) return;
-    const text = String(msg);
+    const text = String(msg).replace(/\d+\.\d{3,}/g, (m) => fmtHp(Number(m)));
     this.el.toast.textContent = text;
     this.el.toast.classList.add('gd-toast-show');
     clearTimeout(this._toastTimer);
-    const ms = text.length > 36 ? 4000 : 2200;
+    const ms = text.length > 36 ? 2600 : 1500;
     this._toastTimer = setTimeout(() => this.el.toast.classList.remove('gd-toast-show'), ms);
   }
 

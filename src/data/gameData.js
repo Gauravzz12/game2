@@ -105,7 +105,7 @@ export function orientMap(map, portrait) {
 // SPLINE & VARIABLE-WIDTH CHANNEL HELPERS (Mesa maps)
 // ---------------------------------------------------------------------------
 
-export const CHANNEL_BASE_W = 84;
+export const CHANNEL_BASE_W = 196;
 
 export function channelHalfWidthAt(routeIdx, t, baseW = CHANNEL_BASE_W, widenZones = null, x = 0, y = 0, isCarve = false) {
   let factor = isCarve
@@ -247,29 +247,37 @@ export function distToSplineSamples(samplesList, x, y) {
 // ---------------------------------------------------------------------------
 
 export const BIOME_MESA_PALETTES = {
+  // Clean amoeba mesas + tiny color-patch horde (user refs): one flat top tone,
+  // darker rim band, navy channel, horde color contrasts the mesas.
   graveyard: {
-    wall: '#6fae43', wallAlt: '#dce8a4', topInner: '#8fce5c', cliff: '#96683a', wallDark: '#6c5335',
-    path: '#10222e', pathEdge: '#08131b', pathLight: '#183040', accent: '#f2ebd6', decor: '#5d7d44',
+    wall: '#7cab4e', wallAlt: '#e9e2c4', topInner: '#97c25f', cliff: '#7d5c36', wallDark: '#5f4626',
+    path: '#0a1e2e', pathEdge: '#06141f', pathLight: '#0a1e2e', accent: '#f2ebd6', decor: '#5d7d44',
+    horde: '#f5f1e2',
   },
   desert: {
-    wall: '#e88f2e', wallAlt: '#f9d976', topInner: '#f7bd45', cliff: '#c25e24', wallDark: '#9e4f1e',
-    path: '#131c33', pathEdge: '#0b1020', pathLight: '#1d2a4a', accent: '#45b8ac', decor: '#c98e24',
+    wall: '#dd7a2c', wallAlt: '#f9d976', topInner: '#f5a83c', cliff: '#b4531f', wallDark: '#8a3f16',
+    path: '#101a33', pathEdge: '#0b1020', pathLight: '#101a33', accent: '#45b8ac', decor: '#c98e24',
+    horde: '#f7f2df',
   },
   undersea: {
-    wall: '#4fc7ae', wallAlt: '#8fe3d2', cliff: '#27806f', wallDark: '#1f5956',
-    path: '#0a1a2e', pathEdge: '#050e1a', pathLight: '#112a46', accent: '#e87872', decor: '#3a9c8b',
+    wall: '#2e9e8f', wallAlt: '#8fe3d2', topInner: '#43bda9', cliff: '#1d6e63', wallDark: '#174f4a',
+    path: '#0a1a2e', pathEdge: '#050e1a', pathLight: '#0a1a2e', accent: '#e87872', decor: '#3a9c8b',
+    horde: '#ffd9ec',
   },
   volcano: {
-    wall: '#e8843f', wallAlt: '#f5a65e', cliff: '#933d22', wallDark: '#632717',
-    path: '#160f14', pathEdge: '#0b070a', pathLight: '#241820', accent: '#f2cc4b', decor: '#a65324',
+    wall: '#e8a812', wallAlt: '#f5c542', topInner: '#f7c948', cliff: '#a8741a', wallDark: '#7d5510',
+    path: '#141433', pathEdge: '#0b0b20', pathLight: '#141433', accent: '#f2cc4b', decor: '#a65324',
+    horde: '#ec1c9c',
   },
   tundra: {
-    wall: '#f2f7f4', wallAlt: '#d9e8ec', cliff: '#8fb0c0', wallDark: '#75919e',
-    path: '#16283a', pathEdge: '#0c1824', pathLight: '#1f3852', accent: '#3e7a56', decor: '#b5ccd6',
+    wall: '#cfe0e8', wallAlt: '#eef6f8', topInner: '#e8f2f5', cliff: '#7d9cae', wallDark: '#5d7c8e',
+    path: '#16283a', pathEdge: '#0c1824', pathLight: '#16283a', accent: '#3e7a56', decor: '#b5ccd6',
+    horde: '#e5486c',
   },
   jungle: {
-    wall: '#63b843', wallAlt: '#9ad96e', cliff: '#46682a', wallDark: '#334c1e',
-    path: '#0e2418', pathEdge: '#07140d', pathLight: '#163825', accent: '#e8668b', decor: '#4d8c32',
+    wall: '#e7549e', wallAlt: '#f27bb4', topInner: '#f06cab', cliff: '#a82f6e', wallDark: '#7d2152',
+    path: '#1c0f2e', pathEdge: '#12081f', pathLight: '#1c0f2e', accent: '#e8668b', decor: '#4d8c32',
+    horde: '#4fe03a',
   },
 };
 
@@ -1384,10 +1392,10 @@ export function wavePlan(map, raid) {
   // Jam-packed river hordes: ~3.5x bodies vs the old trickle, each far weaker
   // and worth far less, so total raid HP pool and coin income stay in the
   // same band while the channel visually fills shoulder-to-shoulder.
-  const total = Math.min(7000, Math.round(680 * Math.pow(1.20, r - 1) * (1 + tier * 0.12)));
-  const interval = Math.max(0.010, 0.022 - r * 0.0011 - tier * 0.002);
-  const hpMul = (0.17 + (r - 1) * 0.105 + Math.max(0, r - 4) ** 2 * 0.052) * (1 + tier * 0.3);
-  const rewardMul = 0.20;
+  const total = Math.min(60000, Math.round(2400 * Math.pow(1.27, r - 1) * (1 + tier * 0.12)));
+  const interval = 0.0016; // per-goblin spawn pacing; packs stream continuously
+  const hpMul = (0.045 + (r - 1) * 0.028 + Math.max(0, r - 4) ** 2 * 0.014) * (1 + tier * 0.3);
+  const rewardMul = 0.055;
   const speedMul = Math.min(2.0, 1.32 + (r - 1) * 0.03 + tier * 0.02);
   const armorBonus = Math.floor(Math.max(0, r - 3) / 2) + Math.floor(tier / 2);
   const eliteChance = r < 3 ? 0 : Math.min(0.35, 0.05 + (r - 3) * 0.025 + tier * 0.015);
@@ -1485,9 +1493,9 @@ export const ECONOMY = {
   baseInterest: 0.06,
   baseSellPct: 0.75,
   bossBonus: 180,
-  streakBonuses: { 75: 15, 150: 25, 300: 45, 600: 65, 1000: 90 },
-  streakRepeatStart: 1000,
-  streakRepeatEvery: 450,
+  streakBonuses: { 250: 15, 500: 25, 1000: 45, 2000: 65, 3500: 90 },
+  streakRepeatStart: 3500,
+  streakRepeatEvery: 1500,
   streakRepeatBonus: 65,
   waveFangsBase: 8,
   waveFangsPerWave: 3,
@@ -1536,7 +1544,7 @@ export const RUN_CONFIG = {
   startRerolls: 1,
   skipCoinsBase: 60,
   skipCoinsPerRaid: 15,
-  maxAliveEnemies: 480,
+  maxAliveEnemies: 2400,
 };
 
 // ---------------------------------------------------------------------------

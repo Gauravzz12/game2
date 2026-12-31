@@ -2307,3 +2307,15 @@
   .gd-banner.gd-banner-show, .gd-hud.gd-low-hp::after { animation: none; }
   #ui * { transition: none !important; }
 }
+
+/* Ref HUD: COMING/ALIVE/KILLED counters + 1x/2x/3x segmented speed */
+.gd-hud-counters{display:flex;gap:8px;align-items:center;font-size:10px;font-weight:700;letter-spacing:.04em;color:#f0a35e;white-space:nowrap}
+.gd-hud-counters b{color:#ffd9a8;font-size:11px}
+.gd-speed-seg{display:flex;border:2px solid var(--slate-line);border-radius:7px;overflow:hidden}
+.gd-speed-btn{appearance:none;border:0;background:#17232e;color:var(--cream);font:700 11px/1 inherit;padding:6px 7px;cursor:pointer}
+.gd-speed-btn.gd-speed-on{background:#f2a93b;color:#1c1408}
+@media (max-width:480px){.gd-hud-counters{gap:5px;font-size:8.5px}.gd-hud-counters b{font-size:9.5px}.gd-speed-btn{padding:5px 5px;font-size:10px}}
+.gd-in-battle .gd-kills-chip,.gd-in-battle .gd-spots-chip{display:none}
+.gd-in-battle .gd-coins-chip{display:none}
+.gd-banner{transform:scale(.72);transform-origin:top center}
+@media (max-width:560px){.gd-hud-counters{position:absolute;top:calc(40px + var(--safe-t));right:6px;background:rgba(10,18,26,.72);border-radius:6px;padding:3px 7px;pointer-events:none}}

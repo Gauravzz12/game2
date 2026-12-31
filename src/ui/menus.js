@@ -139,6 +139,12 @@ function fmt(v) {
   return Math.round(n).toLocaleString('en-US');
 }
 
+function fmtK(v) {
+  const n = Number(v) || 0;
+  if (Math.abs(n) >= 1000) return (Math.round(n / 100) / 10).toFixed(1).replace(/\.0$/, '') + 'K';
+  return String(Math.round(n));
+}
+
 function fmtNum(v) {
   const n = Number(v);
   if (!Number.isFinite(n)) return '0';
@@ -805,9 +811,16 @@ export class UI {
               <span data-ref="spotsVal">0/5</span>
             </div>
           </div>
+          <div class="gd-hud-counters" data-ref="counters" hidden>
+            <span>COMING <b data-ref="comingVal">0</b></span>
+            <span>ALIVE <b data-ref="aliveVal">0</b></span>
+            <span>KILLED <b data-ref="killedVal">0</b></span>
+          </div>
           <div class="gd-hud-right">
             <button type="button" class="gd-ctl-btn gd-ctl-pause" data-act="pause" aria-label="Pause and menu">${pauseSvg(13)}</button>
-            <button type="button" class="gd-ctl-btn gd-ctl-speed" data-act="speed-cycle" data-ref="speedBtn" aria-label="Cycle game speed">1×</button>
+            <div class="gd-speed-seg" role="group" aria-label="Game speed">
+              <button type="button" class="gd-speed-btn gd-speed-on" data-act="speed" data-id="1">1×</button><button type="button" class="gd-speed-btn" data-act="speed" data-id="2">2×</button><button type="button" class="gd-speed-btn" data-act="speed" data-id="3">3×</button>
+            </div>
           </div>
           <div class="gd-wave-progress" data-ref="waveProgress" hidden>
             <div class="gd-wave-progress-fill" data-ref="waveProgressFill"></div>
@@ -894,7 +907,7 @@ export class UI {
       abilities: q('abilities'), aimBar: q('aimBar'), aimBarLabel: q('aimBarLabel'), aimConfirm: q('aimConfirm'), turretPanel: q('turretPanel'), hint: q('hint'),
       hotbar: q('hotbar'), hotbarMore: q('hotbarMore'),
       startWave: q('startWave'), startWaveSub: q('startWaveSub'),
-      speedBtn: q('speedBtn'),
+      speedBtn: q('speedBtn'), counters: q('counters'), comingVal: q('comingVal'), aliveVal: q('aliveVal'), killedVal: q('killedVal'),
       minimapBox: q('minimapBox'), minimapCanvas: q('minimapCanvas'),
     };
 
@@ -1147,12 +1160,9 @@ export class UI {
   _markSpeed(n) {
     const spd = Math.max(1, Math.min(3, Number(n) || 1));
     this._speed = spd;
-    if (this.el.speedBtn) {
-      this._setText(this.el.speedBtn, `${spd}×`);
-      this.el.speedBtn.classList.toggle('gd-ctl-on', spd > 1);
-      this.el.speedBtn.classList.toggle('gd-speed-3', spd >= 3);
-      this.el.speedBtn.setAttribute('aria-label', `Game speed ${spd}x, tap to cycle`);
-    }
+    this.root?.querySelectorAll('.gd-speed-btn').forEach((b) => {
+      b.classList.toggle('gd-speed-on', Number(b.dataset.id) === spd);
+    });
   }
 
   // ---------- screens ----------
@@ -1776,8 +1786,13 @@ export class UI {
       const rem = (s.alive != null || s.coming != null)
         ? (Number(this._hudState.alive) || 0) + (Number(this._hudState.coming) || 0)
         : Number(this._hudState.remaining) || 0;
-      this.el.remainingLine.hidden = !inBattle;
-      this._setText(this.el.remaining, fmt(rem));
+      this.el.remainingLine.hidden = true;
+      if (this.el.counters) {
+        this.el.counters.hidden = !inBattle;
+        this._setText(this.el.comingVal, fmtK(this._hudState.coming));
+        this._setText(this.el.aliveVal, fmtK(this._hudState.alive));
+        this._setText(this.el.killedVal, fmtK(this._hudState.kills));
+      }
     }
 
     if (s.waveProgress != null) {

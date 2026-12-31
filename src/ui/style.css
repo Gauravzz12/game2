@@ -2380,3 +2380,52 @@
 .gd-hud.gd-placing .gd-hotbar > * { transform: scale(.72); transform-origin: bottom left; }
 .gd-hud.gd-placing .gd-hint { display: none; }
 .gd-hud.gd-placing .gd-aim-bar { z-index: 9; }
+
+/* ---------- Satisfaction pass: compact panels (never bury the map) ---------- */
+.gd-panel { max-height: min(88dvh, calc(100dvh - 20px)); }
+.gd-draft-modal { max-height: 92dvh; overflow-y: auto; }
+.gd-howto-panel { max-height: 92dvh; }
+.gd-turret-panel {
+  background: rgba(24, 32, 40, 0.92);
+  backdrop-filter: blur(3px);
+  padding: 7px 9px 8px;
+  border-width: 2px;
+  border-radius: 11px;
+  max-height: 30dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.gd-turret-head { gap: 6px; }
+.gd-turret-ico { width: 28px; height: 28px; padding: 2px; }
+.gd-turret-name { font-size: 13px; display: inline; }
+.gd-turret-level { display: inline-flex; margin-left: 6px; }
+.gd-turret-badges { display: inline-flex; margin: 0 0 0 6px; vertical-align: 1px; }
+.gd-turret-close { width: 26px; height: 26px; }
+.gd-turret-statline {
+  display: flex; gap: 10px; flex-wrap: wrap; margin: 5px 0 6px;
+  font-size: 11.5px; font-weight: 800; color: var(--muted); letter-spacing: .03em;
+}
+.gd-turret-statline b { color: var(--cream); font-size: 12.5px; }
+.gd-turret-statline .gd-evo-tag { color: #ffd76a; }
+.gd-turret-aimhint { font-size: 10px; font-weight: 800; color: #9fd8c9; margin: 0 0 6px; letter-spacing: .04em; }
+.gd-turret-actions { gap: 5px; }
+.gd-turret-upgrade, .gd-turret-sell, .gd-turret-remove { min-height: 38px; font-size: 11px; }
+.gd-oc-btn, .gd-oc-badge { min-height: 36px; }
+.gd-overclock-row { margin-bottom: 5px; }
+@media (orientation: portrait) {
+  .gd-turret-panel {
+    left: 8px; right: 8px; width: auto; max-width: none;
+    bottom: calc(88px + var(--safe-b));
+    max-height: 26dvh;
+  }
+  .gd-draft-modal { max-height: 94dvh; }
+}
+
+/* Draft modal: tighter cards so the choice sheet stays compact */
+.gd-draft-modal { max-height: 88dvh; }
+.gd-draft-card .gd-draft-body { padding: 8px 12px; gap: 10px; }
+.gd-draft-desc { font-size: 12.5px; line-height: 1.35; }
+.gd-draft-title { font-size: 16px; }
+.gd-draft-head { padding: 10px 14px 4px; }
+.gd-draft-grid { gap: 8px; padding: 8px 12px; }
+.gd-draft-foot { padding: 4px 12px 12px; }

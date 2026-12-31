@@ -8,9 +8,9 @@ import {
   CHANNEL_BASE_W, buildSplineRoute, distToSplineSamples,
   wavePlan, turretStats, upgradeCost, overclockCost, ECONOMY,
   ELITE_MODS, RUN_CONFIG, RELICS, generateDraftChoices,
-  isRealmUnlocked, threatPreview, bossStyleFor,
+  isRealmUnlocked, threatPreview, bossStyleFor, WEAPON_EVOLUTIONS, RELIC_SYNERGIES,
 } from '../data/gameData.js'
-import { createTextures, drawMapTexture } from '../art/textures.js'
+import { createTextures, drawMapTexture, makeKeepTexture } from '../art/textures.js'
 import { FX_SHEETS } from '../art/fxManifest.js'
 import { SoundBank } from '../audio/sfx.js'
 import { UI } from '../ui/menus.js'
@@ -355,7 +355,44 @@ export class GraveyardGame {
     if (this.mapImage && this.scene?.textures.exists(mapKey)) {
       this.mapImage.setTexture(mapKey).setDisplaySize(this.worldW, this.worldH)
     }
+    this._keepSig = null
+    this.refreshKeepVisual?.()
     return mapKey
+  }
+
+  refreshKeepVisual() {
+    if (!this.scene || !this.keepSprite) return
+    const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
+    const tier = (this.keepUpgrades || 0) >= 8 ? 3 : (this.keepUpgrades || 0) >= 5 ? 2 : (this.keepUpgrades || 0) >= 2 ? 1 : 0
+    const frac = this.maxHealth > 0 ? clamp(this.health / this.maxHealth, 0, 1) : 1
+    const damage = frac > 0.66 ? 0 : frac > 0.33 ? 1 : 2
+    const key = makeKeepTexture(this.scene, this.baseMap || this.map, tier, damage)
+    const sig = key + '@' + keep[0] + ',' + keep[1]
+    if (this._keepSig !== sig) {
+      this._keepSig = sig
+      this.keepSprite.setTexture(key).setPosition(keep[0], keep[1]).setDisplaySize(196, 196)
+    }
+    // Animated pennant wave above the roof
+    const g = this.keepFlag
+    if (g) {
+      const fx0 = keep[0], fy0 = keep[1] - 104
+      const wave = Math.sin(this.time * 6) * 4
+      const col = [0xb64432, 0xc96a2e, 0xe87872, 0xf2cc4b, 0x9db8c4, 0xe8668b][tier] || 0xb64432
+      g.clear()
+      g.lineStyle(2.4, 0x2c241c, 1); g.beginPath(); g.moveTo(fx0, fy0 + 16); g.lineTo(fx0, fy0 - 8); g.strokePath()
+      g.fillStyle(col, 1)
+      g.fillPoints([{ x: fx0 + 1, y: fy0 - 8 }, { x: fx0 + 24, y: fy0 - 3 + wave }, { x: fx0 + 1, y: fy0 + 3 }], true)
+      g.fillStyle(0xe2bc5a, 1); g.fillCircle(fx0, fy0 - 9, 2.6)
+    }
+    // Smoke / fire at low HP
+    if (damage >= 1 && (this.state === 'battle' || this.state === 'build')) {
+      this._keepSmokeT = (this._keepSmokeT || 0) - 0.12
+      if (this._keepSmokeT <= 0) {
+        this._keepSmokeT = damage >= 2 ? 0.16 : 0.4
+        this.spawnPuff(keep[0] + (Math.random() - 0.5) * 30, keep[1] - 78, 0.22, 0.55, 0.9, damage >= 2 ? 0x4a3a30 : 0x8a8078, 0.5)
+        if (damage >= 2) this.burst(keep[0], keep[1] - 40, 0xf07830, 3, 60)
+      }
+    }
   }
 
   // Route GRAPH: explicit map.graph (Boot Hill/desert) or auto-derived by
@@ -965,6 +1002,8 @@ export class GraveyardGame {
     }
     const initKey = this.ensureMapTexture(MAPS[0], this.detectPortrait())
     this.mapImage = scene.add.image(0, 0, initKey).setOrigin(0).setDepth(0).setDisplaySize(this.worldW, this.worldH)
+    this.keepSprite = scene.add.image(0, 0, makeKeepTexture(scene, MAPS[0], 0, 0)).setDepth(3.2).setOrigin(0.5, 0.66)
+    this.keepFlag = scene.add.graphics().setDepth(3.3)
     this.decalLayer = scene.add.container(0, 0).setDepth(1.5)
     this.corpseLayer = scene.add.container(0, 0).setDepth(2)
     this.coverageGfx = scene.add.graphics().setDepth(2.6)
@@ -1046,6 +1085,7 @@ export class GraveyardGame {
     this.fx = { ...ZERO_FX }
     this.ensureMapTexture(MAPS[0], this.detectPortrait())
     this.rebuildSplines()
+    this.refreshKeepVisual?.()
     if (!this.scene) return
     const cam = this.scene.cameras.main
     const dc = this.defaultCenter()
@@ -1322,6 +1362,22 @@ export class GraveyardGame {
         if (k in fx) fx[k] += v
       }
     }
+    // Relic combo synergies
+    const owned = new Set((this.runRelics || []).map(r => r.id))
+    const activeSyn = []
+    for (const syn of RELIC_SYNERGIES) {
+      if (!syn.pair.every(id => owned.has(id))) continue
+      activeSyn.push(syn.name)
+      for (const [k, v] of Object.entries(syn.fx)) if (k in fx) fx[k] += v
+    }
+    for (const name of activeSyn) {
+      if (!this._synergiesSeen?.has(name)) {
+        this._synergiesSeen = this._synergiesSeen || new Set()
+        this._synergiesSeen.add(name)
+        if (this.state === 'build' || this.state === 'battle') this.ui?.toast?.(`★ SYNERGY: ${name}!`)
+      }
+    }
+    this.activeSynergies = activeSyn
     this.fx = fx
     for (const t of this.turrets || []) {
       t.stats = this.computeStats(t)
@@ -1344,6 +1400,7 @@ export class GraveyardGame {
     if (t.bossInfo) parts.push(`BOSS ${t.bossInfo.name} (${t.bossInfo.ability}) in the swarm`)
     if (t.armorBonus > 0) parts.push(`+${t.armorBonus} armor`)
     if (t.eliteChance > 0) parts.push(`${Math.round(t.eliteChance * 100)}% elites`)
+    if (t.counterHint) parts.push(`Counter: ${t.counterHint}`)
     return parts.join(' — ')
   }
 
@@ -2620,6 +2677,17 @@ export class GraveyardGame {
     s.range *= 1 + (this.fx.rangePct || 0)
     if (s.aoe > 0) s.aoe *= 1 + (this.fx.aoePct || 0)
     if (s.dot > 0) s.dot *= 1 + (this.fx.dotPct || 0)
+    // Lv3 weapon evolutions
+    s.evolved = turret.level >= 3 && !!WEAPON_EVOLUTIONS[turret.weapon.id]
+    if (s.evolved) {
+      const id = turret.weapon.id
+      if (id === 'ballista') s.pierce = (s.pierce || 0) + 2
+      if (id === 'cannon' || id === 'mortar') s.cluster = 4
+      if (id === 'frost') { s.slow = Math.min(0.8, (s.slow || 0) + 0.18); s.damage *= 1.6 }
+      if (id === 'harpoon') { s.pierce = (s.pierce || 0) + 3; s.knockback = (s.knockback || 70) * 1.7 }
+      if (id === 'tesla') s.chain = (s.chain || 0) + 2
+      if (id === 'flamer') { s.arcMul = 1.45; s.dotDur = (s.dotDur || 3) * 1.6 }
+    }
     return s
   }
 
@@ -2974,6 +3042,8 @@ export class GraveyardGame {
       sellFull: sellInfo.isFullRefund,
       maxed: turret.level >= 5,
       coins: this.coins,
+      evolution: turret.level >= 3 ? (WEAPON_EVOLUTIONS[turret.weapon.id]?.name || null) : null,
+      evoNext: turret.level < 3 ? (WEAPON_EVOLUTIONS[turret.weapon.id]?.name || null) : null,
     })
     this.sound.play('click')
   }
@@ -3437,17 +3507,29 @@ export class GraveyardGame {
     }
   }
 
-  explodeAt(x, y, radius, damage, tint, big = false, knockForce = null) {
-    // Blasts must READ as blasts (cannon/mortar/torpedo): fireball + shock
-    // ring at full radius + scorch decal + shake. Only tiny pops throttle.
+  explodeAt(x, y, radius, damage, tint, big = false, knockForce = null, cluster = 0) {
+    // Blasts must READ as blasts: fireball + double shockwave + debris +
+    // scorch + shake + a carved hole in the river that refills.
     const now = this.time
-    if (big || now - (this.lastExplodeFx || 0) > 0.12) {
+    if (big || now - (this.lastExplodeFx || 0) > 0.09) {
       this.lastExplodeFx = now
-      this.playFxSheet('fx_explosion', x, y, { size: Math.max(90, radius * 2.15), tint: tint || 0xffd2a0, depth: 11 })
-      this.addRing(x, y, radius, 0xffc46a, 0.34, 5)
-      this.addRing(x, y, radius * 0.62, 0xfff0c8, 0.24, 4)
-      this.burst(x, y, tint, big ? 16 : 8, big ? 260 : 180)
-      if (big) this.addDecal(x, y, radius * 0.72, 0x241608, 0.42, 7)
+      this.playFxSheet('fx_explosion', x, y, { size: Math.max(120, radius * 2.6), tint: tint || 0xffd2a0, depth: 11 })
+      this.spawnPuff(x, y, 0.5, 1.7, 0.32, 0xffe2b0, 0.85)
+      this.addRing(x, y, radius * 1.15, 0xffc46a, 0.4, 6)
+      this.addRing(x, y, radius * 0.68, 0xfff0c8, 0.28, 4.5)
+      this.burst(x, y, tint ?? 0xf0a050, big ? 26 : 13, big ? 340 : 230)
+      this.burst(x, y, 0x5a4632, big ? 10 : 5, 200) // debris chunks
+      if (big) {
+        this.addDecal(x, y, radius * 0.78, 0x241608, 0.46, 8)
+        this.hitStop = Math.max(this.hitStop, 0.028)
+      }
+    }
+    if (cluster > 0) {
+      for (let i = 0; i < cluster; i++) {
+        const a = (i / cluster) * Math.PI * 2 + Math.random() * 0.7
+        const d = radius * (0.55 + Math.random() * 0.4)
+        this.explodeAt(x + Math.cos(a) * d, y + Math.sin(a) * d, radius * 0.48, damage * 0.38, tint, false, 130, 0)
+      }
     }
     this.applyBlastKnockback(x, y, radius, knockForce ?? (big ? 275 : 170))
     for (const e of this.enemiesNear(x, y, radius)) {
@@ -4194,12 +4276,13 @@ export class GraveyardGame {
       const old = this.corpses.shift()
       this.releaseCorpseSprite(old.sprite)
     }
+    this.goblinPop(e)
     if (this.time - this.lastDeathFx > 0.14) {
       this.lastDeathFx = this.time
-      this.playFxSheet('fx_death', e.x, e.y, { size: 30 * (e.def.scale || 1), depth: 9.2 })
+      this.playFxSheet('fx_death', e.x, e.y, { size: 38 * (e.def.scale || 1), depth: 9.2 })
     }
-    if (this.time - this.lastDeathFx < 0.02) this.burst(e.x, e.y, 0xe8dcc0, 3, 70)
-    if (wasFrozen) this.burst(e.x, e.y, 0xcfe8ee, 6, 130)
+    if (wasFrozen) { this.burst(e.x, e.y, 0xcfe8ee, 10, 180); this.addRing(e.x, e.y, 26, 0xb6e6ee, 0.2, 3) }
+    if (wasBurning) this.burst(e.x, e.y, 0xf07830, 7, 160)
     if (!this.demoMode && wasBurning && this.hasRelic('volatile_burn')) {
       this.explodeAt(e.x, e.y, 76, 18 + this.wave * 2, 0xf08c38)
     }
@@ -4233,8 +4316,10 @@ export class GraveyardGame {
       this.explodeAt(e.x, e.y, 200, 30, 0xf0d488, true, 320)
       this.playFxSheet('fx_coin', e.x, e.y, { size: 110, depth: 12 })
       this.addDecal(e.x, e.y, 90, 0x2a1d10, 0.45, 14)
-      this.hitStop = Math.max(this.hitStop, 0.05)
-      this.shake(260, 0.0065)
+      this.hitStop = Math.max(this.hitStop, e.isMiniBoss ? 0.07 : 0.14)
+      this.burst(e.x, e.y, 0xf2b81e, 34, 380)
+      this.addRing(e.x, e.y, 190, 0xffe27c, 0.55, 7)
+      this.shake(300, 0.0075)
       this.playAt('killGolden', e.x, { volume: 1.15 })
       this.floatText(e.x, e.y - 36, `+${bossBonus}c ${e.isMiniBoss ? 'MINI-BOSS DOWN!' : 'BOSS DOWN!'}`, '#ffe27c')
       this.coins += bossBonus
@@ -4398,7 +4483,20 @@ export class GraveyardGame {
     const mx = t.x + Math.cos(fireAng) * 26, my = t.y + Math.sin(fireAng) * 26
     switch (w.kind) {
       case 'stream': case 'sniper': case 'acid': case 'gatling': case 'harpoon': case 'venom': case 'cryo': {
-        this.spawnProjectile(t, mx, my, fireAng, dmg)
+        if (s.evolved && w.id === 'ballista') {
+          for (const off of [-0.09, 0, 0.09]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.78)
+          this.addLine(mx, my, mx + Math.cos(fireAng) * s.range * 0.7, my + Math.sin(fireAng) * s.range * 0.7, 0xcfe4ff, 3, 0.1)
+        } else if (s.evolved && w.id === 'gatling') {
+          const nx = -Math.sin(fireAng) * 9, ny = Math.cos(fireAng) * 9
+          this.spawnProjectile(t, mx + nx, my + ny, fireAng, dmg * 0.72)
+          this.spawnProjectile(t, mx - nx, my - ny, fireAng, dmg * 0.72)
+        } else {
+          this.spawnProjectile(t, mx, my, fireAng, dmg)
+        }
+        if (w.kind === 'harpoon') {
+          // visible chain back to the turret
+          this.addLine(t.x, t.y, mx + Math.cos(fireAng) * s.range * 0.55, my + Math.sin(fireAng) * s.range * 0.55, 0xa8c6cc, 2.5, 0.14)
+        }
         if (w.kind === 'sniper') {
           this.spawnMuzzleFlash(t, mx, my, true)
           this.addLine(mx, my, mx + Math.cos(fireAng) * s.range, my + Math.sin(fireAng) * s.range, 0xfff0c8, 4, 0.16)
@@ -4471,7 +4569,8 @@ export class GraveyardGame {
       case 'frost': {
         const targets = this.enemiesNear(t.x, t.y, s.range)
         if (!targets.length) return false
-        this.playFxSheet('fx_frost_nova', t.x, t.y, { size: s.range * 1.9, tint: 0xb6e6ee, depth: 11 })
+        this.playFxSheet('fx_frost_nova', t.x, t.y, { size: s.range * (s.evolved ? 2.2 : 1.9), tint: 0xb6e6ee, depth: 11 })
+        this.burst(t.x, t.y, 0xcfeef8, s.evolved ? 18 : 9, 210)
         this.addRing(t.x, t.y, s.range, 0x9cd8e8, 0.42, 4)
         for (const e of targets) {
           this.applySlow(e, s.slow || 0.45, s.slowDur || 2.2)
@@ -4552,7 +4651,7 @@ export class GraveyardGame {
         return hit > 0
       }
       case 'cone': {
-        const arc = Phaser.Math.DegToRad(w.arc || 55)
+        const arc = Phaser.Math.DegToRad((w.arc || 55) * (s.arcMul || 1))
         let any = false
         for (const e of this.enemiesNear(t.x, t.y, s.range)) {
           const a = Math.atan2(e.y - t.y, e.x - t.x)
@@ -4569,6 +4668,9 @@ export class GraveyardGame {
         if (any) {
           this.spawnMuzzleFlash(t, mx, my, false)
           this.coneFx(t.x, t.y, fireAng, s.range)
+          const ex = t.x + Math.cos(fireAng) * s.range * 0.7, ey = t.y + Math.sin(fireAng) * s.range * 0.7
+          this.burst(ex, ey, 0xf07830, 7, 170)
+          this.burst(ex, ey, 0xffc46a, 4, 120)
           this.playAt('flame', t.x)
           if (this.time - (t._poolAt || 0) > 1.1) {
             t._poolAt = this.time
@@ -4709,6 +4811,7 @@ export class GraveyardGame {
       slow: s.slow || 0, slowDur: s.slowDur || 0, dot: s.dot || 0, dotDur: s.dotDur || 0,
       stunDur: s.stunDur || 0,
       knockback: w.kind === 'harpoon' ? 70 : (s.knockback || 0),
+      cluster: s.cluster || 0,
       target: opts.target || null,
       life: Math.max(0.05, (range - 26) / speed), // muzzle offset 26: max reach == range ring
       hitSet: new Set(),
@@ -4762,7 +4865,7 @@ export class GraveyardGame {
         if (k >= 1 || p.life <= 0) {
           const isMagma = p.kind === 'magma'
           const rad = p.aoe || (isMagma ? 105 : 110)
-          this.explodeAt(p.tx, p.ty, rad, p.dmg, isMagma ? 0xf07838 : 0xe08a4c, true)
+          this.explodeAt(p.tx, p.ty, rad, p.dmg, isMagma ? 0xf07838 : 0xe08a4c, true, null, p.cluster || 0)
           if (isMagma) {
             this.addHazardPool(p.tx, p.ty, rad * 0.72, p.dot || 13, p.dotDur || 4, 4.4)
             for (const e of this.enemiesNear(p.tx, p.ty, rad)) {
@@ -4833,8 +4936,8 @@ export class GraveyardGame {
           this.addLine(
             p.prevX, p.prevY, p.x, p.y,
             p.kind === 'sniper' ? 0xfff6d8 : p.kind === 'gatling' ? 0xf5d482 : 0xf2e4be,
-            p.kind === 'sniper' ? 3.5 : 2,
-            p.kind === 'sniper' ? 0.12 : 0.075
+            p.kind === 'sniper' ? 4.5 : 3,
+            p.kind === 'sniper' ? 0.14 : 0.09
           )
         }
 
@@ -4892,7 +4995,7 @@ export class GraveyardGame {
               this.addRing(p.x, p.y, p.aoe * 0.9, 0x9cd8e8, 0.24, 2.5)
               for (const t of this.enemiesNear(p.x, p.y, p.aoe)) this.damageEnemy(t, p.dmg, 'aoe')
             } else {
-              this.explodeAt(p.x, p.y, p.aoe, p.dmg, 0xe08a4c, p.kind === 'shell')
+              this.explodeAt(p.x, p.y, p.aoe, p.dmg, 0xe08a4c, p.kind === 'shell', null, p.cluster || 0)
               this.playAt('explosion', p.x)
             }
             p.dead = true
@@ -4913,7 +5016,8 @@ export class GraveyardGame {
           }
           if (this.time - this.lastImpactFx > 0.06 || p.kind === 'sniper' || p.kind === 'harpoon' || p.kind === 'cryo') {
             this.lastImpactFx = this.time
-            this.playFxSheet('fx_impact', e.x, e.y, { size: (p.kind === 'sniper' || p.kind === 'harpoon') ? 66 : 42, angle: Math.atan2(p.vy, p.vx), depth: 10.5 })
+            this.playFxSheet('fx_impact', e.x, e.y, { size: (p.kind === 'sniper' || p.kind === 'harpoon') ? 78 : 52, angle: Math.atan2(p.vy, p.vx), depth: 10.5 })
+            this.burst(e.x, e.y, p.kind === 'cryo' || p.kind === 'frost' ? 0xcfeef8 : 0xffe2a0, 4, 150)
           }
           this.damageEnemy(e, p.dmg, p.kind)
           // Patch-horde mass kill: a hit chews through the packed cluster
@@ -4924,7 +5028,7 @@ export class GraveyardGame {
           if (p.pierce > 0) { p.pierce-- } else { p.dead = true; break }
         }
         if (p.life <= 0 || Math.hypot(p.x - (p.ox ?? p.x), p.y - (p.oy ?? p.y)) > (p.range || 1e9)) {
-          if (p.aoe > 0 && p.kind === 'shell') this.explodeAt(p.x, p.y, p.aoe, p.dmg, 0xe08a4c, true)
+          if (p.aoe > 0 && p.kind === 'shell') this.explodeAt(p.x, p.y, p.aoe, p.dmg, 0xe08a4c, true, null, p.cluster || 0)
           if (p.aoe > 0 && p.kind === 'torpedo') {
             this.explodeAt(p.x, p.y, p.aoe, p.dmg, 0x8ccad8, true)
             this.spawnPuff(p.x, p.y, 0.45, 1.35, 0.34, 0xf2f8fa, 0.92)
@@ -5188,7 +5292,7 @@ export class GraveyardGame {
     if (this.scene.textures.exists('muzzle_cone')) {
       const cone = this.acquireFxImage('muzzle_cone', mx, my, 10.8)
         .setOrigin(0.1, 0.5).setRotation(t.angle)
-        .setDisplaySize(isBig ? 96 : 64, isBig ? 54 : 36)
+        .setDisplaySize(isBig ? 128 : 84, isBig ? 72 : 46)
       this.effects.push({ sprite: cone, life: 0.085, maxLife: 0.085, fadeOnly: true, baseAlpha: 0.95, pooled: true })
     }
     if (this.scene.textures.exists('torch_pool') && this.effects.length < 180) {
@@ -5284,19 +5388,47 @@ export class GraveyardGame {
     this.popups.push({ text, life: 0.95, maxLife: 0.95, vy: -38 })
   }
 
+  fxBudget() {
+    // Graceful scale-down when the river is huge / effects already dense.
+    if (this.save.settings.quality === 'low') return 0.45
+    if (this.effects.length > 260) return 0.25
+    if (this.effects.length > 170 || this.enemies.length > 2600) return 0.55
+    return 1
+  }
+
   burst(x, y, tint, count, speed) {
-    if (this.save.settings.quality === 'low') count = Math.ceil(count / 2)
-    if (this.effects.length > 140) count = Math.min(count, 3)
+    count = Math.max(1, Math.round(count * this.fxBudget()))
     for (let i = 0; i < count; i++) {
-      const s = this.acquireFxImage('corpse', x, y, 10).setScale(0.28).setTint(tint)
+      const s = this.acquireFxImage('puff_white', x, y, 10.4)
+        .setScale(0.10 + Math.random() * 0.16).setTint(tint ?? 0xffffff)
       const a = Math.random() * Math.PI * 2
-      const v = speed * (0.35 + Math.random() * 0.85)
+      const v = speed * (0.35 + Math.random() * 0.95)
       this.effects.push({
-        sprite: s, life: 0.45, maxLife: 0.45,
-        vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, spin: (Math.random() - 0.5) * 14,
-        pooled: true,
+        sprite: s, life: 0.5, maxLife: 0.5,
+        vx: Math.cos(a) * v, vy: Math.sin(a) * v - 70, spin: (Math.random() - 0.5) * 10,
+        shrink: true, baseAlpha: 0.95, pooled: true,
       })
     }
+  }
+
+  // Goblin pop: colored burst + flying patch, throttled at mass-kill scale.
+  goblinPop(e) {
+    const col = e._patchTint && e._patchTint !== 0xffffff ? e._patchTint : 0xf5f1e2
+    const now = this.time
+    if (now - (this._lastPopFx || 0) < 0.016 && this.enemies.length > 900) return
+    this._lastPopFx = now
+    this.burst(e.x, e.y, col, e.def.behavior === 'brute' || e.def.behavior === 'boss' ? 16 : 6, 150)
+    if (Math.random() < 0.22) { // flying patch
+      const s = this.acquireFxImage('enemy_patch', e.x, e.y, 10.6).setScale(0.8).setTint(col)
+      const a = Math.random() * Math.PI * 2
+      this.effects.push({
+        sprite: s, life: 0.55, maxLife: 0.55,
+        vx: Math.cos(a) * 190, vy: -230 - Math.random() * 120,
+        spin: (Math.random() - 0.5) * 18, baseAlpha: 1, pooled: true,
+      })
+    }
+    // squash ring
+    this.addRing(e.x, e.y, 17, col, 0.18, 2.5)
   }
 
   flashFx(texture, x, y, size, life, tint) {
@@ -5326,8 +5458,21 @@ export class GraveyardGame {
       pts.push({ x: x1 + dx * t + nx * off, y: y1 + dy * t + ny * off })
     }
     pts.push({ x: x2, y: y2 })
-    this.arcLines.push({ type: 'poly', pts, color: 0xfff6d2, width: 4, life: 0.16, maxLife: 0.16 })
-    this.arcLines.push({ type: 'poly', pts, color: 0x7cb8e8, width: 7, life: 0.14, maxLife: 0.14 })
+    this.arcLines.push({ type: 'poly', pts, color: 0x7cb8e8, width: 8, life: 0.15, maxLife: 0.15 })
+    this.arcLines.push({ type: 'poly', pts, color: 0xffffff, width: 3.5, life: 0.17, maxLife: 0.17 })
+    // forked branch arcs off the midpoint
+    const mid = pts[Math.floor(pts.length / 2)]
+    for (let b = 0; b < 2; b++) {
+      const ba = Math.atan2(dy, dx) + (b ? 0.9 : -0.9) + (Math.random() - 0.5) * 0.5
+      const bl = Math.min(90, len * 0.35)
+      this.arcLines.push({
+        type: 'poly',
+        pts: [mid, { x: mid.x + Math.cos(ba) * bl * 0.5 + (Math.random() - 0.5) * 16, y: mid.y + Math.sin(ba) * bl * 0.5 + (Math.random() - 0.5) * 16 },
+          { x: mid.x + Math.cos(ba) * bl, y: mid.y + Math.sin(ba) * bl }],
+        color: 0xbfe2ff, width: 2.5, life: 0.13, maxLife: 0.13,
+      })
+    }
+    this.burst(x2, y2, 0xd4ecff, 5, 140)
   }
 
   beamFx(x, y, angle, range) {
@@ -5381,6 +5526,10 @@ export class GraveyardGame {
       }
       if (f.spin) {
         f.sprite.rotation += f.spin * dt
+      }
+      if (f.shrink) {
+        const cur = f.sprite.scaleX
+        f.sprite.setScale(Math.max(0.02, cur * (1 - dt * 2.6)))
       }
       const ba = f.baseAlpha ?? 1
       f.sprite.setAlpha(ba * (f.fadeOnly ? Math.min(1, k * 2.2) : Math.min(1, k * 1.6)))
@@ -5545,6 +5694,7 @@ export class GraveyardGame {
 
   // ---------- HUD / minimap ----------
   pushHUD() {
+    this.refreshKeepVisual?.()
     if (!this.ui || this.demoMode) return
     const waveProgress = this.state === 'battle'
       ? clamp(1 - (this.spawnLeft + this.enemies.length) / Math.max(1, this.waveTotal || 1), 0, 1)

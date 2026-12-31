@@ -1157,7 +1157,14 @@ export function threatPreview(map, raid) {
     : plan.event === 'golden-rush' ? 'GOLDEN RUSH — catch the gold goblins'
     : null;
   const bosses = bossStyleFor(map);
+  const beh = new Set(types.map(t => t.behavior));
+  const counters = [];
+  if (beh.has('armored') || beh.has('shield')) counters.push('armor/shield → BLAST·BURN·VENOM');
+  if (beh.has('runner') || beh.has('ghost')) counters.push('fast/sneak → SLOW·CHAIN·SHRED');
+  if (beh.has('brute') || beh.has('boss')) counters.push('tanks → PIERCE·ANCHOR focus');
+  if (types.length && types[0].share > 0.45) counters.push('swarm → BLAST·cone kill zones');
   return {
+    counterHint: counters.slice(0, 2).join(' · '),
     raid, total: plan.total, event: plan.event, eventText, types,
     armorBonus: plan.armorBonus, eliteChance: plan.eliteChance, boss: plan.boss,
     goblin: goblinStyleFor(map),
@@ -1740,6 +1747,28 @@ export const RELICS = [
 
 export const RUN_PERKS = RELICS;
 
+// Weapon evolutions unlock at turret Lv3 (starter weapons + close kin).
+export const WEAPON_EVOLUTIONS = {
+  ballista: { name: 'Triple Bolt', desc: 'Lv3: fires 3 piercing bolts in a fan.' },
+  cannon: { name: 'Cluster Bombs', desc: 'Lv3: shells burst into 4 mini-blasts.' },
+  frost: { name: 'Deep Freeze', desc: 'Lv3: deeper slow, frost shatters for bonus damage.' },
+  gatling: { name: 'Twin Stream', desc: 'Lv3: twin barrels, double tracers.' },
+  harpoon: { name: 'Chain Harpoon', desc: 'Lv3: pierces +3, drags the river back harder.' },
+  tesla: { name: 'Storm Crown', desc: 'Lv3: +2 chain jumps, arcs fork visibly.' },
+  flamer: { name: 'Inferno Cone', desc: 'Lv3: wider cone, burning ground lasts longer.' },
+  mortar: { name: 'Cluster Mortar', desc: 'Lv3: shells burst into 4 mini-blasts.' },
+};
+// Relic combo synergies: owning both activates the bonus (shown in draft).
+export const RELIC_SYNERGIES = [
+  { pair: ['frost_shatter', 'volatile_burn'], name: 'Shatterfire', desc: 'Shatterfire: +15% damage, slowed foes burn harder.', fx: { damagePct: 0.15, dotPct: 0.3 } },
+  { pair: ['chain_spark', 'ability_surge'], name: 'Storm Engine', desc: 'Storm Engine: abilities +20% damage, recharge faster.', fx: { abilityDmgPct: 0.2, abilityCdPct: 0.12 } },
+  { pair: ['overcharge_bolts', 'rapid_gears'], name: 'War Machine', desc: 'War Machine: +12% damage and +10% fire rate.', fx: { damagePct: 0.12, ratePct: 0.10 } },
+  { pair: ['necro_banner', 'vampiric_keep'], name: 'Undying Court', desc: 'Undying Court: +10 Keep HP, kills feed the gate.', fx: { health: 10 } },
+  { pair: ['blood_ledger', 'gold_interest'], name: 'Golden Ledger', desc: 'Golden Ledger: +20% coins from everything.', fx: { coinPct: 0.20 } },
+  { pair: ['executioner', 'lucky_dice'], name: 'Loaded Execution', desc: 'Loaded Execution: +10% crit chance.', fx: { critChancePct: 0.10 } },
+];
+
+
 // ---------------------------------------------------------------------------
 // DRAFT GENERATOR — 3 distinct roguelike reward cards after every raid clear
 // ---------------------------------------------------------------------------
@@ -1818,7 +1847,7 @@ export function generateDraftChoices(ctx = {}) {
         tag: 'WEAPON',
         title: w.name,
         subtitle: `${weaponRole(w).tag} · FREE placement`,
-        desc: `${weaponRole(w).explain} ${weaponStatLine(w)}`,
+        desc: `${weaponRole(w).explain} ${weaponStatLine(w)}${WEAPON_EVOLUTIONS[w.id] ? ' ' + WEAPON_EVOLUTIONS[w.id].desc : ''}`,
         synergy: w.aoe ? 'Synergy: SLOW before it packs the river tighter.' : w.pierce ? 'Synergy: aim down the longest straight.' : w.slow ? 'Synergy: place before BLAST/SHRED kill zones.' : w.chain ? 'Synergy: dense forks and merges.' : 'Synergy: cover a fork your other guns miss.',
         rarity: w.cost >= 95 ? 'rare' : 'common',
         iconKey: w.id,
@@ -1935,6 +1964,7 @@ export function generateDraftChoices(ctx = {}) {
         title: r.name,
         subtitle: r.tag,
         desc: r.desc,
+        synergy: (() => { const syn = RELIC_SYNERGIES.find(x => x.pair.includes(r.id) && x.pair.some(id => id !== r.id && ownedRelics.has(id))); return syn ? `★ SYNERGY — ${syn.desc}` : null; })(),
         rarity: EPIC_RELICS.has(r.id) ? 'epic' : 'rare',
         iconKey: r.icon,
         color: DRAFT_COLORS.relic,

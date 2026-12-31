@@ -2943,7 +2943,9 @@ function mesaErodeMask(maskCanvas, r, w, h) {
   return c;
 }
 
-function drawMesaKeep(ctx, x, y, biome, pal) {
+function drawMesaKeep(ctx, x, y, biome, pal, opts = {}) {
+  const tier = opts.tier || 0;
+  const damage = opts.damage || 0; // 0 pristine, 1 cracked, 2 burning ruins
   const p = pal || MESA_DEFAULT_PALETTE;
   const kt = KEEP_BIOME_THEME[String(biome || 'graveyard').toLowerCase()] || KEEP_BIOME_THEME.graveyard;
   const roofBrim = shade(kt.roof, -0.08);
@@ -3032,11 +3034,67 @@ function drawMesaKeep(ctx, x, y, biome, pal) {
   poly(ctx, [[x - 23, y - 49], [x, y - 78], [x - 2, y - 49]], kt.roofHi);
   line(ctx, x - 25, y - 48, x + 25, y - 48, roofBrim, 2.2);
 
+  // --- Satisfaction pass: stone courses, buttresses, banners, tiers, damage
+  ctx.strokeStyle = 'rgba(70,64,50,0.55)'; ctx.lineWidth = 1.2;
+  for (const yy of [-16, -8, 8, 20]) line(ctx, x - 27, y + yy, x + 27, y + yy, 'rgba(70,64,50,0.45)', 1.2);
+  for (const bx of [-24, -12, 12, 24]) line(ctx, x + bx, y - 21, x + bx, y + 27, 'rgba(70,64,50,0.35)', 1.1);
+  for (const sgn of [-1, 1]) {
+    poly(ctx, [[x + sgn * 28, y + 28], [x + sgn * 36, y + 28], [x + sgn * 28, y - 6]], '#a39d88', OUTLINE, 1.6);
+    // hanging banner on each flank
+    rrect(ctx, x + sgn * 44 - 5, y - 2, 10, 22, 1.5, kt.pennant, OUTLINE, 1.4);
+    poly(ctx, [[x + sgn * 44 - 5, y + 20], [x + sgn * 44 + 5, y + 20], [x + sgn * 44, y + 27]], kt.pennant, OUTLINE, 1.4);
+    circ(ctx, x + sgn * 44, y + 7, 2.6, '#f2cb68', OUTLINE, 1);
+  }
+  if (tier >= 1) { // gold trim + roof finials
+    line(ctx, x - 32, y - 28, x + 32, y - 28, '#e2bc5a', 3);
+    for (const sgn of [-1, 1]) circ(ctx, x + sgn * 52, y - 52, 3.4, '#e2bc5a', OUTLINE, 1.2);
+  }
+  if (tier >= 2) { // extra side turret caps + centre crystal
+    for (const sgn of [-1, 1]) poly(ctx, [[x + sgn * 52 - 9, y - 50], [x + sgn * 52, y - 66], [x + sgn * 52 + 9, y - 50]], kt.roofHi, OUTLINE, 1.6);
+    poly(ctx, [[x, y - 62], [x + 6, y - 50], [x, y - 40], [x - 6, y - 50]], '#8fe0e8', OUTLINE, 1.4);
+  }
+  if (tier >= 3) { // crown spire ring
+    for (let i = -2; i <= 2; i++) poly(ctx, [[x + i * 11 - 4, y - 34], [x + i * 11, y - 46], [x + i * 11 + 4, y - 34]], '#e2bc5a', OUTLINE, 1.3);
+  }
+  if (damage >= 1) { // cracks + scorch
+    ctx.strokeStyle = '#2c241c'; ctx.lineWidth = 1.8; ctx.beginPath();
+    ctx.moveTo(x - 18, y - 20); ctx.lineTo(x - 12, y - 8); ctx.lineTo(x - 17, y + 4); ctx.lineTo(x - 11, y + 16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 20, y - 44); ctx.lineTo(x + 14, y - 34); ctx.lineTo(x + 19, y - 24); ctx.stroke();
+    ell(ctx, x + 16, y + 18, 13, 8, 'rgba(30,20,14,0.5)');
+    ell(ctx, x - 20, y - 2, 9, 13, 'rgba(30,20,14,0.4)');
+  }
+  if (damage >= 2) { // broken merlon, dark windows, ember cracks
+    rrect(ctx, x - 16, y - 31, 9, 5, 1, '#6e695a', OUTLINE, 1.4);
+    rrect(ctx, x - 20, y - 10, 6, 10, 1.5, '#241c14', OUTLINE, 1.4);
+    line(ctx, x - 6, y + 24, x + 2, y + 10, '#e07830', 2.2);
+    line(ctx, x + 2, y + 10, x - 2, y - 2, '#f0a040', 1.8);
+    ell(ctx, x, y - 52, 16, 7, 'rgba(24,16,10,0.55)');
+  }
+
   // Tiny flagpole + biome-adaptive pennant
   line(ctx, x, y - 82, x, y - 98, '#2c241c', 2.2);
   poly(ctx, [[x + 1, y - 98], [x + 18, y - 93], [x + 1, y - 87]], kt.pennant, OUTLINE, 1.4);
   line(ctx, x + 2, y - 92.6, x + 13, y - 92.6, '#f2cb68', 2);
   circ(ctx, x, y - 98.5, 2.2, '#e2bc5a', OUTLINE, 1);
+}
+
+// Dynamic keep sprite texture (tier = upgrade visual tier, damage 0..2).
+// Supersampled 2x so the tower stays crisp at phone DPR.
+export function makeKeepTexture(scene, map, tier = 0, damage = 0) {
+  const biome = String(map?.biome || 'graveyard').toLowerCase();
+  const key = `keep_${biome}_t${tier}_d${damage}`;
+  if (!scene?.textures) return key;
+  if (scene.textures.exists(key)) return key;
+  const pal = { ...MESA_DEFAULT_PALETTE };
+  if (map?.palette) for (const k of Object.keys(MESA_DEFAULT_PALETTE)) pal[k] = col(map.palette[k], pal[k]);
+  const S = 384;
+  const c = mkCanvas(S, S);
+  const ctx = c.getContext('2d');
+  ctx.translate(S / 2, S * 0.66);
+  ctx.scale(2.05, 2.05);
+  drawMesaKeep(ctx, 0, 0, biome, pal, { tier, damage });
+  addCanvas(scene, key, c, true);
+  return key;
 }
 
 function drawMesaMapTexture(scene, map, opts = {}) {
@@ -3214,12 +3272,7 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   }
 
   // -- Original flat-shaded medieval Keep fortress (NO exit glow, NO cave mouths, NO barricade)
-  ctx.save();
-  ctx.translate(keepPos[0], keepPos[1]);
-  ctx.scale(0.74, 0.74);
-  ctx.translate(-keepPos[0], -keepPos[1]);
-  drawMesaKeep(ctx, keepPos[0], keepPos[1], biome, pal);
-  ctx.restore();
+  // Keep is a dynamic sprite (tiers/damage/flag) drawn by the engine.
   ctx.restore();
 
   addCanvas(scene, mapKey, c, true);

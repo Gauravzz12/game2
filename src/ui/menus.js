@@ -2235,28 +2235,23 @@ export class UI {
       <div class="gd-turret-head">
         <span class="gd-turret-ico">${weaponIconHtml({ ...wMatch, ...t, id, kind, color }, kind, color)}</span>
         <div class="gd-turret-info">
-          <div class="gd-turret-name">${esc(t.name || 'Turret')}</div>
-          <div class="gd-turret-level">Lv ${lv}/5 <span class="gd-tpips">${pips}</span></div>
-          <div class="gd-turret-badges">
+          <span class="gd-turret-name">${esc(t.name || 'Turret')}</span>
+          <span class="gd-turret-level">Lv ${lv}/5 <span class="gd-tpips">${pips}</span></span>
+          <span class="gd-turret-badges">
             <span class="gd-aim-badge gd-aim-${esc(aimMode)}">${esc(aimBadge)}</span>
             ${t.biomeBonus ? '<span class="gd-biome-bonus">+BIOME</span>' : ''}
-          </div>
+            ${t.evolution ? `<span class="gd-aim-badge gd-evo-tag">★ ${esc(t.evolution)}</span>` : ''}
+          </span>
         </div>
         <button type="button" class="gd-turret-close" data-act="turret-close" aria-label="Close turret panel">✕</button>
       </div>
-      <div class="gd-turret-stats">
-        <div class="gd-turret-stat"><div class="gd-turret-stat-value">${fmtNum(t.damage)}</div><div class="gd-turret-stat-label">DMG</div></div>
-        <div class="gd-turret-stat"><div class="gd-turret-stat-value">${fmtNum(t.range)}</div><div class="gd-turret-stat-label">RNG</div></div>
-        <div class="gd-turret-stat"><div class="gd-turret-stat-value">${fmtNum(t.rate)}/s</div><div class="gd-turret-stat-label">RATE</div></div>
+      <div class="gd-turret-statline">
+        <span><b>${fmtNum(t.damage)}</b> DMG</span>
+        <span><b>${fmtNum(t.range)}</b> RNG</span>
+        <span><b>${fmtNum(t.rate)}/s</b> RATE</span>
+        ${t.evoNext ? `<span class="gd-evo-tag">Lv3: ${esc(t.evoNext)}</span>` : ''}
       </div>
-      ${hideAim ? '' : `
-      <div class="gd-turret-aim">
-        <span class="gd-turret-aim-label">AIM</span>
-        <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="-1" aria-label="Rotate aim left">◀</button>
-        <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="1" aria-label="Rotate aim right">▶</button>
-        <button type="button" class="gd-aim-btn gd-aim-flip" data-act="turret-flip" title="Flip 180°" aria-label="Flip aim 180 degrees">⇄</button>
-        <button type="button" class="gd-aim-btn gd-aim-snap" data-act="turret-snap" title="Snap to road" aria-label="Snap aim to lane">◎</button>
-      </div>`}
+      ${hideAim ? '' : '<div class="gd-turret-aimhint">⟲ Drag the aim handle on the map to rotate</div>'}
       ${actionsHtml}`;
     this.el.turretPanel.hidden = false;
     this.el.hud.classList.add('gd-panel-open');

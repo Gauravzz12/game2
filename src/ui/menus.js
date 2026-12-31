@@ -72,10 +72,10 @@ const WEAPON_BY_NAME = {
   'Abyssal Whirlpools': { id: 'whirlpool-trap', kind: 'whirlpool', color: '#3d8c9e' },
   'Briar Pit': { id: 'briar-trap', kind: 'briar', color: '#5d8040' },
   'Briar Snares': { id: 'briar-trap', kind: 'briar', color: '#5d8040' },
-  'Crystal Ballista': { id: 'ballista', kind: 'stream', color: '#b08954' },
+  'Ballista': { id: 'ballista', kind: 'stream', color: '#b08954' },
   'Siege Cannon': { id: 'cannon', kind: 'shell', color: '#6e5a44' },
   'Grave Cannon': { id: 'cannon', kind: 'shell', color: '#9d6b47' },
-  'Frost Crystal': { id: 'frost', kind: 'frost', color: '#8fb3b8' },
+  'Frost Spire': { id: 'frost', kind: 'frost', color: '#8fb3b8' },
   'Frost Crypt': { id: 'frost', kind: 'frost', color: '#73afc4' },
   'Rotary Repeater': { id: 'gatling', kind: 'gatling', color: '#c99c4e' },
   'Abyssal Harpoon': { id: 'harpoon', kind: 'harpoon', color: '#5a8fa0' },
@@ -804,7 +804,7 @@ export class UI {
             </div>
             <div class="gd-top-pill gd-coins-chip">
               <span class="gd-coin-ico">${coinSvg(13)}</span>
-              <span class="gd-coins-val" data-ref="coins">0</span>
+              <span class="gd-coins-val" data-ref="coins">0</span><span class="gd-coin-tick" data-ref="coinTick" hidden></span>
             </div>
             <div class="gd-top-pill gd-spots-chip" data-ref="spotsChip" aria-label="Weapon spots filled">
               <span class="gd-spot-ico">${spotPinSvg(12, '#e8b84b')}</span>
@@ -815,6 +815,7 @@ export class UI {
             <span>COMING <b data-ref="comingVal">0</b></span>
             <span>ALIVE <b data-ref="aliveVal">0</b></span>
             <span>KILLED <b data-ref="killedVal">0</b></span>
+            <span class="gd-streak-chip" data-ref="streakBox" hidden><b data-ref="streakNum">0×</b> streak</span>
           </div>
           <div class="gd-hud-right">
             <button type="button" class="gd-ctl-btn gd-ctl-pause" data-act="pause" aria-label="Pause and menu">${pauseSvg(13)}</button>
@@ -839,7 +840,6 @@ export class UI {
             <button type="button" class="gd-sub-chip gd-supply-btn" data-act="supply-ad" data-ref="supplyBtn" hidden aria-label="Watch ad for bonus coins">
               <span class="gd-ad-badge">AD</span><span class="gd-supply-amt" data-ref="supplyAmt">+110c</span>
             </button>
-            <span class="gd-sub-chip gd-carnage" data-ref="streakBox" hidden><span class="gd-carnage-num" data-ref="streakNum">0×</span><span class="gd-carnage-label">STREAK</span></span>
             <span class="gd-sub-chip gd-rem-chip" data-ref="remainingLine" hidden>${skullSvg(11, '#ef9c88')}<span data-ref="remaining">0</span></span>
             <span class="gd-sub-chip gd-kills-chip">K:<span data-ref="kills">0</span></span>
           </div>
@@ -901,7 +901,7 @@ export class UI {
       healthBox: q('healthBox'), healthLabel: q('healthLabel'), healthFill: q('healthFill'),
       waveProgress: q('waveProgress'), waveProgressFill: q('waveProgressFill'),
       wave: q('wave'), remainingLine: q('remainingLine'), remaining: q('remaining'),
-      streakBox: q('streakBox'), streakNum: q('streakNum'),
+      streakBox: q('streakBox'), streakNum: q('streakNum'), coinTick: q('coinTick'),
       killsBox: q('killsBox'), killsBattle: q('killsBattle'), pctBattle: q('pctBattle'),
       banner: q('banner'), bannerTitle: q('bannerTitle'), bannerSub: q('bannerSub'),
       abilities: q('abilities'), aimBar: q('aimBar'), aimBarLabel: q('aimBarLabel'), aimConfirm: q('aimConfirm'), turretPanel: q('turretPanel'), hint: q('hint'),
@@ -1671,10 +1671,29 @@ export class UI {
     if (this.el.streakBox) this.el.streakBox.hidden = true;
   }
 
+  // Streak bonus: silent tiny +coins tick in HUD + brief chip color pulse.
+  // No center banner, no sound, never covers the map.
+  streakBonusTick(bonus) {
+    if (this.el.coinTick && bonus > 0) {
+      this._setText(this.el.coinTick, `+${fmt(bonus)}c`);
+      this.el.coinTick.hidden = false;
+      this.el.coinTick.classList.remove('gd-coin-tick-show');
+      void this.el.coinTick.offsetWidth;
+      this.el.coinTick.classList.add('gd-coin-tick-show');
+      clearTimeout(this._coinTickTimer);
+      this._coinTickTimer = setTimeout(() => { if (this.el.coinTick) this.el.coinTick.hidden = true; }, 1600);
+    }
+    if (this.el.streakBox) {
+      this.el.streakBox.classList.remove('gd-streak-pulse');
+      void this.el.streakBox.offsetWidth;
+      this.el.streakBox.classList.add('gd-streak-pulse');
+    }
+  }
+
   showBanner(title, sub = '', tone = 'wave') {
     const el = this.el.banner;
     if (!el || !title) return;
-    const safeTone = ['wave', 'boss', 'streak', 'win'].includes(tone) ? tone : 'wave';
+    const safeTone = ['wave', 'boss', 'win'].includes(tone) ? tone : 'wave';
     el.dataset.tone = safeTone;
     this._setText(this.el.bannerTitle, title);
     const hasSub = Boolean(sub);
@@ -1804,7 +1823,7 @@ export class UI {
 
     if (s.streak != null || s.kills != null || s.state != null) {
       const streak = Number(this._hudState.streak) || 0;
-      const hot = inBattle && streak >= 5;
+      const hot = inBattle && streak >= 25;
       if (this.el.streakBox) {
         this.el.streakBox.hidden = !hot;
         if (hot) this._setText(this.el.streakNum, `${fmt(streak)}×`);

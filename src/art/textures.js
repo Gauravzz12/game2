@@ -302,11 +302,77 @@ const ALL_KINDS = [
 
 
 
+function drawBaseOct(ctx, cx, cy, r, fill, stroke, lw) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.lineJoin = 'round'; ctx.stroke(); }
+}
+
+function turretBase(ctx, cx, cy, kind, accent) {
+  // Subtle themed plinth materials while staying cohesive dark-inked stone/brass/iron
+  const theme = {
+    harpoon: { rim: '#586c74', deck: WOOD_DARK, deckHi: '#6e5234', bolt: BRASS_LIGHT },
+    hydro: { rim: '#4d6670', deck: '#3c525e', deckHi: '#567280', bolt: BRASS_LIGHT },
+    torpedo: { rim: '#4a6068', deck: '#384852', deckHi: '#4e6470', bolt: BRASS },
+    coral: { rim: '#52686c', deck: '#2e4a50', deckHi: '#42646c', bolt: '#c97b63' },
+    magma: { rim: '#383032', deck: '#241e1f', deckHi: '#3c3232', bolt: LAVA_HOT },
+    quake: { rim: '#5e564e', deck: '#3e3832', deckHi: '#584f46', bolt: BRASS },
+    cryo: { rim: '#627c88', deck: '#405664', deckHi: '#5a7686', bolt: ICE_LIGHT },
+    frost: { rim: '#647e88', deck: '#425866', deckHi: '#587482', bolt: ICE_WHITE },
+    venom: { rim: '#585c4a', deck: '#4a3d28', deckHi: '#665438', bolt: EMERALD_LIGHT },
+    acid: { rim: '#5a604a', deck: '#3d442e', deckHi: '#525c3e', bolt: EMERALD_LIGHT },
+    scatter: { rim: '#8a765c', deck: '#5c4630', deckHi: '#7a5e40', bolt: BRASS_LIGHT },
+    beam: { rim: '#927e5a', deck: '#5e4a32', deckHi: '#7c6242', bolt: BRASS_LIGHT },
+  }[kind] || { rim: STONE, deck: WOOD, deckHi: WOOD_LIGHT, bolt: accent || IRON_LIGHT };
+
+  shadow(ctx, cx, cy + 25, 27, 6.5, 0.34);
+
+  if (kind === 'quake' || kind === 'nova' || kind === 'coral') {
+    drawBaseOct(ctx, cx, cy + 3, 29, shade(theme.rim, -0.18), OUTLINE, 2.5);
+    drawBaseOct(ctx, cx, cy, 29, theme.rim, OUTLINE, 2.5);
+    drawBaseOct(ctx, cx, cy, 23, theme.deck, OUTLINE, 2);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      circ(ctx, cx + Math.cos(a) * 25.5, cy + Math.sin(a) * 25.5, 1.9, theme.bolt, OUTLINE, 1);
+    }
+    return;
+  }
+
+  circ(ctx, cx, cy + 2.5, 28, shade(theme.rim, -0.18), OUTLINE, 2.5);
+  circ(ctx, cx, cy, 28, theme.rim, OUTLINE, 2.5);
+  circ(ctx, cx, cy, 23.2, shade(theme.rim, 0.06), STONE_DARK, 1.4);
+  // deck planks inside clipping circle
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = theme.deck; ctx.fillRect(cx - 24, cy - 24, 48, 48);
+  ctx.strokeStyle = shade(theme.deck, -0.12); ctx.lineWidth = 1.7;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath(); ctx.moveTo(cx - 24, cy + i * 9); ctx.lineTo(cx + 24, cy + i * 9); ctx.stroke();
+  }
+  ctx.fillStyle = alpha(theme.deckHi, 0.45);
+  ctx.fillRect(cx - 24, cy - 17, 48, 4.5);
+  ctx.fillRect(cx - 24, cy + 1, 48, 4.5);
+  ctx.fillRect(cx - 24, cy + 19, 48, 4.5);
+  ctx.restore();
+  circ(ctx, cx, cy, 22, null, OUTLINE, 2);
+  // rivets
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.39;
+    circ(ctx, cx + Math.cos(a) * 25, cy + Math.sin(a) * 25, 1.9, theme.bolt, OUTLINE, 1);
+  }
+}
+
 function drawTurretWeapon(ctx, kind, accentHex, cx, cy) {
   const accent = col(accentHex, BRASS);
 
   if (kind === 'stream') {
-    // Crystal Ballista: heavy iron-bound stock, recurved bone-wood bow, winch drum, barbed bolt (+x)
+    // Ballista: heavy iron-bound stock, recurved bone-wood bow, winch drum, barbed bolt (+x)
     rrect(ctx, cx - 18, cy - 4.8, 34, 9.6, 3, WOOD_DARK, OUTLINE, 2.2);
     rrect(ctx, cx - 14, cy - 3.6, 26, 3.2, 1.2, WOOD_LIGHT);
     // brass mounting bracket
@@ -618,7 +684,7 @@ function drawTurretWeapon(ctx, kind, accentHex, cx, cy) {
       circ(ctx, cx + Math.cos(a) * 14.5, cy + Math.sin(a) * 14.5, 1.8, LAVA_HOT, OUTLINE, 0.9);
     }
   } else if (kind === 'frost') {
-    // Frost Crystal: upright symmetric cluster of glacial shards (rotation = 0)
+    // Frost Spire: upright symmetric cluster of glacial shards (rotation = 0)
     poly(ctx, [[cx - 17, cy + 16], [cx + 17, cy + 16], [cx + 12, cy + 6], [cx - 12, cy + 6]], STONE_DARK, OUTLINE, 2);
     const shard = (x, y, len, w, ang, fill) => {
       const dx = Math.cos(ang), dy = Math.sin(ang), px = -dy, py = dx;
@@ -791,18 +857,13 @@ function kindOf(weapon) {
 }
 
 function turretCanvas(kind, accent) {
+  // Old weapon sprites restored (user: no crystals): stone/wood plinth +
+  // distinct weapon silhouette per kind, directed kinds point RIGHT (+x).
   const c = mkCanvas(144, 144);
   const ctx = c.getContext('2d');
   ctx.scale(2, 2);
-  const gem = col(accent, '#3f8fe0');
-  // Tiny crystal gem on cliff edge (user refs): slim faceted shard, pin base.
-  ell(ctx, 36, 62, 9, 3.2, 'rgba(10,14,20,0.30)');
-  poly(ctx, [[36, 4], [49, 38], [42, 60], [30, 60], [23, 38]], gem);
-  poly(ctx, [[36, 4], [49, 38], [36, 44]], shade(gem, 0.16));
-  poly(ctx, [[36, 4], [36, 44], [23, 38]], shade(gem, 0.10));
-  poly(ctx, [[36, 44], [40, 60], [32, 60]], shade(gem, -0.25));
-  line(ctx, 36, 9, 36, 42, 'rgba(255,255,255,0.5)', 2);
-  circ(ctx, 33, 20, 2.2, 'rgba(255,255,255,0.95)');
+  turretBase(ctx, 36, 36, kind, accent);
+  drawTurretWeapon(ctx, kind, accent, 36, 36);
   return c;
 }
 

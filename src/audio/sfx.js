@@ -75,7 +75,6 @@ const THROTTLE = {
   killGolden: { gap: 240,  voices: 2, dur: 0.70, jitter: 0.03, prio: true },
   airstrike:  { gap: 380,  voices: 2, dur: 0.80, jitter: 0.04, prio: true },
   vortex:     { gap: 400,  voices: 2, dur: 0.90, jitter: 0.03, prio: true },
-  streak:     { gap: 280,  voices: 2, dur: 0.72, jitter: 0.02, prio: true },
   snap:       { gap: 55,   voices: 3, dur: 0.16, jitter: 0.07 },
   warning:    { gap: 600,  voices: 1, dur: 0.70, jitter: 0.01, prio: true },
   harpoon:    { gap: 85,   voices: 3, dur: 0.28, jitter: 0.08 },
@@ -688,14 +687,6 @@ export class SoundBank {
         this._vortex(d, t, p);
         break;
 
-      case 'streak': // rising crunchy arcade brass/bell triad chime for milestones
-        this._tone(d, { type: 'triangle', f: midiHz(57) * p, t, dur: 0.25, vol: 0.14, attack: 0.005 });
-        this._seq(d, [[69, 0, 0.16], [73, 0.075, 0.16], [76, 0.15, 0.22], [81, 0.225, 0.44]],
-          { t, pitch: p, vol: 0.13, type: 'sawtooth', filter: 2600, attack: 0.008, sustain: true, release: 0.09 });
-        this._seq(d, [[81, 0, 0.18], [85, 0.075, 0.18], [88, 0.15, 0.24], [93, 0.225, 0.46]],
-          { t, pitch: p, vol: 0.065, type: 'sine', attack: 0.004 });
-        this._noise(d, { t: t + 0.22, dur: 0.38, vol: 0.04, type: 'highpass', f: 6800, attack: 0.02 });
-        break;
 
       case 'snap': // crisp mechanical stone-and-iron lock clack (0.14s)
         this._tone(d, { type: 'sine', f: 280 * p, f1: 95 * p, t, dur: 0.085, vol: 0.34, attack: 0.002 });

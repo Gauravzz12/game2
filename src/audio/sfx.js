@@ -87,6 +87,10 @@ const THROTTLE = {
   heal:       { gap: 180,  voices: 2, dur: 0.55, jitter: 0.05 },
   overclock:  { gap: 240,  voices: 2, dur: 0.95, jitter: 0.01, prio: true },
   split:      { gap: 90,   voices: 4, dur: 0.30, jitter: 0.14 },
+  surge:      { gap: 900,  voices: 1, dur: 0.60, jitter: 0.10 },
+  draftOpen:  { gap: 400,  voices: 1, dur: 0.70, jitter: 0.02, prio: true },
+  draftPick:  { gap: 200,  voices: 2, dur: 0.60, jitter: 0.03, prio: true },
+  squeak:     { gap: 70,   voices: 6, dur: 0.12, jitter: 0.35 },
 };
 const GLOBAL_VOICE_CAP = 36;
 
@@ -127,6 +131,10 @@ export class SoundBank {
     this._timer = null;         // scheduler interval id
     this._step = 0;             // global 16th-note counter
     this._nextTime = 0;         // ctx time of next step to schedule
+    this._hordeIntensity = 0;   // 0..1 from ALIVE count
+    this._hordeGain = null;
+    this._hordeFilter = null;
+    this._squeakTimer = null;
   }
 
   // ------------------------------------------------------------------ setup
@@ -190,6 +198,36 @@ export class SoundBank {
       this._noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = this._noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+      // HORDE AMBIENCE BED (signature): looped noise through bandpass+lowpass,
+      // gain/filter driven by ALIVE count; random goblin squeaks layered on top
+      // by the squeak scheduler. Mass chatter, not a tone.
+      const bedSrc = ctx.createBufferSource();
+      bedSrc.buffer = this._noiseBuf;
+      bedSrc.loop = true;
+      bedSrc.playbackRate.value = 0.7;
+      this._hordeFilter = ctx.createBiquadFilter();
+      this._hordeFilter.type = 'bandpass';
+      this._hordeFilter.frequency.value = 650;
+      this._hordeFilter.Q.value = 0.55;
+      const bedLow = ctx.createBiquadFilter();
+      bedLow.type = 'lowpass';
+      bedLow.frequency.value = 2400;
+      this._hordeGain = ctx.createGain();
+      this._hordeGain.gain.value = 0;
+      bedSrc.connect(this._hordeFilter);
+      this._hordeFilter.connect(bedLow);
+      bedLow.connect(this._hordeGain);
+      this._hordeGain.connect(this._sfxGain);
+      bedSrc.start();
+      // Slow filter wander so the mass breathes instead of sitting static.
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 0.13;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 220;
+      lfo.connect(lfoGain);
+      lfoGain.connect(this._hordeFilter.frequency);
+      lfo.start();
 
       return true;
     } catch {
@@ -318,6 +356,54 @@ export class SoundBank {
         detune: o.detune,
       });
     }
+  }
+
+  // Called by engine ~2.5x/sec with ALIVE count. Bed swells with the river,
+  // thins as it dies; squeak density follows the same curve.
+  setHordeIntensity(alive, active) {
+    try {
+      const target = active ? Math.min(1, Math.pow(Math.max(0, alive) / 2600, 0.6)) : 0;
+      this._hordeIntensity = target;
+      if (!this._ctx || !this._hordeGain) return;
+      const t = this._ctx.currentTime;
+      this._hordeGain.gain.setTargetAtTime(target * 0.16, t, 0.45);
+      this._hordeFilter.frequency.setTargetAtTime(480 + target * 750, t, 0.5);
+      if (target > 0.03 && this._squeakTimer === null) {
+        this._squeakTimer = setInterval(() => this._squeakTick(), 85);
+      } else if (target <= 0.03 && this._squeakTimer !== null) {
+        clearInterval(this._squeakTimer);
+        this._squeakTimer = null;
+      }
+    } catch { /* no-op */ }
+  }
+
+  _squeakTick() {
+    try {
+      if (!this._ctx || this._ctx.state !== 'running') return;
+      const density = this._hordeIntensity;
+      // Expected squeaks per tick scales with mass; each is a tiny pitch-
+      // varied yip at random pan — thousands of goblins chattering.
+      let n = density * 2.6;
+      while (n > 0) {
+        if (Math.random() < Math.min(1, n)) {
+          const t = this._ctx.currentTime + Math.random() * 0.07;
+          const f = 900 + Math.random() * 1500;
+          const out = this._ctx.createGain();
+          out.gain.value = 0.5 + Math.random() * 0.7;
+          if (this._ctx.createStereoPanner) {
+            const pan = this._ctx.createStereoPanner();
+            pan.pan.value = Math.random() * 1.7 - 0.85;
+            out.connect(pan); pan.connect(this._sfxGain);
+          } else out.connect(this._sfxGain);
+          this._tone(out, {
+            type: Math.random() < 0.5 ? 'square' : 'triangle',
+            f, f1: f * (1.25 + Math.random() * 0.7),
+            t, dur: 0.05 + Math.random() * 0.07, vol: 0.028, filter: 3800,
+          });
+        }
+        n -= 1;
+      }
+    } catch { /* no-op */ }
   }
 
   // ------------------------------------------------------------------- play
@@ -693,6 +779,26 @@ export class SoundBank {
         this._noise(d, { t: t + 0.05, dur: 0.05, vol: 0.18, type: 'bandpass', f: 1900 * p, q: 3.5, attack: 0.001 });
         this._noise(d, { t: t + 0.10, dur: 0.05, vol: 0.14, type: 'bandpass', f: 1500 * p, q: 3.5, attack: 0.001 });
         break;
+      case 'surge': // divergence surge: rising chatter swell
+        this._noise(d, { t, dur: 0.55, vol: 0.10, type: 'bandpass', f: 700 * p, f1: 1900 * p, q: 1.1, attack: 0.12, sustain: true, release: 0.25 });
+        for (let i = 0; i < 5; i++) {
+          const f = (1100 + Math.random() * 1100) * p;
+          this._tone(d, { type: 'square', f, f1: f * 1.5, t: t + i * 0.06 + Math.random() * 0.03, dur: 0.07, vol: 0.03, filter: 3600 });
+        }
+        break;
+      case 'draftOpen': // satisfying chime arpeggio
+        this._seq(d, [[69, 0, 0.5], [73, 0.07, 0.5], [76, 0.14, 0.65], [81, 0.21, 0.8]], { t, vol: 0.11, type: 'triangle' });
+        this._noise(d, { t, dur: 0.4, vol: 0.03, type: 'highpass', f: 7000, attack: 0.05 });
+        break;
+      case 'draftPick':
+        this._seq(d, [[76, 0, 0.35], [81, 0.06, 0.45], [88, 0.12, 0.6]], { t, vol: 0.13, type: 'triangle' });
+        this._tone(d, { type: 'sine', f: 220 * p, f1: 110 * p, t, dur: 0.25, vol: 0.18 });
+        break;
+      case 'squeak': {
+        const f = 1000 * p;
+        this._tone(d, { type: 'square', f, f1: f * 1.6, t, dur: 0.08, vol: 0.05, filter: 3800 });
+        break;
+      }
 
       default:
         break;
@@ -940,6 +1046,10 @@ export class SoundBank {
       // 8th-note saw bass (root/octave/fifth), 16th arpeggio on top.
       if (s === 0) this._pad(chord, t, barDur + 0.15, 0.03, 'sawtooth', 620);
       if (s % 4 === 0) this._kick(t, 0.5);
+      // Tribal tom pulse grows with horde mass.
+      if (this._hordeIntensity > 0.25 && (s === 6 || s === 14)) this._tom(t, 165);
+      if (this._hordeIntensity > 0.55 && (s === 3 || s === 11)) this._tom(t, 132);
+      if (this._hordeIntensity > 0.8 && s % 2 === 1) this._tom(t, 98 + (s % 4) * 14);
       if (s === 4 || s === 12) this._snare(t, 0.16);
       if (s % 4 === 2) this._hat(t, 0.055, false);
       else if (s % 2 === 1 && bar % 2 === 1) this._hat(t, 0.022, false);

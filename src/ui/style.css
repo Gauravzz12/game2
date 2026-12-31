@@ -2318,4 +2318,4 @@
 .gd-in-battle .gd-kills-chip,.gd-in-battle .gd-spots-chip{display:none}
 .gd-in-battle .gd-coins-chip{display:none}
 .gd-banner{transform:scale(.72);transform-origin:top center}
-@media (max-width:560px){.gd-hud-counters{position:absolute;top:calc(40px + var(--safe-t));right:6px;background:rgba(10,18,26,.72);border-radius:6px;padding:3px 7px;pointer-events:none}}
+@media (max-width:560px){.gd-hud-counters{position:absolute;top:calc(76px + var(--safe-t));right:6px;background:rgba(10,18,26,.72);border-radius:6px;padding:3px 7px;pointer-events:none}}

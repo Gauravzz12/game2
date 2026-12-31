@@ -24,11 +24,12 @@ export const WORLD_W = WORLD_L.w
 export const WORLD_H = WORLD_L.h
 
 const DEMO_TURRET_IDS = ['ballista', 'cannon', 'gatling', 'frost', 'tesla']
-const ENEMY_POOL_CAP = 2600
+const ENEMY_POOL_CAP = 3600
 const PROJ_POOL_CAP = 240
 const CORPSE_POOL_CAP = 180
 const FX_POOL_CAP = 160
-const RIVER_LANES = [-0.80, -0.62, -0.44, -0.26, -0.09, 0.09, 0.26, 0.44, 0.62, 0.80]
+const RIVER_LANES = [-0.88,-0.76,-0.64,-0.52,-0.40,-0.28,-0.16,-0.05,0.05,0.16,0.28,0.40,0.52,0.64,0.76,0.88]
+const CLIFF_H_WORLD = 58 // must match textures.js cliff extrusion
 const RING10_COS = Array.from({ length: 10 }, (_, i) => Math.cos((i / 10) * Math.PI * 2))
 const RING10_SIN = Array.from({ length: 10 }, (_, i) => Math.sin((i / 10) * Math.PI * 2))
 const ELITE_RING_HEX = new Map()
@@ -242,9 +243,12 @@ export class GraveyardGame {
       parent: 'game',
       backgroundColor: '#1b1f23',
       scale: {
-        mode: Phaser.Scale.RESIZE,
-        width: '100%',
-        height: '100%',
+        // HD max: game size = CSS size x devicePixelRatio (cap 3), canvas
+        // CSS-stretched to viewport in onCreate. Backing store matches the
+        // phone panel instead of rendering CSS-pixel soft.
+        mode: Phaser.Scale.NONE,
+        width: Math.round((typeof window !== 'undefined' ? window.innerWidth : 960) * Math.min(3, (typeof window !== 'undefined' && window.devicePixelRatio) || 1)),
+        height: Math.round((typeof window !== 'undefined' ? window.innerHeight : 540) * Math.min(3, (typeof window !== 'undefined' && window.devicePixelRatio) || 1)),
         autoCenter: Phaser.Scale.CENTER_BOTH,
       },
       render: { antialias: true, roundPixels: false },
@@ -343,25 +347,218 @@ export class GraveyardGame {
       )
     }
     if (this.mapImage && this.scene?.textures.exists(mapKey)) {
-      this.mapImage.setTexture(mapKey)
+      this.mapImage.setTexture(mapKey).setDisplaySize(this.worldW, this.worldH)
     }
     return mapKey
   }
 
-  rebuildSplines() {
-    const routes = this.map?.routes || []
+  // Route GRAPH: explicit map.graph (Boot Hill/desert) or auto-derived by
+  // splitting routes at shared points (merges/forks) for the other maps.
+  // Enemies flow edge -> node -> weighted branch choice. distToKeep (Dijkstra
+  // on reversed graph) forbids cycles: only progress-making edges are taken.
+  buildGraph() {
     const widen = this.map?.widenZones || []
-    if (routes.length) {
-      this.splineRoutes = routes.map((r, idx) => buildSplineRoute(r, 32, idx, CHANNEL_BASE_W, widen, false))
-      const routeCarve = routes.flatMap((r, idx) => buildSplineRoute(r, 18, idx, CHANNEL_BASE_W, widen, false))
-      const extraCarve = (this.map?.carveChannels || []).flatMap((r, idx) =>
-        buildSplineRoute(r, 18, routes.length + idx, CHANNEL_BASE_W, widen, true)
-      )
-      this.allCarveSplines = [...routeCarve, ...extraCarve]
+    let edges = []
+    let spawns = []
+    if (this.map?.graph?.edges?.length) {
+      edges = this.map.graph.edges.map(e => ({ ...e }))
+      spawns = [...(this.map.graph.spawns || [])]
     } else {
-      this.splineRoutes = []
-      this.allCarveSplines = []
+      const routes = this.map?.routes || []
+      const key = (pt) => pt[0] + ',' + pt[1]
+      const counts = new Map()
+      for (const r of routes) for (const pt of r) counts.set(key(pt), (counts.get(key(pt)) || 0) + 1)
+      const nodeId = new Map()
+      const nid = (pt) => {
+        const k = key(pt)
+        if (!nodeId.has(k)) nodeId.set(k, 'n' + nodeId.size)
+        return nodeId.get(k)
+      }
+      const seen = new Set()
+      routes.forEach((route, ri) => {
+        let start = 0
+        for (let i = 1; i < route.length; i++) {
+          const isNode = i === route.length - 1 || counts.get(key(route[i])) > 1
+          if (!isNode) continue
+          const pts = route.slice(start, i + 1)
+          const from = nid(pts[0]), to = nid(pts[pts.length - 1])
+          const sig = from + '>' + to + ':' + pts.map(key).join('|')
+          if (!seen.has(sig) && pts.length >= 2) {
+            seen.add(sig)
+            const id = 'e' + edges.length
+            edges.push({ id, from, to, w: 1, pts })
+            if (start === 0 && ri < routes.length) spawns.push(id)
+          }
+          start = i
+        }
+      })
+      // Cross-link routes (appended last, endpoints on other routes) are not spawns:
+      // a spawn edge must start at a map edge / route mouth far from keep.
+      const keep = this.map?.keepPos || [this.worldW, this.worldH / 2]
+      spawns = spawns.filter(id => {
+        const e = edges.find(x => x.id === id)
+        const [x, y] = e.pts[0]
+        return x <= 10 || y <= 10 || x >= this.worldW - 10 || y >= this.worldH - 10
+      })
+      if (!spawns.length && edges.length) spawns = [edges[0].id]
     }
+    // Splines + lengths
+    edges.forEach((e, idx) => {
+      e.spline = buildSplineRoute(e.pts, 26, idx, CHANNEL_BASE_W, widen, false)
+      e.length = 0
+      for (let i = 1; i < e.spline.length; i++) e.length += Math.hypot(e.spline[i].x - e.spline[i - 1].x, e.spline[i].y - e.spline[i - 1].y)
+    })
+    // distToKeep: Dijkstra from keep-side terminal nodes on reversed graph.
+    const outgoing = new Map(), incoming = new Map()
+    for (const e of edges) {
+      if (!outgoing.has(e.from)) outgoing.set(e.from, [])
+      if (!incoming.has(e.to)) incoming.set(e.to, [])
+      outgoing.get(e.from).push(e)
+      incoming.get(e.to).push(e)
+    }
+    const dist = new Map()
+    const terminals = edges.filter(e => !outgoing.has(e.to)).map(e => e.to)
+    for (const t of terminals) dist.set(t, 0)
+    if (edges.some(e => e.to === 'keep')) dist.set('keep', 0)
+    let changed = true
+    while (changed) {
+      changed = false
+      for (const e of edges) {
+        const dt = dist.get(e.to)
+        if (dt == null) continue
+        const nd = dt + e.length
+        if (dist.get(e.from) == null || nd < dist.get(e.from)) { dist.set(e.from, nd); changed = true }
+      }
+    }
+    for (const e of edges) {
+      e.distFrom = dist.get(e.from) ?? Infinity
+      e.distTo = dist.get(e.to) ?? Infinity
+    }
+    this.graphEdges = edges
+    this.graphById = new Map(edges.map(e => [e.id, e]))
+    this.graphOutgoing = outgoing
+    this.spawnEdgeIds = spawns.filter(id => this.graphById.has(id))
+    this.splineRoutes = edges.map(e => e.spline)
+    this.map.routes = edges.map(e => e.pts)
+    const routeCarve = edges.flatMap((e, idx) => buildSplineRoute(e.pts, 18, idx, CHANNEL_BASE_W, widen, false))
+    const extraCarve = (this.map?.carveChannels || []).flatMap((r, idx) =>
+      buildSplineRoute(r, 18, edges.length + idx, CHANNEL_BASE_W, widen, true))
+    this.allCarveSplines = [...routeCarve, ...extraCarve]
+    this.computeFloorLimits()
+  }
+
+  // FLOOR-ONLY: visible floor = navy channel minus the south cliff band
+  // (plateau mask extruded CLIFF_H south). Precompute per-sample lateral
+  // limits by testing candidate points against channel clearance + cliff
+  // test (point is cliff if shifting north up to CLIFF_H hits plateau).
+  clearanceAt(x, y) {
+    let best = Infinity
+    for (const arr of this._clearanceLists || []) {
+      for (let i = 0; i < arr.length; i++) {
+        const sm = arr[i]
+        const dx = x - sm.x, dy = y - sm.y
+        if (dx > 220 || dx < -220 || dy > 220 || dy < -220) continue
+        const sc = Math.hypot(dx, dy) - sm.halfW
+        if (sc < best) best = sc
+      }
+    }
+    return best
+  }
+
+  isFloorPoint(x, y, margin = 7) {
+    if (this.clearanceAt(x, y) > -margin) return false // on mesa top / edge
+    for (const d of [16, 32, 48, CLIFF_H_WORLD]) {
+      if (this.clearanceAt(x, y - d) > 3) return false // cliff wall band
+    }
+    return true
+  }
+
+  computeFloorLimits() {
+    this._clearanceLists = this.splineRoutes
+    for (const e of this.graphEdges || []) {
+      for (const sm of e.spline) {
+        const hw = sm.halfW || CHANNEL_BASE_W / 2
+        const nx = sm.nx || 0, ny = sm.ny || 0
+        const ok = (lat) => this.isFloorPoint(sm.x + nx * lat, sm.y + ny * lat, 6)
+        let lo = 0, hi = 0
+        if (ok(0)) {
+          let a = 0, b = hw
+          for (let i = 0; i < 7; i++) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m }
+          hi = a
+          a = 0; b = -hw
+          for (let i = 0; i < 7; i++) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m }
+          lo = a
+        } else { lo = -hw * 0.4; hi = hw * 0.4 }
+        sm.latMin = lo
+        sm.latMax = hi
+      }
+    }
+  }
+
+  // Clamp an entity onto the channel floor of its current edge sample.
+  clampToFloor(e) {
+    const sp = e.spline
+    if (!sp?.length) return
+    const idx = clamp(e.wp - 1, 0, sp.length - 1)
+    let best = null, bestD = Infinity
+    for (let i = Math.max(0, idx - 2); i <= Math.min(sp.length - 1, idx + 2); i++) {
+      const d = dist2(e.x, e.y, sp[i].x, sp[i].y)
+      if (d < bestD) { bestD = d; best = sp[i] }
+    }
+    if (!best) return
+    const nx = best.nx || 0, ny = best.ny || 0
+    const lat = (e.x - best.x) * nx + (e.y - best.y) * ny
+    const r = 9
+    const cLat = clamp(lat, (best.latMin ?? -60) + r, (best.latMax ?? 60) - r)
+    if (cLat !== lat) {
+      e.x += nx * (cLat - lat)
+      e.y += ny * (cLat - lat)
+    }
+  }
+
+  rebuildSplines() {
+    this.branchCounts = {}
+    this.spawnCounts = {}
+    if (this.map?.graph?.edges?.length || this.map?.routes?.length) this.buildGraph()
+    else { this.splineRoutes = []; this.allCarveSplines = []; this.graphEdges = []; this.spawnEdgeIds = [] }
+    this._spotsCache = null
+  }
+
+  // Weighted branch choice at a fork; weights shift per raid so pressure
+  // moves between branches and one choke cannot be camped all run.
+  chooseEdge(edgeIds) {
+    const raid = this.wave || 1
+    let total = 0
+    const weights = edgeIds.map(id => {
+      const e = this.graphById.get(id)
+      let h = 0
+      for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 997
+      const shift = 1 + 0.55 * Math.sin(raid * 1.7 + h * 0.37)
+      const w = Math.max(0.15, (e?.w || 1) * shift)
+      total += w
+      return w
+    })
+    let r = Math.random() * total
+    for (let i = 0; i < edgeIds.length; i++) { r -= weights[i]; if (r <= 0) return edgeIds[i] }
+    return edgeIds[edgeIds.length - 1]
+  }
+
+  // Enemy reached end of its edge: flow through fork/merge or leak at keep.
+  advanceEdge(e) {
+    const cur = this.graphById?.get(e.edgeId)
+    const outs = (cur && this.graphOutgoing.get(cur.to)) || []
+    const progress = outs.filter(o => o.distTo < (cur?.distTo ?? Infinity) + 1 || o.to === 'keep')
+    const pool = progress.length ? progress : outs
+    if (!pool.length || cur?.to === 'keep') { this.leakEnemy(e); return false }
+    const nextId = pool.length === 1 ? pool[0].id : this.chooseEdge(pool.map(o => o.id))
+    const next = this.graphById.get(nextId)
+    e.edgeId = nextId
+    e.spline = next.spline
+    e.route = next.pts
+    e.wp = 1
+    this.branchCounts[nextId] = (this.branchCounts[nextId] || 0) + 1
+    if (pool.length > 1 && this.sound && Math.random() < 0.02) this.sound.play('surge', { volume: 0.5 })
+    return true
   }
 
   // Crystal spots auto-generated along cliff edges (refs: gems line the rim).
@@ -402,7 +599,7 @@ export class GraveyardGame {
     const lvl = t?.level || 1
     const spec = t?.spec ? 1 : 0
     if (this.baseMap?.mesaMode) {
-      return 0.68 + 0.03 * (lvl - 1) + 0.03 * spec
+      return 0.50 + 0.02 * (lvl - 1) + 0.02 * spec // 144px supersampled gem
     }
     return 1 + (lvl - 1) * 0.07 + 0.08 * spec
   }
@@ -417,9 +614,13 @@ export class GraveyardGame {
     const dockEl = document.querySelector('.gd-dock')
     const topRect = topEl && !topEl.closest('[hidden]') ? topEl.getBoundingClientRect() : null
     const dockRect = dockEl && !dockEl.closest('[hidden]') ? dockEl.getBoundingClientRect() : null
-    const top = topRect && topRect.height > 0 ? Math.max(0, topRect.bottom) : (ch < 360 ? 40 : 52)
-    const bottom = dockRect && dockRect.height > 0 ? Math.max(0, ch - dockRect.top) : (ch < 360 ? 84 : this.isPortrait ? 116 : 102)
-    return { top: top + 8, bottom: bottom + 14 }
+    const dprF = cam && typeof window !== 'undefined' && window.innerWidth
+      ? cam.width / window.innerWidth : 1
+    const top = (topRect && topRect.height > 0 ? Math.max(0, topRect.bottom) : 52) * dprF
+    const bottom = (dockRect && dockRect.height > 0
+      ? Math.max(0, (window.innerHeight || ch) - dockRect.top)
+      : (this.isPortrait ? 116 : 102)) * dprF
+    return { top: top + 8 * dprF, bottom: bottom + 14 * dprF }
   }
 
   hudInsetsWorld() {
@@ -506,10 +707,10 @@ export class GraveyardGame {
     for (const e of this.enemies) {
       const [nx, ny] = mapPt(e.x, e.y)
       e.x = nx; e.y = ny
-      const ri = clamp(e.routeIdx || 0, 0, Math.max(0, (this.map.routes?.length || 1) - 1))
-      e.route = this.map.routes[ri] || this.map.routes[0]
-      if (this.baseMap?.mesaMode && Array.isArray(this.splineRoutes?.[ri]) && this.splineRoutes[ri].length > 1) {
-        e.spline = this.splineRoutes[ri]
+      const edge = this.graphById?.get(e.edgeId) || this.graphEdges?.[0]
+      e.route = edge?.pts || this.map.routes[0]
+      if (edge?.spline?.length > 1) {
+        e.spline = edge.spline
         let bestIdx = 0, bestD = Infinity
         for (let i = 0; i < e.spline.length; i++) {
           const d = dist2(nx, ny, e.spline[i].x, e.spline[i].y)
@@ -526,10 +727,10 @@ export class GraveyardGame {
     for (const ally of this.allies || []) {
       const [nx, ny] = mapPt(ally.x, ally.y)
       ally.x = nx; ally.y = ny
-      const ri = clamp(ally.routeIdx || 0, 0, Math.max(0, (this.map.routes?.length || 1) - 1))
-      ally.route = this.map.routes[ri] || this.map.routes[0]
-      if (this.baseMap?.mesaMode && Array.isArray(this.splineRoutes?.[ri]) && this.splineRoutes[ri].length > 1) {
-        ally.spline = this.splineRoutes[ri]
+      const edge = this.graphById?.get(ally.edgeId) || this.graphEdges?.[0]
+      ally.route = edge?.pts || this.map.routes[0]
+      if (edge?.spline?.length > 1) {
+        ally.spline = edge.spline
         let bestIdx = 0, bestD = Infinity
         for (let i = 0; i < ally.spline.length; i++) {
           const d = dist2(nx, ny, ally.spline[i].x, ally.spline[i].y)
@@ -673,6 +874,11 @@ export class GraveyardGame {
   }
 
   // ---------- scene setup ----------
+  applyCanvasCss() {
+    const canvas = this.phaser?.canvas
+    if (canvas) { canvas.style.width = '100vw'; canvas.style.height = '100vh'; canvas.style.margin = '0'; canvas.style.position = 'absolute'; canvas.style.left = '0'; canvas.style.top = '0' }
+  }
+
   onCreate(scene) {
     this.scene = scene
     createTextures(scene, { WEAPONS, ENEMIES, ABILITIES })
@@ -699,8 +905,16 @@ export class GraveyardGame {
         if (frames.length) scene.anims.create({ key: fx.key, frames, frameRate: fx.fps || 18, repeat: fx.loop ? -1 : 0 })
       }
     }
+    this.applyCanvasCss()
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', () => {
+        const dpr = Math.min(3, window.devicePixelRatio || 1)
+        scene.scale.resize(Math.round(window.innerWidth * dpr), Math.round(window.innerHeight * dpr))
+        this.applyCanvasCss()
+      })
+    }
     const initKey = this.ensureMapTexture(MAPS[0], this.detectPortrait())
-    this.mapImage = scene.add.image(0, 0, initKey).setOrigin(0).setDepth(0)
+    this.mapImage = scene.add.image(0, 0, initKey).setOrigin(0).setDepth(0).setDisplaySize(this.worldW, this.worldH)
     this.decalLayer = scene.add.container(0, 0).setDepth(1.5)
     this.corpseLayer = scene.add.container(0, 0).setDepth(2)
     this.coverageGfx = scene.add.graphics().setDepth(2.6)
@@ -818,35 +1032,13 @@ export class GraveyardGame {
       this.turrets.push(turret)
     })
 
-    // Seed an active opening skeleton pack marching down all branches for frame 1 drama
-    const routes = this.map.routes || []
+    // Title demo: goblins pour in from the spawn gates only (no mid-map seeding).
     const grunt = ENEMIES.find(e => e.id === 'skeleton') || ENEMIES[0]
     const runner = ENEMIES.find(e => e.id === 'runner') || grunt
     const armored = ENEMIES.find(e => e.id === 'armored') || grunt
-    if (routes.length) {
-      for (let i = 0; i < 700; i++) {
-        const ri = i % routes.length
-        const route = routes[ri]
-        const def = i % 7 === 0 ? armored : (i % 4 === 0 ? runner : grunt)
-        const e = this.spawnEnemy(def, 1.45, 1.05, route, ri)
-        if (e.spline && e.spline.length > 2) {
-          const idx = clamp(1 + Math.floor((i / 700) * (e.spline.length - 3)), 1, e.spline.length - 2)
-          const sp = e.spline[idx]
-          const lat = e.laneFrac * Math.max(12, (sp.halfW || 44) - 15)
-          e.wp = idx + 1
-          e.x = sp.x + (sp.nx || 0) * lat
-          e.y = sp.y + (sp.ny || 0) * lat
-          e.sprite.setPosition(e.x, e.y)
-        } else {
-          const wp = clamp(1 + Math.floor((i / 24) * Math.max(1, route.length - 4)), 1, route.length - 2)
-          const prev = route[wp - 1], next = route[wp]
-          const t = Math.random()
-          e.wp = wp
-          e.x = prev[0] + (next[0] - prev[0]) * t + (Math.random() - 0.5) * 32
-          e.y = prev[1] + (next[1] - prev[1]) * t + (Math.random() - 0.5) * 32
-          e.sprite.setPosition(e.x, e.y)
-        }
-      }
+    for (let i = 0; i < 260; i++) {
+      const def = i % 7 === 0 ? armored : (i % 4 === 0 ? runner : grunt)
+      this.spawnEnemy(def, 1.45, 1.05)
     }
   }
 
@@ -1200,6 +1392,8 @@ export class GraveyardGame {
     if (choices.some(c => c.category === 'add_spot')) this.seenSpotCard = true
     this.awaitingDraft = true
     this.paused = true
+    this.sound.play('draftOpen')
+    this.sound.setHordeIntensity?.(0, false)
     this.selectWeapon(null, true)
     this.selectTurret(null)
     const skipCoins = RUN_CONFIG.skipCoinsBase + this.wave * RUN_CONFIG.skipCoinsPerRaid
@@ -1213,6 +1407,7 @@ export class GraveyardGame {
   }
 
   pickDraftCard(cardId) {
+    this.sound.play('draftPick')
     const card = (this.currentDraft || []).find(c => c.id === cardId)
     if (!card) {
       const relic = RELICS.find(r => r.id === cardId)
@@ -1520,25 +1715,11 @@ export class GraveyardGame {
     this.sound.startMusic(this.plan.boss ? 'boss' : 'battle')
     const sub = this.plan.boss ? 'BOSS RAID · HOLD THE LINE!' : (this.plan.eliteChance > 0 ? `+${this.plan.armorBonus} ARMOR · ${Math.round(this.plan.eliteChance * 100)}% ELITES` : 'HOLD THE MESA!')
     this.ui.showBanner?.(`RAID ${this.wave}`, sub, this.plan.boss ? 'boss' : 'wave')
-    // River pre-fill: the horde is already pouring down the channel when the
-    // raid starts (Goblin Mode look — continuous river, not a spawn trickle).
-    const seedCount = Math.min(1700, Math.round(this.plan.total * 0.55))
-    const routes = this.map.routes || []
-    for (let i = 0; i < seedCount && this.spawnLeft > 0 && routes.length; i++) {
-      const ri = i % routes.length
-      const e = this.spawnEnemy(this.pickEnemyDef(), this.plan.hpMul, this.plan.speedMul, routes[ri], ri)
-      this.spawnLeft--
-      if (e.spline && e.spline.length > 2) {
-        const frac = (i / Math.max(1, seedCount)) * 0.58 + Math.random() * 0.01
-        const idx = Math.min(e.spline.length - 2, Math.floor(frac * (e.spline.length - 1)))
-        const smp = e.spline[idx]
-        const lat = e.laneFrac * Math.max(10, (smp.halfW || 42) - 14)
-        e.x = smp.x + (smp.nx || 0) * lat
-        e.y = smp.y + (smp.ny || 0) * lat
-        e.wp = idx + 1
-        e.sprite.setPosition(e.x, e.y)
-      }
-    }
+    // NO pre-fill: enemies ONLY enter from spawn gates at map edges and
+    // visibly flow in / through forks. Solid river comes from spawn rate.
+    this.branchCounts = {}
+    this.spawnCounts = {}
+    this.sound.play('horn', { volume: 1.1 })
     this.pushHUD()
   }
 
@@ -3064,33 +3245,29 @@ export class GraveyardGame {
   }
 
   // ---------- spawning & enemies ----------
-  spawnEnemy(def, hpMul, speedMul, forcedRoute = null, forcedRouteIdx = null) {
-    const routes = this.map.routes || []
-    const ri = forcedRouteIdx != null
-      ? forcedRouteIdx
-      : forcedRoute
-        ? Math.max(0, routes.indexOf(forcedRoute))
-        : Math.floor(Math.random() * Math.max(1, routes.length))
-    const route = forcedRoute || routes[ri] || routes[0]
-    const useSpline = !!this.baseMap?.mesaMode && Array.isArray(this.splineRoutes?.[ri]) && this.splineRoutes[ri].length > 1
-    const spline = useSpline ? this.splineRoutes[ri] : null
+  spawnEnemy(def, hpMul, speedMul, forcedEdgeId = null) {
+    const spawnIds = this.spawnEdgeIds?.length ? this.spawnEdgeIds : (this.graphEdges?.[0] ? [this.graphEdges[0].id] : [])
+    const edgeId = forcedEdgeId && this.graphById?.has(forcedEdgeId)
+      ? forcedEdgeId
+      : (spawnIds.length ? this.chooseEdge(spawnIds) : null)
+    const edge = edgeId ? this.graphById.get(edgeId) : null
+    const spline = edge?.spline || null
+    const route = edge?.pts || this.map.routes?.[0] || [[0, 0], [this.worldW, this.worldH / 2]]
+    this.spawnCounts = this.spawnCounts || {}
+    if (edgeId) this.spawnCounts[edgeId] = (this.spawnCounts[edgeId] || 0) + 1
     this.riverLaneIdx = (this.riverLaneIdx || 0) + 1
     const baseLane = RIVER_LANES[this.riverLaneIdx % RIVER_LANES.length]
-    const laneFrac = clamp(baseLane + (Math.random() - 0.5) * 0.16, -0.86, 0.86)
+    const laneFrac = clamp(baseLane + (Math.random() - 0.5) * 0.07, -0.92, 0.92)
     let sx, sy
-    if (spline) {
+    if (spline?.length) {
       const s0 = spline[0]
-      const s1 = spline[1] || s0
-      const tdx = s1.x - s0.x, tdy = s1.y - s0.y
-      const tlen = Math.hypot(tdx, tdy) || 1
-      const stag = Math.random() * 14
-      const lat0 = laneFrac * Math.max(12, (s0.halfW || 44) - 15)
-      sx = s0.x + (s0.nx || 0) * lat0 + (tdx / tlen) * stag
-      sy = s0.y + (s0.ny || 0) * lat0 + (tdy / tlen) * stag
+      const latLo = (s0.latMin ?? -60) + 9, latHi = (s0.latMax ?? 60) - 9
+      const lat0 = Math.min(latLo, latHi) + ((laneFrac + 0.92) / 1.84) * Math.abs(latHi - latLo)
+      // Gate mouth: just outside/at the edge so the stream pours in.
+      sx = s0.x + (s0.nx || 0) * lat0 + (s0.tx || 0) * (34 + Math.random() * 30)
+      sy = s0.y + (s0.ny || 0) * lat0 + (s0.ty || 0) * (34 + Math.random() * 30)
     } else {
-      const start = route[0]
-      sx = start[0] + (Math.random() - 0.5) * 20
-      sy = start[1] + (Math.random() - 0.5) * 44
+      sx = route[0][0]; sy = route[0][1]
     }
     const sprite = this.acquireEnemySprite('enemy_patch', sx, sy)
     const isStandard = !this.demoMode && def.behavior !== 'boss' && def.id !== 'golden_skeleton'
@@ -3105,29 +3282,38 @@ export class GraveyardGame {
         if (!elite) elite = avail[0]
       }
     }
-    const baseScale = (def.scale || 1) * 1.22 * (elite ? elite.scaleMul : 1)
+    // Patch texture is 2x supersampled; scale gives ~16 world-unit body.
+    const baseScale = (def.scale || 1) * 0.85 * (elite ? elite.scaleMul : 1)
     sprite.setScale(baseScale)
     sprite.setFrame(Math.floor(Math.random() * 4))
-    // Tiny color patch: tint white patch by map horde color / variant.
     const hordeHex = this.map?.palette?.horde || '#f5f1e2'
     const variantTint = {
       bomber: 0xff9a3c, necro: 0xc99aff, healer: 0x8fe08a,
       brute: 0xd63a4a, ghost: 0xbfe8ff, splitter: 0xff7a3c, boss: 0xf2b81e,
     }[def.behavior]
-    const patchTint = def.id === 'golden_skeleton' ? 0xf5c542
+    let patchTint = def.id === 'golden_skeleton' ? 0xf5c542
       : (def.behavior === 'normal' || !variantTint)
         ? parseInt(hordeHex.slice(1), 16)
         : variantTint
+    // Granular per-patch variation within the horde color family (refs are
+    // not flat fill): shade 0.78-1.0, occasional pale fleck.
+    if (def.behavior === 'normal' || !variantTint) {
+      const f = Math.random() < 0.08 ? 1.0 : 0.78 + Math.random() * 0.22
+      const r = Math.min(255, ((patchTint >> 16) & 255) * f) | 0
+      const g = Math.min(255, ((patchTint >> 8) & 255) * f) | 0
+      const b = Math.min(255, (patchTint & 255) * f) | 0
+      patchTint = (r << 16) | (g << 8) | b
+    }
     sprite.setTint(patchTint)
-    const hp = Math.max(0.25, def.hp * hpMul * (elite ? elite.hpMul : 1))
+    const hp = Math.max(0.2, def.hp * hpMul * (elite ? elite.hpMul : 1))
     const armor = (def.armor || 0) + (this.demoMode ? 0 : (this.plan?.armorBonus || 0)) + (elite ? elite.armorAdd : 0)
     const e = {
       def, sprite, hp, maxHp: hp, armor, elite, rewardMul: elite ? elite.rewardMul : 1,
       stackCount: 1,
-      route, routeIdx: ri, spline, wp: 1, laneFrac,
+      route, routeIdx: 0, edgeId, spline, wp: 1, laneFrac,
       x: sx, y: sy,
-      ox: (Math.random() - 0.5) * 44, oy: (Math.random() - 0.5) * 44,
-      speed: def.speed * speedMul * (elite ? elite.speedMul : 1) * (0.93 + Math.random() * 0.14),
+      ox: 0, oy: 0,
+      speed: def.speed * speedMul * (elite ? elite.speedMul : 1) * (0.95 + Math.random() * 0.10),
       kbx: 0, kby: 0, jostlePhase: Math.random() * Math.PI * 2,
       slowMul: 1, slowUntil: 0, stunUntil: 0, turnUntil: 0,
       dotDps: 0, dotUntil: 0, dotKind: null, abilityTimer: 2 + Math.random() * 2,
@@ -3159,7 +3345,7 @@ export class GraveyardGame {
     while (this.spawnTimer <= 0 && this.spawnLeft > 0) {
       if (this.enemies.length >= maxAlive) break
       // Spawn dense mini-squads across ALL routes simultaneously for wall-to-wall horde rivers!
-      const pack = Math.min(this.spawnLeft, 120, maxAlive - this.enemies.length)
+      const pack = Math.min(this.spawnLeft, 64, maxAlive - this.enemies.length)
       if (pack <= 0) break
       this.spawnTimer += this.plan.interval * pack
       for (let p = 0; p < pack && this.spawnLeft > 0; p++) {
@@ -3174,10 +3360,9 @@ export class GraveyardGame {
         const def = isBoss
           ? (ENEMIES.find(e => e.id === bossId) || ENEMIES.find(e => e.behavior === 'boss') || this.pickEnemyDef())
           : this.pickEnemyDef()
-        const ri = spawnedSoFar % routes.length
         const hpMul = isBoss ? (this.plan.bossHpMul || this.plan.hpMul) : this.plan.hpMul
         let stack = 1
-        const e = this.spawnEnemy(def, hpMul, this.plan.speedMul, routes[ri], ri)
+        const e = this.spawnEnemy(def, hpMul, this.plan.speedMul)
         if (stack > 1) {
           e.stackCount = stack
           e.hp = Math.round(e.hp * stack)
@@ -3194,19 +3379,17 @@ export class GraveyardGame {
   }
 
   updateDemoSpawning(dt) {
-    const routes = this.map.routes || []
-    if (!routes.length || this.enemies.length >= 1100) return
+    if (!this.spawnEdgeIds?.length || this.enemies.length >= 1500) return
     this.demoSpawnTimer -= dt
     if (this.demoSpawnTimer > 0) return
     this.demoSpawnTimer = 0.016
     const grunt = ENEMIES.find(e => e.id === 'skeleton') || ENEMIES[0]
     const runner = ENEMIES.find(e => e.id === 'runner') || grunt
     const armored = ENEMIES.find(e => e.id === 'armored') || grunt
-    for (let i = 0; i < 14; i++) {
-      const ri = Math.floor(Math.random() * routes.length)
+    for (let i = 0; i < 16; i++) {
       const roll = Math.random()
       const def = roll < 0.14 ? armored : (roll < 0.34 ? runner : grunt)
-      this.spawnEnemy(def, 1.45, 1.05, routes[ri], ri)
+      this.spawnEnemy(def, 1.45, 1.05)
     }
   }
 
@@ -3273,7 +3456,7 @@ export class GraveyardGame {
         for (const [zx, zy, zr] of mech.zones || []) {
           if (dist2(e.x, e.y, zx, zy) < zr * zr) {
             mul *= 1 - ((mech.slowPct || 45) / 100) * (1 - res)
-            e.hp -= (mech.dps || 12) * dt
+            e.hp -= (mech.dps || 12) * (this.plan?.hpMul || 0.03) * 0.15 * dt
             if (e.hp <= 0) { this.killEnemy(e); break }
           }
         }
@@ -3281,19 +3464,22 @@ export class GraveyardGame {
       }
       if (e.def.behavior === 'ghost' && mul < 0.55) mul = 0.55
       if (e.spline && e.spline.length > 1) {
-        const idx = (this.time < e.turnUntil) ? Math.max(0, e.wp - 1) : e.wp
+        const idx = (this.time < e.turnUntil) ? Math.max(0, e.wp - 1) : Math.min(e.wp + 2, e.spline.length - 1)
         const wp = e.spline[idx]
-        if (!wp) { this.leakEnemy(e); continue }
-        const lat = e.laneFrac * Math.max(12, (wp.halfW || 44) - 9)
+        if (!wp) { if (!this.advanceEdge(e)) continue; else continue }
+        // FLOOR-ONLY lateral target: inside visible navy floor, never on
+        // cliff wall band or mesa top.
+        const latLo = (wp.latMin ?? -60) + 9, latHi = (wp.latMax ?? 60) - 9
+        const lat = Math.min(latLo, latHi) + ((e.laneFrac + 0.92) / 1.84) * Math.abs(latHi - latLo)
         const tx = wp.x + (wp.nx || 0) * lat
         const ty = wp.y + (wp.ny || 0) * lat
         const dx = tx - e.x, dy = ty - e.y
         const d = Math.hypot(dx, dy)
-        const advThresh = (wp.halfW || 44) < 38 ? 22 : 30
+        const advThresh = 52
         if (d < advThresh && this.time >= e.turnUntil) {
           e.wp++
-          e.laneFrac = clamp(e.laneFrac + (Math.random() - 0.5) * 0.07, -0.86, 0.86)
-          if (e.wp >= e.spline.length) { this.leakEnemy(e); continue }
+          e.laneFrac = clamp(e.laneFrac + (Math.random() - 0.5) * 0.03, -0.92, 0.92)
+          if (e.wp >= e.spline.length) { this.advanceEdge(e); continue }
         } else if (d > 1) {
           const v = e.speed * mul * dt
           e.x += (dx / d) * v
@@ -3327,7 +3513,7 @@ export class GraveyardGame {
           }
         }
       }
-      // Subtle crowd jostling wobble so dense hordes feel physically alive
+      this.clampToFloor(e)
       e.sprite.setPosition(e.x, e.y)
       if (!e.flashing) {
         let tintKey = 'patch'
@@ -3376,9 +3562,10 @@ export class GraveyardGame {
           if (corpse) {
             corpse.life = 0
             const grunt = ENEMIES.find(x => x.behavior === 'normal') || ENEMIES[0]
-            const revived = this.spawnEnemy(grunt, this.plan.hpMul, this.plan.speedMul, e.route, e.routeIdx)
+            const revived = this.spawnEnemy(grunt, this.plan.hpMul, this.plan.speedMul, e.edgeId)
             revived.x = corpse.x; revived.y = corpse.y; revived.wp = e.wp
-            revived.spline = e.spline; revived.laneFrac = e.laneFrac
+            revived.spline = e.spline; revived.laneFrac = e.laneFrac; revived.edgeId = e.edgeId
+            this.clampToFloor(revived)
             this.playFxSheet('fx_spawn', corpse.x, corpse.y, { size: 92, tint: 0xd0c29e, depth: 9 })
           }
         }
@@ -3416,7 +3603,7 @@ export class GraveyardGame {
     if (!this.scene || this.allies.length >= 18) return
     const tex = this.scene.textures.exists('ally_skeleton') ? 'ally_skeleton' : 'enemy_skeleton'
     const sprite = this.scene.add.sprite(fromEnemy.x, fromEnemy.y, tex, 0).setDepth(4.2)
-    sprite.setScale(0.86)
+    sprite.setScale(0.62)
     if (tex !== 'ally_skeleton') sprite.setTint(0x88e8dc)
     if (tex === 'ally_skeleton' && this.scene.anims.exists('ally_skeleton_walk')) {
       sprite.play('ally_skeleton_walk')
@@ -3430,7 +3617,8 @@ export class GraveyardGame {
       x: fromEnemy.x,
       y: fromEnemy.y,
       route: fromEnemy.route,
-      routeIdx: fromEnemy.routeIdx || 0,
+      routeIdx: 0,
+      edgeId: fromEnemy.edgeId,
       spline: fromEnemy.spline || null,
       wp: startWp,
       laneFrac: clamp((fromEnemy.laneFrac || 0) * 0.5, -0.5, 0.5),
@@ -3464,7 +3652,7 @@ export class GraveyardGame {
       if (ally.spline && ally.spline.length > 0) {
         const sp = ally.spline[ally.wp]
         if (!sp) { ally.dead = true; ally.sprite?.destroy?.(); continue }
-        const lat = ally.laneFrac * Math.max(12, (sp.halfW || 44) - 18)
+        const lat = clamp(ally.laneFrac * Math.max(12, (sp.halfW || 44) - 10), (sp.latMin ?? -60) + 9, (sp.latMax ?? 60) - 9)
         tx = sp.x + (sp.nx || 0) * lat
         ty = sp.y + (sp.ny || 0) * lat
       } else if (ally.route && ally.route[ally.wp]) {
@@ -3501,10 +3689,13 @@ export class GraveyardGame {
     e.dead = true
     this.releaseEnemySprite(e.sprite)
     if (this.demoMode) return
-    const leakDmg = (e.def.damage > 0 && this.hasRelic('blood_ledger')) ? e.def.damage + 1 : e.def.damage
+    // Horde-scale leak: a speck costs a sliver, brutes/boss cost real HP.
+    const baseLeak = e.def.behavior === 'boss' ? 6 : e.def.behavior === 'brute' ? 1 : 0.04 * (e.def.damage || 1)
+    const leakDmg = baseLeak + (this.hasRelic('blood_ledger') ? 0.02 : 0)
     this.health -= leakDmg
     if (leakDmg > 0) {
       this.playAt('leak', e.x)
+      this.sound.play('squeak', { volume: 1.4 })
       this.shake(120, 0.003)
       if (!this.lowHpWarned && this.health > 0 && this.health <= this.maxHealth * 0.3) {
         this.lowHpWarned = true
@@ -3651,19 +3842,21 @@ export class GraveyardGame {
       this.explodeAt(e.x, e.y, 105, 14, 0xe08a4c)
       this.playAt('explosion', e.x)
     }
-    if (!this.demoMode && e.def.behavior === 'splitter' && this.enemies.length < 420) {
+    if (!this.demoMode && e.def.behavior === 'splitter' && this.enemies.length < 3000) {
       const splitId = e.def.splitInto || 'ash_imp'
       const splitDef = ENEMIES.find(x => x.id === splitId)
       if (splitDef && splitDef.id !== e.def.id) {
         const count = e.def.splitCount || 3
         for (let i = 0; i < count; i++) {
           const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4
-          const child = this.spawnEnemy(splitDef, this.plan.hpMul, this.plan.speedMul, e.route, e.routeIdx)
+          const child = this.spawnEnemy(splitDef, this.plan.hpMul, this.plan.speedMul, e.edgeId)
           child.wp = e.wp
           child.spline = e.spline
-          child.laneFrac = clamp((e.laneFrac || 0) + (Math.random() - 0.5) * 0.3, -0.82, 0.82)
-          child.x = clamp(e.x + Math.cos(ang) * 26, 8, this.worldW - 8)
-          child.y = clamp(e.y + Math.sin(ang) * 26, 8, this.worldH - 8)
+          child.edgeId = e.edgeId
+          child.laneFrac = clamp((e.laneFrac || 0) + (Math.random() - 0.5) * 0.3, -0.92, 0.92)
+          child.x = e.x + Math.cos(ang) * 14
+          child.y = e.y + Math.sin(ang) * 14
+          this.clampToFloor(child)
           child.sprite.setPosition(child.x, child.y)
         }
         this.burst(e.x, e.y, 0xe07840, 10, 140)
@@ -4290,6 +4483,11 @@ export class GraveyardGame {
             this.playFxSheet('fx_impact', e.x, e.y, { size: (p.kind === 'sniper' || p.kind === 'harpoon') ? 66 : 42, angle: Math.atan2(p.vy, p.vx), depth: 10.5 })
           }
           this.damageEnemy(e, p.dmg, p.kind)
+          // Patch-horde mass kill: a hit chews through the packed cluster
+          // around the target, not one speck at a time (refs: swathes die).
+          for (const t of this.enemiesNear(e.x, e.y, 38)) {
+            if (t !== e && !t.dead) this.damageEnemy(t, p.dmg * 0.9, 'aoe')
+          }
           if (p.pierce > 0) { p.pierce-- } else { p.dead = true; break }
         }
         if (p.life <= 0) {
@@ -4354,7 +4552,7 @@ export class GraveyardGame {
           this.playFxSheet('fx_frost_nova', zx, zy, { size: zr * 2, tint: m.type === 'undertow' ? 0x5cc4d0 : 0x7fa8b8, depth: 11 })
           this.addRing(zx, zy, zr, m.type === 'undertow' ? 0x6cd0d8 : 0x7fa8b8, 0.45, 4.5)
           for (const e of this.enemiesNear(zx, zy, zr)) {
-            this.damageEnemy(e, m.damage || (m.type === 'undertow' ? 36 : 8), 'aoe')
+            this.damageEnemy(e, (m.damage || (m.type === 'undertow' ? 36 : 8)) * (this.plan?.hpMul || 0.03) * 0.5, 'aoe')
             this.pushEnemyBack(e, (m.push || 155) * 2.2)
           }
         }
@@ -4368,10 +4566,10 @@ export class GraveyardGame {
           this.addRing(zx, zy, zr, 0xf07838, 0.48, 5)
           this.addHazardPool(zx, zy, zr * 0.55, m.dot || 14, m.dotDur || 3, 3.6)
           for (const e of this.enemiesNear(zx, zy, zr)) {
-            e.dotDps = Math.max(e.dotDps, m.dot || 14)
+            e.dotDps = Math.max(e.dotDps, (m.dot || 14) * (this.plan?.hpMul || 0.03) * 0.5)
             e.dotUntil = Math.max(e.dotUntil, this.time + (m.dotDur || 3))
             e.dotKind = 'fire'
-            this.damageEnemy(e, m.damage || 45, 'aoe')
+            this.damageEnemy(e, (m.damage || 45) * (this.plan?.hpMul || 0.03) * 0.5, 'aoe')
           }
         }
         this.ui.toast('Magma geysers erupt across the caldera!')
@@ -4381,7 +4579,7 @@ export class GraveyardGame {
         for (const e of this.enemies) {
           if (e.dead) continue
           this.applySlow(e, m.slow || 0.45, m.dur || 5)
-          this.damageEnemy(e, m.damage || 18, 'aoe')
+          this.damageEnemy(e, (m.damage || 18) * (this.plan?.hpMul || 0.03) * 0.5, 'aoe')
         }
         this.addRing(this.worldW * 0.5, this.worldH * 0.5, Math.max(this.worldW, this.worldH) * 0.6, 0xa8dce8, 0.75, 6)
         this.spawnPuff(this.worldW * 0.3, this.worldH * 0.4, 0.8, 2.2, 0.55, 0xe0f4fa, 0.45)
@@ -4399,34 +4597,12 @@ export class GraveyardGame {
         this.ui.toast('The haunted bell tolls — goblins turn back!')
       } else if (m.type === 'portal') {
         const golden = ENEMIES.find(e => e.id === 'golden_skeleton') || ENEMIES[0]
-        for (const [zx, zy] of m.zones || []) {
+        for (let gi = 0; gi < Math.max(1, (m.zones || []).length); gi++) {
           const g = this.spawnEnemy(golden, 1, this.plan.speedMul)
-          g.x = zx; g.y = zy; g.golden = true
-          g.sprite.setPosition(zx, zy).setTint(0xf5d674)
+          g.golden = true
+          g.sprite.setTint(0xf5d674)
           g._tintKey = 'gold'
-          // join nearest route at nearest waypoint
-          let best = null
-          this.map.routes.forEach((route, ri) => {
-            route.forEach(([rx, ry], i) => {
-              const d = dist2(zx, zy, rx, ry)
-              if (!best || d < best.d) best = { d, route, ri, wp: Math.min(i + 1, route.length - 1) }
-            })
-          })
-          if (best) {
-            g.route = best.route
-            g.routeIdx = best.ri
-            g.wp = best.wp
-            if (this.baseMap?.mesaMode && Array.isArray(this.splineRoutes?.[best.ri]) && this.splineRoutes[best.ri].length > 1) {
-              g.spline = this.splineRoutes[best.ri]
-              let sIdx = 0, sD = Infinity
-              for (let k = 0; k < g.spline.length; k++) {
-                const sd = dist2(zx, zy, g.spline[k].x, g.spline[k].y)
-                if (sd < sD) { sD = sd; sIdx = k }
-              }
-              g.wp = clamp(sIdx + 1, 1, g.spline.length - 1)
-            }
-          }
-          this.playFxSheet('fx_spawn', zx, zy, { size: 120, tint: 0xf0d488, depth: 11 })
+          this.playFxSheet('fx_spawn', g.x, g.y, { size: 90, tint: 0xf0d488, depth: 11 })
         }
         this.ui.toast('Golden goblins flee the grave portals — catch them!')
       }
@@ -5065,6 +5241,8 @@ export class GraveyardGame {
     }
     if (this.state === 'battle') {
       this.updateSpawning(dt)
+      this._hordeSndT = (this._hordeSndT || 0) - dt
+      if (this._hordeSndT <= 0) { this._hordeSndT = 0.4; this.sound.setHordeIntensity?.(this.enemies.length, this.state === 'battle') }
       this.updateMechanic(dt)
       for (const id of this.runAbilities) {
         const prev = this.abilityCd[id] || 0
@@ -5129,6 +5307,11 @@ export class GraveyardGame {
       selectedWeapon: this.selectedWeapon,
       pendingPlace: this.pendingPlace ? { x: this.pendingPlace.x, y: this.pendingPlace.y, weaponId: this.pendingPlace.weapon.id } : null,
       poolCounters: { ...this.poolCounters },
+      branchCounts: { ...(this.branchCounts || {}) },
+      spawnCounts: { ...(this.spawnCounts || {}) },
+      edgeAlive: (() => { const o = {}; for (const e of this.enemies) o[e.edgeId] = (o[e.edgeId] || 0) + 1; return o })(),
+      spawnEdges: [...(this.spawnEdgeIds || [])],
+      graphEdges: (this.graphEdges || []).map(e => e.id),
     }
   }
 }

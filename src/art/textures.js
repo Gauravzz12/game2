@@ -269,15 +269,18 @@ function drawEnemyFrame(ctx, ox, behavior, frame, tint, id, opts) {
 }
 
 function enemySheet(behavior, tint, id) {
-  const c = mkCanvas(36 * 4, 44);
+  // 2x supersampled frame (72x88) for HD clarity; engine scale compensates.
+  const c = mkCanvas(72 * 4, 88);
   const ctx = c.getContext('2d');
+  ctx.scale(2, 2);
   for (let f = 0; f < 4; f++) drawEnemyFrame(ctx, f * 36, behavior, f, tint, id);
   return c;
 }
 
 function allySkeletonSheet() {
-  const c = mkCanvas(36 * 4, 44);
+  const c = mkCanvas(72 * 4, 88);
   const ctx = c.getContext('2d');
+  ctx.scale(2, 2);
   const allyOpts = {
     bone: ALLY_BONE,
     tunic: '#2a9d8f',
@@ -788,16 +791,17 @@ function kindOf(weapon) {
 }
 
 function turretCanvas(kind, accent) {
-  const c = mkCanvas(72, 72);
+  const c = mkCanvas(144, 144);
   const ctx = c.getContext('2d');
+  ctx.scale(2, 2);
   const gem = col(accent, '#3f8fe0');
   // Tiny crystal gem on cliff edge (user refs): slim faceted shard, pin base.
   ell(ctx, 36, 62, 9, 3.2, 'rgba(10,14,20,0.30)');
   poly(ctx, [[36, 4], [49, 38], [42, 60], [30, 60], [23, 38]], gem);
-  poly(ctx, [[36, 4], [49, 38], [36, 44]], shade(gem, 0.32));
+  poly(ctx, [[36, 4], [49, 38], [36, 44]], shade(gem, 0.16));
   poly(ctx, [[36, 4], [36, 44], [23, 38]], shade(gem, 0.10));
   poly(ctx, [[36, 44], [40, 60], [32, 60]], shade(gem, -0.25));
-  line(ctx, 36, 9, 36, 42, 'rgba(255,255,255,0.8)', 2);
+  line(ctx, 36, 9, 36, 42, 'rgba(255,255,255,0.5)', 2);
   circ(ctx, 33, 20, 2.2, 'rgba(255,255,255,0.95)');
   return c;
 }
@@ -1568,10 +1572,10 @@ export function createTextures(scene, data) {
   }
 
   if (!scene.textures.exists('enemy_patch')) {
-    addSheet(scene, 'enemy_patch', enemySheet('normal', null, 'patch'), 36, 44);
+    addSheet(scene, 'enemy_patch', enemySheet('normal', null, 'patch'), 72, 88);
   }
   if (!scene.textures.exists('ally_skeleton')) {
-    addSheet(scene, 'ally_skeleton', allySkeletonSheet(), 36, 44);
+    addSheet(scene, 'ally_skeleton', allySkeletonSheet(), 72, 88);
   }
 
   const seenWeapon = new Set();
@@ -2951,7 +2955,9 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   if (m.palette) {
     for (const k of Object.keys(MESA_DEFAULT_PALETTE)) pal[k] = col(m.palette[k], pal[k]);
   }
-  const routes = (m.routes || []).filter((r) => Array.isArray(r) && r.length >= 2);
+  const routes = (m.graph?.edges?.length
+    ? m.graph.edges.map((e) => e.pts)
+    : (m.routes || [])).filter((r) => Array.isArray(r) && r.length >= 2);
   const carveChannels = (m.carveChannels || []).filter((r) => Array.isArray(r) && r.length >= 2);
   const islands = m.islands || [];
   const terraceBlobs = Array.isArray(m.terraceBlobs) ? m.terraceBlobs : [];
@@ -2969,76 +2975,74 @@ function drawMesaMapTexture(scene, map, opts = {}) {
     ? m.keepPos
     : (routes.length ? routes[0][routes[0].length - 1] : [worldW * 0.5, worldH - 180]);
 
-  const c = mkCanvas(worldW, worldH);
+  // HD supersample: terrain texture generated at 1.75x world size, displayed
+  // at world size -> crisp mesa silhouettes on DPR 2-3 phone panels.
+  const SS = 1.75;
+  const SW = Math.round(worldW * SS), SH = Math.round(worldH * SS);
+  const c = mkCanvas(SW, SH);
   const ctx = c.getContext('2d');
 
   // -- Layer 1: Pure crisp flat navy channel floor (no ruts, chevrons, cobbles, ripples)
   ctx.fillStyle = pal.path;
-  ctx.fillRect(0, 0, worldW, worldH);
+  ctx.fillRect(0, 0, SW, SH);
 
   // -- Plateau Mask: opaque white minus organic spline-width channel circles
-  const platMask = mkCanvas(worldW, worldH);
+  const platMask = mkCanvas(SW, SH);
   const pmCtx = platMask.getContext('2d');
   pmCtx.fillStyle = '#ffffff';
-  pmCtx.fillRect(0, 0, worldW, worldH);
+  pmCtx.fillRect(0, 0, SW, SH);
   pmCtx.globalCompositeOperation = 'destination-out';
   pmCtx.fillStyle = '#000000';
   for (const spline of allSplines) {
     for (const s of spline) {
       pmCtx.beginPath();
-      pmCtx.arc(s.x, s.y, Math.max(1, s.halfW || CHANNEL_BASE_W * 0.5), 0, Math.PI * 2);
+      pmCtx.arc(s.x * SS, s.y * SS, Math.max(1, (s.halfW || CHANNEL_BASE_W * 0.5) * SS), 0, Math.PI * 2);
       pmCtx.fill();
     }
   }
   pmCtx.globalCompositeOperation = 'source-over';
 
   // -- Clean Plateau Top: bright sage base + BFS cream mesas + stepped terraces + ultra-sparse speckle
-  const platTop = mkCanvas(worldW, worldH);
+  const platTop = mkCanvas(SW, SH);
   const ptCtx = platTop.getContext('2d');
   ptCtx.fillStyle = pal.wall;
-  ptCtx.fillRect(0, 0, worldW, worldH);
+  ptCtx.fillRect(0, 0, SW, SH);
 
   // Clean amoeba top (user refs): darker rim band + one flat inner tone.
   // No cream blobs, no tone patches, no speckle.
-  const innerMask = mesaErodeMask(platMask, 36, worldW, worldH);
-  ptCtx.drawImage(mesaTintMask(innerMask, pal.topInner || shade(pal.wall, 0.14), worldW, worldH), 0, 0);
+  const innerMask = mesaErodeMask(platMask, Math.round(15 * SS), SW, SH);
+  ptCtx.drawImage(mesaTintMask(innerMask, pal.topInner || shade(pal.wall, 0.14), SW, SH), 0, 0);
 
   ptCtx.globalCompositeOperation = 'destination-in';
   ptCtx.drawImage(platMask, 0, 0);
   ptCtx.globalCompositeOperation = 'source-over';
 
   // Soft cast shadow under south cliff base
-  const CLIFF_H = 58;
-  const castShadow = mesaTintMask(platMask, '#050b12', worldW, worldH);
+  const CLIFF_H = Math.round(58 * SS);
+  const castShadow = mesaTintMask(platMask, '#050b12', SW, SH);
   ctx.save();
-  ctx.globalAlpha = 0.35;
-  ctx.drawImage(castShadow, 0, CLIFF_H + 10);
+  ctx.globalAlpha = 0.30;
+  ctx.drawImage(castShadow, 0, CLIFF_H + Math.round(8 * SS));
   ctx.restore();
 
   // -- Layer 3: ONE tall sheer flat cliff band (zero gradients, zero banding)
-  const cliffRaw = mkCanvas(worldW, worldH);
+  const cliffRaw = mkCanvas(SW, SH);
   const crCtx = cliffRaw.getContext('2d');
   for (let dy = CLIFF_H; dy >= 2; dy -= 2) {
     crCtx.drawImage(platMask, 0, dy);
   }
   crCtx.globalCompositeOperation = 'source-in';
   crCtx.fillStyle = pal.cliff;
-  crCtx.fillRect(0, 0, worldW, worldH);
+  crCtx.fillRect(0, 0, SW, SH);
   crCtx.globalCompositeOperation = 'destination-out';
   crCtx.drawImage(platMask, 0, 0);
 
-  // crisp flat horizontal strata + darker cliff-base rim clipped to cliff band
-  const strataCol = shade(pal.cliff, -0.35);
-  const cliffBaseCol = shade(pal.cliff, -0.45);
+  // ONE flat sheer cliff tone (refs) + darker base rim only. No strata banding.
+  const cliffBaseCol = shade(pal.cliff, -0.38);
   crCtx.globalCompositeOperation = 'source-atop';
   crCtx.save();
-  crCtx.globalAlpha = 0.20;
-  crCtx.drawImage(mesaShiftBand(platMask, 18, 15, strataCol, worldW, worldH), 0, 0);
-  crCtx.drawImage(mesaShiftBand(platMask, 36, 33, strataCol, worldW, worldH), 0, 0);
-  crCtx.restore();
-  crCtx.save();
-  crCtx.globalAlpha = 0.5;
-  crCtx.drawImage(mesaShiftBand(platMask, CLIFF_H, CLIFF_H - 5, cliffBaseCol, worldW, worldH), 0, 0);
+  crCtx.globalAlpha = 0.55;
+  crCtx.drawImage(mesaShiftBand(platMask, CLIFF_H, CLIFF_H - Math.round(5 * SS), cliffBaseCol, SW, SH), 0, 0);
   crCtx.restore();
   crCtx.globalCompositeOperation = 'source-over';
 
@@ -3046,6 +3050,8 @@ function drawMesaMapTexture(scene, map, opts = {}) {
 
   ctx.drawImage(platTop, 0, 0);
 
+  ctx.save();
+  ctx.scale(SS, SS);
   // -- Sparse tiny props (density cut ~85%, strictly off cliff rims, islands, and keep)
   const placedProps = [];
   const nearTerraceRim = (x, y) => {
@@ -3113,9 +3119,10 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   // -- Original flat-shaded medieval Keep fortress (NO exit glow, NO cave mouths, NO barricade)
   ctx.save();
   ctx.translate(keepPos[0], keepPos[1]);
-  ctx.scale(0.52, 0.52);
+  ctx.scale(0.74, 0.74);
   ctx.translate(-keepPos[0], -keepPos[1]);
   drawMesaKeep(ctx, keepPos[0], keepPos[1], biome, pal);
+  ctx.restore();
   ctx.restore();
 
   addCanvas(scene, mapKey, c, true);

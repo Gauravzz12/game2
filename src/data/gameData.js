@@ -72,7 +72,14 @@ export function orientMap(map, portrait) {
         : [bx, by];
     }
   }
-  const oriented = { ...map, routes, islands, mechanic };
+  let graph = map.graph;
+  if (graph && Array.isArray(graph.edges)) {
+    graph = {
+      ...graph,
+      edges: graph.edges.map((e) => ({ ...e, pts: e.pts.map(([x, y]) => orientPoint(x, y, true)) })),
+    };
+  }
+  const oriented = { ...map, routes, islands, mechanic, graph };
   if (Array.isArray(map.carveChannels)) {
     oriented.carveChannels = map.carveChannels.map((poly) =>
       Array.isArray(poly) ? poly.map(([x, y]) => orientPoint(x, y, true)) : poly
@@ -105,7 +112,7 @@ export function orientMap(map, portrait) {
 // SPLINE & VARIABLE-WIDTH CHANNEL HELPERS (Mesa maps)
 // ---------------------------------------------------------------------------
 
-export const CHANNEL_BASE_W = 196;
+export const CHANNEL_BASE_W = 158;
 
 export function channelHalfWidthAt(routeIdx, t, baseW = CHANNEL_BASE_W, widenZones = null, x = 0, y = 0, isCarve = false) {
   let factor = isCarve
@@ -250,32 +257,32 @@ export const BIOME_MESA_PALETTES = {
   // Clean amoeba mesas + tiny color-patch horde (user refs): one flat top tone,
   // darker rim band, navy channel, horde color contrasts the mesas.
   graveyard: {
-    wall: '#7cab4e', wallAlt: '#e9e2c4', topInner: '#97c25f', cliff: '#7d5c36', wallDark: '#5f4626',
+    wall: '#7fbc52', wallAlt: '#e9e2c4', topInner: '#8ecb57', cliff: '#4e7030', wallDark: '#3c5a24',
     path: '#0a1e2e', pathEdge: '#06141f', pathLight: '#0a1e2e', accent: '#f2ebd6', decor: '#5d7d44',
     horde: '#f5f1e2',
   },
   desert: {
-    wall: '#dd7a2c', wallAlt: '#f9d976', topInner: '#f5a83c', cliff: '#b4531f', wallDark: '#8a3f16',
+    wall: '#e88a35', wallAlt: '#f9d976', topInner: '#f7ad3d', cliff: '#b44a1e', wallDark: '#8a3512',
     path: '#101a33', pathEdge: '#0b1020', pathLight: '#101a33', accent: '#45b8ac', decor: '#c98e24',
     horde: '#f7f2df',
   },
   undersea: {
-    wall: '#2e9e8f', wallAlt: '#8fe3d2', topInner: '#43bda9', cliff: '#1d6e63', wallDark: '#174f4a',
+    wall: '#2aa893', wallAlt: '#8fe3d2', topInner: '#3fc4ac', cliff: '#14524a', wallDark: '#0e3d37',
     path: '#0a1a2e', pathEdge: '#050e1a', pathLight: '#0a1a2e', accent: '#e87872', decor: '#3a9c8b',
     horde: '#ffd9ec',
   },
   volcano: {
-    wall: '#e8a812', wallAlt: '#f5c542', topInner: '#f7c948', cliff: '#a8741a', wallDark: '#7d5510',
+    wall: '#f0b41c', wallAlt: '#f5c542', topInner: '#ffc92e', cliff: '#8a5f10', wallDark: '#6b480a',
     path: '#141433', pathEdge: '#0b0b20', pathLight: '#141433', accent: '#f2cc4b', decor: '#a65324',
     horde: '#ec1c9c',
   },
   tundra: {
-    wall: '#cfe0e8', wallAlt: '#eef6f8', topInner: '#e8f2f5', cliff: '#7d9cae', wallDark: '#5d7c8e',
+    wall: '#c4dcea', wallAlt: '#eef6f8', topInner: '#e2f0f6', cliff: '#6d8fa3', wallDark: '#527386',
     path: '#16283a', pathEdge: '#0c1824', pathLight: '#16283a', accent: '#3e7a56', decor: '#b5ccd6',
     horde: '#e5486c',
   },
   jungle: {
-    wall: '#e7549e', wallAlt: '#f27bb4', topInner: '#f06cab', cliff: '#a82f6e', wallDark: '#7d2152',
+    wall: '#ef4f9d', wallAlt: '#f27bb4', topInner: '#ff67ae', cliff: '#8e2560', wallDark: '#6e1a49',
     path: '#1c0f2e', pathEdge: '#12081f', pathLight: '#1c0f2e', accent: '#e8668b', decor: '#4d8c32',
     horde: '#4fe03a',
   },
@@ -302,19 +309,26 @@ export const MAPS = [
     unlockRule: null,
     bossId: 'grave_king',
     palette: BIOME_MESA_PALETTES.graveyard,
-    routes: [
-      [[-60, 330], [180, 330], [330, 520], [470, 730], [700, 700], [830, 470], [960, 260], [1190, 250], [1340, 470], [1430, 730], [1640, 760], [1800, 580], [1960, 540]],
-      [[-60, 860], [260, 850], [470, 730], [700, 700], [830, 470], [960, 260], [1190, 250], [1340, 470], [1430, 730], [1640, 760], [1800, 580], [1960, 540]],
-    ],
-    carveChannels: [
-      [[420, 70], [700, 55], [950, 110]],
-      [[900, 960], [1200, 985], [1450, 905]],
-      [[1500, 90], [1750, 70]],
-    ],
+    // Route GRAPH: 2 spawn gates -> forks f1/f2 (split around mesa islands)
+    // -> merge basin M -> fork f3 -> keep. Enemies choose branches by
+    // flowing through forks; weights shift per raid.
+    graph: {
+      spawns: ['gateA', 'gateB'],
+      edges: [
+        { id: 'gateA', from: 'gateA', to: 'merge', w: 1, pts: [[-80, 290], [220, 320], [430, 440], [580, 540]] },
+        { id: 'gateB', from: 'gateB', to: 'merge', w: 1, pts: [[-80, 790], [220, 760], [430, 640], [580, 540]] },
+        { id: 'merge-fork', from: 'merge', to: 'fork', w: 1, pts: [[580, 540], [800, 455], [1040, 475]] },
+        { id: 'fork-upper', from: 'fork', to: 'merge2', w: 1, pts: [[1040, 475], [1220, 300], [1430, 310], [1620, 540]] },
+        { id: 'fork-lower', from: 'fork', to: 'merge2', w: 1, pts: [[1040, 475], [1220, 730], [1430, 725], [1620, 540]] },
+        { id: 'merge2-keep', from: 'merge2', to: 'keep', w: 1, pts: [[1620, 540], [1830, 540]] },
+      ],
+    },
+    routes: [],
+    carveChannels: [],
     accentMesaSeeds: [[560, 170], [1080, 880], [1400, 180]],
     terraceBlobs: [],
     keepPos: [1810, 540],
-    widenZones: [[470, 730, 120, 1.25], [1430, 730, 120, 1.22]],
+    widenZones: [[580, 540, 150, 1.16], [1040, 475, 140, 1.14], [1620, 540, 140, 1.14]],
     islands: [
       [305, 301, 36], [407, 431, 36], [225, 575, 36], [313, 703, 36], [510, 608, 36], [540, 838, 36], [674, 586, 36], [675, 509, 36], [877, 623, 36], [957, 485, 36], [847, 222, 36], [1044, 345, 36], [1092, 138, 36], [1327, 244, 36], [1135, 375, 36], [1228, 511, 36], [1494, 560, 36], [1275, 636, 36], [1472, 619, 36], [1635, 642, 36], [1602, 872, 36],
     ],
@@ -338,6 +352,7 @@ export const MAPS = [
     routes: [
       [[0, 340], [180, 330], [360, 195], [580, 175], [790, 285], [910, 480], [1070, 390], [1300, 395], [1510, 490], [1720, 540]],
       [[0, 740], [180, 725], [350, 600], [585, 625], [790, 535], [915, 720], [1100, 885], [1345, 875], [1530, 640], [1720, 540]],
+      [[910, 480], [965, 605], [915, 720]],
     ],
     carveChannels: [
       [[0, 140], [160, 95], [320, 0]],
@@ -527,6 +542,8 @@ export const MAPS = [
     palette: BIOME_MESA_PALETTES.tundra,
     routes: [
       [[0, 205], [220, 215], [295, 490], [315, 800], [505, 880], [670, 770], [705, 460], [740, 205], [935, 165], [1085, 290], [1120, 620], [1185, 855], [1385, 855], [1515, 650], [1585, 455], [1725, 440]],
+      [[0, 855], [220, 845], [390, 760], [505, 880], [670, 770], [705, 460], [740, 205], [935, 165], [1085, 290], [1120, 620], [1185, 855], [1385, 855], [1515, 650], [1585, 455], [1725, 440]],
+      [[705, 460], [905, 540], [1120, 620]],
     ],
     carveChannels: [
       [[0, 850], [115, 880], [180, 1080]],
@@ -616,25 +633,30 @@ export const MAPS = [
     unlockRule: { bestRaid: 14, skullsSpent: 750 },
     bossId: 'dune_pharaoh',
     palette: BIOME_MESA_PALETTES.desert,
-    routes: [
-      [[-60, 760], [220, 740], [380, 520], [540, 300], [780, 320], [920, 560], [1050, 800], [1290, 820], [1450, 600], [1560, 360], [1780, 380], [1960, 540]],
-      [[-60, 240], [240, 260], [540, 300], [780, 320], [920, 560], [1050, 800], [1290, 820], [1450, 600], [1560, 360], [1780, 380], [1960, 540]],
-    ],
-    carveChannels: [
-      [[400, 950], [700, 980], [1000, 930]],
-      [[1100, 90], [1400, 60]],
-    ],
+    graph: {
+      spawns: ['gateA', 'gateB'],
+      edges: [
+        { id: 'gateA', from: 'gateA', to: 'merge', w: 1, pts: [[-80, 255], [230, 300], [440, 435], [590, 540]] },
+        { id: 'gateB', from: 'gateB', to: 'merge', w: 1, pts: [[-80, 825], [230, 780], [440, 645], [590, 540]] },
+        { id: 'merge-fork', from: 'merge', to: 'fork', w: 1, pts: [[590, 540], [810, 625], [1050, 600]] },
+        { id: 'fork-upper', from: 'fork', to: 'merge2', w: 1, pts: [[1050, 600], [1240, 390], [1440, 380], [1625, 540]] },
+        { id: 'fork-lower', from: 'fork', to: 'merge2', w: 1, pts: [[1050, 600], [1240, 760], [1440, 735], [1625, 540]] },
+        { id: 'merge2-keep', from: 'merge2', to: 'keep', w: 1, pts: [[1625, 540], [1830, 540]] },
+      ],
+    },
+    routes: [],
+    carveChannels: [],
     accentMesaSeeds: [[700, 540], [1250, 480]],
     terraceBlobs: [[505, 535, 90, 112], [1315, 535, 92, 112]],
     keepPos: [1810, 540],
-    widenZones: [[900, 535, 165, 1.44], [485, 175, 115, 1.2], [1355, 885, 115, 1.2]],
+    widenZones: [[590, 540, 150, 1.16], [1050, 600, 140, 1.14], [1625, 540, 140, 1.14]],
     islands: [
       [135, 660, 36], [232, 527, 36], [419, 663, 36], [516, 530, 36], [613, 396, 36], [679, 195, 36], [908, 309, 36], [707, 425, 36], [790, 568, 36], [1073, 598, 36], [869, 709, 36], [1223, 698, 36], [1203, 929, 36], [1435, 817, 36], [1345, 547, 36], [1532, 684, 36], [1405, 419, 36], [1617, 249, 36], [1596, 480, 36],
     ],
     mechanic: {
       type: 'quicksand',
       name: 'Quicksand Basins',
-      zones: [[900, 535, 215], [485, 175, 145], [1355, 885, 145]],
+      zones: [[590, 540, 200], [1240, 390, 150], [1240, 760, 150]],
       slowPct: 45,
       dps: 12,
       desc: 'Shifting sand basins drag enemies to a crawl and wear them down.'
@@ -1392,11 +1414,11 @@ export function wavePlan(map, raid) {
   // Jam-packed river hordes: ~3.5x bodies vs the old trickle, each far weaker
   // and worth far less, so total raid HP pool and coin income stay in the
   // same band while the channel visually fills shoulder-to-shoulder.
-  const total = Math.min(60000, Math.round(2400 * Math.pow(1.27, r - 1) * (1 + tier * 0.12)));
-  const interval = 0.0016; // per-goblin spawn pacing; packs stream continuously
-  const hpMul = (0.045 + (r - 1) * 0.028 + Math.max(0, r - 4) ** 2 * 0.014) * (1 + tier * 0.3);
-  const rewardMul = 0.055;
-  const speedMul = Math.min(2.0, 1.32 + (r - 1) * 0.03 + tier * 0.02);
+  const total = Math.min(90000, Math.round(3400 * Math.pow(1.27, r - 1) * (1 + tier * 0.12)));
+  const interval = 0.0028; // per-goblin spawn pacing; packs stream continuously
+  const hpMul = (0.032 + (r - 1) * 0.020 + Math.max(0, r - 4) ** 2 * 0.010) * (1 + tier * 0.3);
+  const rewardMul = 0.039;
+  const speedMul = Math.min(2.0, 1.38 + (r - 1) * 0.03 + tier * 0.02);
   const armorBonus = Math.floor(Math.max(0, r - 3) / 2) + Math.floor(tier / 2);
   const eliteChance = r < 3 ? 0 : Math.min(0.35, 0.05 + (r - 3) * 0.025 + tier * 0.015);
 
@@ -1544,7 +1566,7 @@ export const RUN_CONFIG = {
   startRerolls: 1,
   skipCoinsBase: 60,
   skipCoinsPerRaid: 15,
-  maxAliveEnemies: 2400,
+  maxAliveEnemies: 3400,
 };
 
 // ---------------------------------------------------------------------------

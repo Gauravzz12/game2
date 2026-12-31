@@ -26,7 +26,7 @@ export const WORLD_H = WORLD_L.h
 const DEMO_TURRET_IDS = ['ballista', 'cannon', 'gatling', 'frost', 'tesla']
 const ENEMY_POOL_CAP = 300
 const PROJ_POOL_CAP = 240
-const CORPSE_POOL_CAP = 340
+const CORPSE_POOL_CAP = 180
 const FX_POOL_CAP = 160
 const RIVER_LANES = [-0.78, -0.39, 0, 0.39, 0.78]
 const RING10_COS = Array.from({ length: 10 }, (_, i) => Math.cos((i / 10) * Math.PI * 2))
@@ -203,7 +203,7 @@ export class GraveyardGame {
       onRotateAim: (dir) => this.rotateAim(dir),
       onClosePanel: () => this.selectTurret(null),
       onSupplyAd: () => this.watchAdSupplyCrate(),
-      onDoubleSkulls: () => this.watchAdDoubleSkulls(),
+      onDoubleFangs: () => this.watchAdDoubleFangs(),
       onDraftPick: (id) => this.pickDraftCard(id),
       onDraftReroll: () => this.rerollDraft(),
       onDraftSkip: () => this.skipDraft(),
@@ -232,7 +232,7 @@ export class GraveyardGame {
     this.allCarveSplines = []
     this.supplyUsesLeft = ECONOMY.supplyMaxPerRun
     this.reviveUsed = false
-    this.doubledSkulls = false
+    this.doubledFangs = false
     this.awaitingRevive = false
     this.awaitingDraft = false
 
@@ -368,7 +368,7 @@ export class GraveyardGame {
     const lvl = t?.level || 1
     const spec = t?.spec ? 1 : 0
     if (this.baseMap?.mesaMode) {
-      return 1.04 + 0.05 * (lvl - 1) + 0.06 * spec
+      return 1.30 + 0.06 * (lvl - 1) + 0.06 * spec
     }
     return 1 + (lvl - 1) * 0.07 + 0.08 * spec
   }
@@ -467,7 +467,7 @@ export class GraveyardGame {
         t.baseAngle = mapAng(t.baseAngle)
         t.angle = mapAng(t.angle)
       }
-      t.sprite.setPosition(nx, ny).setRotation(mode === 'aura' ? 0 : t.angle)
+      t.sprite.setPosition(nx, ny).setRotation(0)
     }
     for (const e of this.enemies) {
       const [nx, ny] = mapPt(e.x, e.y)
@@ -720,7 +720,7 @@ export class GraveyardGame {
     this.showTitle()
     if (this.save.migrationNotice) {
       const n = this.save.migrationNotice
-      this.ui.toast(`Migrated ${n.starsConverted} legacy stars → +${n.skullsGranted} Skulls (${n.rate}/star)`)
+      this.ui.toast(`Migrated ${n.starsConverted} legacy stars → +${n.skullsGranted} Fangs (${n.rate}/star)`)
       this.save.migrationNotice = null
       storeSave(this.save)
     }
@@ -772,7 +772,7 @@ export class GraveyardGame {
       const near = this.nearestRoutePoint(px, py)
       const mode = w.aimMode || 'fixed'
       const baseAngle = (mode === 'aura' || mode === 'spin') ? 0 : Math.atan2(near.y - py, near.x - px)
-      const sprite = this.scene.add.image(px, py, `turret_${w.id}`).setDepth(6).setRotation(baseAngle)
+      const sprite = this.scene.add.image(px, py, `turret_${w.id}`).setDepth(6).setRotation(0)
       this.turretLayer.add(sprite)
       const turret = {
         weapon: w, level: 2, x: px, y: py, sprite, baseAngle, angle: baseAngle,
@@ -1312,15 +1312,15 @@ export class GraveyardGame {
     this.persistActiveRun()
   }
 
-  async watchAdDoubleSkulls() {
-    if (this.state !== 'report' || this.doubledSkulls || this.metaEarned <= 0) return
+  async watchAdDoubleFangs() {
+    if (this.state !== 'report' || this.doubledFangs || this.metaEarned <= 0) return
     const bonus = this.metaEarned
     const res = await showRewardedAd('double_skulls', {
       title: 'Double Run Rewards',
-      rewardLabel: `+${bonus} Skulls`,
+      rewardLabel: `+${bonus} Fangs`,
     })
     if (!res.rewarded) return
-    this.doubledSkulls = true
+    this.doubledFangs = true
     this.metaEarned += bonus
     this.save.meta += bonus
     storeSave(this.save)
@@ -1329,13 +1329,13 @@ export class GraveyardGame {
       this.lastReport = {
         ...this.lastReport,
         metaEarned: this.metaEarned,
-        doubledSkulls: true,
-        canDoubleSkulls: false,
+        doubledFangs: true,
+        canDoubleFangs: false,
         hasAffordableMeta: this.canAffordAnyMeta(),
       }
       this.ui.showReport(this.lastReport)
     }
-    this.ui.toast(`Rewards doubled! +${bonus} Skulls`)
+    this.ui.toast(`Rewards doubled! +${bonus} Fangs`)
   }
 
   async watchAdRevive() {
@@ -1403,7 +1403,7 @@ export class GraveyardGame {
     this.vampiricKills = 0
     this.supplyUsesLeft = ECONOMY.supplyMaxPerRun
     this.reviveUsed = false
-    this.doubledSkulls = false
+    this.doubledFangs = false
     this.awaitingRevive = false
     this.awaitingDraft = false
     this.lastReport = null
@@ -1487,6 +1487,25 @@ export class GraveyardGame {
     this.sound.startMusic(this.plan.boss ? 'boss' : 'battle')
     const sub = this.plan.boss ? 'BOSS RAID · HOLD THE LINE!' : (this.plan.eliteChance > 0 ? `+${this.plan.armorBonus} ARMOR · ${Math.round(this.plan.eliteChance * 100)}% ELITES` : 'HOLD THE MESA!')
     this.ui.showBanner?.(`RAID ${this.wave}`, sub, this.plan.boss ? 'boss' : 'wave')
+    // River pre-fill: the horde is already pouring down the channel when the
+    // raid starts (Goblin Mode look — continuous river, not a spawn trickle).
+    const seedCount = Math.min(210, Math.round(this.plan.total * 0.24))
+    const routes = this.map.routes || []
+    for (let i = 0; i < seedCount && this.spawnLeft > 0 && routes.length; i++) {
+      const ri = i % routes.length
+      const e = this.spawnEnemy(this.pickEnemyDef(), this.plan.hpMul, this.plan.speedMul, routes[ri], ri)
+      this.spawnLeft--
+      if (e.spline && e.spline.length > 2) {
+        const frac = (i / Math.max(1, seedCount)) * 0.48 + Math.random() * 0.015
+        const idx = Math.min(e.spline.length - 2, Math.floor(frac * (e.spline.length - 1)))
+        const smp = e.spline[idx]
+        const lat = e.laneFrac * Math.max(10, (smp.halfW || 42) - 14)
+        e.x = smp.x + (smp.nx || 0) * lat
+        e.y = smp.y + (smp.ny || 0) * lat
+        e.wp = idx + 1
+        e.sprite.setPosition(e.x, e.y)
+      }
+    }
     this.pushHUD()
   }
 
@@ -1495,7 +1514,7 @@ export class GraveyardGame {
     const interest = Math.round(this.coins * (ECONOMY.baseInterest + this.fx.interestPct))
     this.coins += bonus + interest
     this.coinsEarned += bonus + interest
-    const skulls = Math.round((ECONOMY.waveSkullsBase + this.wave * ECONOMY.waveSkullsPerWave) * (1 + this.fx.metaPct) * (this.baseMap.skullBonus || 1))
+    const skulls = Math.round((ECONOMY.waveFangsBase + this.wave * ECONOMY.waveFangsPerWave) * (1 + this.fx.metaPct) * (this.baseMap.skullBonus || 1))
     this.metaEarned += skulls
     this.save.meta += skulls
     if ((this.fx.waveHeal || 0) > 0) {
@@ -1507,7 +1526,7 @@ export class GraveyardGame {
     storeSave(this.save)
     this.sound.play('waveClear')
     const coinDetail = interest > 0 ? `+${bonus + interest}c (${bonus} + ${interest} int)` : `+${bonus}c`
-    this.ui.showBanner?.(`RAID ${this.wave} CLEARED!`, `${coinDetail} · +${skulls} Skulls`, 'win')
+    this.ui.showBanner?.(`RAID ${this.wave} CLEARED!`, `${coinDetail} · +${skulls} Fangs`, 'win')
     this.state = 'build'
     this.blizzardUntil = 0
     for (const ally of this.allies || []) ally.sprite?.destroy?.()
@@ -1535,9 +1554,9 @@ export class GraveyardGame {
     const isNewBest = this.wave > bestPrev
     if (isNewBest) this.save.bestWave[this.baseMap.id] = this.wave
     const bestRaid = Math.max(bestPrev, this.wave)
-    // Roguelike loop: falling always banks scaled Skulls for permanent meta upgrades
+    // Roguelike loop: falling always banks scaled Fangs for permanent meta upgrades
     const consolation = Math.round(
-      (ECONOMY.lossSkullsBase + this.wave * ECONOMY.lossSkullsPerWave + this.kills * ECONOMY.lossSkullsPerKill)
+      (ECONOMY.lossFangsBase + this.wave * ECONOMY.lossFangsPerWave + this.kills * ECONOMY.lossFangsPerKill)
       * (1 + this.fx.metaPct)
       * (this.baseMap.skullBonus || 1)
     )
@@ -1559,8 +1578,8 @@ export class GraveyardGame {
       mapName: this.map.name,
       mode: 'run',
       hasAffordableMeta: this.canAffordAnyMeta(),
-      canDoubleSkulls: !this.doubledSkulls && this.metaEarned > 0,
-      doubledSkulls: this.doubledSkulls,
+      canDoubleFangs: !this.doubledFangs && this.metaEarned > 0,
+      doubledFangs: this.doubledFangs,
     }
     this.ui.showReport(this.lastReport)
   }
@@ -1657,7 +1676,7 @@ export class GraveyardGame {
     this.seenSpotCard = !!saved.seenSpotCard
     this.supplyUsesLeft = Math.max(0, Number(saved.supplyUsesLeft) || 0)
     this.reviveUsed = !!saved.reviveUsed
-    this.doubledSkulls = false
+    this.doubledFangs = false
     this.awaitingRevive = false
     this.awaitingDraft = false
     this.currentDraft = null
@@ -1699,7 +1718,7 @@ export class GraveyardGame {
       const baseAngle = (mode === 'aura' || mode === 'spin')
         ? 0
         : (this.isPortrait ? Math.atan2(Math.cos(rawAng), Math.sin(rawAng)) : rawAng)
-      const sprite = this.scene.add.image(px, py, `turret_${w.id}`).setDepth(6).setRotation(baseAngle)
+      const sprite = this.scene.add.image(px, py, `turret_${w.id}`).setDepth(6).setRotation(0)
       this.turretLayer.add(sprite)
       const turret = {
         weapon: w,
@@ -2205,7 +2224,7 @@ export class GraveyardGame {
       : (forcedAngle != null
         ? forcedAngle
         : (this.ghostAngleManual ? this.ghostAngle : Math.atan2(near.y - pad.y, near.x - pad.x)))
-    const sprite = this.scene.add.image(pad.x, pad.y, `turret_${w.id}`).setDepth(6).setRotation(baseAngle)
+    const sprite = this.scene.add.image(pad.x, pad.y, `turret_${w.id}`).setDepth(6).setRotation(0)
     this.turretLayer.add(sprite)
     const turret = {
       weapon: w, level: 1, spec: null, x: pad.x, y: pad.y, sprite, baseAngle, angle: baseAngle,
@@ -2709,7 +2728,7 @@ export class GraveyardGame {
       if (mode !== 'fixed' && mode !== 'sweep') return
       this.selectedTurret.baseAngle += dir * Math.PI / 12
       this.selectedTurret.angle = this.selectedTurret.baseAngle
-      this.selectedTurret.sprite.setRotation(this.selectedTurret.baseAngle)
+      this.selectedTurret.sprite.setRotation(0)
       this.sound.play('rotate')
       if (this.ghostGfx) {
         this.ghostGfx.clear()
@@ -2743,7 +2762,7 @@ export class GraveyardGame {
       if (mode !== 'fixed' && mode !== 'sweep') return
       this.selectedTurret.baseAngle += Math.PI
       this.selectedTurret.angle = this.selectedTurret.baseAngle
-      this.selectedTurret.sprite.setRotation(this.selectedTurret.baseAngle)
+      this.selectedTurret.sprite.setRotation(0)
       this.sound.play('rotate')
       if (this.ghostGfx) {
         this.ghostGfx.clear()
@@ -2805,7 +2824,7 @@ export class GraveyardGame {
     } else {
       this.selectedTurret.baseAngle = nextAng
       this.selectedTurret.angle = nextAng
-      this.selectedTurret.sprite.setRotation(nextAng)
+      this.selectedTurret.sprite.setRotation(0)
       if (this.ghostGfx) {
         this.ghostGfx.clear()
         this.drawTurretRangeOverlay(this.ghostGfx, this.selectedTurret, 1)
@@ -3051,7 +3070,7 @@ export class GraveyardGame {
         if (!elite) elite = avail[0]
       }
     }
-    const baseScale = (def.scale || 1) * 0.76 * (elite ? elite.scaleMul : 1)
+    const baseScale = (def.scale || 1) * 1.02 * (elite ? elite.scaleMul : 1)
     sprite.setScale(baseScale)
     if (this.scene.anims.exists(`enemy_${def.id}_walk`)) {
       sprite.play({ key: `enemy_${def.id}_walk`, frameRate: 7 + (def.speed / 16) })
@@ -3137,10 +3156,10 @@ export class GraveyardGame {
 
   updateDemoSpawning(dt) {
     const routes = this.map.routes || []
-    if (!routes.length || this.enemies.length >= 170) return
+    if (!routes.length || this.enemies.length >= 230) return
     this.demoSpawnTimer -= dt
     if (this.demoSpawnTimer > 0) return
-    this.demoSpawnTimer = 0.07
+    this.demoSpawnTimer = 0.032
     const grunt = ENEMIES.find(e => e.id === 'skeleton') || ENEMIES[0]
     const runner = ENEMIES.find(e => e.id === 'runner') || grunt
     const armored = ENEMIES.find(e => e.id === 'armored') || grunt
@@ -3567,7 +3586,7 @@ export class GraveyardGame {
           this.playAt('killGolden', e.x)
           this.playFxSheet('fx_coin', e.x, e.y, { size: 78, depth: 12 })
           this.floatText(e.x, e.y - 20, `+${Math.round(reward)}c!`, '#f8df7c')
-          this.ui.toast(`Golden skeleton! +${Math.round(reward)} coins`)
+          this.ui.toast(`Golden goblin! +${Math.round(reward)} coins`)
         } else if (e.def.behavior !== 'boss' && (e.elite || reward >= 2)) {
           this.floatText(e.x, e.y - 16, `+${Math.round(reward * 10) / 10}c${e.elite ? '★' : ''}`, e.elite ? '#ffe27c' : '#f2cf68')
         }
@@ -3576,7 +3595,7 @@ export class GraveyardGame {
     }
     // persistent bone/ash decal telling the battle story across the trench
     const corpse = this.acquireCorpseSprite(e.x, e.y, Math.random() * Math.PI * 2, (e.def.scale || 1) * 0.92)
-    this.corpses.push({ sprite: corpse, x: e.x, y: e.y, life: this.demoMode ? 12 : 28 })
+    this.corpses.push({ sprite: corpse, x: e.x, y: e.y, life: this.demoMode ? 8 : 10 })
     const corpseCap = this.demoMode ? 90 : CORPSE_POOL_CAP
     if (this.corpses.length > corpseCap) {
       const old = this.corpses.shift()
@@ -3699,7 +3718,7 @@ export class GraveyardGame {
           t.sprite.setRotation(0)
         } else {
           t.angle = t.baseAngle
-          t.sprite.setRotation(t.baseAngle)
+          t.sprite.setRotation(0)
         }
         t.sprite.setPosition(t.x, t.y)
         continue
@@ -3723,7 +3742,7 @@ export class GraveyardGame {
       const rx = isFixedSpinAura ? 0 : -Math.cos(t.angle) * (t.recoil || 0)
       const ry = isFixedSpinAura ? 0 : -Math.sin(t.angle) * (t.recoil || 0)
       t.sprite.setPosition(t.x + rx, t.y + ry)
-      t.sprite.setRotation(mode === 'aura' ? 0 : t.angle)
+      t.sprite.setRotation(0)
 
       t.cooldown -= dt
       if (t.cooldown > 0) continue
@@ -3801,7 +3820,7 @@ export class GraveyardGame {
         if (!target) return false
         const aim = Math.atan2(target.y - t.y, target.x - t.x)
         t.angle = aim
-        t.sprite.setRotation(aim)
+        t.sprite.setRotation(0)
         const nx = t.x + Math.cos(aim) * 26, ny = t.y + Math.sin(aim) * 26
         this.spawnProjectile(t, nx, ny, aim, dmg, { target })
         this.spawnMuzzleFlash(t, nx, ny, w.kind === 'flak')
@@ -4340,7 +4359,7 @@ export class GraveyardGame {
           e.stunUntil = Math.max(e.stunUntil, this.time + (m.stunDur || 1.6))
           e.turnUntil = this.time + (m.stunDur || 1.6) + 1.2
         }
-        this.ui.toast('The haunted bell tolls — skeletons turn back!')
+        this.ui.toast('The haunted bell tolls — goblins turn back!')
       } else if (m.type === 'portal') {
         const golden = ENEMIES.find(e => e.id === 'golden_skeleton') || ENEMIES[0]
         for (const [zx, zy] of m.zones || []) {
@@ -4372,7 +4391,7 @@ export class GraveyardGame {
           }
           this.playFxSheet('fx_spawn', zx, zy, { size: 120, tint: 0xf0d488, depth: 11 })
         }
-        this.ui.toast('Golden skeletons flee the grave portals — catch them!')
+        this.ui.toast('Golden goblins flee the grave portals — catch them!')
       }
     }
   }

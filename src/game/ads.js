@@ -2,7 +2,7 @@
 // On native builds with a registered bridge (window.__AD_PROVIDER__ or
 // window.Capacitor.Plugins.AdMob), delegates to the real SDK.
 // On web/dev builds, renders a short simulated rewarded preview so every
-// reward flow (2× Skulls, Supply Crate, Last Stand Revive) is testable cleanly.
+// reward flow (2× Fangs, Supply Crate, Last Stand Revive) is testable cleanly.
 
 const PREVIEW_SECONDS = 2;
 

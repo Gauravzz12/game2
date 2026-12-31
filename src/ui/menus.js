@@ -72,7 +72,7 @@ const WEAPON_BY_NAME = {
   'Abyssal Whirlpools': { id: 'whirlpool-trap', kind: 'whirlpool', color: '#3d8c9e' },
   'Briar Pit': { id: 'briar-trap', kind: 'briar', color: '#5d8040' },
   'Briar Snares': { id: 'briar-trap', kind: 'briar', color: '#5d8040' },
-  'Bone Ballista': { id: 'ballista', kind: 'stream', color: '#b08954' },
+  'Crystal Ballista': { id: 'ballista', kind: 'stream', color: '#b08954' },
   'Siege Cannon': { id: 'cannon', kind: 'shell', color: '#6e5a44' },
   'Grave Cannon': { id: 'cannon', kind: 'shell', color: '#9d6b47' },
   'Frost Crystal': { id: 'frost', kind: 'frost', color: '#8fb3b8' },
@@ -84,7 +84,7 @@ const WEAPON_BY_NAME = {
   'Reef Shockspire': { id: 'coral_spire', kind: 'coral', color: '#4aa3a0' },
   'Pyre Thrower': { id: 'flamer', kind: 'cone', color: '#c06a35' },
   'Magma Lobber': { id: 'magma', kind: 'magma', color: '#c95c32' },
-  'Tomb Mortar': { id: 'mortar', kind: 'mortar', color: '#7a6a4f' },
+  'Stone Mortar': { id: 'mortar', kind: 'mortar', color: '#7a6a4f' },
   'Tesla Spire': { id: 'tesla', kind: 'zap', color: '#7d9bb3' },
   'Widow Rail': { id: 'rail', kind: 'sniper', color: '#9a8f7a' },
   'Iron Flak': { id: 'flak', kind: 'flak', color: '#8b8d82' },
@@ -93,7 +93,7 @@ const WEAPON_BY_NAME = {
   'Glacier Lance': { id: 'cryo_lance', kind: 'cryo', color: '#7cc0d8' },
   'Dune Scattergun': { id: 'scatter', kind: 'scatter', color: '#b8864b' },
   'Sunbeam Reliquary': { id: 'beam', kind: 'beam', color: '#d8c690' },
-  'Bone Shredder': { id: 'shredder', kind: 'shredder', color: '#a8a29a' },
+  'Saw Shredder': { id: 'shredder', kind: 'shredder', color: '#a8a29a' },
   'Seismic Slammer': { id: 'quake', kind: 'quake', color: '#a87d52' },
   'Soul Nova': { id: 'nova', kind: 'nova', color: '#b39a7d' },
   'Chapel Bell': { id: 'holy', kind: 'holy', color: '#c8b280' },
@@ -661,8 +661,8 @@ const EFFECT_LABELS = {
   sellPct: (v) => `+${fmtNum(pct(v))}% sell value`,
   interestPct: (v) => `+${fmtNum(pct(v))}% raid interest`,
   turretCap: (v) => `+${fmtNum(v)} turret cap`,
-  metaPct: (v) => `+${fmtNum(pct(v))}% skulls earned`,
-  biomeBonusPct: (v) => `+${fmtNum(pct(v))}% realm weapon dmg`,
+  metaPct: (v) => `+${fmtNum(pct(v))}% fangs earned`,
+  biomeBonusPct: (v) => `+${fmtNum(pct(v))}% map weapon dmg`,
   trapCapBonus: (v) => `+${fmtNum(v)} road trap capacity`,
   critChancePct: (v) => `+${fmtNum(pct(v))}% crit chance`,
   armorPen: (v) => `+${fmtNum(v)} armor pierce`,
@@ -1007,7 +1007,7 @@ export class UI {
   }
 
   _skullsChip(save) {
-    return `<span class="gd-chip gd-chip-skulls">${skullSvg(15, '#eab94e')}<span>${fmt(save?.meta)}</span><span class="gd-chip-label">SKULLS</span></span>`;
+    return `<span class="gd-chip gd-chip-skulls">${skullSvg(15, '#eab94e')}<span>${fmt(save?.meta)}</span><span class="gd-chip-label">FANGS</span></span>`;
   }
 
   _backBtn() {
@@ -1113,7 +1113,7 @@ export class UI {
       case 'turret-snap': cb.onSnapAim?.(); break;
       case 'weapon-confirm': cb.onConfirmPlace?.(); break;
       case 'supply-ad': cb.onSupplyAd?.(); break;
-      case 'double-skulls': cb.onDoubleSkulls?.(); break;
+      case 'double-skulls': cb.onDoubleFangs?.(); break;
       case 'resume-run': cb.onResumeRun?.(); break;
       case 'discard-run': cb.onDiscardRun?.(); break;
       case 'draft-pick': cb.onDraftPick?.(id); break;
@@ -1174,7 +1174,7 @@ export class UI {
     if (activeRun) {
       const awaitingDraft = !!activeRun.awaitingDraft;
       const headerTag = awaitingDraft ? 'REWARD DRAFT READY' : 'RUN IN PROGRESS';
-      const realmName = activeRun.mapName || activeRun.mapId || 'Saved Realm';
+      const realmName = activeRun.mapName || activeRun.mapId || 'Saved Map';
       const raidNum = Number(activeRun.raid) || 0;
       const raidLabel = awaitingDraft ? `R${raidNum} DRAFT` : `R${raidNum + 1}`;
       const spotsUsed = Array.isArray(activeRun.turrets) ? activeRun.turrets.length : 0;
@@ -1213,7 +1213,7 @@ export class UI {
         </div>
       </div>
       <div class="gd-title-hero">
-        <p class="gd-tagline">HOLD EVERY REALM</p>
+        <p class="gd-tagline">HOLD THE KEEP</p>
         <h1 class="gd-game-name">
           <span class="gd-name-top">HORDE</span>
           <span class="gd-name-accent">DEFENSE</span>
@@ -1246,13 +1246,13 @@ export class UI {
       <div class="gd-screen-head">
         ${this._backBtn()}
         <div class="gd-head-text">
-          <h2 class="gd-screen-title">Choose a Realm</h2>
+          <h2 class="gd-screen-title">CHOOSE A MAP</h2>
         </div>
         <div class="gd-spacer"></div>
         ${this._skullsChip(this._save)}
       </div>
-      <div class="gd-biome-filters" role="group" aria-label="Filter realms by biome">${pills}</div>
-      <div class="gd-map-grid">${cards || '<p class="gd-screen-sub">No realms in this biome.</p>'}</div>`);
+      <div class="gd-biome-filters" role="group" aria-label="Filter maps by theme">${pills}</div>
+      <div class="gd-map-grid">${cards || '<p class="gd-screen-sub">No maps with this theme.</p>'}</div>`);
   }
 
   _mapUnlocked(map) {
@@ -1267,15 +1267,15 @@ export class UI {
     const skullMult = Number(map.skullBonus) || 1;
     const reqRaid = Number(status?.reqRaid) || 0;
     const bestRaid = Math.max(0, Number(status?.bestRaid) || 0);
-    const reqSkulls = Number(status?.reqSkulls) || 0;
+    const reqFangs = Number(status?.reqFangs) || 0;
     const skullsSpent = Math.max(0, Number(status?.skullsSpent) || 0);
     const lockParts = [];
     if (reqRaid > 0) lockParts.push(`R${fmt(reqRaid)} (${fmt(bestRaid)}/${fmt(reqRaid)})`);
-    if (reqSkulls > 0) lockParts.push(`${fmt(skullsSpent)}/${fmt(reqSkulls)} Skulls`);
+    if (reqFangs > 0) lockParts.push(`${fmt(skullsSpent)}/${fmt(reqFangs)} Fangs`);
     const lockText = lockParts.length ? lockParts.join(' · or ') : (status?.label || 'Locked');
     const lockMsg = status?.label || lockText;
     const raidRatio = reqRaid > 0 ? bestRaid / reqRaid : 0;
-    const skullRatio = reqSkulls > 0 ? skullsSpent / reqSkulls : 0;
+    const skullRatio = reqFangs > 0 ? skullsSpent / reqFangs : 0;
     const lockPct = Math.round(Math.max(0, Math.min(1, Math.max(raidRatio, skullRatio))) * 100);
     const biome = String(map.biome || 'graveyard').toLowerCase().replace(/[^a-z]/g, '') || 'graveyard';
     const biomeBadge = `<span class="gd-map-biome gd-biome-${esc(biome)}">${esc(BIOME_LABELS[biome] || biome.toUpperCase())}</span>`;
@@ -1297,7 +1297,7 @@ export class UI {
           </div>
           <div class="gd-map-desc">${esc(map.desc || '')}</div>
           <div class="gd-map-meta">
-            <span class="gd-map-skull-mult">${skullSvg(12, '#eab94e')} <span class="gd-map-meta-label">SKULLS</span> ×${fmtNum(skullMult)}</span>
+            <span class="gd-map-skull-mult">${skullSvg(12, '#eab94e')} <span class="gd-map-meta-label">FANGS</span> ×${fmtNum(skullMult)}</span>
             ${map.startCoins != null ? `<span><span class="gd-map-meta-label">COINS</span> ${fmt(map.startCoins)}</span>` : ''}
             ${map.health != null ? `<span><span class="gd-map-meta-label">HP</span> ${fmt(map.health)}</span>` : ''}
           </div>
@@ -1434,8 +1434,8 @@ export class UI {
             <p>Stack build-defining relics along the top sub-strip — tap any badge to inspect its effect on chain sparks, burn explosions, cliff ricochets, and more.</p></section>
           <section><h3>Place &amp; aim</h3>
             <p>Tap an open spot with a turret selected, drag to rotate fixed or sweeping cones, then tap ✓ PLACE. Aura and nova turrets cover 360° automatically.</p></section>
-          <section><h3>Skills &amp; Skulls</h3>
-            <p>Cast active skills or toggle AUTO during battle. Every run earns Skulls (scaled by realm multiplier) for permanent Upgrades between runs.</p></section>
+          <section><h3>Skills &amp; Fangs</h3>
+            <p>Cast active skills or toggle AUTO during battle. Every run earns Fangs (scaled by map multiplier) for permanent Upgrades between runs.</p></section>
         </div>
         <div class="gd-panel-actions">
           ${this._backBtn()}
@@ -1455,7 +1455,7 @@ export class UI {
     let mechHtml = '';
     if (rawMech) {
       const idx = rawMech.indexOf(':');
-      const mName = idx > 0 ? rawMech.slice(0, idx).trim() : 'Realm Mechanic';
+      const mName = idx > 0 ? rawMech.slice(0, idx).trim() : 'Map Mechanic';
       const mDesc = idx > 0 ? rawMech.slice(idx + 1).trim() : rawMech;
       mechHtml = `
         <div class="gd-pause-mech">
@@ -1522,13 +1522,13 @@ export class UI {
           <div class="gd-report-stat"><div class="gd-report-stat-value">R${fmt(raid)}</div><div class="gd-report-stat-label">Raid</div></div>
           <div class="gd-report-stat ${isNewBest ? 'gd-stat-best' : ''}"><div class="gd-report-stat-value">R${fmt(bestRaid)}</div><div class="gd-report-stat-label">Best</div></div>
           <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(r.kills)}</div><div class="gd-report-stat-label">Kills</div></div>
-          <div class="gd-report-stat gd-stat-skulls"><div class="gd-report-stat-value">${skullSvg(16, '#eab94e')} +${fmt(r.metaEarned)}</div><div class="gd-report-stat-label">Skulls</div></div>
+          <div class="gd-report-stat gd-stat-skulls"><div class="gd-report-stat-value">${skullSvg(16, '#eab94e')} +${fmt(r.metaEarned)}</div><div class="gd-report-stat-label">Fangs</div></div>
         </div>
-        ${r.canDoubleSkulls ? `
+        ${r.canDoubleFangs ? `
           <button type="button" class="gd-btn gd-btn-ad-double" data-act="double-skulls">
-            <span class="gd-ad-badge">AD</span> 2× SKULLS (+${fmt(r.metaEarned)})
-          </button>` : r.doubledSkulls ? `
-          <div class="gd-ad-claimed">✓ 2× SKULLS CLAIMED</div>` : ''}
+            <span class="gd-ad-badge">AD</span> 2× FANGS (+${fmt(r.metaEarned)})
+          </button>` : r.doubledFangs ? `
+          <div class="gd-ad-claimed">✓ 2× FANGS CLAIMED</div>` : ''}
         <div class="gd-report-actions-main">
           <button type="button" class="gd-btn gd-btn-gold gd-report-meta" data-act="meta-open">
             ${skullSvg(17, '#1f1c1a')} UPGRADES
@@ -1537,7 +1537,7 @@ export class UI {
           <button type="button" class="gd-btn gd-btn-primary" data-act="restart">↻ RUN AGAIN</button>
         </div>
         <div class="gd-report-actions-sub">
-          <button type="button" class="gd-btn gd-btn-small" data-act="report-maps">Realms</button>
+          <button type="button" class="gd-btn gd-btn-small" data-act="report-maps">Maps</button>
           <button type="button" class="gd-btn gd-btn-small" data-act="quit">Menu</button>
         </div>
       </div>`);
@@ -1842,7 +1842,7 @@ export class UI {
       if (native && !tag) {
         tag = document.createElement('span');
         tag.className = 'gd-weapon-realm';
-        tag.textContent = 'REALM';
+        tag.textContent = 'MAP';
         btn.appendChild(tag);
       } else if (!native && tag) {
         tag.remove();
@@ -1881,7 +1881,7 @@ export class UI {
           data-act="weapon" data-id="${esc(w.id)}" data-cost="${Number(w.cost) || 0}"
           title="${esc(tip)}" aria-label="${esc(w.name || w.id)}, ${fmt(w.cost)} coins">
           ${i < 8 ? `<span class="gd-weapon-key">${i + 1}</span>` : ''}
-          ${native ? '<span class="gd-weapon-realm">REALM</span>' : ''}
+          ${native ? '<span class="gd-weapon-realm">MAP</span>' : ''}
           <span class="gd-weapon-cap" data-cap-for="${esc(w.id)}">${capLabel}</span>
           <span class="gd-weapon-icon">${weaponIconHtml(w, trap ? 'pit' : 'stream')}</span>
           <span class="gd-weapon-name">${esc(shortName)}</span>

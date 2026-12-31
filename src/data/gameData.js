@@ -105,7 +105,7 @@ export function orientMap(map, portrait) {
 // SPLINE & VARIABLE-WIDTH CHANNEL HELPERS (Mesa maps)
 // ---------------------------------------------------------------------------
 
-export const CHANNEL_BASE_W = 128;
+export const CHANNEL_BASE_W = 84;
 
 export function channelHalfWidthAt(routeIdx, t, baseW = CHANNEL_BASE_W, widenZones = null, x = 0, y = 0, isCarve = false) {
   let factor = isCarve
@@ -248,11 +248,11 @@ export function distToSplineSamples(samplesList, x, y) {
 
 export const BIOME_MESA_PALETTES = {
   graveyard: {
-    wall: '#7fbc4e', wallAlt: '#e6d9ae', cliff: '#96683a', wallDark: '#6c5335',
+    wall: '#6fae43', wallAlt: '#dce8a4', topInner: '#8fce5c', cliff: '#96683a', wallDark: '#6c5335',
     path: '#10222e', pathEdge: '#08131b', pathLight: '#183040', accent: '#f2ebd6', decor: '#5d7d44',
   },
   desert: {
-    wall: '#f6b73c', wallAlt: '#f8d47e', cliff: '#c25e24', wallDark: '#9e4f1e',
+    wall: '#e88f2e', wallAlt: '#f9d976', topInner: '#f7bd45', cliff: '#c25e24', wallDark: '#9e4f1e',
     path: '#131c33', pathEdge: '#0b1020', pathLight: '#1d2a4a', accent: '#45b8ac', decor: '#c98e24',
   },
   undersea: {
@@ -295,29 +295,20 @@ export const MAPS = [
     bossId: 'grave_king',
     palette: BIOME_MESA_PALETTES.graveyard,
     routes: [
-      [[0, 350], [140, 330], [320, 160], [500, 180], [650, 430], [820, 600], [960, 560], [1080, 820], [1270, 860], [1470, 680], [1610, 520], [1730, 480]],
-      [[0, 350], [140, 330], [320, 160], [500, 180], [650, 430], [845, 575], [955, 340], [1070, 175], [1270, 195], [1460, 360], [1610, 520], [1730, 480]],
+      [[-60, 330], [180, 330], [330, 520], [470, 730], [700, 700], [830, 470], [960, 260], [1190, 250], [1340, 470], [1430, 730], [1640, 760], [1800, 580], [1960, 540]],
+      [[-60, 860], [260, 850], [470, 730], [700, 700], [830, 470], [960, 260], [1190, 250], [1340, 470], [1430, 730], [1640, 760], [1800, 580], [1960, 540]],
     ],
     carveChannels: [
-      [[130, 620], [190, 840], [290, 1080]],
-      [[620, 620], [645, 850], [590, 1080]],
-      [[1250, 860], [1290, 990], [1260, 1080]],
-      [[1610, 520], [1740, 720], [1920, 760]],
-      [[1710, 180], [1840, 270], [1920, 260]],
-      [[940, 0], [1070, 175]],
+      [[420, 70], [700, 55], [950, 110]],
+      [[900, 960], [1200, 985], [1450, 905]],
+      [[1500, 90], [1750, 70]],
     ],
-    accentMesaSeeds: [[430, 860], [1520, 930]],
-    terraceBlobs: [[415, 880, 92, 130]],
-    keepPos: [1775, 475],
-    widenZones: [[910, 550, 130, 1.32], [1210, 840, 120, 1.24], [1615, 510, 130, 1.28]],
+    accentMesaSeeds: [[560, 170], [1080, 880], [1400, 180]],
+    terraceBlobs: [],
+    keepPos: [1810, 540],
+    widenZones: [[470, 730, 120, 1.25], [1430, 730, 120, 1.22]],
     islands: [
-      [78, 232, 36], [188, 142, 36], [374, 54, 36], [82, 467, 36],
-      [214, 414, 36], [374, 244, 36], [570, 108, 36], [654, 224, 36],
-      [742, 360, 36], [521, 441, 36], [574, 516, 36], [784, 712, 36],
-      [862, 716, 36], [998, 866, 36], [1070, 530, 36], [1048, 378, 36],
-      [1300, 346, 36], [1440, 484, 36], [1330, 664, 36], [1118, 710, 36],
-      [1168, 58, 36], [1348, 122, 36], [1490, 250, 36], [1118, 963, 36],
-      [1420, 879, 36], [1521, 796, 36], [1660, 384, 36], [1781, 585, 36],
+      [305, 301, 36], [407, 431, 36], [225, 575, 36], [313, 703, 36], [510, 608, 36], [540, 838, 36], [674, 586, 36], [675, 509, 36], [877, 623, 36], [957, 485, 36], [847, 222, 36], [1044, 345, 36], [1092, 138, 36], [1327, 244, 36], [1135, 375, 36], [1228, 511, 36], [1494, 560, 36], [1275, 636, 36], [1472, 619, 36], [1635, 642, 36], [1602, 872, 36],
     ],
     mechanic: null,
   },
@@ -463,7 +454,7 @@ export const MAPS = [
     mechanic: {
       type: 'floodgate',
       name: 'Floodgate Surge',
-      desc: 'Every 25 seconds the crypt gates burst, damaging skeletons in the flood zones and washing them back.',
+      desc: 'Every 25 seconds the crypt gates burst, damaging goblins in the flood zones and washing them back.',
       interval: 25,
       zones: [[695, 515, 205], [1560, 500, 185]],
       damage: 38,
@@ -618,28 +609,19 @@ export const MAPS = [
     bossId: 'dune_pharaoh',
     palette: BIOME_MESA_PALETTES.desert,
     routes: [
-      [[0, 230], [220, 200], [485, 165], [725, 315], [900, 535], [1085, 320], [1345, 185], [1565, 330], [1645, 515], [1730, 560]],
-      [[0, 770], [200, 855], [480, 895], [715, 760], [900, 535], [1090, 750], [1355, 885], [1565, 765], [1645, 605], [1730, 560]],
+      [[-60, 760], [220, 740], [380, 520], [540, 300], [780, 320], [920, 560], [1050, 800], [1290, 820], [1450, 600], [1560, 360], [1780, 380], [1960, 540]],
+      [[-60, 240], [240, 260], [540, 300], [780, 320], [920, 560], [1050, 800], [1290, 820], [1450, 600], [1560, 360], [1780, 380], [1960, 540]],
     ],
     carveChannels: [
-      [[0, 510], [175, 515], [270, 515]],
-      [[875, 0], [890, 165], [900, 260]],
-      [[885, 1080], [895, 915], [900, 810]],
-      [[1710, 0], [1775, 195], [1920, 270]],
-      [[1710, 1080], [1770, 915], [1920, 845]],
+      [[400, 950], [700, 980], [1000, 930]],
+      [[1100, 90], [1400, 60]],
     ],
-    accentMesaSeeds: [[510, 535], [1310, 535]],
+    accentMesaSeeds: [[700, 540], [1250, 480]],
     terraceBlobs: [[505, 535, 90, 112], [1315, 535, 92, 112]],
-    keepPos: [1775, 560],
+    keepPos: [1810, 540],
     widenZones: [[900, 535, 165, 1.44], [485, 175, 115, 1.2], [1355, 885, 115, 1.2]],
     islands: [
-      [738, 528, 36], [1074, 500, 36], [962, 752, 36], [1508, 668, 36],
-      [1424, 318, 36], [808, 262, 36], [430, 262, 36], [1242, 738, 36],
-      [514, 794, 36], [1718, 430, 36], [192, 948, 36], [234, 94, 36],
-      [1494, 948, 36], [1130, 178, 36], [94, 318, 36], [80, 696, 36],
-      [612, 108, 36], [1746, 668, 36], [1354, 94, 36], [738, 850, 36],
-      [1256, 976, 36], [416, 990, 36], [1620, 248, 36], [612, 346, 36],
-      [318, 794, 36], [990, 290, 36], [1522, 472, 36], [1102, 878, 36],
+      [135, 660, 36], [232, 527, 36], [419, 663, 36], [516, 530, 36], [613, 396, 36], [679, 195, 36], [908, 309, 36], [707, 425, 36], [790, 568, 36], [1073, 598, 36], [869, 709, 36], [1223, 698, 36], [1203, 929, 36], [1435, 817, 36], [1345, 547, 36], [1532, 684, 36], [1405, 419, 36], [1617, 249, 36], [1596, 480, 36],
     ],
     mechanic: {
       type: 'quicksand',
@@ -692,7 +674,7 @@ export const MAPS = [
     mechanic: {
       type: 'bell',
       name: 'The Hollow Bell',
-      desc: 'The chapel bell tolls every 30 seconds, stunning every skeleton within earshot.',
+      desc: 'The chapel bell tolls every 30 seconds, stunning every goblin within earshot.',
       interval: 30,
       radius: 520,
       stunDur: 2.5,
@@ -742,7 +724,7 @@ export const MAPS = [
     mechanic: {
       type: 'portal',
       name: 'Grave Portals',
-      desc: 'Portals spit golden skeletons worth a fortune. The center bridge periodically collapses.',
+      desc: 'Portals spit golden goblins worth a fortune. The center bridge periodically collapses.',
       interval: 18,
       zones: [[360, 185, 90], [490, 540, 90], [360, 895, 90]],
       bonusReward: 40,
@@ -754,7 +736,7 @@ export const MAPS = [
 ];
 
 // ---------------------------------------------------------------------------
-// REALM UNLOCK HELPERS — meta milestone progression (Raid reached OR Skulls spent)
+// REALM UNLOCK HELPERS — meta milestone progression (Raid reached OR Fangs spent)
 // ---------------------------------------------------------------------------
 
 function maxBestRaid(save) {
@@ -784,17 +766,17 @@ export function realmUnlockStatus(map, save = {}) {
   const bestRaid = maxBestRaid(save);
   const reqRaid = rule?.bestRaid || 0;
   const skullsSpent = Math.max(0, Math.floor(Number(save?.stats?.skullsSpent) || 0));
-  const reqSkulls = rule?.skullsSpent || 0;
+  const reqFangs = rule?.skullsSpent || 0;
   const unlocked = isRealmUnlocked(map, save);
   let label = '';
-  if (reqRaid > 0 && reqSkulls > 0) {
-    label = `Reach Raid ${reqRaid} or spend ${reqSkulls} Skulls`;
+  if (reqRaid > 0 && reqFangs > 0) {
+    label = `Reach Raid ${reqRaid} or spend ${reqFangs} Fangs`;
   } else if (reqRaid > 0) {
     label = `Reach Raid ${reqRaid}`;
-  } else if (reqSkulls > 0) {
-    label = `Spend ${reqSkulls} Skulls`;
+  } else if (reqFangs > 0) {
+    label = `Spend ${reqFangs} Fangs`;
   }
-  return { unlocked, bestRaid, reqRaid, skullsSpent, reqSkulls, label };
+  return { unlocked, bestRaid, reqRaid, skullsSpent, reqFangs, label };
 }
 
 // ---------------------------------------------------------------------------
@@ -806,13 +788,13 @@ export function realmUnlockStatus(map, save = {}) {
 export const WEAPONS = [
   // Starters (5)
   {
-    id: 'ballista', name: 'Bone Ballista', shortName: 'Ballista', kind: 'stream', aimMode: 'fixed',
+    id: 'ballista', name: 'Crystal Ballista', shortName: 'Ballista', kind: 'stream', aimMode: 'fixed',
     biome: 'graveyard', biomeNative: false, cost: 25, maxPlaced: 3,
     range: 310, damage: 5, rate: 4, arc: 26, sweep: 0, projSpeed: 760,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 2,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: null, color: '#e8a83e',
-    desc: 'Cheap, fast fixed-lane bolts that punch through two skeletons. The backbone of every line.',
+    unlock: null, color: '#2f7fe0',
+    desc: 'Cheap, fast fixed-lane bolts that punch through two goblins. The backbone of every line.',
   },
   {
     id: 'cannon', name: 'Siege Cannon', shortName: 'Cannon', kind: 'shell', aimMode: 'fixed',
@@ -820,7 +802,7 @@ export const WEAPONS = [
     range: 340, damage: 26, rate: 0.55, arc: 28, sweep: 0, projSpeed: 540,
     aoe: 72, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: null, color: '#e06a3a',
+    unlock: null, color: '#e06a2a',
     desc: 'Heavy fixed-lane shells that burst in a packed road. Big hits shrug off armor.',
   },
   {
@@ -829,7 +811,7 @@ export const WEAPONS = [
     range: 255, damage: 3, rate: 1.6, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 255, slow: 0.45, slowDur: 2.2, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: null, color: '#59c2d6',
+    unlock: null, color: '#3fc1e8',
     desc: 'Stationary crystal pulsing 360° chills. Put it before your kill zone, not inside it.',
   },
   {
@@ -838,7 +820,7 @@ export const WEAPONS = [
     range: 315, damage: 4.2, rate: 7.5, arc: 72, sweep: 58, projSpeed: 880,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 1,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: null, color: '#b89558',
+    unlock: null, color: '#8b4fc9',
     desc: 'Brass multi-barrel repeater that sweeps wide arcs with a relentless hail of bolts.',
   },
   {
@@ -847,7 +829,7 @@ export const WEAPONS = [
     range: 360, damage: 22, rate: 1.15, arc: 24, sweep: 0, projSpeed: 860,
     aoe: 0, slow: 0.32, slowDur: 1.8, dot: 0, dotDur: 0, chain: 0, pierce: 5,
     pellets: 0, knockback: 70, stunDur: 0,
-    unlock: null, color: '#6c9ea3',
+    unlock: null, color: '#1fb6a6',
     desc: 'Barbed fixed-lane spear that pierces five foes, slows, and drags them backward.',
   },
 
@@ -858,7 +840,7 @@ export const WEAPONS = [
     range: 295, damage: 6.5, rate: 4.2, arc: 68, sweep: 46, projSpeed: 0,
     aoe: 0, slow: 0.35, slowDur: 1.6, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 115, stunDur: 0,
-    unlock: { meta: 'unlock_hydro' }, color: '#5a9ab5',
+    unlock: { meta: 'unlock_hydro' }, color: '#2a9fd8',
     desc: 'Pressurized water cannon sweeping an arc to chill and shove hordes back down the trench.',
   },
   {
@@ -867,7 +849,7 @@ export const WEAPONS = [
     range: 410, damage: 38, rate: 0.65, arc: 360, sweep: 0, projSpeed: 480,
     aoe: 95, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { meta: 'unlock_torpedo' }, color: '#4d7f91',
+    unlock: { meta: 'unlock_torpedo' }, color: '#3455c9',
     desc: 'Tracking swivel launcher firing homing depth torpedoes with heavy blast radius.',
   },
   {
@@ -876,7 +858,7 @@ export const WEAPONS = [
     range: 275, damage: 16, rate: 1.1, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 275, slow: 0, slowDur: 0, dot: 8, dotDur: 2.5, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { map: 'sunken-galleon' }, color: '#6fa89b',
+    unlock: { map: 'sunken-galleon' }, color: '#ef6fae',
     desc: 'Bio-electric sea coral pulsing stinging 360° shockwaves with lingering venom.',
   },
   {
@@ -885,7 +867,7 @@ export const WEAPONS = [
     range: 275, damage: 4.5, rate: 5, arc: 56, sweep: 44, projSpeed: 0,
     aoe: 0, slow: 0, slowDur: 0, dot: 8, dotDur: 3, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { map: 'boot-hill' }, color: '#c06a35',
+    unlock: { map: 'boot-hill' }, color: '#e03a2a',
     desc: 'A sweeping cone of fire that sets the horde burning. Burn damage ignores armor.',
   },
   {
@@ -894,16 +876,16 @@ export const WEAPONS = [
     range: 400, damage: 34, rate: 0.42, arc: 30, sweep: 0, projSpeed: 400,
     aoe: 105, slow: 0, slowDur: 0, dot: 13, dotDur: 4, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { meta: 'unlock_magma' }, color: '#b8542a',
+    unlock: { meta: 'unlock_magma' }, color: '#f07b1e',
     desc: 'Fixed-lane obsidian mortar lobbing molten stone that leaves burning lava pools.',
   },
   {
-    id: 'mortar', name: 'Tomb Mortar', shortName: 'Mortar', kind: 'mortar', aimMode: 'fixed',
+    id: 'mortar', name: 'Stone Mortar', shortName: 'Mortar', kind: 'mortar', aimMode: 'fixed',
     biome: 'graveyard', biomeNative: false, cost: 95, maxPlaced: 2,
     range: 430, damage: 44, rate: 0.36, arc: 30, sweep: 0, projSpeed: 390,
     aoe: 116, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { map: 'flooded-crypts' }, color: '#7a6a4f',
+    unlock: { map: 'flooded-crypts' }, color: '#7a5fd0',
     desc: 'Lobs massive fixed-arc shells over ridges. Devastating on hairpins and kill-boxes.',
   },
   {
@@ -912,7 +894,7 @@ export const WEAPONS = [
     range: 305, damage: 9.5, rate: 2.2, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 0, slow: 0.15, slowDur: 0.6, dot: 0, dotDur: 0, chain: 5, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { meta: 'unlock_tesla' }, color: '#7d9bb3',
+    unlock: { meta: 'unlock_tesla' }, color: '#9b59e0',
     desc: 'Stationary spire chaining lightning through five foes in every direction.',
   },
   {
@@ -921,7 +903,7 @@ export const WEAPONS = [
     range: 450, damage: 78, rate: 0.42, arc: 18, sweep: 0, projSpeed: 1800,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 8,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { meta: 'unlock_rail' }, color: '#9a8f7a',
+    unlock: { meta: 'unlock_rail' }, color: '#e8b81e',
     desc: 'A piercing rail spike down one fixed corridor. Deletes brutes, shields, and bosses.',
   },
   {
@@ -930,7 +912,7 @@ export const WEAPONS = [
     range: 355, damage: 14, rate: 2.1, arc: 360, sweep: 0, projSpeed: 920,
     aoe: 58, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { meta: 'unlock_flak' }, color: '#82878c',
+    unlock: { meta: 'unlock_flak' }, color: '#5aa84f',
     desc: 'Twin-barrel tracking mount firing airburst flak. Shreds runners and phasing wisps.',
   },
   {
@@ -939,7 +921,7 @@ export const WEAPONS = [
     range: 325, damage: 3.5, rate: 4.6, arc: 24, sweep: 0, projSpeed: 860,
     aoe: 0, slow: 0, slowDur: 0, dot: 9, dotDur: 4.5, chain: 0, pierce: 1,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { meta: 'unlock_blowdart' }, color: '#719949',
+    unlock: { meta: 'unlock_blowdart' }, color: '#57c93f',
     desc: 'Rapid fixed-lane totem darts laced with virulent jungle poison that ignores armor.',
   },
   {
@@ -948,7 +930,7 @@ export const WEAPONS = [
     range: 330, damage: 6.5, rate: 0.82, arc: 28, sweep: 0, projSpeed: 470,
     aoe: 90, slow: 0.2, slowDur: 1.6, dot: 12, dotDur: 4, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { map: 'overgrown-ziggurat' }, color: '#7d9b4f',
+    unlock: { map: 'overgrown-ziggurat' }, color: '#a8c93a',
     desc: 'Fixed-arc acid puddles that slow packs and melt armor long after impact.',
   },
   {
@@ -957,7 +939,7 @@ export const WEAPONS = [
     range: 390, damage: 36, rate: 0.78, arc: 20, sweep: 0, projSpeed: 1100,
     aoe: 0, slow: 0.65, slowDur: 2.6, dot: 0, dotDur: 0, chain: 0, pierce: 4,
     pellets: 0, knockback: 0, stunDur: 0.85,
-    unlock: { meta: 'unlock_cryo' }, color: '#8cb8cc',
+    unlock: { meta: 'unlock_cryo' }, color: '#7fd8f2',
     desc: 'Piercing ice lance down one fixed lane. Heavy chill plus a brief freeze on the lead target.',
   },
   {
@@ -966,7 +948,7 @@ export const WEAPONS = [
     range: 265, damage: 9.5, rate: 1.15, arc: 46, sweep: 0, projSpeed: 760,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 5, knockback: 110, stunDur: 0,
-    unlock: { meta: 'unlock_scatter' }, color: '#c49a52',
+    unlock: { meta: 'unlock_scatter' }, color: '#e0a83a',
     desc: 'Wide bronze blunderbuss firing five knockback slugs down a fixed canyon cone.',
   },
   {
@@ -975,16 +957,16 @@ export const WEAPONS = [
     range: 420, damage: 17, rate: 4, arc: 18, sweep: 0, projSpeed: 0,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 12,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { map: 'scorched-dunes' }, color: '#d8c690',
+    unlock: { map: 'scorched-dunes' }, color: '#f2d13c',
     desc: 'Sustained fixed-corridor sunlight beam. Spears entire lines and burns ghosts solid.',
   },
   {
-    id: 'shredder', name: 'Bone Shredder', shortName: 'Shredder', kind: 'shredder', aimMode: 'spin',
+    id: 'shredder', name: 'Saw Shredder', shortName: 'Shredder', kind: 'shredder', aimMode: 'spin',
     biome: 'graveyard', biomeNative: false, cost: 65, maxPlaced: 2,
     range: 245, damage: 7.5, rate: 5, arc: 360, sweep: 220, projSpeed: 0,
     aoe: 245, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { map: 'flooded-crypts' }, color: '#a8a29a',
+    unlock: { map: 'flooded-crypts' }, color: '#c94f8a',
     desc: 'Spinning radial saw ring that chews everything walking past a tight road bend.',
   },
   {
@@ -993,7 +975,7 @@ export const WEAPONS = [
     range: 270, damage: 46, rate: 0.48, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 270, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 165, stunDur: 0.9,
-    unlock: { meta: 'unlock_quake' }, color: '#967352',
+    unlock: { meta: 'unlock_quake' }, color: '#b06a3a',
     desc: 'Stationary hydraulic slammer unleashing armor-ignoring shockwaves, stun, and knockback.',
   },
   {
@@ -1002,7 +984,7 @@ export const WEAPONS = [
     range: 290, damage: 30, rate: 0.5, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 290, slow: 0.3, slowDur: 1.2, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { meta: 'unlock_nova' }, color: '#b39a7d',
+    unlock: { meta: 'unlock_nova' }, color: '#8b5fe0',
     desc: 'Periodic 360° shockwave. One nova on a loop covers multiple branches at once.',
   },
   {
@@ -1011,7 +993,7 @@ export const WEAPONS = [
     range: 320, damage: 15, rate: 0.72, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 320, slow: 0.9, slowDur: 0.75, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { map: 'hollow-bell' }, color: '#c8b280',
+    unlock: { map: 'hollow-bell' }, color: '#e8c95a',
     desc: 'Stationary bell that stuns all nearby foes and cracks both ghost and shield alike.',
   },
 ];
@@ -1023,124 +1005,124 @@ export const WEAPONS = [
 export const ENEMIES = [
   // Core Graveyard / Shared (11)
   {
-    id: 'skeleton', name: 'Skeleton', hp: 12, speed: 68, reward: 0.45,
+    id: 'skeleton', name: 'Goblin', hp: 12, speed: 68, reward: 0.45,
     damage: 1, scale: 1, fromWave: 1, behavior: 'normal', armor: 0,
     desc: 'The horde itself. One is nothing. Three hundred is a weather event.',
   },
   {
-    id: 'runner', name: 'Swiftbones', hp: 9, speed: 128, reward: 0.5,
+    id: 'runner', name: 'Goblin Runner', hp: 9, speed: 128, reward: 0.5,
     damage: 1, scale: 0.92, fromWave: 2, behavior: 'runner', armor: 0,
     desc: 'Runs the road before your sweep comes back around. Frost and tesla food.',
   },
   {
-    id: 'armored', name: 'Rustguard', hp: 34, speed: 58, reward: 0.9,
+    id: 'armored', name: 'Armored Goblin', hp: 34, speed: 58, reward: 0.9,
     damage: 2, scale: 1.05, fromWave: 3, behavior: 'armored', armor: 3,
     desc: 'Flat armor eats small fast hits. Answer with cannons, fire, or acid.',
   },
   {
-    id: 'bomber', name: 'Powderkeg Bones', hp: 16, speed: 92, reward: 0.75,
+    id: 'bomber', name: 'Bomber Goblin', hp: 16, speed: 92, reward: 0.75,
     damage: 3, scale: 1, fromWave: 4, behavior: 'bomber', armor: 0,
-    desc: 'Explodes when killed, damaging skeletons around it — and costing triple if it leaks.',
+    desc: 'Explodes when killed, damaging goblins around it — and costing triple if it leaks.',
   },
   {
-    id: 'brute', name: 'Ogre Skeleton', hp: 175, speed: 55, reward: 3.6,
+    id: 'brute', name: 'Goblin Brute', hp: 175, speed: 55, reward: 3.6,
     damage: 5, scale: 1.45, fromWave: 4, behavior: 'brute', armor: 1,
     desc: 'A walking wall of bone. Rail spikes and focused fire, or it walks through.',
   },
   {
-    id: 'shield', name: 'Tombshield', hp: 58, speed: 62, reward: 1.3,
+    id: 'shield', name: 'Shield Goblin', hp: 58, speed: 62, reward: 1.3,
     damage: 2, scale: 1.1, fromWave: 5, behavior: 'shield', armor: 4,
     desc: 'Its shield blocks hits from the front. Crossfire, novas, and bells ignore it.',
   },
   {
-    id: 'necro', name: 'Necromancer', hp: 85, speed: 60, reward: 4,
+    id: 'necro', name: 'Goblin Shaman', hp: 85, speed: 60, reward: 4,
     damage: 2, scale: 1.08, fromWave: 6, behavior: 'necro', armor: 0,
-    desc: 'Raises fallen skeletons as it walks. Kill it first or fight the same wave twice.',
+    desc: 'Raises fallen goblins as it walks. Kill it first or fight the same wave twice.',
   },
   {
-    id: 'ghost', name: 'Grave Wisp', hp: 27, speed: 105, reward: 1.45,
+    id: 'ghost', name: 'Sneak Goblin', hp: 27, speed: 105, reward: 1.45,
     damage: 2, scale: 0.95, fromWave: 7, behavior: 'ghost', armor: 0,
     desc: 'Phases in and out — bolts and shells often pass through. Zap, beam, frost, and holy hold it.',
   },
   {
-    id: 'direwolf', name: 'Dire Wolf Skeleton', hp: 22, speed: 118, reward: 0.95,
+    id: 'direwolf', name: 'Goblin Rider', hp: 22, speed: 118, reward: 0.95,
     damage: 2, scale: 1.02, fromWave: 6, behavior: 'runner', armor: 1,
     desc: 'Fast, tough, and it does not stop for anything short of a wall of fire.',
   },
   {
-    id: 'golden_skeleton', name: 'Golden Skeleton', hp: 34, speed: 115, reward: 75,
+    id: 'golden_skeleton', name: 'Golden Goblin', hp: 34, speed: 115, reward: 75,
     damage: 0, scale: 1, fromWave: 99, behavior: 'runner', armor: 0,
     desc: 'Portal-spawned bonus runner. Catch it for a fortune; it never harms the gate.',
   },
   {
-    id: 'grave_king', name: 'The Grave King', hp: 2600, speed: 55, reward: 95,
+    id: 'grave_king', name: 'Goblin King', hp: 2600, speed: 55, reward: 95,
     damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 2,
     desc: 'He does not hurry. He does not need to. Everything you own, pointed at him, now.',
   },
 
   // Undersea (5)
   {
-    id: 'drowned', name: 'Drowned Sailor', hp: 15, speed: 64, reward: 0.5,
+    id: 'drowned', name: 'Drowned Goblin', hp: 15, speed: 64, reward: 0.5,
     damage: 1, scale: 1, fromWave: 1, behavior: 'normal', armor: 0,
     desc: 'Seaweed-draped mariners marching out of the trench vents in relentless ranks.',
   },
   {
-    id: 'reef_skitter', name: 'Reef Skitter', hp: 11, speed: 126, reward: 0.55,
+    id: 'reef_skitter', name: 'Reef Goblin', hp: 11, speed: 126, reward: 0.55,
     damage: 1, scale: 0.94, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Scuttling armored reef crab that darts past slow cannons.',
   },
   {
-    id: 'coral_crab', name: 'Coral Crab', hp: 40, speed: 54, reward: 1.05,
+    id: 'coral_crab', name: 'Coral Goblin', hp: 40, speed: 54, reward: 1.05,
     damage: 2, scale: 1.12, fromWave: 3, behavior: 'armored', armor: 4,
     desc: 'Barnacle-crusted hulk shrugging off light bolts. Harpoons and torpedoes crack it.',
   },
   {
-    id: 'jelly_wisp', name: 'Abyssal Jelly', hp: 29, speed: 98, reward: 1.5,
+    id: 'jelly_wisp', name: 'Jelly Goblin', hp: 29, speed: 98, reward: 1.5,
     damage: 2, scale: 0.98, fromWave: 5, behavior: 'ghost', armor: 0,
     desc: 'Translucent trench drifter that phases past physical rounds.',
   },
   {
-    id: 'leviathan', name: 'Trench Leviathan', hp: 2900, speed: 52, reward: 110,
+    id: 'leviathan', name: 'Goblin Leviathan', hp: 2900, speed: 52, reward: 110,
     damage: 25, scale: 2.35, fromWave: 5, behavior: 'boss', armor: 3,
     desc: 'Crowned deep-sea sovereign dragging a wall of tentacles toward the sea fort.',
   },
 
   // Volcano (4)
   {
-    id: 'ash_imp', name: 'Ash Imp', hp: 10, speed: 132, reward: 0.5,
+    id: 'ash_imp', name: 'Ash Goblin', hp: 10, speed: 132, reward: 0.5,
     damage: 1, scale: 0.88, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Sprint-born ember fiends that pour out of fissures and shattered golems.',
   },
   {
-    id: 'magma_golem', name: 'Magma Golem', hp: 95, speed: 50, reward: 2,
+    id: 'magma_golem', name: 'Magma Goblin', hp: 95, speed: 50, reward: 2,
     damage: 4, scale: 1.25, fromWave: 1, behavior: 'splitter', armor: 2,
     splitInto: 'ash_imp', splitCount: 3,
     desc: 'Cracked basalt colossus that shatters into three Ash Imps when destroyed.',
   },
   {
-    id: 'obsidian_guard', name: 'Obsidian Guard', hp: 68, speed: 56, reward: 1.5,
+    id: 'obsidian_guard', name: 'Obsidian Goblin', hp: 68, speed: 56, reward: 1.5,
     damage: 3, scale: 1.14, fromWave: 4, behavior: 'shield', armor: 5,
     desc: 'Carries a jagged volcanic tower shield. Flank it or burn around its guard.',
   },
   {
-    id: 'molten_titan', name: 'Molten Titan', hp: 3100, speed: 50, reward: 115,
+    id: 'molten_titan', name: 'Goblin Titan', hp: 3100, speed: 50, reward: 115,
     damage: 28, scale: 2.4, fromWave: 5, behavior: 'boss', armor: 4,
     desc: 'Walking caldera crowned in obsidian. Melt his escort before the main blow lands.',
   },
 
   // Tundra (3)
   {
-    id: 'frost_walker', name: 'Frost Walker', hp: 38, speed: 60, reward: 0.95,
+    id: 'frost_walker', name: 'Frost Goblin', hp: 38, speed: 60, reward: 0.95,
     damage: 2, scale: 1.06, fromWave: 1, behavior: 'armored', armor: 3, slowResist: 0.55,
     desc: 'Icicle-clad Nordic warrior shrugging off half of every slow effect.',
   },
   {
-    id: 'yeti_brute', name: 'Yeti Brute', hp: 210, speed: 52, reward: 4,
+    id: 'yeti_brute', name: 'Yeti Goblin', hp: 210, speed: 52, reward: 4,
     damage: 5, scale: 1.5, fromWave: 4, behavior: 'brute', armor: 2, slowResist: 0.45,
     desc: 'Hulking snow beast that resists chill and shrugs past light defenses.',
   },
   {
-    id: 'frost_lord', name: 'Glacier Lord', hp: 2850, speed: 53, reward: 110,
+    id: 'frost_lord', name: 'Goblin Frost Lord', hp: 2850, speed: 53, reward: 110,
     damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 3, slowResist: 0.5,
     desc: 'Ruler of the frozen pass. Half-immune to cold; bring raw armor-breaking fire.',
   },
@@ -1159,12 +1141,12 @@ export const ENEMIES = [
 
   // Desert (2)
   {
-    id: 'scarab_swarm', name: 'Scarab Swarm', hp: 11, speed: 122, reward: 0.45,
+    id: 'scarab_swarm', name: 'Scarab Goblin', hp: 11, speed: 122, reward: 0.45,
     damage: 1, scale: 0.86, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Bronze dune beetles flooding sandstone canyons in tight waves.',
   },
   {
-    id: 'dune_pharaoh', name: 'Dune Pharaoh', hp: 2950, speed: 54, reward: 110,
+    id: 'dune_pharaoh', name: 'Goblin Pharaoh', hp: 2950, speed: 54, reward: 110,
     damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 3,
     desc: 'Sun-crowned sovereign of the red sands. Holds strong armor and marches unhurried.',
   },
@@ -1198,7 +1180,7 @@ export const ABILITIES = [
 ];
 
 // ---------------------------------------------------------------------------
-// META_UPGRADES — 34 permanent upgrades bought with Skulls earned win or lose.
+// META_UPGRADES — 34 permanent upgrades bought with Fangs earned win or lose.
 // Preserves all 14 legacy IDs + 11 weapon unlocks + 12 effect/roguelike upgrades.
 // ---------------------------------------------------------------------------
 
@@ -1218,15 +1200,15 @@ export const META_UPGRADES = [
   },
   {
     id: 'unlock_hydro', name: 'Tidal Sweeper', max: 1, baseCost: 65, growth: 1,
-    desc: 'Unlock the Tidal Sweeper on every realm forever.', perLevel: { 'unlockWeapon:hydro_jet': 1 },
+    desc: 'Unlock the Tidal Sweeper on every map forever.', perLevel: { 'unlockWeapon:hydro_jet': 1 },
   },
   {
     id: 'unlock_torpedo', name: 'Depth Torpedo', max: 1, baseCost: 95, growth: 1,
-    desc: 'Unlock the Depth Torpedo on every realm forever.', perLevel: { 'unlockWeapon:torpedo': 1 },
+    desc: 'Unlock the Depth Torpedo on every map forever.', perLevel: { 'unlockWeapon:torpedo': 1 },
   },
   {
     id: 'unlock_magma', name: 'Magma Lobber', max: 1, baseCost: 110, growth: 1,
-    desc: 'Unlock the Magma Lobber on every realm forever.', perLevel: { 'unlockWeapon:magma': 1 },
+    desc: 'Unlock the Magma Lobber on every map forever.', perLevel: { 'unlockWeapon:magma': 1 },
   },
   {
     id: 'unlock_flak', name: 'Iron Flak', max: 1, baseCost: 75, growth: 1,
@@ -1234,15 +1216,15 @@ export const META_UPGRADES = [
   },
   {
     id: 'unlock_blowdart', name: 'Venom Spitter', max: 1, baseCost: 45, growth: 1,
-    desc: 'Unlock the Venom Spitter on every realm forever.', perLevel: { 'unlockWeapon:blowdart': 1 },
+    desc: 'Unlock the Venom Spitter on every map forever.', perLevel: { 'unlockWeapon:blowdart': 1 },
   },
   {
     id: 'unlock_cryo', name: 'Glacier Lance', max: 1, baseCost: 95, growth: 1,
-    desc: 'Unlock the Glacier Lance on every realm forever.', perLevel: { 'unlockWeapon:cryo_lance': 1 },
+    desc: 'Unlock the Glacier Lance on every map forever.', perLevel: { 'unlockWeapon:cryo_lance': 1 },
   },
   {
     id: 'unlock_scatter', name: 'Dune Scattergun', max: 1, baseCost: 60, growth: 1,
-    desc: 'Unlock the Dune Scattergun on every realm forever.', perLevel: { 'unlockWeapon:scatter': 1 },
+    desc: 'Unlock the Dune Scattergun on every map forever.', perLevel: { 'unlockWeapon:scatter': 1 },
   },
   {
     id: 'unlock_quake', name: 'Seismic Slammer', max: 1, baseCost: 125, growth: 1,
@@ -1300,12 +1282,12 @@ export const META_UPGRADES = [
   },
   {
     id: 'soul_harvester', name: 'Soul Harvester', max: 6, baseCost: 45, growth: 1.55,
-    desc: 'Earn +15% more Skulls from every run, win or lose.', perLevel: { metaPct: 15 },
+    desc: 'Earn +15% more Fangs from every run, win or lose.', perLevel: { metaPct: 15 },
   },
 
   // Expansion mastery upgrades (10)
   {
-    id: 'biome_mastery', name: 'Realm Mastery', max: 5, baseCost: 50, growth: 1.6,
+    id: 'biome_mastery', name: 'Map Mastery', max: 5, baseCost: 50, growth: 1.6,
     desc: 'Biome-matched turrets deal +10% extra damage per level.', perLevel: { biomeBonusPct: 10 },
   },
   {
@@ -1402,11 +1384,11 @@ export function wavePlan(map, raid) {
   // Jam-packed river hordes: ~3.5x bodies vs the old trickle, each far weaker
   // and worth far less, so total raid HP pool and coin income stay in the
   // same band while the channel visually fills shoulder-to-shoulder.
-  const total = Math.min(7000, Math.round(430 * Math.pow(1.22, r - 1) * (1 + tier * 0.12)));
-  const interval = Math.max(0.016, 0.052 - r * 0.0022 - tier * 0.002);
-  const hpMul = (0.30 + (r - 1) * 0.105 + Math.max(0, r - 4) ** 2 * 0.052) * (1 + tier * 0.3);
-  const rewardMul = 0.30;
-  const speedMul = Math.min(1.75, 1.0 + (r - 1) * 0.03 + tier * 0.02);
+  const total = Math.min(7000, Math.round(680 * Math.pow(1.20, r - 1) * (1 + tier * 0.12)));
+  const interval = Math.max(0.010, 0.022 - r * 0.0011 - tier * 0.002);
+  const hpMul = (0.17 + (r - 1) * 0.105 + Math.max(0, r - 4) ** 2 * 0.052) * (1 + tier * 0.3);
+  const rewardMul = 0.20;
+  const speedMul = Math.min(2.0, 1.32 + (r - 1) * 0.03 + tier * 0.02);
   const armorBonus = Math.floor(Math.max(0, r - 3) / 2) + Math.floor(tier / 2);
   const eliteChance = r < 3 ? 0 : Math.min(0.35, 0.05 + (r - 3) * 0.025 + tier * 0.015);
 
@@ -1507,12 +1489,12 @@ export const ECONOMY = {
   streakRepeatStart: 1000,
   streakRepeatEvery: 450,
   streakRepeatBonus: 65,
-  waveSkullsBase: 8,
-  waveSkullsPerWave: 3,
-  victorySkulls: 75,
-  lossSkullsBase: 14,
-  lossSkullsPerWave: 6,
-  lossSkullsPerKill: 0.12,
+  waveFangsBase: 8,
+  waveFangsPerWave: 3,
+  victoryFangs: 75,
+  lossFangsBase: 14,
+  lossFangsPerWave: 6,
+  lossFangsPerKill: 0.12,
   supplyBase: 110,
   supplyPerWave: 35,
   supplyMaxPerRun: 2,
@@ -1554,7 +1536,7 @@ export const RUN_CONFIG = {
   startRerolls: 1,
   skipCoinsBase: 60,
   skipCoinsPerRaid: 15,
-  maxAliveEnemies: 430,
+  maxAliveEnemies: 480,
 };
 
 // ---------------------------------------------------------------------------
@@ -1564,13 +1546,13 @@ export const RUN_CONFIG = {
 export const RELICS = [
   { id: 'chain_spark', name: 'Arc Coil', icon: 'lightning', tag: 'OFFENSE', desc: 'Every 4th turret hit arcs lightning to 1 nearby foe for 55% damage.', fx: { chainSpark: 1 } },
   { id: 'volatile_burn', name: 'Pyre Ash', icon: 'flame', tag: 'OFFENSE', desc: 'Burning foes explode on death for AoE fire damage.', fx: { volatileBurn: 1 } },
-  { id: 'necro_banner', name: 'Ossuary Banner', icon: 'banner', tag: 'TACTICS', desc: 'Every 6th kill raises an allied skeleton marching back to burst.', fx: { necroBanner: 1 } },
+  { id: 'necro_banner', name: 'Goblin Banner', icon: 'banner', tag: 'TACTICS', desc: 'Every 6th kill raises an allied goblin marching back to burst.', fx: { necroBanner: 1 } },
   { id: 'cliff_ricochet', name: 'Cliff Ricochet', icon: 'ricochet', tag: 'OFFENSE', desc: 'Projectiles ricochet off mesa walls once for +20% damage.', fx: { cliffRicochet: 1 } },
   { id: 'blood_ledger', name: 'Blood Ledger', icon: 'ledger', tag: 'ECONOMY', desc: '+45% coins from kills & clears, but leaks deal +1 Keep damage.', fx: { coinPct: 0.45, bloodLedger: 1 } },
   { id: 'frost_shatter', name: 'Rime Shatter', icon: 'frost', tag: 'OFFENSE', desc: 'Slowed or stunned enemies take +35% damage from all hits.', fx: { frostShatter: 1 } },
   { id: 'executioner', name: "Headsman's Mark", icon: 'skull', tag: 'OFFENSE', desc: 'Elites and bosses below 50% HP take +45% damage.', fx: { executioner: 1 } },
   { id: 'gold_interest', name: 'Iron Vault', icon: 'coin', tag: 'ECONOMY', desc: 'Earn +8% extra interest on unspent coins after every raid.', fx: { interestPct: 0.08 } },
-  { id: 'lucky_dice', name: 'Bone Dice', icon: 'dice', tag: 'TACTICS', desc: '+1 draft reroll per run and +10% crit chance.', fx: { draftRerolls: 1, critChancePct: 0.10 } },
+  { id: 'lucky_dice', name: 'Goblin Dice', icon: 'dice', tag: 'TACTICS', desc: '+1 draft reroll per run and +10% crit chance.', fx: { draftRerolls: 1, critChancePct: 0.10 } },
   { id: 'vampiric_keep', name: 'Siphon Gate', icon: 'heart', tag: 'DEFENSE', desc: 'Every 120 kills restores +1 Keep HP (up to max).', fx: { vampiricKeep: 1 } },
   { id: 'overcharge_bolts', name: 'Overcharge Bolts', icon: 'bolt', tag: 'OFFENSE', desc: 'All turrets deal +22% damage and ignore +1 enemy armor.', fx: { damagePct: 0.22, armorPen: 1 } },
   { id: 'rapid_gears', name: 'Rapid Gears', icon: 'gear', tag: 'OFFENSE', desc: 'All turrets fire +18% faster.', fx: { ratePct: 0.18 } },

@@ -709,8 +709,6 @@ function mapPreviewSvg(map) {
       jungle: '#528a4c',
     };
     const biome = String(map.biome || 'graveyard').toLowerCase();
-    const spotFill = colorCss(p.wallAlt, '#e8ddba');
-    const spotStroke = colorCss(p.cliff, '#8a6b45');
     const keepFill = KEEP_COLORS[biome] || '#4b6b84';
     const channels = routes.concat(Array.isArray(map.carveChannels) ? map.carveChannels : []);
     const carved = channels.map((poly) => {
@@ -720,13 +718,11 @@ function mapPreviewSvg(map) {
         .map(([x, y]) => `${(Number(x) / 10).toFixed(1)},${(Number(y) / 10).toFixed(1)}`)
         .join(' ');
       if (!pts) return '';
-      return `<polyline points="${pts}" fill="none" stroke="${path}" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>`;
+      const cliffCol = colorCss(p.cliff, '#8a6b45');
+      return `<polyline points="${pts}" fill="none" stroke="${cliffCol}" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" transform="translate(0 2.6)"/>`
+        + `<polyline points="${pts}" fill="none" stroke="${path}" stroke-width="11.5" stroke-linejoin="round" stroke-linecap="round"/>`;
     }).join('');
-    const spots = (Array.isArray(map.islands) ? map.islands : [])
-      .filter((isl) => Array.isArray(isl) && isl.length >= 2)
-      .map(([x, y]) =>
-        `<circle cx="${(Number(x) / 10).toFixed(1)}" cy="${(Number(y) / 10).toFixed(1)}" r="2.4" fill="${spotFill}" stroke="${spotStroke}" stroke-width="0.65" opacity="0.92"/>`)
-      .join('');
+    const spots = '';
     const fallbackEnd = Array.isArray(routes[0]) && routes[0].length > 0 ? routes[0][routes[0].length - 1] : null;
     const keepPt = Array.isArray(map.keepPos) && map.keepPos.length >= 2 ? map.keepPos : fallbackEnd;
     const keepDot = Array.isArray(keepPt) && keepPt.length >= 2

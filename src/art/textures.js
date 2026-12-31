@@ -1546,6 +1546,12 @@ function turretCanvas(kind, accent) {
   const ctx = c.getContext('2d');
   turretBase(ctx, 36, 36, kind, accent);
   drawTurretWeapon(ctx, kind, accent, 36, 36);
+  // Bright accent crystal on top so every turret reads at phone size
+  // (reference turrets are small saturated crystals on the cliff edge).
+  const gem = shade(col(accent, '#e8b84b'), 0.18);
+  poly(ctx, [[36, 14], [43, 27], [36, 40], [29, 27]], gem, OUTLINE, 2);
+  poly(ctx, [[36, 14], [43, 27], [36, 27]], shade(gem, 0.28));
+  circ(ctx, 33.5, 22, 2.2, 'rgba(255,255,255,0.85)');
   return c;
 }
 
@@ -3452,6 +3458,19 @@ function mesaShiftBand(maskCanvas, dyBottom, dyTop, color, w, h) {
   return bc;
 }
 
+// Dilate a mask by r px (16-direction stamp) — used for the lower terrace tier
+// that rings every mesa in the reference look.
+function mesaDilateMask(maskCanvas, r, w, h) {
+  const dc = mkCanvas(w, h);
+  const dctx = dc.getContext('2d');
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    dctx.drawImage(maskCanvas, Math.cos(a) * r, Math.sin(a) * r);
+  }
+  dctx.drawImage(maskCanvas, 0, 0);
+  return dc;
+}
+
 function buildAccentMesaMask(platMask, seeds, worldW, worldH) {
   if (!Array.isArray(seeds) || seeds.length === 0) return null;
   const scale = 4;
@@ -3567,75 +3586,6 @@ function buildAccentMesaMask(platMask, seeds, worldW, worldH) {
   fctx.drawImage(platMask, 0, 0);
   fctx.globalCompositeOperation = 'source-over';
   return fullMask;
-}
-
-function traceSmoothClosed(ctx, pts, oy) {
-  const n = pts.length;
-  const mx0 = (pts[n - 1][0] + pts[0][0]) * 0.5;
-  const my0 = (pts[n - 1][1] + pts[0][1]) * 0.5 + oy;
-  ctx.beginPath();
-  ctx.moveTo(mx0, my0);
-  for (let i = 0; i < n; i++) {
-    const curr = pts[i];
-    const next = pts[(i + 1) % n];
-    const mx = (curr[0] + next[0]) * 0.5;
-    const my = (curr[1] + next[1]) * 0.5 + oy;
-    ctx.quadraticCurveTo(curr[0], curr[1] + oy, mx, my);
-  }
-  ctx.closePath();
-}
-
-function drawTerraceBlob(ctx, blob, rand, pal) {
-  const bx = Array.isArray(blob) ? blob[0] : blob.x;
-  const by = Array.isArray(blob) ? blob[1] : blob.y;
-  const rx = (Array.isArray(blob) ? blob[2] : blob.rx) || 90;
-  const ry = (Array.isArray(blob) ? blob[3] : blob.ry) || rx * 0.72;
-  if (bx == null || by == null) return;
-
-  const p = pal || MESA_DEFAULT_PALETTE;
-  const topCol = shade(p.wallAlt || p.wall, 0.05);
-  const sideCol = shade(p.wallAlt || p.wall, -0.17);
-  const rimCol = shade(p.cliff || p.wallDark, -0.18);
-  const strokeCol = shade(p.cliff || p.wallDark, -0.26);
-
-  const ph1 = rand() * Math.PI * 2;
-  const ph2 = rand() * Math.PI * 2;
-  const ph3 = rand() * Math.PI * 2;
-  const pts = [];
-  const n = 16;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const wobble = 1
-      + Math.sin(a * 2 + ph1) * 0.08
-      + Math.sin(a * 3 + ph2) * 0.06
-      + Math.cos(a * 5 + ph3) * 0.025;
-    pts.push([bx + Math.cos(a) * rx * wobble, by + Math.sin(a) * ry * wobble]);
-  }
-
-  traceSmoothClosed(ctx, pts, 20);
-  ctx.fillStyle = alpha(strokeCol, 0.16);
-  ctx.fill();
-
-  ctx.fillStyle = rimCol;
-  ctx.strokeStyle = rimCol;
-  ctx.lineWidth = 4;
-  ctx.lineJoin = 'round';
-  for (let oy = 16; oy >= 2; oy -= 2) {
-    traceSmoothClosed(ctx, pts, oy);
-    ctx.fill();
-    ctx.stroke();
-  }
-  ctx.fillStyle = sideCol;
-  for (let oy = 16; oy >= 2; oy -= 2) {
-    traceSmoothClosed(ctx, pts, oy);
-    ctx.fill();
-  }
-  traceSmoothClosed(ctx, pts, 0);
-  ctx.fillStyle = topCol;
-  ctx.fill();
-  ctx.strokeStyle = strokeCol;
-  ctx.lineWidth = 2;
-  ctx.stroke();
 }
 
 function drawMesaLavaPool(ctx, x, y, r, rand) {
@@ -3917,40 +3867,69 @@ function drawMesaMapTexture(scene, map, opts = {}) {
     ptCtx.drawImage(accentPainted, 0, 0);
   }
 
-  for (const blob of terraceBlobs) {
-    drawTerraceBlob(ptCtx, blob, rand, pal);
-  }
+  // (terrace blobs removed: the dilated terrace tier now does this job;
+  // the old oval blobs read as empty eggs on the plateau)
 
-  // Ultra-sparse subtle speckle (~120 tiny 2px dots at alpha 0.06)
-  for (let i = 0; i < 120; i++) {
+  // Large soft flat tone patches so big mesas aren't one dead-flat slab,
+  // plus sparse speckle. Flat alpha shapes only — no gradients.
+  for (let i = 0; i < 46; i++) {
+    const px = rand() * worldW;
+    const py = rand() * worldH;
+    ptCtx.fillStyle = rand() < 0.55 ? 'rgba(30,46,20,0.035)' : 'rgba(255,252,230,0.035)';
+    ptCtx.beginPath();
+    ptCtx.ellipse(px, py, 70 + rand() * 150, 42 + rand() * 90, rand() * Math.PI, 0, Math.PI * 2);
+    ptCtx.fill();
+  }
+  for (let i = 0; i < 420; i++) {
     const sx = rand() * worldW;
     const sy = rand() * worldH;
-    ptCtx.fillStyle = rand() < 0.6 ? 'rgba(38,30,18,0.06)' : 'rgba(255,252,240,0.06)';
-    ptCtx.fillRect(sx, sy, 2, 2);
+    ptCtx.fillStyle = rand() < 0.6 ? 'rgba(38,30,18,0.10)' : 'rgba(255,252,240,0.10)';
+    ptCtx.fillRect(sx, sy, 3, 3);
   }
 
   ptCtx.globalCompositeOperation = 'destination-in';
   ptCtx.drawImage(platMask, 0, 0);
   ptCtx.globalCompositeOperation = 'source-over';
 
-  // -- Layer 2: Soft flat cast shadow on channel floor
-  const castShadow = mesaTintMask(platMask, '#060d14', worldW, worldH);
+  // -- Layer 1b: subtle lighter ribbon down the channel centre for depth
   ctx.save();
-  ctx.globalAlpha = 0.35;
-  ctx.drawImage(castShadow, 0, 34);
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = pal.pathLight;
+  for (const spline of allSplines) {
+    for (const s of spline) {
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, Math.max(1, (s.halfW || 64) * 0.62), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.restore();
 
-  // Subtle 2px outer dark outline at cliff base for crisp comic separation
-  const baseOutline = mesaTintMask(platMask, '#0a1219', worldW, worldH);
+  // -- Layer 2: lower TERRACE tier ringing every mesa (reference look):
+  // dilated mask in a darker top shade with its own short cliff, so mesas
+  // read as stepped plateaus instead of one flat slab.
+  const CLIFF_H = 54;
+  const terraceMask = mesaDilateMask(platMask, 20, worldW, worldH);
+  const terraceCliff = mkCanvas(worldW, worldH);
+  const tcCtx = terraceCliff.getContext('2d');
+  for (let dy = CLIFF_H; dy >= 2; dy -= 3) tcCtx.drawImage(terraceMask, 0, dy);
+  tcCtx.globalCompositeOperation = 'source-in';
+  tcCtx.fillStyle = shade(pal.cliff, -0.22);
+  tcCtx.fillRect(0, 0, worldW, worldH);
+  tcCtx.globalCompositeOperation = 'destination-out';
+  tcCtx.drawImage(terraceMask, 0, 0);
+  tcCtx.globalCompositeOperation = 'source-over';
+  const castShadow = mesaTintMask(terraceMask, '#060d14', worldW, worldH);
   ctx.save();
-  ctx.globalAlpha = 0.55;
-  ctx.drawImage(baseOutline, 0, 32);
+  ctx.globalAlpha = 0.42;
+  ctx.drawImage(castShadow, 0, CLIFF_H + 8);
   ctx.restore();
+  ctx.drawImage(terraceCliff, 0, 0);
+  ctx.drawImage(mesaTintMask(terraceMask, shade(pal.wall, -0.20), worldW, worldH), 0, 0);
 
-  // -- Layer 3: ONE sheer flat cliff band (zero gradients, zero 6-layer banding)
+  // -- Layer 3: ONE tall sheer flat cliff band (zero gradients, zero banding)
   const cliffRaw = mkCanvas(worldW, worldH);
   const crCtx = cliffRaw.getContext('2d');
-  for (let dy = 30; dy >= 2; dy -= 2) {
+  for (let dy = CLIFF_H; dy >= 2; dy -= 2) {
     crCtx.drawImage(platMask, 0, dy);
   }
   crCtx.globalCompositeOperation = 'source-in';
@@ -3959,27 +3938,31 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   crCtx.globalCompositeOperation = 'destination-out';
   crCtx.drawImage(platMask, 0, 0);
 
-  // 2 crisp flat horizontal strata bands + darker cliff-base rim clipped to cliffBand
+  // crisp flat horizontal strata + darker cliff-base rim clipped to cliff band
   const strataCol = shade(pal.cliff, -0.35);
   const cliffBaseCol = shade(pal.cliff, -0.45);
   crCtx.globalCompositeOperation = 'source-atop';
   crCtx.save();
-  crCtx.globalAlpha = 0.22;
-  crCtx.drawImage(mesaShiftBand(platMask, 10, 8, strataCol, worldW, worldH), 0, 0);
-  crCtx.drawImage(mesaShiftBand(platMask, 20, 18, strataCol, worldW, worldH), 0, 0);
+  crCtx.globalAlpha = 0.20;
+  crCtx.drawImage(mesaShiftBand(platMask, 18, 15, strataCol, worldW, worldH), 0, 0);
+  crCtx.drawImage(mesaShiftBand(platMask, 36, 33, strataCol, worldW, worldH), 0, 0);
   crCtx.restore();
   crCtx.save();
-  crCtx.globalAlpha = 0.46;
-  crCtx.drawImage(mesaShiftBand(platMask, 30, 27, cliffBaseCol, worldW, worldH), 0, 0);
+  crCtx.globalAlpha = 0.5;
+  crCtx.drawImage(mesaShiftBand(platMask, CLIFF_H, CLIFF_H - 5, cliffBaseCol, worldW, worldH), 0, 0);
   crCtx.restore();
   crCtx.globalCompositeOperation = 'source-over';
 
   ctx.drawImage(cliffRaw, 0, 0);
 
-  // -- Layer 4: Crisp 2px rim lip + clean flat plateau surface (NO hex turret pads)
-  ctx.drawImage(mesaTintMask(platMask, shade(pal.decor, -0.06), worldW, worldH), 0, 2);
+  // -- Layer 4: sunlit rim lip (north edge highlight) + plateau surface
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  ctx.drawImage(mesaTintMask(platMask, shade(pal.wall, 0.22), worldW, worldH), 0, -4);
+  ctx.restore();
+  ctx.drawImage(mesaTintMask(platMask, shade(pal.decor, -0.06), worldW, worldH), 0, 3);
   if (accentFull) {
-    ctx.drawImage(mesaTintMask(accentFull, shade(pal.wallDark, -0.06), worldW, worldH), 0, 2);
+    ctx.drawImage(mesaTintMask(accentFull, shade(pal.wallDark, -0.06), worldW, worldH), 0, 3);
   }
   ctx.drawImage(platTop, 0, 0);
 
@@ -4027,37 +4010,46 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   if (biome === 'graveyard') {
     const treeCount = 3 + (rand() < 0.5 ? 1 : 0);
     const tombCount = 8 + Math.floor(rand() * 3);
-    tryPlaceMesa(treeCount, 180, (x, y) => drawMesaDeadTree(ctx, x, y, 0.68 + rand() * 0.17, rand));
-    tryPlaceMesa(tombCount, 85, (x, y) => drawMesaTombstone(ctx, x, y, 0.55 + rand() * 0.17, rand));
+    tryPlaceMesa(treeCount + 2, 200, (x, y) => drawMesaDeadTree(ctx, x, y, 1.35 + rand() * 0.35, rand));
+    tryPlaceMesa(tombCount + 4, 110, (x, y) => {
+      drawMesaTombstone(ctx, x, y, 1.15 + rand() * 0.3, rand);
+      drawMesaTombstone(ctx, x + 26 + rand() * 14, y + 8 + rand() * 10, 0.9 + rand() * 0.25, rand);
+      if (rand() < 0.6) drawMesaTombstone(ctx, x - 24 - rand() * 12, y + 12 + rand() * 8, 0.8 + rand() * 0.2, rand);
+    });
   } else if (biome === 'undersea') {
     const fanCount = 3 + (rand() < 0.5 ? 1 : 0);
     const clamCount = 6 + Math.floor(rand() * 3);
-    tryPlaceMesa(fanCount, 180, (x, y) => drawCoralFan(ctx, x, y, 0.62 + rand() * 0.16, rand));
-    tryPlaceMesa(clamCount, 85, (x, y) => drawGiantClam(ctx, x, y, 0.55 + rand() * 0.15));
+    tryPlaceMesa(fanCount, 180, (x, y) => drawCoralFan(ctx, x, y, 1.2 + rand() * 0.3, rand));
+    tryPlaceMesa(clamCount, 85, (x, y) => drawGiantClam(ctx, x, y, 1.1 + rand() * 0.3));
   } else if (biome === 'volcano') {
     const spireCount = 3 + (rand() < 0.5 ? 1 : 0);
     const poolCount = 3 + (rand() < 0.5 ? 1 : 0);
     const ribCount = 5 + (rand() < 0.5 ? 1 : 0);
-    tryPlaceMesa(spireCount, 180, (x, y) => drawObsidianSpire(ctx, x, y, 0.62 + rand() * 0.16, rand));
+    tryPlaceMesa(spireCount, 180, (x, y) => drawObsidianSpire(ctx, x, y, 1.25 + rand() * 0.3, rand));
     tryPlaceMesa(poolCount, 110, (x, y) => drawMesaLavaPool(ctx, x, y, 16 + rand() * 8, rand));
-    tryPlaceMesa(ribCount, 85, (x, y) => drawCharredRibs(ctx, x, y, 0.5 + rand() * 0.16, rand));
+    tryPlaceMesa(ribCount, 85, (x, y) => drawCharredRibs(ctx, x, y, 1.05 + rand() * 0.3, rand));
   } else if (biome === 'tundra') {
     const clusterCount = 6 + Math.floor(rand() * 3);
-    tryPlaceMesa(4, 180, (x, y) => drawSnowPine(ctx, x, y, 0.62 + rand() * 0.16, rand));
-    tryPlaceMesa(clusterCount, 85, (x, y) => drawIceCluster(ctx, x, y, 0.55 + rand() * 0.16, rand));
+    tryPlaceMesa(4, 180, (x, y) => drawSnowPine(ctx, x, y, 1.25 + rand() * 0.3, rand));
+    tryPlaceMesa(clusterCount, 85, (x, y) => drawIceCluster(ctx, x, y, 1.1 + rand() * 0.3, rand));
   } else if (biome === 'jungle') {
-    tryPlaceMesa(4, 180, (x, y) => drawPalmTree(ctx, x, y, 0.62 + rand() * 0.16, rand));
-    tryPlaceMesa(4, 90, (x, y) => drawHibiscusTuft(ctx, x, y, 0.72 + rand() * 0.22, rand));
-    tryPlaceMesa(3, 95, (x, y) => drawJungleTotem(ctx, x, y, 0.52 + rand() * 0.16));
+    tryPlaceMesa(4, 180, (x, y) => drawPalmTree(ctx, x, y, 1.25 + rand() * 0.3, rand));
+    tryPlaceMesa(4, 90, (x, y) => drawHibiscusTuft(ctx, x, y, 1.4 + rand() * 0.4, rand));
+    tryPlaceMesa(3, 95, (x, y) => drawJungleTotem(ctx, x, y, 1.05 + rand() * 0.3));
   } else if (biome === 'desert') {
     const palmCount = 3 + (rand() < 0.5 ? 1 : 0);
-    tryPlaceMesa(palmCount, 180, (x, y) => drawDesertPalm(ctx, x, y, 0.62 + rand() * 0.16, rand));
-    tryPlaceMesa(4, 85, (x, y) => drawBuriedPots(ctx, x, y, 0.58 + rand() * 0.16, rand));
-    tryPlaceMesa(3, 90, (x, y) => drawMesaCairn(ctx, x, y, 0.65 + rand() * 0.18, rand));
+    tryPlaceMesa(palmCount, 180, (x, y) => drawDesertPalm(ctx, x, y, 1.25 + rand() * 0.3, rand));
+    tryPlaceMesa(4, 85, (x, y) => drawBuriedPots(ctx, x, y, 1.15 + rand() * 0.3, rand));
+    tryPlaceMesa(3, 90, (x, y) => drawMesaCairn(ctx, x, y, 1.3 + rand() * 0.35, rand));
   }
 
   // -- Original flat-shaded medieval Keep fortress (NO exit glow, NO cave mouths, NO barricade)
+  ctx.save();
+  ctx.translate(keepPos[0], keepPos[1]);
+  ctx.scale(1.45, 1.45);
+  ctx.translate(-keepPos[0], -keepPos[1]);
   drawMesaKeep(ctx, keepPos[0], keepPos[1], biome, pal);
+  ctx.restore();
 
   addCanvas(scene, mapKey, c, true);
 

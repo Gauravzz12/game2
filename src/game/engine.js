@@ -26,7 +26,7 @@ export const WORLD_H = WORLD_L.h
 const DEMO_TURRET_IDS = ['ballista', 'cannon', 'gatling', 'frost', 'tesla']
 const ENEMY_POOL_CAP = 300
 const PROJ_POOL_CAP = 240
-const CORPSE_POOL_CAP = 200
+const CORPSE_POOL_CAP = 340
 const FX_POOL_CAP = 160
 const RIVER_LANES = [-0.78, -0.39, 0, 0.39, 0.78]
 const RING10_COS = Array.from({ length: 10 }, (_, i) => Math.cos((i / 10) * Math.PI * 2))
@@ -368,7 +368,7 @@ export class GraveyardGame {
     const lvl = t?.level || 1
     const spec = t?.spec ? 1 : 0
     if (this.baseMap?.mesaMode) {
-      return 0.78 + 0.04 * (lvl - 1) + 0.05 * spec
+      return 1.04 + 0.05 * (lvl - 1) + 0.06 * spec
     }
     return 1 + (lvl - 1) * 0.07 + 0.08 * spec
   }
@@ -396,6 +396,7 @@ export class GraveyardGame {
   }
 
   defaultCenter() {
+    if (this.baseMap?.mesaMode) return { x: this.worldW / 2, y: this.worldH / 2 + 64 }
     const { top, bottom } = this.hudInsetsWorld()
     return {
       x: this.worldW / 2,
@@ -418,10 +419,11 @@ export class GraveyardGame {
     if (!this.scene) return 0.5
     const cam = this.scene.cameras.main
     if (this.isPortrait || this.baseMap?.mesaMode) {
-      // Fit the entire mesa map cleanly between top HUD and bottom dock on one screen.
-      const css = this.hudInsetsCss()
-      const availH = Math.max(180, cam.height - css.top - css.bottom)
-      return Math.min(cam.width / this.worldW, availH / this.worldH)
+      // Fill the whole screen edge-to-edge like the reference: zoom to cover
+      // (crops a sliver of mesa at the sides) instead of letterboxing the
+      // map between navy bands. HUD floats over the terrain.
+      const cover = Math.max(cam.width / this.worldW, cam.height / this.worldH)
+      return Math.min(cover, (cam.width / this.worldW) * 1.24)
     }
     // Landscape phones/tablets: fill 100% width with ZERO sidebars; clampCamera pans cleanly past dock.
     return cam.width / this.worldW
@@ -2369,10 +2371,20 @@ export class GraveyardGame {
       for (const isl of this.map.islands || []) {
         const [ix, iy] = Array.isArray(isl) ? isl : [isl.x, isl.y]
         if (this.turrets.some(t => dist2(ix, iy, t.x, t.y) < 36 ** 2)) continue
-        g.fillStyle(0xe8ddba, 0.34)
-        g.fillCircle(ix, iy, 18)
-        g.lineStyle(selActive ? 2.8 : 2, selActive ? 0xf2cf6c : 0x140f0a, selActive ? 0.95 : 0.55)
-        g.strokeCircle(ix, iy, 18)
+        if (selActive) {
+          g.fillStyle(0xf2cf6c, 0.20)
+          g.fillCircle(ix, iy, 21)
+          g.lineStyle(3, 0xf2cf6c, 0.95)
+          g.strokeCircle(ix, iy, 21)
+          g.fillStyle(0xfff6da, 0.9)
+          g.fillCircle(ix, iy, 4)
+        } else {
+          // idle: barely-there stone dot, no unfinished-looking rings
+          g.fillStyle(0x2c2114, 0.28)
+          g.fillCircle(ix, iy, 6)
+          g.fillStyle(0xe8ddba, 0.30)
+          g.fillCircle(ix, iy - 1.5, 4.5)
+        }
       }
     } else if (selActive) {
       // Highlight all open bastion pads so players immediately see every valid turret slot
@@ -3010,7 +3022,7 @@ export class GraveyardGame {
     const spline = useSpline ? this.splineRoutes[ri] : null
     this.riverLaneIdx = (this.riverLaneIdx || 0) + 1
     const baseLane = RIVER_LANES[this.riverLaneIdx % 5]
-    const laneFrac = clamp(baseLane + (Math.random() - 0.5) * 0.14, -0.82, 0.82)
+    const laneFrac = clamp(baseLane + (Math.random() - 0.5) * 0.30, -0.88, 0.88)
     let sx, sy
     if (spline) {
       const s0 = spline[0]
@@ -3039,7 +3051,7 @@ export class GraveyardGame {
         if (!elite) elite = avail[0]
       }
     }
-    const baseScale = (def.scale || 1) * 0.84 * (elite ? elite.scaleMul : 1)
+    const baseScale = (def.scale || 1) * 0.76 * (elite ? elite.scaleMul : 1)
     sprite.setScale(baseScale)
     if (this.scene.anims.exists(`enemy_${def.id}_walk`)) {
       sprite.play({ key: `enemy_${def.id}_walk`, frameRate: 7 + (def.speed / 16) })
@@ -3085,9 +3097,9 @@ export class GraveyardGame {
     while (this.spawnTimer <= 0 && this.spawnLeft > 0) {
       if (this.enemies.length >= maxAlive) break
       // Spawn dense mini-squads across ALL routes simultaneously for wall-to-wall horde rivers!
-      const pack = Math.min(this.spawnLeft, Math.max(3, routes.length * 2), maxAlive - this.enemies.length)
+      const pack = Math.min(this.spawnLeft, Math.max(6, routes.length * 4), maxAlive - this.enemies.length)
       if (pack <= 0) break
-      this.spawnTimer += this.plan.interval * (pack * 0.72)
+      this.spawnTimer += this.plan.interval * pack
       for (let p = 0; p < pack && this.spawnLeft > 0; p++) {
         if (this.enemies.length >= maxAlive) break
         this.spawnLeft--
@@ -3125,17 +3137,19 @@ export class GraveyardGame {
 
   updateDemoSpawning(dt) {
     const routes = this.map.routes || []
-    if (!routes.length || this.enemies.length >= 52) return
+    if (!routes.length || this.enemies.length >= 170) return
     this.demoSpawnTimer -= dt
     if (this.demoSpawnTimer > 0) return
-    this.demoSpawnTimer = 0.28
+    this.demoSpawnTimer = 0.07
     const grunt = ENEMIES.find(e => e.id === 'skeleton') || ENEMIES[0]
     const runner = ENEMIES.find(e => e.id === 'runner') || grunt
     const armored = ENEMIES.find(e => e.id === 'armored') || grunt
-    const ri = Math.floor(Math.random() * routes.length)
-    const roll = Math.random()
-    const def = roll < 0.14 ? armored : (roll < 0.34 ? runner : grunt)
-    this.spawnEnemy(def, 1.45, 1.05, routes[ri], ri)
+    for (let i = 0; i < 3; i++) {
+      const ri = Math.floor(Math.random() * routes.length)
+      const roll = Math.random()
+      const def = roll < 0.14 ? armored : (roll < 0.34 ? runner : grunt)
+      this.spawnEnemy(def, 1.45, 1.05, routes[ri], ri)
+    }
   }
 
   updateEnemies(dt) {
@@ -3212,7 +3226,7 @@ export class GraveyardGame {
         const idx = (this.time < e.turnUntil) ? Math.max(0, e.wp - 1) : e.wp
         const wp = e.spline[idx]
         if (!wp) { this.leakEnemy(e); continue }
-        const lat = e.laneFrac * Math.max(12, (wp.halfW || 44) - 15)
+        const lat = e.laneFrac * Math.max(12, (wp.halfW || 44) - 9)
         const tx = wp.x + (wp.nx || 0) * lat
         const ty = wp.y + (wp.ny || 0) * lat
         const dx = tx - e.x, dy = ty - e.y
@@ -3220,7 +3234,7 @@ export class GraveyardGame {
         const advThresh = (wp.halfW || 44) < 38 ? 22 : 30
         if (d < advThresh && this.time >= e.turnUntil) {
           e.wp++
-          e.laneFrac = clamp(e.laneFrac + (Math.random() - 0.5) * 0.22, -0.82, 0.82)
+          e.laneFrac = clamp(e.laneFrac + (Math.random() - 0.5) * 0.16, -0.88, 0.88)
           if (e.wp >= e.spline.length) { this.leakEnemy(e); continue }
         } else if (d > 1) {
           const v = e.speed * mul * dt
@@ -3546,7 +3560,7 @@ export class GraveyardGame {
         this.spawnAllySkeleton(e)
       }
       if (!noReward) {
-        const reward = e.def.reward * (e.rewardMul || 1) * (1 + this.fx.coinPct)
+        const reward = e.def.reward * (this.plan?.rewardMul ?? 1) * (e.rewardMul || 1) * (1 + this.fx.coinPct)
         this.coins += reward
         this.coinsEarned += reward
         if (e.golden) {
@@ -3581,7 +3595,7 @@ export class GraveyardGame {
       this.explodeAt(e.x, e.y, 105, 14, 0xe08a4c)
       this.playAt('explosion', e.x)
     }
-    if (!this.demoMode && e.def.behavior === 'splitter' && this.enemies.length < 180) {
+    if (!this.demoMode && e.def.behavior === 'splitter' && this.enemies.length < 420) {
       const splitId = e.def.splitInto || 'ash_imp'
       const splitDef = ENEMIES.find(x => x.id === splitId)
       if (splitDef && splitDef.id !== e.def.id) {

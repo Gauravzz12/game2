@@ -248,27 +248,27 @@ export function distToSplineSamples(samplesList, x, y) {
 
 export const BIOME_MESA_PALETTES = {
   graveyard: {
-    wall: '#8fbf6a', wallAlt: '#e8ddba', cliff: '#8a6b45', wallDark: '#6c5335',
+    wall: '#7fbc4e', wallAlt: '#e6d9ae', cliff: '#96683a', wallDark: '#6c5335',
     path: '#10222e', pathEdge: '#08131b', pathLight: '#183040', accent: '#f2ebd6', decor: '#5d7d44',
   },
   desert: {
-    wall: '#f2b33d', wallAlt: '#f6cb6b', cliff: '#c96a2e', wallDark: '#9e4f1e',
+    wall: '#f6b73c', wallAlt: '#f8d47e', cliff: '#c25e24', wallDark: '#9e4f1e',
     path: '#131c33', pathEdge: '#0b1020', pathLight: '#1d2a4a', accent: '#45b8ac', decor: '#c98e24',
   },
   undersea: {
-    wall: '#57c8b4', wallAlt: '#82dfd0', cliff: '#2e7d78', wallDark: '#1f5956',
+    wall: '#4fc7ae', wallAlt: '#8fe3d2', cliff: '#27806f', wallDark: '#1f5956',
     path: '#0a1a2e', pathEdge: '#050e1a', pathLight: '#112a46', accent: '#e87872', decor: '#3a9c8b',
   },
   volcano: {
-    wall: '#e07a3f', wallAlt: '#f09c5a', cliff: '#8c3b26', wallDark: '#632717',
+    wall: '#e8843f', wallAlt: '#f5a65e', cliff: '#933d22', wallDark: '#632717',
     path: '#160f14', pathEdge: '#0b070a', pathLight: '#241820', accent: '#f2cc4b', decor: '#a65324',
   },
   tundra: {
-    wall: '#eef4f2', wallAlt: '#dce9e8', cliff: '#9db8c4', wallDark: '#75919e',
+    wall: '#f2f7f4', wallAlt: '#d9e8ec', cliff: '#8fb0c0', wallDark: '#75919e',
     path: '#16283a', pathEdge: '#0c1824', pathLight: '#1f3852', accent: '#3e7a56', decor: '#b5ccd6',
   },
   jungle: {
-    wall: '#6fbf4a', wallAlt: '#95d466', cliff: '#4a6b2e', wallDark: '#334c1e',
+    wall: '#63b843', wallAlt: '#9ad96e', cliff: '#46682a', wallDark: '#334c1e',
     path: '#0e2418', pathEdge: '#07140d', pathLight: '#163825', accent: '#e8668b', decor: '#4d8c32',
   },
 };
@@ -811,7 +811,7 @@ export const WEAPONS = [
     range: 310, damage: 5, rate: 4, arc: 26, sweep: 0, projSpeed: 760,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 2,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: null, color: '#b08954',
+    unlock: null, color: '#e8a83e',
     desc: 'Cheap, fast fixed-lane bolts that punch through two skeletons. The backbone of every line.',
   },
   {
@@ -820,7 +820,7 @@ export const WEAPONS = [
     range: 340, damage: 26, rate: 0.55, arc: 28, sweep: 0, projSpeed: 540,
     aoe: 72, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: null, color: '#6e5a44',
+    unlock: null, color: '#e06a3a',
     desc: 'Heavy fixed-lane shells that burst in a packed road. Big hits shrug off armor.',
   },
   {
@@ -829,7 +829,7 @@ export const WEAPONS = [
     range: 255, damage: 3, rate: 1.6, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 255, slow: 0.45, slowDur: 2.2, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: null, color: '#8fb3b8',
+    unlock: null, color: '#59c2d6',
     desc: 'Stationary crystal pulsing 360° chills. Put it before your kill zone, not inside it.',
   },
   {
@@ -1399,15 +1399,19 @@ export function wavePlan(map, raid) {
   const tier = DIFF_TIER[m.difficulty] ?? 0;
   const r = Math.max(1, Math.floor(raid) || 1);
 
-  const total = Math.min(3600, Math.round(120 * Math.pow(1.24, r - 1) * (1 + tier * 0.12)));
-  const interval = Math.max(0.024, 0.14 - r * 0.008 - tier * 0.004);
-  const hpMul = (0.85 + (r - 1) * 0.28 + Math.max(0, r - 4) ** 2 * 0.14) * (1 + tier * 0.3);
+  // Jam-packed river hordes: ~3.5x bodies vs the old trickle, each far weaker
+  // and worth far less, so total raid HP pool and coin income stay in the
+  // same band while the channel visually fills shoulder-to-shoulder.
+  const total = Math.min(7000, Math.round(430 * Math.pow(1.22, r - 1) * (1 + tier * 0.12)));
+  const interval = Math.max(0.016, 0.052 - r * 0.0022 - tier * 0.002);
+  const hpMul = (0.30 + (r - 1) * 0.105 + Math.max(0, r - 4) ** 2 * 0.052) * (1 + tier * 0.3);
+  const rewardMul = 0.30;
   const speedMul = Math.min(1.75, 1.0 + (r - 1) * 0.03 + tier * 0.02);
   const armorBonus = Math.floor(Math.max(0, r - 3) / 2) + Math.floor(tier / 2);
   const eliteChance = r < 3 ? 0 : Math.min(0.35, 0.05 + (r - 3) * 0.025 + tier * 0.015);
 
   const boss = r % 5 === 0 ? Math.min(4, Math.floor(r / 5)) : 0;
-  const bossHpMul = hpMul * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45);
+  const bossHpMul = (0.85 + (r - 1) * 0.28 + Math.max(0, r - 4) ** 2 * 0.14) * (1 + tier * 0.3) * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45);
   const bossId = m.bossId || 'grave_king';
 
   const mixTable = BIOME_MIX[m.biome] || BIOME_MIX.graveyard;
@@ -1428,7 +1432,7 @@ export function wavePlan(map, raid) {
     mix.push({ enemy: 'skeleton', weight: 1 });
   }
 
-  return { total, interval, mix, hpMul, bossHpMul, speedMul, armorBonus, eliteChance, boss, bossId };
+  return { total, interval, mix, hpMul, bossHpMul, rewardMul, speedMul, armorBonus, eliteChance, boss, bossId };
 }
 
 // ---------------------------------------------------------------------------
@@ -1499,9 +1503,9 @@ export const ECONOMY = {
   baseInterest: 0.06,
   baseSellPct: 0.75,
   bossBonus: 180,
-  streakBonuses: { 25: 15, 50: 25, 100: 45, 200: 65, 350: 90 },
-  streakRepeatStart: 350,
-  streakRepeatEvery: 150,
+  streakBonuses: { 75: 15, 150: 25, 300: 45, 600: 65, 1000: 90 },
+  streakRepeatStart: 1000,
+  streakRepeatEvery: 450,
   streakRepeatBonus: 65,
   waveSkullsBase: 8,
   waveSkullsPerWave: 3,
@@ -1550,7 +1554,7 @@ export const RUN_CONFIG = {
   startRerolls: 1,
   skipCoinsBase: 60,
   skipCoinsPerRaid: 15,
-  maxAliveEnemies: 240,
+  maxAliveEnemies: 430,
 };
 
 // ---------------------------------------------------------------------------

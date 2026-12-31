@@ -304,6 +304,125 @@
   border-width: 4px;
 }
 
+.gd-resume-card {
+  width: min(520px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 13px;
+  background: var(--slate-hud);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 246, 218, 0.1),
+    inset 4px 0 0 var(--emerald),
+    0 4px 0 rgba(18, 14, 10, 0.78);
+}
+.gd-resume-card.gd-resume-draft {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 246, 218, 0.12),
+    inset 4px 0 0 var(--gold),
+    0 4px 0 rgba(18, 14, 10, 0.78);
+}
+.gd-resume-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+}
+.gd-resume-tag {
+  align-self: flex-start;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1.5px solid var(--ink);
+  background: #274a2b;
+  color: #cfe8b8;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  line-height: 1.2;
+}
+.gd-resume-draft .gd-resume-tag {
+  background: var(--amber-bg);
+  color: var(--gold);
+  border-color: #7d5d22;
+}
+.gd-resume-realm {
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--cream);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gd-resume-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--parchment);
+}
+.gd-resume-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.gd-resume-raid {
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1.5px solid var(--slate-btn-line);
+  background: #1c2c3a;
+  color: var(--cream);
+  font-size: 10px;
+}
+.gd-resume-draft .gd-resume-raid {
+  border-color: #7d5d22;
+  background: #382810;
+  color: var(--gold);
+}
+.gd-resume-coins { color: var(--gold); }
+.gd-resume-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.gd-resume-btn {
+  min-height: 46px;
+  padding: 8px 14px;
+  font-size: 14px;
+  border-width: 3px;
+  white-space: nowrap;
+  letter-spacing: 0.06em;
+}
+.gd-resume-discard {
+  width: 38px;
+  height: 46px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2.5px solid var(--ink);
+  border-radius: 10px;
+  background: #382120;
+  color: #e6a9a0;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: inset 0 2px 0 rgba(255, 246, 218, 0.08), 0 3px 0 var(--ink);
+}
+.gd-resume-discard:hover { background: #522926; color: var(--cream); }
+.gd-resume-discard:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.gd-has-resume .gd-title-hero { gap: 6px; margin: auto 0 10px; }
+
 /* ---------- Map Select ---------- */
 
 .gd-map-screen { background: #1d2226; }
@@ -443,6 +562,7 @@
   position: absolute;
   left: 7px;
   bottom: 7px;
+  max-width: calc(100% - 14px);
   padding: 3px 8px;
   border-radius: 6px;
   background: var(--panel-dark);
@@ -451,6 +571,9 @@
   font-size: 10.5px;
   font-weight: 900;
   letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .gd-map-body {
   display: flex;
@@ -504,16 +627,38 @@
 .gd-map-card.gd-locked .gd-map-meta { opacity: 0.45; }
 .gd-map-lock {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   min-height: 46px;
   border: 2.5px dashed #6b5e4d;
   border-radius: 10px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 11px;
   font-weight: 800;
-  padding: 4px 8px;
+  padding: 6px 8px;
+}
+.gd-map-lock-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  line-height: 1.2;
+  text-align: center;
+}
+.gd-map-lock-row svg { flex: none; display: block; }
+.gd-map-lock-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--panel-dark);
+  border: 1.5px solid var(--ink);
+  overflow: hidden;
+}
+.gd-map-lock-fill {
+  height: 100%;
+  background: var(--gold);
+  transition: width 160ms ease;
 }
 
 /* ---------- Meta Upgrades (COLLECT EPIC SKILLS style) ---------- */
@@ -1108,17 +1253,19 @@
   top: calc(68px + var(--safe-t));
   left: 50%;
   transform: translateX(-50%) translateY(-8px);
-  max-width: min(440px, 88vw);
-  padding: 6px 14px;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 24px));
+  padding: 7px 14px;
   border: 2.5px solid var(--slate-btn-line);
-  border-radius: 999px;
+  border-radius: 14px;
   background: var(--slate-hud);
   color: var(--cream);
   font-size: 12px;
   font-weight: 800;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: break-word;
   box-shadow: 0 4px 0 rgba(10, 16, 22, 0.78);
   opacity: 0;
   pointer-events: none;
@@ -1690,6 +1837,17 @@
   .gd-howto { grid-template-columns: 1fr; }
   .gd-report-grid { grid-template-columns: repeat(2, 1fr); }
   .gd-title-dock { flex-direction: column; gap: 10px; max-width: 310px; }
+  .gd-resume-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    max-width: 310px;
+    padding: 9px 11px;
+    margin-bottom: 10px;
+  }
+  .gd-resume-actions { width: 100%; }
+  .gd-resume-btn { flex: 1; }
+  .gd-has-resume .gd-title-hero { margin: auto 0 12px; }
   .gd-hud-top { padding: var(--safe-t) max(5px, var(--safe-r)) 0 max(5px, var(--safe-l)); gap: 3px; }
   .gd-hud-left, .gd-hud-right { gap: 3px; }
   .gd-top-pill { height: 25px; padding: 0 5px; font-size: 10px; gap: 2px; border-width: 1.5px; border-radius: 6px; }
@@ -1708,8 +1866,11 @@
   .gd-weapon-name { font-size: 9.5px; line-height: 1.08; }
   .gd-weapon-cost { font-size: 10px; line-height: 1.05; }
   .gd-start-wave { min-width: 106px; height: 68px; }
-  .gd-aim-bar, .gd-hint, .gd-minimap-box { bottom: calc(92px + var(--safe-b)); }
-  .gd-hud.gd-aim-open .gd-hint { bottom: calc(144px + var(--safe-b)); }
+  .gd-minimap-box { bottom: calc(92px + var(--safe-b)); }
+  .gd-aim-bar { bottom: calc(84px + var(--safe-b)); }
+  .gd-hint,
+  .gd-hud.gd-aim-open .gd-hint,
+  .gd-hud.gd-in-battle .gd-hint { top: calc(64px + var(--safe-t)); bottom: auto; }
   .gd-turret-panel {
     left: 10px;
     right: 10px;
@@ -1741,6 +1902,18 @@
   .gd-name-top { font-size: 32px; }
   .gd-name-accent { font-size: 38px; }
   .gd-title-play, .gd-title-meta { min-height: 48px; font-size: 17px; }
+  .gd-title-screen.gd-has-resume { padding: 6px 14px 8px; }
+  .gd-has-resume .gd-title-hero { gap: 3px; margin: 2px 0 6px; }
+  .gd-has-resume .gd-tagline { font-size: 10px; padding: 3px 12px; }
+  .gd-has-resume .gd-name-top { font-size: 26px; }
+  .gd-has-resume .gd-name-accent { font-size: 32px; }
+  .gd-resume-card { padding: 7px 10px; margin-bottom: 6px; gap: 10px; }
+  .gd-resume-realm { font-size: 14px; }
+  .gd-resume-stats { font-size: 10px; gap: 3px 7px; }
+  .gd-resume-btn { min-height: 40px; padding: 6px 12px; font-size: 12.5px; }
+  .gd-resume-discard { width: 34px; height: 40px; font-size: 20px; }
+  .gd-has-resume .gd-title-dock { padding-bottom: 0; }
+  .gd-has-resume .gd-title-play, .gd-has-resume .gd-title-meta { min-height: 44px; font-size: 15px; }
   .gd-util-btn { width: 38px; height: 38px; }
   .gd-biome-filters { padding-bottom: 5px; }
   .gd-biome-pill { min-height: 28px; padding: 3px 9px; font-size: 9.5px; }
@@ -1779,6 +1952,14 @@
   .gd-name-top { font-size: 28px; }
   .gd-name-accent { font-size: 34px; }
   .gd-title-play, .gd-title-meta { min-height: 44px; font-size: 15px; }
+  .gd-has-resume .gd-name-top { font-size: 22px; }
+  .gd-has-resume .gd-name-accent { font-size: 26px; }
+  .gd-resume-card { padding: 5px 9px; margin-bottom: 5px; }
+  .gd-resume-tag { font-size: 8.5px; padding: 1px 5px; }
+  .gd-resume-realm { font-size: 13px; }
+  .gd-resume-btn { min-height: 36px; font-size: 11.5px; padding: 4px 10px; }
+  .gd-resume-discard { width: 32px; height: 36px; font-size: 18px; }
+  .gd-has-resume .gd-title-play, .gd-has-resume .gd-title-meta { min-height: 38px; font-size: 13.5px; }
   .gd-hud-top { height: calc(32px + var(--safe-t)); padding: var(--safe-t) 6px 0; }
   .gd-top-pill { height: 22px; font-size: 10px; padding: 0 5px; }
   .gd-hp-pill .gd-health-text { font-size: 9.5px; padding: 0 4px; }

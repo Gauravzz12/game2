@@ -3,6 +3,7 @@
 // No CSS gradients, no neon, no emojis as game art — real sprite data URLs with crisp inline SVG fallbacks.
 
 import { getWeaponIconDataUrl } from '../art/textures.js';
+import { isRealmUnlocked, realmUnlockStatus } from '../data/gameData.js';
 
 const BUILD_STATES = new Set(['build', 'building', 'prep', 'prepare', 'idle', 'placement', 'ready']);
 const BIOME_FILTERS = ['all', 'graveyard', 'undersea', 'volcano', 'tundra', 'jungle', 'desert'];
@@ -699,18 +700,37 @@ function mapPreviewSvg(map) {
   const accent = colorCss(p.accent, '#5f705c');
   const routes = Array.isArray(map.routes) ? map.routes : [];
   if (map.mesaMode) {
+    const KEEP_COLORS = {
+      graveyard: '#4b6b84',
+      desert: '#45b8ac',
+      undersea: '#3d8c92',
+      volcano: '#6b3c35',
+      tundra: '#548c6c',
+      jungle: '#528a4c',
+    };
+    const biome = String(map.biome || 'graveyard').toLowerCase();
     const spotFill = colorCss(p.wallAlt, '#e8ddba');
+    const spotStroke = colorCss(p.cliff, '#8a6b45');
+    const keepFill = KEEP_COLORS[biome] || '#4b6b84';
     const channels = routes.concat(Array.isArray(map.carveChannels) ? map.carveChannels : []);
     const carved = channels.map((poly) => {
       if (!Array.isArray(poly) || poly.length < 2) return '';
-      const pts = poly.map(([x, y]) => `${(Number(x) / 10).toFixed(1)},${(Number(y) / 10).toFixed(1)}`).join(' ');
+      const pts = poly
+        .filter((pt) => Array.isArray(pt) && pt.length >= 2)
+        .map(([x, y]) => `${(Number(x) / 10).toFixed(1)},${(Number(y) / 10).toFixed(1)}`)
+        .join(' ');
+      if (!pts) return '';
       return `<polyline points="${pts}" fill="none" stroke="${path}" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>`;
     }).join('');
-    const spots = (Array.isArray(map.islands) ? map.islands : []).map(([x, y]) =>
-      `<circle cx="${(Number(x) / 10).toFixed(1)}" cy="${(Number(y) / 10).toFixed(1)}" r="2.4" fill="${spotFill}" opacity="0.88"/>`).join('');
-    const keepPt = Array.isArray(map.keepPos) ? map.keepPos : routes[0]?.[routes[0].length - 1];
-    const keepDot = keepPt
-      ? `<circle cx="${(Number(keepPt[0]) / 10).toFixed(1)}" cy="${(Number(keepPt[1]) / 10).toFixed(1)}" r="5" fill="#4b6b84" stroke="#140f0a" stroke-width="1.6"/>`
+    const spots = (Array.isArray(map.islands) ? map.islands : [])
+      .filter((isl) => Array.isArray(isl) && isl.length >= 2)
+      .map(([x, y]) =>
+        `<circle cx="${(Number(x) / 10).toFixed(1)}" cy="${(Number(y) / 10).toFixed(1)}" r="2.4" fill="${spotFill}" stroke="${spotStroke}" stroke-width="0.65" opacity="0.92"/>`)
+      .join('');
+    const fallbackEnd = Array.isArray(routes[0]) && routes[0].length > 0 ? routes[0][routes[0].length - 1] : null;
+    const keepPt = Array.isArray(map.keepPos) && map.keepPos.length >= 2 ? map.keepPos : fallbackEnd;
+    const keepDot = Array.isArray(keepPt) && keepPt.length >= 2
+      ? `<circle cx="${(Number(keepPt[0]) / 10).toFixed(1)}" cy="${(Number(keepPt[1]) / 10).toFixed(1)}" r="5" fill="${keepFill}" stroke="#140f0a" stroke-width="1.6"/>`
       : '';
     return `<svg viewBox="0 0 192 108" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <rect width="192" height="108" fill="${bg}"/>${carved}${spots}${keepDot}</svg>`;
@@ -746,6 +766,7 @@ export class UI {
     this._mode = 'run';
     this._screen = null;      // 'title' | 'maps' | 'meta' | 'settings' | 'howto' | 'report' | 'pause' | 'draft'
     this._returnTo = 'title';
+    this._activeRun = null;
     this._weapons = [];
     this._selectedId = null;
     this._counts = {};
@@ -1027,7 +1048,7 @@ export class UI {
         if (this._screen === 'maps') this.showMapSelect(this._save, this._maps);
         break;
       case 'map': cb.onMap?.(id, 'run'); break;
-      case 'map-locked': this.toast(btn.dataset.msg || 'Locked — clear the earlier realm first.'); break;
+      case 'map-locked': this.toast(btn.dataset.msg || 'Locked — reach the milestone to unlock.'); break;
       case 'meta-buy': cb.onMetaBuy?.(id); break;
       case 'weapon': this._selectWeapon(id); break;
       case 'ability': this._useAbility(id); break;
@@ -1097,6 +1118,8 @@ export class UI {
       case 'weapon-confirm': cb.onConfirmPlace?.(); break;
       case 'supply-ad': cb.onSupplyAd?.(); break;
       case 'double-skulls': cb.onDoubleSkulls?.(); break;
+      case 'resume-run': cb.onResumeRun?.(); break;
+      case 'discard-run': cb.onDiscardRun?.(); break;
       case 'draft-pick': cb.onDraftPick?.(id); break;
       case 'draft-reroll': cb.onDraftReroll?.(); break;
       case 'draft-skip': cb.onDraftSkip?.(); break;
@@ -1121,7 +1144,7 @@ export class UI {
       this.hideScreens();
       this.showPause();
     } else if (from === 'meta' || from === 'maps' || from === 'settings' || from === 'howto') {
-      this.showTitle(this._save);
+      this.showTitle(this._save, { activeRun: this._activeRun });
     }
   }
 
@@ -1141,6 +1164,8 @@ export class UI {
   showTitle(save = {}, opts = {}) {
     this._save = save || {};
     this._settings = { ...this._settings, ...(this._save.settings || {}) };
+    const activeRun = opts?.activeRun || null;
+    this._activeRun = activeRun;
     this.el.hud.hidden = true;
     this.el.pause.hidden = true;
     this._clearBanner();
@@ -1149,7 +1174,38 @@ export class UI {
       ? !!opts.hasAffordableMeta
       : (Number(this._save.meta) || 0) >= 35;
 
-    this._showScreen('title', 'gd-title-screen', `
+    let resumeHtml = '';
+    if (activeRun) {
+      const awaitingDraft = !!activeRun.awaitingDraft;
+      const headerTag = awaitingDraft ? 'REWARD DRAFT READY' : 'RUN IN PROGRESS';
+      const realmName = activeRun.mapName || activeRun.mapId || 'Saved Realm';
+      const raidNum = Number(activeRun.raid) || 0;
+      const raidLabel = awaitingDraft ? `R${raidNum} DRAFT` : `R${raidNum + 1}`;
+      const spotsUsed = Array.isArray(activeRun.turrets) ? activeRun.turrets.length : 0;
+      const maxSpots = Number(activeRun.maxSpots) || 5;
+      const hpCur = Math.max(0, Math.round(Number(activeRun.health) || 0));
+      const hpMax = Math.round(Number(activeRun.maxHealth) || 16);
+      const coins = Math.floor(Number(activeRun.coins) || 0);
+      resumeHtml = `
+      <section class="gd-resume-card ${awaitingDraft ? 'gd-resume-draft' : ''}" aria-label="Resume saved run">
+        <div class="gd-resume-info">
+          <div class="gd-resume-tag">${headerTag}</div>
+          <div class="gd-resume-realm">${esc(realmName)}</div>
+          <div class="gd-resume-stats">
+            <span class="gd-resume-stat gd-resume-raid">${esc(raidLabel)}</span>
+            <span class="gd-resume-stat">${spotPinSvg(11, '#e8b84b')}${fmt(spotsUsed)}/${fmt(maxSpots)} SPOTS</span>
+            <span class="gd-resume-stat">${heartSvg(11)}HP ${fmt(hpCur)}/${fmt(hpMax)}</span>
+            <span class="gd-resume-stat gd-resume-coins">${coinSvg(11)}${fmt(coins)}c</span>
+          </div>
+        </div>
+        <div class="gd-resume-actions">
+          <button type="button" class="gd-btn gd-btn-primary gd-resume-btn" data-act="resume-run">${playSvg(16, '#f5eedc')} RESUME RUN</button>
+          <button type="button" class="gd-resume-discard" data-act="discard-run" aria-label="Discard saved run" title="Discard saved run">×</button>
+        </div>
+      </section>`;
+    }
+
+    this._showScreen('title', `gd-title-screen${activeRun ? ' gd-has-resume' : ''}`, `
       <div class="gd-title-topbar">
         <div class="gd-title-stats">
           ${this._skullsChip(this._save)}
@@ -1167,6 +1223,7 @@ export class UI {
           <span class="gd-name-accent">DEFENSE</span>
         </h1>
       </div>
+      ${resumeHtml}
       <div class="gd-title-dock">
         <button type="button" class="gd-btn gd-btn-primary gd-title-play" data-act="play">${playSvg(22, '#f5eedc')} PLAY</button>
         <button type="button" class="gd-btn gd-btn-gold gd-title-meta" data-act="meta-open">
@@ -1203,23 +1260,31 @@ export class UI {
   }
 
   _mapUnlocked(map) {
-    const save = this._save || {};
-    if (!map.unlockAfter) return true;
-    if (Array.isArray(save.unlockedMaps) && save.unlockedMaps.includes(map.id)) return true;
-    if ((save.stars?.[map.id] || 0) > 0 || (save.bestWave?.[map.id] || 0) > 0) return true;
-    return false;
+    return isRealmUnlocked(map, this._save);
   }
 
   _mapCard(map) {
     const save = this._save || {};
     const unlocked = this._mapUnlocked(map);
+    const status = realmUnlockStatus(map, save);
     const best = Number(save.bestWave?.[map.id]) || 0;
     const skullMult = Number(map.skullBonus) || 1;
-    const prevName = this._maps.find((m) => m.id === map.unlockAfter)?.name;
-    const lockMsg = prevName ? `Play ${prevName} to unlock` : 'Unlock earlier realm first';
+    const reqRaid = Number(status?.reqRaid) || 0;
+    const bestRaid = Math.max(0, Number(status?.bestRaid) || 0);
+    const reqSkulls = Number(status?.reqSkulls) || 0;
+    const skullsSpent = Math.max(0, Number(status?.skullsSpent) || 0);
+    const lockParts = [];
+    if (reqRaid > 0) lockParts.push(`R${fmt(reqRaid)} (${fmt(bestRaid)}/${fmt(reqRaid)})`);
+    if (reqSkulls > 0) lockParts.push(`${fmt(skullsSpent)}/${fmt(reqSkulls)} Skulls`);
+    const lockText = lockParts.length ? lockParts.join(' · or ') : (status?.label || 'Locked');
+    const lockMsg = status?.label || lockText;
+    const raidRatio = reqRaid > 0 ? bestRaid / reqRaid : 0;
+    const skullRatio = reqSkulls > 0 ? skullsSpent / reqSkulls : 0;
+    const lockPct = Math.round(Math.max(0, Math.min(1, Math.max(raidRatio, skullRatio))) * 100);
     const biome = String(map.biome || 'graveyard').toLowerCase().replace(/[^a-z]/g, '') || 'graveyard';
     const biomeBadge = `<span class="gd-map-biome gd-biome-${esc(biome)}">${esc(BIOME_LABELS[biome] || biome.toUpperCase())}</span>`;
-    const mech = !map.mesaMode && map.mechanic ? `<span class="gd-map-mech">${esc(map.mechanic.name || map.mechanic.type)}</span>` : '';
+    const showMech = map.mechanic && !['burrow', 'whirlpool', 'briar'].includes(map.mechanic.type);
+    const mech = showMech ? `<span class="gd-map-mech">${esc(map.mechanic.name || map.mechanic.type)}</span>` : '';
     const diffRaw = map.difficulty ? String(map.difficulty).trim() : '';
     const diffCls = diffRaw.toLowerCase().replace(/[^a-z]/g, '');
     const diffBadge = diffRaw ? `<span class="gd-map-diff gd-diff-${esc(diffCls)}">${esc(diffRaw.toUpperCase())}</span>` : '';
@@ -1242,7 +1307,10 @@ export class UI {
           </div>
           ${unlocked
             ? `<button type="button" class="gd-map-play" data-act="map" data-id="${esc(map.id)}">${playSvg(14, '#f5eedc')} START RUN</button>`
-            : `<div class="gd-map-lock">${lockSvg(13)} ${esc(lockMsg)}</div>`}
+            : `<div class="gd-map-lock">
+                 <div class="gd-map-lock-row">${lockSvg(13)}<span>${esc(lockText)}</span></div>
+                 <div class="gd-map-lock-bar" aria-hidden="true"><div class="gd-map-lock-fill" style="width:${lockPct}%"></div></div>
+               </div>`}
         </div>
       </article>`;
   }
@@ -2071,10 +2139,12 @@ export class UI {
 
   toast(msg) {
     if (!msg) return;
-    this.el.toast.textContent = String(msg);
+    const text = String(msg);
+    this.el.toast.textContent = text;
     this.el.toast.classList.add('gd-toast-show');
     clearTimeout(this._toastTimer);
-    this._toastTimer = setTimeout(() => this.el.toast.classList.remove('gd-toast-show'), 2200);
+    const ms = text.length > 36 ? 4000 : 2200;
+    this._toastTimer = setTimeout(() => this.el.toast.classList.remove('gd-toast-show'), ms);
   }
 
   clearToast() {

@@ -1,10 +1,13 @@
-// Persistent progression: meta currency, unlocks, stars, settings.
-const KEY = 'horde-defense-save-v2'
-const LEGACY_KEY = 'graveyard-defense-save-v1'
+// Persistent progression: meta currency, unlocks, settings, and mid-run checkpoints.
+export const STAR_TO_SKULL_RATE = 25
+
+const KEY = 'horde-defense-save-v3'
+const RUN_KEY = 'horde-defense-run-v3'
+const LEGACY_KEYS = ['horde-defense-save-v2', 'graveyard-defense-save-v1']
 
 export function defaultSave() {
   return {
-    version: 2,
+    version: 3,
     meta: 0, // skulls, earned win or lose
     metaLevels: {},
     unlockedMaps: [],
@@ -12,38 +15,106 @@ export function defaultSave() {
     bestWave: {},
     weaponsUnlocked: [],
     settings: { music: 0.5, sfx: 0.8, quality: 'high' },
-    stats: { runs: 0, victories: 0, kills: 0, waves: 0 },
+    stats: { runs: 0, victories: 0, kills: 0, waves: 0, skullsSpent: 0 },
+    migrationNotice: null,
   }
 }
 
 function mergeSave(parsed) {
   const base = defaultSave()
   if (!parsed || typeof parsed !== 'object') return base
+  const rawStats = parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {}
+  const notice = parsed.migrationNotice && typeof parsed.migrationNotice === 'object'
+    ? { ...parsed.migrationNotice }
+    : null
   return {
     ...base,
     ...parsed,
-    version: 2,
+    version: 3,
     meta: typeof parsed.meta === 'number' && Number.isFinite(parsed.meta) ? parsed.meta : base.meta,
     settings: { ...base.settings, ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}) },
-    stats: { ...base.stats, ...(parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {}) },
+    stats: {
+      ...base.stats,
+      ...rawStats,
+      skullsSpent: typeof rawStats.skullsSpent === 'number' && Number.isFinite(rawStats.skullsSpent) && rawStats.skullsSpent > 0
+        ? rawStats.skullsSpent
+        : 0,
+    },
     metaLevels: parsed.metaLevels && typeof parsed.metaLevels === 'object' ? { ...parsed.metaLevels } : {},
     stars: parsed.stars && typeof parsed.stars === 'object' ? { ...parsed.stars } : {},
     bestWave: parsed.bestWave && typeof parsed.bestWave === 'object' ? { ...parsed.bestWave } : {},
     unlockedMaps: Array.isArray(parsed.unlockedMaps) ? [...parsed.unlockedMaps] : [],
     weaponsUnlocked: Array.isArray(parsed.weaponsUnlocked) ? [...parsed.weaponsUnlocked] : [],
+    migrationNotice: notice,
   }
 }
 
-export function loadSave() {
+function migrateLegacySave(parsed, metaUpgrades) {
+  const migrated = mergeSave(parsed)
+  const unlockSet = new Set(
+    migrated.unlockedMaps.filter((id) => typeof id === 'string' && id.length > 0)
+  )
+  if (parsed?.stars && typeof parsed.stars === 'object') {
+    for (const [id, val] of Object.entries(parsed.stars)) {
+      if ((Number(val) || 0) > 0) unlockSet.add(id)
+    }
+  }
+  if (parsed?.bestWave && typeof parsed.bestWave === 'object') {
+    for (const [id, val] of Object.entries(parsed.bestWave)) {
+      if ((Number(val) || 0) > 0) unlockSet.add(id)
+    }
+  }
+  migrated.unlockedMaps = [...unlockSet]
+
+  const totalStars = parsed?.stars && typeof parsed.stars === 'object'
+    ? Object.values(parsed.stars).reduce((acc, v) => acc + Math.max(0, Math.floor(Number(v) || 0)), 0)
+    : 0
+  if (totalStars > 0) {
+    const granted = totalStars * STAR_TO_SKULL_RATE
+    migrated.meta += granted
+    migrated.migrationNotice = {
+      starsConverted: totalStars,
+      skullsGranted: granted,
+      rate: STAR_TO_SKULL_RATE,
+    }
+  } else {
+    migrated.migrationNotice = null
+  }
+  migrated.stars = {}
+
+  if (!(parsed?.stats?.skullsSpent > 0) && Array.isArray(metaUpgrades)) {
+    let spent = 0
+    for (const up of metaUpgrades) {
+      if (!up || typeof up.id !== 'string') continue
+      const lvl = Math.max(0, Math.floor(Number(migrated.metaLevels[up.id]) || 0))
+      for (let l = 0; l < lvl; l++) {
+        spent += metaCost(up, l)
+      }
+    }
+    migrated.stats.skullsSpent = spent
+  }
+  migrated.version = 3
+  return migrated
+}
+
+export function loadSave(metaUpgrades = null) {
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) {
-      return mergeSave(JSON.parse(raw))
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed === 'object' && (Number(parsed.version) || 0) < 3) {
+        const migrated = migrateLegacySave(parsed, metaUpgrades)
+        storeSave(migrated)
+        return migrated
+      }
+      return mergeSave(parsed)
     }
-    const legacyRaw = localStorage.getItem(LEGACY_KEY)
-    if (legacyRaw) {
-      const migrated = mergeSave(JSON.parse(legacyRaw))
-      try { localStorage.setItem(KEY, JSON.stringify(migrated)) } catch { /* private mode */ }
+    for (const legacyKey of LEGACY_KEYS) {
+      const legacyRaw = localStorage.getItem(legacyKey)
+      if (!legacyRaw) continue
+      const parsed = JSON.parse(legacyRaw)
+      const migrated = migrateLegacySave(parsed, metaUpgrades)
+      storeSave(migrated)
       return migrated
     }
     return defaultSave()
@@ -54,6 +125,29 @@ export function loadSave() {
 
 export function storeSave(save) {
   try { localStorage.setItem(KEY, JSON.stringify(save)) } catch { /* private mode */ }
+}
+
+export function loadActiveRun() {
+  try {
+    const raw = localStorage.getItem(RUN_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || parsed.v !== 1 || !parsed.mapId) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+export function saveActiveRun(runState) {
+  try {
+    if (!runState || typeof runState !== 'object' || runState.v !== 1 || !runState.mapId) return
+    localStorage.setItem(RUN_KEY, JSON.stringify(runState))
+  } catch { /* private mode */ }
+}
+
+export function clearActiveRun() {
+  try { localStorage.removeItem(RUN_KEY) } catch { /* private mode */ }
 }
 
 export function metaLevel(save, id) { return save.metaLevels[id] || 0 }

@@ -16,7 +16,7 @@
 
 import {
   WORLD_L, WORLD_P, orientMap,
-  CHANNEL_BASE_W, buildSplineRoute, distToSplineSamples,
+  CHANNEL_BASE_W, buildSplineRoute, distToSplineSamples, MAP_GOBLINS,
 } from '../data/gameData.js';
 
 const OUTLINE = '#140f0a';
@@ -249,13 +249,42 @@ function drawEnemyFrame(ctx, ox, behavior, frame, tint, id, opts) {
   const sway = [-0.6, 0, 0.6, 0][frame];
   const cx = ox + 18 + sway;
   const big = behavior === 'boss' ? 1.5 : behavior === 'brute' ? 1.3 : 1;
+  const body = opts?.body || null;
   ctx.save();
   // ears: two tiny triangles
-  poly(ctx, [[cx - 3.4 * big, 19 + bob], [cx - 7.2 * big, 14.5 + bob], [cx - 2.2 * big, 22 + bob]], '#e8e4da');
-  poly(ctx, [[cx + 3.4 * big, 19 + bob], [cx + 7.2 * big, 14.5 + bob], [cx + 2.2 * big, 22 + bob]], '#e8e4da');
+  poly(ctx, [[cx - 3.4 * big, 19 + bob], [cx - 7.2 * big, 14.5 + bob], [cx - 2.2 * big, 22 + bob]], body || '#e8e4da');
+  poly(ctx, [[cx + 3.4 * big, 19 + bob], [cx + 7.2 * big, 14.5 + bob], [cx + 2.2 * big, 22 + bob]], body || '#e8e4da');
   // body blob + head dot (single patch)
-  ell(ctx, cx, 25.5 + bob, 4.6 * big, 4.2 * big, '#f2eee2');
-  circ(ctx, cx, 19.5 + bob, 3.9 * big, '#ffffff');
+  ell(ctx, cx, 25.5 + bob, 4.6 * big, 4.2 * big, body || '#f2eee2');
+  circ(ctx, cx, 19.5 + bob, 3.9 * big, body || '#ffffff');
+  // Per-map marking: 1-2px accessory so each map's river reads distinct.
+  if (opts?.mark && opts?.markType) {
+    const m = opts.mark;
+    if (opts.markType === 'cap') {
+      ctx.beginPath(); ctx.arc(cx, 18.6 + bob, 4.0 * big, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.lineTo(cx + 4.0 * big, 17.8 + bob); ctx.lineTo(cx - 4.0 * big, 17.8 + bob); ctx.closePath();
+      ctx.fillStyle = m; ctx.fill();
+    } else if (opts.markType === 'hood') {
+      ctx.beginPath(); ctx.arc(cx, 19.5 + bob, 4.6 * big, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.lineTo(cx + 3.4 * big, 20.5 + bob); ctx.lineTo(cx - 3.4 * big, 20.5 + bob); ctx.closePath();
+      ctx.fillStyle = m; ctx.fill();
+      circ(ctx, cx, 19.8 + bob, 2.6 * big, body || '#ffffff');
+    } else if (opts.markType === 'fin') {
+      poly(ctx, [[cx - 1.2, 16.5 + bob], [cx + 0.4, 11.5 + bob], [cx + 2.2, 16.8 + bob]], m);
+    } else if (opts.markType === 'band') {
+      ctx.fillStyle = m; ctx.fillRect(cx - 3.9 * big, 17.2 + bob, 7.8 * big, 1.9);
+    } else if (opts.markType === 'stripe') {
+      ctx.fillStyle = m; ctx.fillRect(cx - 4.4 * big, 23.6 + bob, 8.8 * big, 2.0);
+    } else if (opts.markType === 'leaf') {
+      ell(ctx, cx + 1.6, 14.8 + bob, 2.6, 1.5, m);
+      ell(ctx, cx - 1.4, 15.4 + bob, 2.2, 1.3, m);
+    } else if (opts.markType === 'dot') {
+      circ(ctx, cx, 17.6 + bob, 1.7, m);
+    } else if (opts.markType === 'horns') {
+      poly(ctx, [[cx - 3.6, 17 + bob], [cx - 5.6, 12.6 + bob], [cx - 1.8, 15.6 + bob]], m);
+      poly(ctx, [[cx + 3.6, 17 + bob], [cx + 5.6, 12.6 + bob], [cx + 1.8, 15.6 + bob]], m);
+    }
+  }
   if (behavior === 'boss') {
     poly(ctx, [[cx - 4, 14 + bob], [cx - 4, 9.5 + bob], [cx - 1.6, 12 + bob], [cx, 8.8 + bob], [cx + 1.6, 12 + bob], [cx + 4, 9.5 + bob], [cx + 4, 14 + bob]], '#f2b81e');
   } else if (behavior === 'armored' || behavior === 'shield') {
@@ -268,12 +297,12 @@ function drawEnemyFrame(ctx, ox, behavior, frame, tint, id, opts) {
   ctx.restore();
 }
 
-function enemySheet(behavior, tint, id) {
+function enemySheet(behavior, tint, id, opts) {
   // 2x supersampled frame (72x88) for HD clarity; engine scale compensates.
   const c = mkCanvas(72 * 4, 88);
   const ctx = c.getContext('2d');
   ctx.scale(2, 2);
-  for (let f = 0; f < 4; f++) drawEnemyFrame(ctx, f * 36, behavior, f, tint, id);
+  for (let f = 0; f < 4; f++) drawEnemyFrame(ctx, f * 36, behavior, f, tint, id, opts);
   return c;
 }
 
@@ -1634,6 +1663,13 @@ export function createTextures(scene, data) {
 
   if (!scene.textures.exists('enemy_patch')) {
     addSheet(scene, 'enemy_patch', enemySheet('normal', null, 'patch'), 72, 88);
+  }
+  // Per-map goblin patches: baked body color + marking (engine shade-tints).
+  for (const [mapId, style] of Object.entries(MAP_GOBLINS || {})) {
+    const key = 'enemy_patch_' + mapId;
+    if (!scene.textures.exists(key)) {
+      addSheet(scene, key, enemySheet('normal', null, key, style), 72, 88);
+    }
   }
   if (!scene.textures.exists('ally_skeleton')) {
     addSheet(scene, 'ally_skeleton', allySkeletonSheet(), 72, 88);

@@ -14,7 +14,7 @@ export function defaultSave() {
     stars: {},
     bestWave: {},
     weaponsUnlocked: [],
-    settings: { music: 0.5, sfx: 0.8, quality: 'high' },
+    settings: { music: 0.5, sfx: 0.8, quality: 'high', vibration: true },
     stats: { runs: 0, victories: 0, kills: 0, waves: 0, skullsSpent: 0 },
     migrationNotice: null,
   }

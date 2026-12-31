@@ -3,7 +3,7 @@
 // No CSS gradients, no neon, no emojis as game art — real sprite data URLs with crisp inline SVG fallbacks.
 
 import { getWeaponIconDataUrl } from '../art/textures.js';
-import { isRealmUnlocked, realmUnlockStatus, ENEMY_GUIDE, WEAPONS, weaponRole } from '../data/gameData.js';
+import { isRealmUnlocked, realmUnlockStatus, ENEMY_GUIDE, WEAPONS, weaponRole, goblinStyleFor, bossStyleFor } from '../data/gameData.js';
 
 const BUILD_STATES = new Set(['build', 'building', 'prep', 'prepare', 'idle', 'placement', 'ready']);
 const BIOME_FILTERS = ['all', 'graveyard', 'undersea', 'volcano', 'tundra', 'jungle', 'desert'];
@@ -146,10 +146,10 @@ function fmtK(v) {
 }
 
 function fmtHp(v) {
+  // Keep HP is integer-only (100 base, 1 dmg per normal goblin leak).
   const n = Number(v);
   if (!Number.isFinite(n)) return '0';
-  const r = Math.round(Math.max(0, n) * 10) / 10;
-  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+  return String(Math.round(Math.max(0, n)));
 }
 
 function fmtNum(v) {
@@ -773,7 +773,7 @@ export class UI {
             <span class="gd-top-pill gd-wave-chip" data-ref="wave">RAID 1</span>
             <div class="gd-top-pill gd-hp-pill" data-ref="healthBox">
               <div class="gd-health-fill" data-ref="healthFill"></div>
-              <span class="gd-health-text">${heartSvg(11)}<span data-ref="healthLabel">16/16</span><span class="gd-hp-tick" data-ref="hpTick" hidden></span></span>
+              <span class="gd-health-text">${heartSvg(11)}<span data-ref="healthLabel">100/100</span><span class="gd-hp-tick" data-ref="hpTick" hidden></span></span>
             </div>
             <div class="gd-top-pill gd-coins-chip">
               <span class="gd-coin-ico">${coinSvg(13)}</span>
@@ -1095,6 +1095,7 @@ export class UI {
         if (id === 'power' || id === 'rapid') cb.onOverclockTurret?.(id);
         break;
       case 'turret-sell': cb.onSellTurret?.(); break;
+      case 'turret-remove': cb.onRemoveTurret?.(); break;
       case 'turret-move': cb.onMoveTurret?.(); break;
       case 'upgrades-open': cb.onOpenUpgrades?.(); break;
       case 'upgrades-close': this.hideScreens(); break;
@@ -1273,8 +1274,12 @@ export class UI {
     const outCount = {};
     for (const e of map.graph?.edges || []) outCount[e.from] = (outCount[e.from] || 0) + 1;
     const forkCount = Object.values(outCount).filter((n) => n > 1).length;
+    const gob = goblinStyleFor(map);
+    const bosses = bossStyleFor(map);
     const identityLine = `<div class="gd-map-identity">${esc(map.layoutName || 'Mesa Map')} · ${gateCount} gate${gateCount === 1 ? '' : 's'} · ${forkCount} fork${forkCount === 1 ? '' : 's'}</div>`
-      + (showMech && map.mechanic.desc ? `<div class="gd-map-mech-desc">${esc(map.mechanic.name)}: ${esc(map.mechanic.desc)}</div>` : '');
+      + (showMech && map.mechanic.desc ? `<div class="gd-map-mech-desc">${esc(map.mechanic.name)}: ${esc(map.mechanic.desc)}</div>` : '')
+      + `<div class="gd-map-mech-desc"><span class="gd-guide-dot" style="background:${esc(gob.body)};border:2px solid ${esc(gob.mark)}"></span> ${esc(gob.label)}</div>`
+      + `<div class="gd-map-mech-desc">Mini-boss: ${esc(bosses.mini.name)} (${esc(bosses.mini.ability)}) · Boss: ${esc(bosses.boss.name)} (${esc(bosses.boss.ability)}) — always in the swarm</div>`;
     const diffRaw = map.difficulty ? String(map.difficulty).trim() : '';
     const diffCls = diffRaw.toLowerCase().replace(/[^a-z]/g, '');
     const diffBadge = diffRaw ? `<span class="gd-map-diff gd-diff-${esc(diffCls)}">${esc(diffRaw.toUpperCase())}</span>` : '';
@@ -1388,6 +1393,13 @@ export class UI {
           <span class="gd-setting-value" data-setting-value="sfx">${sfxPct}%</span>
         </div>
         <div class="gd-setting-row">
+          <label class="gd-setting-label" for="gd-set-vibration">Vibration on Keep hit</label>
+          <select id="gd-set-vibration" data-setting="vibration">
+            <option value="on" ${s.vibration !== false ? 'selected' : ''}>On</option>
+            <option value="off" ${s.vibration === false ? 'selected' : ''}>Off</option>
+          </select>
+        </div>
+        <div class="gd-setting-row">
           <label class="gd-setting-label" for="gd-set-quality">Quality</label>
           <select id="gd-set-quality" data-setting="quality">
             ${qualities.map((q) => `<option value="${esc(q)}" ${q === s.quality ? 'selected' : ''}>${esc(label(q))}</option>`).join('')}
@@ -1404,6 +1416,8 @@ export class UI {
     const key = input.dataset.setting;
     if (key === 'quality') {
       this._settings.quality = input.value;
+    } else if (key === 'vibration') {
+      this._settings.vibration = input.value !== 'off';
     } else {
       const pctVal = Number(input.value) || 0;
       this._settings[key] = this._settingsScale === 1 ? pctVal / 100 : pctVal;
@@ -1419,11 +1433,16 @@ export class UI {
     const weaponRows = (data.weapons || []).map((w) => `
       <div class="gd-upg-weapon">
         <div class="gd-upg-name">${esc(w.name)} <span>×${fmt(w.placed)} placed</span></div>
-        <div class="gd-upg-rows">${w.rows.map((r) => `
+        <div class="gd-upg-rows">${w.rows.map((r) => {
+          const perLv = { dmg: 25, range: 8, rate: 12 }[r.stat] || 0;
+          const cur = perLv * (r.level || 0);
+          const nxt = perLv * ((r.level || 0) + 1);
+          return `
           <button type="button" class="gd-upg-btn" data-act="buy-upgrade" data-kind="weapon" data-id="${esc(w.id)}" data-stat="${esc(r.stat)}"
             ${r.cost == null || r.cost > data.coins ? 'disabled' : ''}>
-            ${esc(r.label)} ${esc(r.per)}<span>Lv ${fmt(r.level)}${r.cost == null ? ' · MAX' : ` · ${coinSvg(10)}${fmt(r.cost)}`}</span>
-          </button>`).join('')}
+            ${esc(r.label)} +${cur}% → +${nxt}%<span>Lv ${fmt(r.level)}${r.cost == null ? ' · MAX' : ` · ${coinSvg(10)}${fmt(r.cost)}`}</span>
+          </button>`;
+        }).join('')}
         </div>
       </div>`).join('');
     const abilityRows = (data.abilities || []).map((a) => `
@@ -1437,7 +1456,11 @@ export class UI {
         <p class="gd-upg-note">Placement is <b>FREE</b> on any mesa top. Coins buy upgrades only — here, between raids. Balance: ${coinSvg(12)} <b>${coins}</b></p>
         <button type="button" class="gd-upg-btn gd-upg-wide" data-act="buy-upgrade" data-kind="repair" data-id="keep" data-stat="repair"
           ${data.repairCost == null || data.repairCost > data.coins ? 'disabled' : ''}>
-          Repair Keep +6 HP (${fmtHp(data.health)}/${fmtHp(data.maxHealth)})<span>${data.repairCost == null ? 'FULL' : `${coinSvg(10)}${fmt(data.repairCost)}`}</span>
+          Repair Keep ${fmtHp(data.health)} → ${fmtHp(Math.min(data.maxHealth, data.health + 20))} HP<span>${data.repairCost == null ? 'FULL' : `${coinSvg(10)}${fmt(data.repairCost)}`}</span>
+        </button>
+        <button type="button" class="gd-upg-btn gd-upg-wide" data-act="buy-upgrade" data-kind="keep" data-id="keep" data-stat="maxhp"
+          ${data.keepCost == null || data.keepCost > data.coins ? 'disabled' : ''}>
+          Fortify Keep ${fmtHp(data.maxHealth)} → ${fmtHp(data.maxHealth + 10)} Max HP (Lv ${fmt(data.keepLevel || 0)})<span>${data.keepCost == null ? 'MAX' : `${coinSvg(10)}${fmt(data.keepCost)}`}</span>
         </button>
         ${weaponRows}
         ${abilityRows}
@@ -1449,10 +1472,10 @@ export class UI {
 
   showHowTo() {
     const loop = [
-      ['1 · BUILD — PLACEMENT FREE', 'Tap a weapon, tap ANY mesa top to place it. No spot points, no coin cost. Limit is weapon spots (start 5, draft +Spot) and types you own. Weapons are permanent all run; MOVE repositions free between raids. Fixed guns aim down one corridor — drag to rotate.'],
+      ['1 · BUILD — PLACEMENT FREE', 'Tap a weapon, tap ANY mesa top to place it. No spot points, no coin cost. Limit is weapon spots (start 5, +1 every cleared raid) and types you own. Weapons stay all run; MOVE repositions free, REMOVE frees the spot — both between raids. Keep starts at 100 HP; each leaked goblin deals 1 damage (brutes 5, boss 25). Fixed guns aim down one corridor — drag to rotate.'],
       ['2 · RAID', 'Thousands of goblins pour from the gates as a river. It forks around mesas — one gun cannot cover every branch.'],
-      ['3 · DRAFT + UPGRADES', 'Clear a raid, draft 1 of 3 free: new weapon type, +1 spot, relic or ability. Coins earned in raids buy UPGRADES only, outside battle: per-weapon damage/range/rate, ability power, keep repair (UPGRADES button between raids).'],
-      ['4 · ESCALATE', 'Every raid: more goblins, more HP, more armor, more elites. Boss every 5 raids. Events: elite surge, golden rush.'],
+      ['3 · DRAFT + UPGRADES', 'Clear a raid: +1 weapon spot automatically, plus draft 1 of 3 free — new weapon type, weapon upgrade, relic or ability. Growth comes from these picks; base weapons start weak. Coins buy UPGRADES only, outside battle: per-weapon damage/range/rate, ability power, keep repair + fortify (UPGRADES button between raids).'],
+      ['4 · ESCALATE', 'Every raid gets considerably harder: more goblins, more HP, speed, armor and elites. A named mini-boss joins the swarm from raid 3, a named boss every 5 raids — never alone, always inside the river (mini-boss leak 10 HP, boss 25). Each map has its own goblin colors, mini-boss, boss and special attack; specials telegraph with shrinking rings before they fire. Events: elite surge, golden rush. Phone vibrates lightly when the Keep is hit (Settings to turn off).'],
       ['5 · FALL', 'The Keep will fall. Depth reached is your score. Fangs bank either way.'],
       ['6 · META', 'Spend Fangs on permanent upgrades + new maps, then run again stronger.'],
     ].map(([h, b]) => `<section><h3>${h}</h3><p>${b}</p></section>`).join('');
@@ -1618,7 +1641,7 @@ export class UI {
       <div class="gd-panel gd-draft-modal">
         <div class="gd-draft-head">
           <h2 class="gd-draft-heading">RAID ${fmt(raid)} CLEARED</h2>
-          <p class="gd-draft-sub">Choose 1 Reward</p>
+          <p class="gd-draft-sub">${opts.spotGranted ? `+1 WEAPON SPOT (now ${fmt(opts.maxSpots)}) · ` : ''}Choose 1 Reward</p>
         </div>
         <div class="gd-draft-grid">${cards}</div>
         <div class="gd-draft-foot">
@@ -2014,6 +2037,40 @@ export class UI {
     this._syncAimBar();
   }
 
+  // Placing mode: dock collapses to a slim translucent bar so the bottom
+  // of the map (keep + bottom mesas) stays visible and tappable.
+  setPlacing(on) {
+    this.el.hud.classList.toggle('gd-placing', !!on);
+    if (!on && this.el.aimBar) {
+      this.el.aimBar.style.left = '';
+      this.el.aimBar.style.top = '';
+      this.el.aimBar.style.right = '';
+      this.el.aimBar.style.bottom = '';
+      this.el.aimBar.style.transform = '';
+    }
+  }
+
+  // Float confirm/aim controls near the ghost (above the finger), clamped
+  // inside the viewport, instead of a fixed bar covering the bottom map.
+  positionAimBar(clientX, clientY) {
+    const bar = this.el.aimBar;
+    if (!bar || bar.hidden) return;
+    const w = bar.offsetWidth || 300;
+    const h = bar.offsetHeight || 46;
+    const vw = window.innerWidth || 390;
+    const vh = window.innerHeight || 844;
+    const x = Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, clientX));
+    // Above ghost by default; below if ghost is near the top.
+    let y = clientY - 64;
+    if (y < h + 56) y = clientY + 64;
+    y = Math.max(h / 2 + 52, Math.min(vh - h / 2 - 52, y));
+    bar.style.left = `${Math.round(x)}px`;
+    bar.style.top = `${Math.round(y)}px`;
+    bar.style.right = 'auto';
+    bar.style.bottom = 'auto';
+    bar.style.transform = 'translate(-50%, -50%)';
+  }
+
   _syncAimBar() {
     if (!this.el.aimBar) return;
     const inBuild = this.el.hud.classList.contains('gd-in-build') || !this.el.hud.classList.contains('gd-in-battle');
@@ -2137,6 +2194,9 @@ export class UI {
         <button type="button" class="gd-turret-sell" data-act="turret-move">
           MOVE<span class="gd-turret-btn-sub">FREE</span>
         </button>
+        <button type="button" class="gd-turret-remove" data-act="turret-remove">
+          REMOVE<span class="gd-turret-btn-sub">FREE</span>
+        </button>
       </div>`;
     } else if (canOverclock) {
       actionsHtml = `
@@ -2152,6 +2212,9 @@ export class UI {
         <button type="button" class="gd-turret-sell gd-turret-sell-full" data-act="turret-move">
           MOVE · FREE
         </button>
+        <button type="button" class="gd-turret-remove gd-turret-sell-full" data-act="turret-remove">
+          REMOVE · FREE
+        </button>
       </div>`;
     } else {
       actionsHtml = `
@@ -2161,6 +2224,9 @@ export class UI {
         </button>
         <button type="button" class="gd-turret-sell" data-act="turret-move">
           MOVE<span class="gd-turret-btn-sub">FREE</span>
+        </button>
+        <button type="button" class="gd-turret-remove" data-act="turret-remove">
+          REMOVE<span class="gd-turret-btn-sub">FREE</span>
         </button>
       </div>`;
     }

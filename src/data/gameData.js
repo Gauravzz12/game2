@@ -289,6 +289,57 @@ export const BIOME_MESA_PALETTES = {
 };
 
 // ---------------------------------------------------------------------------
+// MAP_GOBLINS — per-map goblin distinction: body color family + a 1-2px
+// marking baked into the patch texture, readable at river scale.
+// body = main patch color, mark = accessory color, markType = shape drawn
+// on the head/body (cap, hood, fin, band, stripe, leaf, dot, horns).
+// ---------------------------------------------------------------------------
+
+export const MAP_GOBLINS = {
+  'boot-hill':        { body: '#f5f1e2', mark: '#5d7d44', markType: 'cap',    label: 'Bone-white goblins, moss caps' },
+  'abyssal-reef':     { body: '#ffd9ec', mark: '#1b8fa8', markType: 'fin',    label: 'Pink goblins, teal fins' },
+  'ember-caldera':    { body: '#ec1c9c', mark: '#2b1408', markType: 'cap',    label: 'Magenta goblins, char-black caps' },
+  'flooded-crypts':   { body: '#e8f4f2', mark: '#2e6f8e', markType: 'hood',   label: 'Pale drowned goblins, blue hoods' },
+  'sunken-galleon':   { body: '#ffe9c9', mark: '#c94f38', markType: 'stripe', label: 'Sail-cream goblins, red stripes' },
+  'frostbite-glacier':{ body: '#e5486c', mark: '#bfe8ff', markType: 'dot',    label: 'Rose goblins, ice-blue dots' },
+  'overgrown-ziggurat':{ body: '#4fe03a', mark: '#14532d', markType: 'leaf',  label: 'Green goblins, dark leaf tufts' },
+  'scorched-dunes':   { body: '#f7f2df', mark: '#d97b29', markType: 'hood',   label: 'Sand-white goblins, sun hoods' },
+  'hollow-bell':      { body: '#e6dcff', mark: '#6d3bbf', markType: 'band',   label: 'Violet-pale goblins, purple bands' },
+  'sunken-king':      { body: '#ff5a3c', mark: '#1a0d0d', markType: 'horns',  label: 'Ember-red goblins, black horns' },
+};
+
+export function goblinStyleFor(map) {
+  const m = typeof map === 'string' ? MAPS.find((x) => x.id === map) : map;
+  return MAP_GOBLINS[m?.id] || MAP_GOBLINS['boot-hill'];
+}
+
+// ---------------------------------------------------------------------------
+// MAP_BOSSES — named mini-boss (raid 3+, recurring stronger) and boss
+// (every 5 raids) per map. Both ALWAYS arrive embedded in an escort swarm.
+// ability: summon (calls escort goblins to its gate), charge (speed burst),
+// shield (periodic damage shield), regen (heals over time).
+// tint = big distinctive patch color; leak: mini 10, boss 25 (integer).
+// ---------------------------------------------------------------------------
+
+export const MAP_BOSSES = {
+  'boot-hill':         { mini: { name: 'Old Gravedigger', ability: 'summon', tint: 0x8a9a5b }, boss: { name: 'The Goblin King', ability: 'summon', tint: 0xf2b81e } },
+  'abyssal-reef':      { mini: { name: 'Reef Warden', ability: 'shield', tint: 0x1b8fa8 }, boss: { name: 'The Leviathan', ability: 'charge', tint: 0x2e6f8e } },
+  'ember-caldera':     { mini: { name: 'Cinder Brute', ability: 'charge', tint: 0xd94f1e }, boss: { name: 'Molten Titan', ability: 'regen', tint: 0xff5a3c } },
+  'flooded-crypts':    { mini: { name: 'Drowned Cantor', ability: 'regen', tint: 0x5b8a72 }, boss: { name: 'The Sunken King', ability: 'summon', tint: 0x3a7ca5 } },
+  'sunken-galleon':    { mini: { name: 'Bosun Rotbeard', ability: 'summon', tint: 0xc94f38 }, boss: { name: 'Admiral Dreadtide', ability: 'charge', tint: 0x8e2f22 } },
+  'frostbite-glacier': { mini: { name: 'Rimefang', ability: 'charge', tint: 0x9fd4e8 }, boss: { name: 'The Frost Lord', ability: 'shield', tint: 0xd6f0ff } },
+  'overgrown-ziggurat':{ mini: { name: 'Vine Priest', ability: 'regen', tint: 0x2e7d32 }, boss: { name: 'The Jade Idol', ability: 'shield', tint: 0x1fae6b } },
+  'scorched-dunes':    { mini: { name: 'Dune Raider Chief', ability: 'charge', tint: 0xd97b29 }, boss: { name: 'The Dune Pharaoh', ability: 'summon', tint: 0xe8b13c } },
+  'hollow-bell':       { mini: { name: 'Bell Ringer', ability: 'shield', tint: 0x6d3bbf }, boss: { name: 'The Hollow Saint', ability: 'regen', tint: 0x9a6bff } },
+  'sunken-king':       { mini: { name: 'Obsidian Herald', ability: 'summon', tint: 0x4a2020 }, boss: { name: 'The Obsidian King', ability: 'shield', tint: 0x1a0d0d } },
+};
+
+export function bossStyleFor(map) {
+  const m = typeof map === 'string' ? MAPS.find((x) => x.id === map) : map;
+  return MAP_BOSSES[m?.id] || MAP_BOSSES['boot-hill'];
+}
+
+// ---------------------------------------------------------------------------
 // MAPS — 10 multi-biome realms across 6 biomes, each with a unique mechanic.
 // All 10 realms use organic flat-shaded mesa layouts (mesaMode: true).
 // ---------------------------------------------------------------------------
@@ -532,7 +583,7 @@ export const MAPS = [
     desc: 'Twin gates merge, fork around a mesa island, then fork again. Cover both branches or the river finds the gap.',
     waves: 10,
     startCoins: 150,
-    health: 16,
+    health: 100,
     unlockAfter: null,
     unlockRule: null,
     bossId: 'grave_king',
@@ -556,7 +607,7 @@ export const MAPS = [
     desc: 'Three gates feed a ring channel around the Keep itself. The river circles you, then strikes from below.',
     waves: 10,
     startCoins: 155,
-    health: 16,
+    health: 100,
     unlockAfter: null,
     unlockRule: null,
     bossId: 'leviathan',
@@ -581,7 +632,7 @@ export const MAPS = [
     desc: 'One gate, three-way delta. The braid crosses itself — pressure can come down any channel.',
     waves: 10,
     startCoins: 160,
-    health: 16,
+    health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 4, skullsSpent: 80 },
     bossId: 'molten_titan',
@@ -607,7 +658,7 @@ export const MAPS = [
     desc: 'Two gates cross in an X at the flood basin, split wide, and rejoin at the vault fork.',
     waves: 10,
     startCoins: 170,
-    health: 16,
+    health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 6, skullsSpent: 120 },
     bossId: 'grave_king',
@@ -632,7 +683,7 @@ export const MAPS = [
     desc: 'Three wide mouths funnel into one narrow choke. Hold the choke — then survive the hull split.',
     waves: 10,
     startCoins: 175,
-    health: 18,
+    health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 8, skullsSpent: 220 },
     bossId: 'leviathan',
@@ -654,7 +705,7 @@ export const MAPS = [
     desc: 'Narrow zigzag switchbacks with a late side gate. Long exposure — if your arcs actually cover the rows.',
     waves: 10,
     startCoins: 180,
-    health: 18,
+    health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 10, skullsSpent: 350 },
     bossId: 'frost_lord',
@@ -679,7 +730,7 @@ export const MAPS = [
     desc: 'One gate spirals inward around the temple to a central Keep. Every ring is a new front line.',
     waves: 10,
     startCoins: 190,
-    health: 18,
+    health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 12, skullsSpent: 520 },
     bossId: 'grave_king',
@@ -700,7 +751,7 @@ export const MAPS = [
     desc: 'A long S-canyon with a side gate and a dune fork. The river changes direction five times.',
     waves: 10,
     startCoins: 195,
-    health: 18,
+    health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 14, skullsSpent: 750 },
     bossId: 'dune_pharaoh',
@@ -724,7 +775,7 @@ export const MAPS = [
     desc: 'Concentric terrace arcs: outer ring, inner ring, then straight down the chapel nave to the Keep.',
     waves: 10,
     startCoins: 205,
-    health: 20,
+    health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 16, skullsSpent: 1050 },
     bossId: 'grave_king',
@@ -749,7 +800,7 @@ export const MAPS = [
     desc: 'A figure-8: twin upper loops cross at the centre, twin lower loops race to the Throne.',
     waves: 10,
     startCoins: 220,
-    health: 20,
+    health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 20, skullsSpent: 1500 },
     bossId: 'molten_titan',
@@ -1085,7 +1136,7 @@ export const ENEMY_GUIDE = [
   { behavior: 'healer', name: 'Healer', color: '#8fe08a', desc: 'Heals the river around it. Focus it early.' },
   { behavior: 'ghost', name: 'Sneak', color: '#bfe8ff', desc: 'Phases through bolts. Chain, beam, frost and stun hold it.' },
   { behavior: 'splitter', name: 'Splitter', color: '#ff7a3c', desc: 'Shatters into fast imps when killed.' },
-  { behavior: 'boss', name: 'Boss', color: '#f2b81e', desc: 'Huge gold tank every 5 raids. Everything on it, now.' },
+  { behavior: 'boss', name: 'Mini-boss / Boss', color: '#f2b81e', desc: 'Named per map, always inside the swarm. Mini-boss from raid 3 (leak 10), boss every 5 raids (leak 25). Summon, charge, shield or regen — everything on it, now.' },
   { behavior: 'golden', name: 'Golden', color: '#f5c542', desc: 'Bonus runner worth a fortune. Harmless if it leaks.' },
 ];
 
@@ -1105,7 +1156,14 @@ export function threatPreview(map, raid) {
     : plan.event === 'elite-surge' ? 'ELITE SURGE — one branch gets heavy'
     : plan.event === 'golden-rush' ? 'GOLDEN RUSH — catch the gold goblins'
     : null;
-  return { raid, total: plan.total, event: plan.event, eventText, types, armorBonus: plan.armorBonus, eliteChance: plan.eliteChance, boss: plan.boss };
+  const bosses = bossStyleFor(map);
+  return {
+    raid, total: plan.total, event: plan.event, eventText, types,
+    armorBonus: plan.armorBonus, eliteChance: plan.eliteChance, boss: plan.boss,
+    goblin: goblinStyleFor(map),
+    miniBoss: plan.miniBoss ? { count: plan.miniBoss, name: bosses.mini.name, ability: bosses.mini.ability } : null,
+    bossInfo: plan.boss ? { count: plan.boss, name: bosses.boss.name, ability: bosses.boss.ability } : null,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1348,7 +1406,7 @@ export const META_UPGRADES = [
   },
   {
     id: 'gate_reinforcement', name: 'Gate Reinforcement', max: 5, baseCost: 40, growth: 1.6,
-    desc: '+5 gate health on every map.', perLevel: { health: 5 },
+    desc: '+10 Keep health on every map (100 base).', perLevel: { health: 10 },
   },
   {
     id: 'sharpened_bone', name: 'Sharpened Bone', max: 8, baseCost: 50, growth: 1.55,
@@ -1426,7 +1484,7 @@ export const META_UPGRADES = [
   },
   {
     id: 'fortified_walls', name: 'Mended Gates', max: 5, baseCost: 45, growth: 1.55,
-    desc: 'Restore +2 gate health after clearing each wave.', perLevel: { waveHeal: 2 },
+    desc: 'Restore +6 Keep health after clearing each raid.', perLevel: { waveHeal: 6 },
   },
   {
     id: 'field_forging', name: 'Field Forging', max: 5, baseCost: 55, growth: 1.65,
@@ -1494,17 +1552,25 @@ export function wavePlan(map, raid) {
   // Jam-packed river hordes: ~3.5x bodies vs the old trickle, each far weaker
   // and worth far less, so total raid HP pool and coin income stay in the
   // same band while the channel visually fills shoulder-to-shoulder.
-  const total = Math.min(90000, Math.round(4200 * Math.pow(1.07, r - 1) * (1 + tier * 0.12)));
+  // Incremental-roguelike curve (user: tough, each raid considerably
+  // harder): raid 1 is clearable-but-bloody with 5 weak weapons, then
+  // count/HP/speed/elites all climb steeply; growth comes from the
+  // after-raid draft + automatic +1 spot, not base weapon power.
+  const total = Math.min(90000, Math.round(1750 * Math.pow(1.145, r - 1) * (1 + tier * 0.12)));
   const interval = 0.0032; // per-goblin spawn pacing; packs stream continuously
-  const hpMul = (0.68 + (r - 1) * 0.055 + Math.max(0, r - 6) ** 2 * 0.06) * (1 + tier * 0.3);
+  const hpMul = (0.52 + (r - 1) * 0.07 + Math.max(0, r - 6) ** 2 * 0.085) * (1 + tier * 0.3);
   const rewardMul = 0.055 * Math.pow(0.94, r - 1);
-  const speedMul = Math.min(2.35, 1.62 + (r - 1) * 0.03 + tier * 0.03);
+  const speedMul = Math.min(2.35, 1.62 + (r - 1) * 0.035 + tier * 0.03);
   const armorBonus = Math.floor(Math.max(0, r - 1) / 3) + Math.floor(tier / 2);
-  const eliteChance = r < 2 ? 0.015 : Math.min(0.26, 0.04 + (r - 2) * 0.018 + tier * 0.02);
+  const eliteChance = r < 2 ? 0.015 : Math.min(0.30, 0.04 + (r - 2) * 0.022 + tier * 0.02);
 
   const boss = r % 5 === 0 ? Math.min(4, Math.floor(r / 5)) : 0;
   const bossHpMul = (0.68 + (r - 1) * 0.30 + Math.max(0, r - 4) ** 2 * 0.14) * (1 + tier * 0.3) * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45);
   const bossId = m.bossId || 'grave_king';
+  // Mini-boss: first at raid 3, then every non-boss raid, recurring
+  // stronger (count + HP grow). Always embedded in an escort swarm.
+  const miniBoss = (r >= 3 && !boss) ? Math.min(3, 1 + Math.floor((r - 3) / 4)) : 0;
+  const miniHpMul = bossHpMul * 0.26;
 
   const mixTable = BIOME_MIX[m.biome] || BIOME_MIX.graveyard;
   const effectiveWave = r + tier * 2;
@@ -1525,7 +1591,7 @@ export function wavePlan(map, raid) {
   }
 
   const event = boss ? 'boss' : (r % 4 === 3 ? 'elite-surge' : (r % 3 === 2 ? 'golden-rush' : null));
-  return { total, interval, mix, hpMul, bossHpMul, rewardMul, speedMul, armorBonus, eliteChance, boss, bossId, event };
+  return { total, interval, mix, hpMul, bossHpMul, rewardMul, speedMul, armorBonus, eliteChance, boss, bossId, miniBoss, miniHpMul, event };
 }
 
 // ---------------------------------------------------------------------------
@@ -1549,13 +1615,14 @@ export function turretStats(weapon, level, spec = null) {
     ...base,
     level: lvl,
     spec: spec || null,
-    damage: base.damage * Math.pow(1.45, n),
+    // Base weapons start weak (0.85x); levels/draft carry the growth.
+    damage: base.damage * 0.85 * Math.pow(1.52, n),
     range: base.range * Math.pow(1.06, n),
     rate: base.rate * Math.pow(1.12, n),
     aoe: base.aoe ? base.aoe * Math.pow(1.1, n) : 0,
     slow: base.slow ? Math.min(0.85, base.slow + 0.04 * n) : 0,
     slowDur: base.slowDur ? base.slowDur * Math.pow(1.15, n) : 0,
-    dot: base.dot ? base.dot * Math.pow(1.45, n) : 0,
+    dot: base.dot ? base.dot * 0.85 * Math.pow(1.52, n) : 0,
     chain: base.chain ? base.chain + Math.floor(n / 2) + (lvl === 5 ? 1 : 0) : 0,
     pierce: base.pierce ? base.pierce + (lvl >= 3 ? 1 : 0) + (lvl >= 5 ? 2 : 0) : 0,
     sweep: (base.sweep || 0) * Math.pow(1.08, n),
@@ -1823,21 +1890,21 @@ export function generateDraftChoices(ctx = {}) {
     let subtitle;
     let desc;
     if (w.aoe > 0) {
-      mod = { dmgMul: 1.18, splash: 1.18 };
-      subtitle = '+18% DMG · +18% Blast';
-      desc = `Enhance ${w.name} with +18% damage and +18% blast radius.`;
+      mod = { dmgMul: 1.28, splash: 1.22 };
+      subtitle = '+28% DMG · +22% Blast';
+      desc = `Enhance ${w.name} with +28% damage and +22% blast radius.`;
     } else if (w.chain > 0) {
-      mod = { dmgMul: 1.15, chain: 1 };
-      subtitle = '+15% DMG · +1 Chain';
-      desc = `Enhance ${w.name} with +15% damage and +1 chain jump.`;
+      mod = { dmgMul: 1.24, chain: 1 };
+      subtitle = '+24% DMG · +1 Chain';
+      desc = `Enhance ${w.name} with +24% damage and +1 chain jump.`;
     } else if (w.slow > 0) {
-      mod = { rateMul: 1.15, slow: 0.08 };
-      subtitle = '+15% Rate · +8% Slow';
-      desc = `Enhance ${w.name} with +15% fire rate and +8% deeper slow.`;
+      mod = { rateMul: 1.22, slow: 0.10 };
+      subtitle = '+22% Rate · +10% Slow';
+      desc = `Enhance ${w.name} with +22% fire rate and +10% deeper slow.`;
     } else {
-      mod = { dmgMul: 1.24, rateMul: 1.08 };
-      subtitle = '+24% DMG · +8% Rate';
-      desc = `Enhance ${w.name} with +24% damage and +8% fire rate.`;
+      mod = { dmgMul: 1.34, rateMul: 1.10 };
+      subtitle = '+34% DMG · +10% Rate';
+      desc = `Enhance ${w.name} with +34% damage and +10% fire rate.`;
     }
     pool.push({
       card: {
@@ -1942,12 +2009,12 @@ export function generateDraftChoices(ctx = {}) {
       category: 'economy',
       tag: 'ECONOMY',
       title: 'Masonry Crew',
-      subtitle: '+2 Max HP · Heal 5',
-      desc: 'Fortify the Keep: +2 max HP and repair 5 HP immediately.',
+      subtitle: '+10 Max HP · Heal 25',
+      desc: 'Fortify the Keep: +10 max HP and repair 25 HP immediately.',
       rarity: 'common',
       iconKey: 'heart',
       color: DRAFT_COLORS.economy,
-      payload: { heal: 5, maxHp: 2 },
+      payload: { heal: 25, maxHp: 10 },
     },
     weight: 0.95,
     immediate: true,

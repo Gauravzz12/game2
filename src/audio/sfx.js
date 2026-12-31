@@ -134,6 +134,83 @@ export class SoundBank {
     this._hordeGain = null;
     this._hordeFilter = null;
     this._squeakTimer = null;
+    this._silenced = false;     // true while page hidden/blurred/game over
+    // SOUND-NEVER-STOPS FIX: the horde bed is a looped noise source + LFO
+    // and music/squeaks run on setInterval — none of that stops by itself
+    // when the run ends or the browser is minimised. Silence everything
+    // (timers cleared, gains 0, context suspended) on hide/blur/pagehide,
+    // and only come back on visible/focus.
+    if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) this.silence();
+        else this.unsilence();
+      });
+      window.addEventListener('pagehide', () => this.silence());
+      window.addEventListener('blur', () => this.silence());
+      window.addEventListener('focus', () => this.unsilence());
+    }
+  }
+
+  /** Hard-stop every loop/timer and suspend the context. Idempotent. */
+  silence() {
+    try {
+      this._silenced = true;
+      if (this._squeakTimer !== null) { clearInterval(this._squeakTimer); this._squeakTimer = null; }
+      if (this._timer !== null) { clearInterval(this._timer); this._timer = null; }
+      this._hordeIntensity = 0;
+      if (this._ctx) {
+        const t = this._ctx.currentTime;
+        if (this._hordeGain) this._hordeGain.gain.setTargetAtTime(0, t, 0.03);
+        if (this._musicBus) this._musicBus.gain.setTargetAtTime(0, t, 0.03);
+        if (this._master) this._master.gain.setTargetAtTime(0, t, 0.03);
+        if (this._ctx.state === 'running') {
+          const p = this._ctx.suspend();
+          if (p && p.catch) p.catch(() => {});
+        }
+      }
+    } catch { /* no-op */ }
+  }
+
+  /** Come back from silence — only when the page is actually visible. */
+  unsilence() {
+    try {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (!this._silenced) return;
+      this._silenced = false;
+      if (this._ctx) {
+        const t = this._ctx.currentTime;
+        if (this._master) this._master.gain.setTargetAtTime(0.9, t, 0.05);
+        if (this._ctx.state === 'suspended' || this._ctx.state === 'interrupted') {
+          const p = this._ctx.resume();
+          if (p && p.catch) p.catch(() => {});
+        }
+        if (this._musicWanted) this._startScheduler();
+      }
+    } catch { /* no-op */ }
+  }
+
+  /** Stop just the horde bed + squeaks (run end / pause / build phase). */
+  stopHorde() {
+    try {
+      this._hordeIntensity = 0;
+      if (this._squeakTimer !== null) { clearInterval(this._squeakTimer); this._squeakTimer = null; }
+      if (this._ctx && this._hordeGain) {
+        this._hordeGain.gain.setTargetAtTime(0, this._ctx.currentTime, 0.08);
+      }
+    } catch { /* no-op */ }
+  }
+
+  /** QA hook: is anything still capable of making sound? */
+  audioState() {
+    return {
+      ctxState: this._ctx ? this._ctx.state : 'none',
+      silenced: this._silenced,
+      squeakTimer: this._squeakTimer !== null,
+      musicTimer: this._timer !== null,
+      hordeIntensity: this._hordeIntensity,
+      hordeGain: this._hordeGain ? this._hordeGain.gain.value : 0,
+      masterGain: this._master ? this._master.gain.value : 0,
+    };
   }
 
   // ------------------------------------------------------------------ setup
@@ -238,6 +315,8 @@ export class SoundBank {
   /** Create/resume the context. Call from the first user gesture. */
   resume() {
     try {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (this._silenced) { this.unsilence(); return; }
       if (!this._ensure()) return;
       if (this._ctx.state === 'suspended' || this._ctx.state === 'interrupted') {
         const p = this._ctx.resume();
@@ -361,6 +440,10 @@ export class SoundBank {
   // thins as it dies; squeak density follows the same curve.
   setHordeIntensity(alive, active) {
     try {
+      if (this._silenced || (typeof document !== 'undefined' && document.hidden)) {
+        this.stopHorde();
+        return;
+      }
       const target = active ? Math.min(1, Math.pow(Math.max(0, alive) / 2600, 0.6)) : 0;
       this._hordeIntensity = target;
       if (!this._ctx || !this._hordeGain) return;
@@ -409,6 +492,7 @@ export class SoundBank {
 
   play(name, opts = {}) {
     try {
+      if (this._silenced || (typeof document !== 'undefined' && document.hidden)) return;
       const cfg = THROTTLE[name];
       if (!cfg || !this._ctx) return; // unknown name, or resume() not called yet
       const ctx = this._ctx;
@@ -972,6 +1056,7 @@ export class SoundBank {
 
   _startScheduler() {
     if (!this._ctx || this._timer !== null) return;
+    if (this._silenced || (typeof document !== 'undefined' && document.hidden)) return;
     const now = this._ctx.currentTime;
     this._step = 0;
     this._nextTime = now + 0.06;

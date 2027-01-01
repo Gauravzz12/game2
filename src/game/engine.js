@@ -9,8 +9,9 @@ import {
   wavePlan, turretStats, upgradeCost, overclockCost, ECONOMY,
   ELITE_MODS, RUN_CONFIG, RELICS, generateDraftChoices,
   isRealmUnlocked, threatPreview, bossStyleFor, WEAPON_EVOLUTIONS, RELIC_SYNERGIES,
+  envConfigFor,
 } from '../data/gameData.js'
-import { createTextures, drawMapTexture, makeKeepTexture } from '../art/textures.js'
+import { createTextures, drawMapTexture, makeKeepTexture, getMapEnvAnchors } from '../art/textures.js'
 import { FX_SHEETS } from '../art/fxManifest.js'
 import { SoundBank } from '../audio/sfx.js'
 import { UI } from '../ui/menus.js'
@@ -28,6 +29,7 @@ const ENEMY_POOL_CAP = 3600
 const PROJ_POOL_CAP = 240
 const CORPSE_POOL_CAP = 180
 const FX_POOL_CAP = 160
+const ENV_AMBIENT_POOL_CAP = 32
 const RIVER_LANES = [-0.88,-0.76,-0.64,-0.52,-0.40,-0.28,-0.16,-0.05,0.05,0.16,0.28,0.40,0.52,0.64,0.76,0.88]
 const CLIFF_H_WORLD = 58 // must match textures.js cliff extrusion
 const RING10_COS = Array.from({ length: 10 }, (_, i) => Math.cos((i / 10) * Math.PI * 2))
@@ -60,6 +62,14 @@ const ZERO_FX = {
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const dist2 = (x1, y1, x2, y2) => (x1 - x2) ** 2 + (y1 - y2) ** 2
+function hexToInt(c, fallback = 0xffffff) {
+  if (typeof c === 'number' && Number.isFinite(c)) return c & 0xffffff
+  if (typeof c === 'string') {
+    const s = c.trim().replace(/^#/, '')
+    if (/^[0-9a-f]{6}$/i.test(s)) return parseInt(s, 16)
+  }
+  return fallback
+}
 const angleLerp = (a, b, t) => {
   let d = (b - a) % (Math.PI * 2)
   if (d > Math.PI) d -= Math.PI * 2
@@ -108,6 +118,12 @@ export class GraveyardGame {
     this.hazardPools = [] // lingering burning lava pools
     this.exitGlows = [] // pulsing torch_pool sprites at exit gatehouse(s)
     this.exitGlow = null
+    this.envGlows = []
+    this.envAmbientPool = []
+    this.envAnchors = null
+    this.envConfig = null
+    this.envDrawTimer = 0
+    this.envGateDustTimer = 0
     this.enemySpritePools = new Map()
     this.enemyPoolTotal = 0
     this.projSpritePool = []
@@ -1002,8 +1018,11 @@ export class GraveyardGame {
     }
     const initKey = this.ensureMapTexture(MAPS[0], this.detectPortrait())
     this.mapImage = scene.add.image(0, 0, initKey).setOrigin(0).setDepth(0).setDisplaySize(this.worldW, this.worldH)
+    this.envShimmerGfx = scene.add.graphics().setDepth(1.25)
+    this.envGlowLayer = scene.add.container(0, 0).setDepth(1.35)
     this.keepSprite = scene.add.image(0, 0, makeKeepTexture(scene, MAPS[0], 0, 0)).setDepth(3.2).setOrigin(0.5, 0.66)
     this.keepFlag = scene.add.graphics().setDepth(3.3)
+    this.envAnimGfx = scene.add.graphics().setDepth(3.35)
     this.decalLayer = scene.add.container(0, 0).setDepth(1.5)
     this.corpseLayer = scene.add.container(0, 0).setDepth(2)
     this.coverageGfx = scene.add.graphics().setDepth(2.6)
@@ -1012,6 +1031,7 @@ export class GraveyardGame {
     this.turretLayer = scene.add.container(0, 0).setDepth(6)
     this.turretMetaGfx = scene.add.graphics().setDepth(7)
     this.projLayer = scene.add.container(0, 0).setDepth(8)
+    this.envAmbientLayer = scene.add.container(0, 0).setDepth(9.2)
     this.arcGfx = scene.add.graphics().setDepth(9.5)
     this.fxLayer = scene.add.container(0, 0).setDepth(10)
     this.ghostGfx = scene.add.graphics().setDepth(12)
@@ -1283,6 +1303,16 @@ export class GraveyardGame {
     for (const p of this.pits || []) { p.sprite?.destroy(); p.barGfx?.destroy() }
     for (const pool of this.hazardPools || []) pool.sprite?.destroy()
     for (const g of this.exitGlows || []) g.sprite.destroy()
+    for (const g of this.envGlows || []) g.sprite?.destroy?.()
+    this.envGlows = []
+    this.envGlowLayer?.removeAll(true)
+    this.envShimmerGfx?.clear()
+    this.envAnimGfx?.clear()
+    for (const p of this.envAmbientPool || []) {
+      if (p.sprite?.scene) p.sprite.setVisible(false)
+    }
+    this.envAnchors = null
+    this.envConfig = null
     this.scene?.time?.removeAllEvents?.()
     this.scene?.tweens?.killAll?.()
     this.fxLayer?.removeAll(true)
@@ -5269,7 +5299,11 @@ export class GraveyardGame {
     for (const g of this.exitGlows || []) g.sprite.destroy()
     this.exitGlows = []
     this.exitGlow = null
-    if (this.baseMap?.mesaMode) return
+    if (this.baseMap?.mesaMode) {
+      this.initMapEnvironment()
+      return
+    }
+    this.initMapEnvironment()
     if (!this.scene || !this.scene.textures.exists('torch_pool')) return
     const exits = []
     for (const route of this.map.routes || []) {
@@ -5394,6 +5428,305 @@ export class GraveyardGame {
     if (this.effects.length > 260) return 0.25
     if (this.effects.length > 170 || this.enemies.length > 2600) return 0.55
     return 1
+  }
+
+  initMapEnvironment() {
+    for (const g of this.envGlows || []) g.sprite?.destroy?.()
+    this.envGlows = []
+    this.envGlowLayer?.removeAll(true)
+    this.envShimmerGfx?.clear()
+    this.envAnimGfx?.clear()
+    this.envAnchors = null
+    this.envConfig = null
+    this.envDrawTimer = 0
+    this.envGateDustTimer = 0.25
+
+    if (!this.scene || !this.baseMap?.mesaMode) {
+      for (const p of this.envAmbientPool || []) {
+        if (p.sprite?.scene) p.sprite.setVisible(false)
+      }
+      return
+    }
+
+    const env = envConfigFor(this.baseMap)
+    const anchors = getMapEnvAnchors(this.baseMap.id, this.isPortrait)
+    this.envConfig = env
+    this.envAnchors = anchors
+
+    const hasGlow = this.scene.textures.exists('amb_glow')
+    if (hasGlow && this.envGlowLayer) {
+      const addGlow = (x, y, size, colorHex, baseAlpha, phase, amp = 0.14) => {
+        const s = this.scene.add.image(x, y, 'amb_glow')
+          .setDisplaySize(size, size)
+          .setTint(hexToInt(colorHex, 0xf2b856))
+          .setAlpha(baseAlpha)
+        this.envGlowLayer.add(s)
+        this.envGlows.push({ sprite: s, baseSize: size, baseAlpha, phase, amp })
+      }
+      for (const t of anchors.torches || []) {
+        addGlow(t.x, t.y + 4, (t.r || 52) * 2.1, t.color, 0.58, t.phase || 0, 0.16)
+      }
+      for (const b of anchors.keepBraziers || []) {
+        addGlow(b.x, b.y + 4, (b.r || 58) * 2.2, b.color, 0.66, b.phase || 0, 0.18)
+      }
+      for (const g of anchors.gates || []) {
+        addGlow(g.x + g.tx * 8, g.y + g.ty * 8, Math.max(120, (g.halfW || 60) * 2.1), g.glow, 0.44, g.phase || 0, 0.10)
+      }
+    }
+
+    // Pre-allocate pooled ambient sprites once per scene (zero per-frame GC)
+    const amb = env.ambient || {}
+    const colA = hexToInt(amb.color, 0xf4e8c8)
+    const colB = hexToInt(amb.colorAlt, colA)
+    const kind = amb.kind || 'fireflies_mist'
+    if (this.envAmbientLayer && this.scene.textures.exists('amb_dot')) {
+      while (this.envAmbientPool.length < ENV_AMBIENT_POOL_CAP) {
+        const sp = this.scene.add.image(0, 0, 'amb_dot').setVisible(false)
+        this.envAmbientLayer.add(sp)
+        this.envAmbientPool.push({
+          sprite: sp, x: 0, y: 0, vx: 0, vy: 0, baseAlpha: 0.35,
+          scale: 1, phase: 0, spin: 0, role: 'mote',
+        })
+      }
+      for (let i = 0; i < this.envAmbientPool.length; i++) {
+        const p = this.envAmbientPool[i]
+        p.x = Math.random() * this.worldW
+        p.y = Math.random() * this.worldH
+        p.phase = Math.random() * Math.PI * 2
+        p.spin = 0
+        p.role = 'mote'
+        const isAlt = (i % 3 === 0)
+        if (kind === 'fireflies_mist' || kind === 'wisps_mist') {
+          if (i % 4 === 0 && this.scene.textures.exists('amb_mist')) {
+            p.role = 'mist'
+            p.sprite.setTexture('amb_mist').setTint(colB).setRotation(0)
+            p.scale = 1.1 + Math.random() * 1.0
+            p.vx = (10 + Math.random() * 12) * (Math.random() < 0.5 ? 1 : -1)
+            p.vy = (Math.random() - 0.5) * 4
+            p.baseAlpha = 0.13
+          } else {
+            p.role = 'firefly'
+            p.sprite.setTexture('amb_dot').setTint(isAlt ? colB : colA).setRotation(0)
+            p.scale = 0.42 + Math.random() * 0.42
+            p.vx = (Math.random() - 0.5) * 18
+            p.vy = -8 - Math.random() * 14
+            p.baseAlpha = 0.58
+          }
+        } else if (kind === 'embers') {
+          p.role = 'ember'
+          p.sprite.setTexture(i % 4 === 0 && this.scene.textures.exists('amb_petal') ? 'amb_petal' : 'amb_dot')
+            .setTint(isAlt ? colB : colA)
+          p.scale = 0.36 + Math.random() * 0.44
+          p.vx = (Math.random() - 0.5) * 20
+          p.vy = -26 - Math.random() * 32
+          p.spin = (Math.random() - 0.5) * 2.4
+          p.baseAlpha = 0.65
+        } else if (kind === 'snow') {
+          p.role = 'snow'
+          p.sprite.setTexture('amb_dot').setTint(isAlt ? colB : colA).setRotation(0)
+          p.scale = 0.36 + Math.random() * 0.46
+          p.vx = 14 + Math.random() * 18
+          p.vy = 28 + Math.random() * 26
+          p.baseAlpha = 0.62
+        } else if (kind === 'petals') {
+          p.role = 'petal'
+          p.sprite.setTexture(this.scene.textures.exists('amb_petal') ? 'amb_petal' : 'amb_dot')
+            .setTint(isAlt ? colB : colA)
+          p.scale = 0.52 + Math.random() * 0.42
+          p.vx = 16 + Math.random() * 20
+          p.vy = 12 + Math.random() * 16
+          p.spin = (Math.random() - 0.5) * 3.2
+          p.baseAlpha = 0.56
+        } else if (kind === 'bubbles') {
+          p.role = 'bubble'
+          p.sprite.setTexture('amb_dot').setTint(isAlt ? colB : colA).setRotation(0)
+          p.scale = 0.35 + Math.random() * 0.50
+          p.vx = (Math.random() - 0.5) * 10
+          p.vy = -18 - Math.random() * 22
+          p.baseAlpha = 0.44
+        } else {
+          // sand dust motes
+          p.role = 'sand'
+          p.sprite.setTexture('amb_dot').setTint(isAlt ? colB : colA).setRotation(0)
+          p.scale = 0.34 + Math.random() * 0.38
+          p.vx = 46 + Math.random() * 44
+          p.vy = 8 + Math.random() * 14
+          p.baseAlpha = 0.42
+        }
+        p.sprite.setPosition(p.x, p.y).setScale(p.scale)
+      }
+    }
+
+    this.drawEnvAnimatedDetails()
+  }
+
+  drawEnvAnimatedDetails() {
+    const anchors = this.envAnchors
+    const env = this.envConfig
+    if (!anchors || !env) return
+    const t = this.time
+
+    // 1. Flickering flames (torches, lanterns, keep braziers) & waving banners
+    if (this.envAnimGfx) {
+      const g = this.envAnimGfx
+      g.clear()
+
+      const drawFlame = (x, y, flameHex, phase, sc = 1) => {
+        const sway = Math.sin(t * 11.5 + phase) * 2.2 * sc
+        const tall = (10.5 + Math.sin(t * 16.2 + phase * 1.7) * 2.4) * sc
+        const w = 4.6 * sc
+        const cOuter = hexToInt(flameHex, 0xf0a842)
+        g.fillStyle(cOuter, 0.94)
+        g.fillPoints([
+          { x: x - w, y: y + 1 },
+          { x: x + sway, y: y - tall },
+          { x: x + w, y: y + 1 },
+          { x, y: y + 3.2 * sc },
+        ], true)
+        g.fillStyle(0xfff4d4, 0.92)
+        g.fillPoints([
+          { x: x - w * 0.48, y: y + 0.5 },
+          { x: x + sway * 0.65, y: y - tall * 0.58 },
+          { x: x + w * 0.48, y: y + 0.5 },
+        ], true)
+      }
+
+      for (const tr of anchors.torches || []) {
+        if (tr.kind === 'lantern') {
+          const pulse = 0.78 + Math.sin(t * 9.5 + tr.phase) * 0.22
+          g.fillStyle(hexToInt(tr.flameColor, 0xf2bc58), pulse)
+          g.fillCircle(tr.x, tr.y, 3.2)
+          g.fillStyle(0xfff8e0, pulse)
+          g.fillCircle(tr.x, tr.y, 1.5)
+        } else {
+          drawFlame(tr.x, tr.y, tr.flameColor, tr.phase, tr.kind === 'brazier' ? 0.92 : 0.85)
+        }
+      }
+      for (const kb of anchors.keepBraziers || []) {
+        drawFlame(kb.x, kb.y, kb.flameColor, kb.phase, 1.05)
+      }
+
+      const drawBanner = (b) => {
+        const wave1 = Math.sin(t * 5.2 + b.phase) * 3.4
+        const wave2 = Math.cos(t * 6.4 + b.phase) * 2.2
+        const bh = b.h || 14
+        const bw = bh * 1.45
+        const colFill = hexToInt(b.color, 0xb64432)
+        const colTrim = hexToInt(b.trim, 0xf2cc4b)
+        g.fillStyle(colFill, 0.96)
+        g.fillPoints([
+          { x: b.x + 1, y: b.y },
+          { x: b.x + bw * 0.55, y: b.y + 1.5 + wave2 * 0.5 },
+          { x: b.x + bw, y: b.y + bh * 0.44 + wave1 },
+          { x: b.x + bw * 0.52, y: b.y + bh * 0.78 + wave2 * 0.4 },
+          { x: b.x + 1, y: b.y + bh * 0.85 },
+        ], true)
+        g.lineStyle(1.6, colTrim, 0.9)
+        g.beginPath()
+        g.moveTo(b.x + 2, b.y + bh * 0.42)
+        g.lineTo(b.x + bw * 0.72, b.y + bh * 0.44 + wave1 * 0.72)
+        g.strokePath()
+      }
+
+      for (const bn of anchors.banners || []) drawBanner(bn)
+      for (const kb of anchors.keepBanners || []) drawBanner(kb)
+    }
+
+    // 2. Subtle channel-edge shimmer along cliff-to-channel rim
+    if (this.envShimmerGfx) {
+      const sg = this.envShimmerGfx
+      sg.clear()
+      const shimCol = hexToInt(env.ambient?.shimmer, 0x7ea8b4)
+      for (const sh of anchors.shimmers || []) {
+        const wave = 0.5 + 0.5 * Math.sin(t * 2.4 + sh.phase)
+        const a = 0.06 + wave * 0.16
+        const half = (sh.len || 18) * (0.42 + wave * 0.16)
+        const dx = Math.cos(sh.ang) * half
+        const dy = Math.sin(sh.ang) * half
+        sg.lineStyle(2.2, shimCol, a)
+        sg.beginPath()
+        sg.moveTo(sh.x - dx, sh.y - dy)
+        sg.lineTo(sh.x + dx, sh.y + dy)
+        sg.strokePath()
+      }
+    }
+  }
+
+  updateEnvironment(dt) {
+    if (!this.envAnchors || !this.envConfig || !this.baseMap?.mesaMode) return
+    const budget = this.fxBudget()
+    const aliveScale = this.enemies.length > 2200 ? 0.35 : this.enemies.length > 1200 ? 0.6 : this.enemies.length > 500 ? 0.8 : 1
+    const ambScale = clamp(budget * aliveScale, 0.2, 1)
+    const t = this.time
+
+    // 1. Torch / brazier / gate glow flicker
+    for (const g of this.envGlows) {
+      if (!g.sprite?.active) continue
+      const f = Math.sin(t * 6.8 + g.phase) * 0.65 + Math.sin(t * 13.4 + g.phase * 1.9) * 0.35
+      const sz = g.baseSize * (1 + f * 0.055)
+      g.sprite.setDisplaySize(sz, sz)
+      g.sprite.setAlpha(clamp(g.baseAlpha + f * g.amp, 0.18, 0.92))
+    }
+
+    // 2. Pooled ambient particles (mist/embers/snow/petals/fireflies/bubbles/sand)
+    const amb = this.envConfig.ambient || {}
+    const activeCap = Math.max(4, Math.min(ENV_AMBIENT_POOL_CAP, Math.round((amb.count || 18) * ambScale)))
+    const w = this.worldW, h = this.worldH
+    for (let i = 0; i < this.envAmbientPool.length; i++) {
+      const p = this.envAmbientPool[i]
+      if (!p.sprite?.scene) continue
+      if (i >= activeCap) {
+        if (p.sprite.visible) p.sprite.setVisible(false)
+        continue
+      }
+      if (!p.sprite.visible) p.sprite.setVisible(true)
+      const sway = Math.sin(t * (p.role === 'firefly' ? 2.6 : 1.7) + p.phase)
+      p.x += (p.vx + (p.role === 'mist' ? 0 : sway * 14)) * dt
+      p.y += (p.vy + (p.role === 'mist' ? sway * 3 : 0)) * dt
+      if (p.x < -64) p.x = w + 60
+      else if (p.x > w + 64) p.x = -60
+      if (p.y < -48) p.y = h + 44
+      else if (p.y > h + 48) p.y = -44
+      p.sprite.setPosition(p.x, p.y)
+      if (p.spin) p.sprite.rotation += p.spin * dt
+      if (p.role === 'firefly' || p.role === 'ember') {
+        const pulse = 0.45 + 0.55 * Math.sin(t * (p.role === 'ember' ? 7.5 : 3.2) + p.phase)
+        p.sprite.setAlpha(p.baseAlpha * pulse)
+      } else {
+        p.sprite.setAlpha(p.baseAlpha)
+      }
+    }
+
+    // 3. Throttled redraw of flames, waving banners, and channel-edge shimmer
+    this.envDrawTimer -= dt
+    if (this.envDrawTimer <= 0) {
+      this.envDrawTimer = ambScale < 0.5 ? 0.085 : 0.042
+      this.drawEnvAnimatedDetails()
+    }
+
+    // 4. Subtle gate portal spawn dust when enemies are actively pouring in
+    const gates = this.envAnchors.gates || []
+    if (gates.length && ((this.state === 'battle' && this.spawnLeft > 0) || this.demoMode)) {
+      this.envGateDustTimer -= dt
+      if (this.envGateDustTimer <= 0) {
+        this.envGateDustTimer = 0.42 / Math.max(0.35, ambScale)
+        if (this.effects.length < 180 && this.scene.textures.exists('puff_white')) {
+          const g = gates[Math.floor(Math.random() * gates.length)]
+          const off = (Math.random() - 0.5) * (g.halfW || 60) * 1.15
+          const sx = g.x + g.nx * off + g.tx * 8
+          const sy = g.y + g.ny * off + g.ty * 8
+          const s = this.acquireFxImage('puff_white', sx, sy, 3.1)
+            .setScale(0.18).setAlpha(0.38).setTint(hexToInt(g.dust, 0xc8c0a8))
+          this.effects.push({
+            sprite: s, life: 0.55, maxLife: 0.55,
+            startScale: 0.18, endScale: 0.48, baseAlpha: 0.36,
+            vx: g.tx * (42 + Math.random() * 28),
+            vy: g.ty * (42 + Math.random() * 28) - 210, // counteracts gravity slightly
+            fadeOnly: true, pooled: true,
+          })
+        }
+      }
+    }
   }
 
   burst(x, y, tint, count, speed) {
@@ -5855,6 +6188,7 @@ export class GraveyardGame {
     this.updateTurrets(dt)
     this.updateProjectiles(dt)
     this.updateEffects(dt)
+    this.updateEnvironment(dt)
     this.drawHpBars()
   }
 
@@ -5889,6 +6223,7 @@ export class GraveyardGame {
     this.updateTurrets(dt)
     this.updateProjectiles(dt)
     this.updateEffects(dt)
+    this.updateEnvironment(dt)
     this.hudTimer -= dt
     if (this.hudTimer <= 0) {
       this.hudTimer = 0.12

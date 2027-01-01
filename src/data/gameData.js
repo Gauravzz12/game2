@@ -289,6 +289,180 @@ export const BIOME_MESA_PALETTES = {
 };
 
 // ---------------------------------------------------------------------------
+// BIOME_ENV_CONFIG & MAP_ENV_OVERRIDES — data-driven mesa environment config
+// (strata, surface texture, small mesa-top props, gate portals, keep apron,
+//  and pooled ambient particles / flicker / shimmer / banners).
+// ---------------------------------------------------------------------------
+
+export const BIOME_ENV_CONFIG = {
+  graveyard: {
+    strata: { b1: 0.10, b2: -0.02, b3: -0.22, foot: -0.38, rimHighlight: '#bce484', rimAlpha: 0.50, shadowAlpha: 0.30 },
+    surface: { pattern: 'grass_slabs', density: 1.0, toneA: '#6fa646', toneB: '#a4d972', slab: '#9ea294', alpha: 0.28 },
+    props: [
+      { type: 'dead_tree',   count: 4, minGap: 220, scale: 0.60, clearance: 52 },
+      { type: 'gravestone',  count: 7, minGap: 140, scale: 0.58, clearance: 44 },
+      { type: 'ruin_pillar', count: 3, minGap: 230, scale: 0.64, clearance: 50 },
+      { type: 'lantern',     count: 4, minGap: 230, scale: 0.72, clearance: 48 },
+      { type: 'banner',      count: 2, minGap: 300, scale: 0.72, clearance: 52 },
+      { type: 'rock',        count: 6, minGap: 145, scale: 0.62, clearance: 40 },
+      { type: 'bones',       count: 4, minGap: 170, scale: 0.65, clearance: 42 },
+    ],
+    gate: { style: 'crypt', stone: '#767a70', stoneHi: '#9ca094', trim: '#54584e', glow: '#d8e4b8', dust: '#a8b098' },
+    keepDecor: { apron: '#7f8476', apronRim: '#54594e', fence: '#524436', brazier: '#484a48', flame: '#f0a842', banner: '#a83c2c', bannerTrim: '#e2bc5a' },
+    ambient: { kind: 'fireflies_mist', color: '#e6f0a8', colorAlt: '#d4e2d8', count: 18, shimmer: '#7ea8b4', torchGlow: '#f2b856', flag: '#a83c2c', flagTrim: '#e2bc5a' },
+  },
+  desert: {
+    strata: { b1: 0.08, b2: -0.04, b3: -0.22, foot: -0.38, rimHighlight: '#ffd478', rimAlpha: 0.54, shadowAlpha: 0.34 },
+    surface: { pattern: 'sand_ripples', density: 1.0, toneA: '#d47c28', toneB: '#ffd068', slab: '#d6a45c', alpha: 0.28 },
+    props: [
+      { type: 'cactus',      count: 10, minGap: 135, scale: 0.72, clearance: 44 },
+      { type: 'rock',        count: 7,  minGap: 145, scale: 0.64, clearance: 40 },
+      { type: 'ruin_pillar', count: 4,  minGap: 210, scale: 0.66, clearance: 50 },
+      { type: 'torch',       count: 4,  minGap: 240, scale: 0.72, clearance: 48 },
+      { type: 'banner',      count: 2,  minGap: 300, scale: 0.72, clearance: 52 },
+      { type: 'bones',       count: 5,  minGap: 165, scale: 0.64, clearance: 42 },
+    ],
+    gate: { style: 'sandstone', stone: '#b0844a', stoneHi: '#d4a86a', trim: '#7a562a', glow: '#f4c86a', dust: '#d8aa64' },
+    keepDecor: { apron: '#b8945c', apronRim: '#7e6036', fence: '#6e4e2a', brazier: '#5a4430', flame: '#f2a43c', banner: '#c45828', bannerTrim: '#f2d478' },
+    ambient: { kind: 'sand', color: '#f4d284', colorAlt: '#e0a04c', count: 22, shimmer: '#7ea4c0', torchGlow: '#f4ae48', flag: '#c45828', flagTrim: '#f2d478' },
+  },
+  undersea: {
+    strata: { b1: 0.12, b2: -0.02, b3: -0.22, foot: -0.38, rimHighlight: '#8be6d4', rimAlpha: 0.48, shadowAlpha: 0.34 },
+    surface: { pattern: 'coral_sand', density: 1.0, toneA: '#1f8a78', toneB: '#6ce0c8', slab: '#48988c', alpha: 0.28 },
+    props: [
+      { type: 'coral',       count: 8, minGap: 150, scale: 0.66, clearance: 44 },
+      { type: 'shell',       count: 5, minGap: 165, scale: 0.56, clearance: 42 },
+      { type: 'ruin_pillar', count: 3, minGap: 230, scale: 0.64, clearance: 50 },
+      { type: 'lantern',     count: 4, minGap: 230, scale: 0.72, clearance: 48 },
+      { type: 'crystal',     count: 4, minGap: 190, scale: 0.56, clearance: 44 },
+      { type: 'rock',        count: 6, minGap: 145, scale: 0.60, clearance: 40 },
+    ],
+    gate: { style: 'reef', stone: '#3b646a', stoneHi: '#5a8a90', trim: '#224248', glow: '#84e0d8', dust: '#74c2bc' },
+    keepDecor: { apron: '#4c7678', apronRim: '#284a4e', fence: '#524030', brazier: '#3c5458', flame: '#7ee6dc', banner: '#d86c64', bannerTrim: '#f0e2be' },
+    ambient: { kind: 'bubbles', color: '#a8ece6', colorAlt: '#e4faf8', count: 20, shimmer: '#72d2cc', torchGlow: '#7ae0d6', flag: '#d86c64', flagTrim: '#f0e2be' },
+  },
+  volcano: {
+    strata: { b1: 0.10, b2: -0.04, b3: -0.24, foot: -0.40, rimHighlight: '#ffe278', rimAlpha: 0.52, shadowAlpha: 0.36 },
+    surface: { pattern: 'ash_cracks', density: 1.0, toneA: '#b87616', toneB: '#4a3624', slab: '#6e5226', alpha: 0.28 },
+    props: [
+      { type: 'obsidian',    count: 6, minGap: 175, scale: 0.62, clearance: 46 },
+      { type: 'torch',       count: 5, minGap: 210, scale: 0.74, clearance: 48 },
+      { type: 'ruin_pillar', count: 3, minGap: 230, scale: 0.64, clearance: 50 },
+      { type: 'rock',        count: 6, minGap: 145, scale: 0.64, clearance: 40 },
+      { type: 'crystal',     count: 4, minGap: 195, scale: 0.56, clearance: 44 },
+      { type: 'bones',       count: 4, minGap: 175, scale: 0.62, clearance: 42 },
+      { type: 'banner',      count: 2, minGap: 290, scale: 0.72, clearance: 52 },
+    ],
+    gate: { style: 'basalt', stone: '#3c3234', stoneHi: '#5a4c4e', trim: '#221a1c', glow: '#f4a23c', dust: '#a87848' },
+    keepDecor: { apron: '#58483c', apronRim: '#342822', fence: '#3c302c', brazier: '#2c2424', flame: '#f29a34', banner: '#b83c24', bannerTrim: '#f2cc4b' },
+    ambient: { kind: 'embers', color: '#f49a38', colorAlt: '#f8d676', count: 24, shimmer: '#c27a46', torchGlow: '#f4a03c', flag: '#b83c24', flagTrim: '#f2cc4b' },
+  },
+  tundra: {
+    strata: { b1: 0.10, b2: -0.02, b3: -0.20, foot: -0.36, rimHighlight: '#f6fcff', rimAlpha: 0.62, shadowAlpha: 0.30 },
+    surface: { pattern: 'snow_drifts', density: 1.0, toneA: '#9ebccb', toneB: '#f4fafc', slab: '#8ea8b8', alpha: 0.32 },
+    props: [
+      { type: 'snow_pine',   count: 7, minGap: 165, scale: 0.64, clearance: 46 },
+      { type: 'crystal',     count: 6, minGap: 160, scale: 0.58, clearance: 42 },
+      { type: 'ruin_pillar', count: 3, minGap: 230, scale: 0.64, clearance: 50 },
+      { type: 'torch',       count: 4, minGap: 230, scale: 0.72, clearance: 48 },
+      { type: 'rock',        count: 6, minGap: 145, scale: 0.60, clearance: 40 },
+      { type: 'banner',      count: 2, minGap: 290, scale: 0.72, clearance: 52 },
+    ],
+    gate: { style: 'glacier', stone: '#647e8e', stoneHi: '#96b4c6', trim: '#3e5462', glow: '#b4e8f4', dust: '#d4ebf4' },
+    keepDecor: { apron: '#849ca8', apronRim: '#4f6878', fence: '#564638', brazier: '#42525c', flame: '#f0b652', banner: '#3e6f56', bannerTrim: '#e6f2f6' },
+    ambient: { kind: 'snow', color: '#eef7fa', colorAlt: '#c4e0ec', count: 26, shimmer: '#9cc4d8', torchGlow: '#f2ba5a', flag: '#3e6f56', flagTrim: '#e6f2f6' },
+  },
+  jungle: {
+    strata: { b1: 0.08, b2: -0.04, b3: -0.22, foot: -0.38, rimHighlight: '#ff9ece', rimAlpha: 0.48, shadowAlpha: 0.34 },
+    surface: { pattern: 'moss_slabs', density: 1.0, toneA: '#c63b7e', toneB: '#ff8cc2', slab: '#b65484', alpha: 0.26 },
+    props: [
+      { type: 'palm',        count: 6, minGap: 185, scale: 0.64, clearance: 48 },
+      { type: 'ruin_pillar', count: 4, minGap: 210, scale: 0.66, clearance: 50 },
+      { type: 'hibiscus',    count: 6, minGap: 150, scale: 0.62, clearance: 42 },
+      { type: 'torch',       count: 4, minGap: 230, scale: 0.72, clearance: 48 },
+      { type: 'crystal',     count: 3, minGap: 210, scale: 0.54, clearance: 44 },
+      { type: 'rock',        count: 5, minGap: 150, scale: 0.60, clearance: 40 },
+      { type: 'banner',      count: 2, minGap: 290, scale: 0.72, clearance: 52 },
+    ],
+    gate: { style: 'temple', stone: '#685862', stoneHi: '#927c88', trim: '#42363e', glow: '#f4c868', dust: '#c898b2' },
+    keepDecor: { apron: '#78626e', apronRim: '#4a3842', fence: '#5c422c', brazier: '#4c3e44', flame: '#f2b84c', banner: '#4a8e38', bannerTrim: '#f2d478' },
+    ambient: { kind: 'petals', color: '#ffd4e8', colorAlt: '#a6e478', count: 22, shimmer: '#b876a8', torchGlow: '#f2ba58', flag: '#4a8e38', flagTrim: '#f2d478' },
+  },
+};
+
+export const MAP_ENV_OVERRIDES = {
+  'flooded-crypts': {
+    surface: { pattern: 'moss_slabs', density: 1.0, toneA: '#5c8c48', toneB: '#8ec46a', slab: '#7e8a84', alpha: 0.30 },
+    props: [
+      { type: 'ruin_pillar', count: 5, minGap: 185, scale: 0.66, clearance: 48 },
+      { type: 'gravestone',  count: 6, minGap: 145, scale: 0.58, clearance: 44 },
+      { type: 'lantern',     count: 5, minGap: 210, scale: 0.72, clearance: 48 },
+      { type: 'bones',       count: 6, minGap: 150, scale: 0.66, clearance: 42 },
+      { type: 'dead_tree',   count: 2, minGap: 260, scale: 0.56, clearance: 52 },
+      { type: 'rock',        count: 5, minGap: 150, scale: 0.62, clearance: 40 },
+    ],
+    gate: { style: 'crypt', stone: '#627274', stoneHi: '#869a9c', trim: '#3e4c4e', glow: '#9ad8e4', dust: '#8ca8ae' },
+    keepDecor: { apron: '#6c7c7e', apronRim: '#425052', fence: '#444a4c', brazier: '#3a4648', flame: '#92dce6', banner: '#366884', bannerTrim: '#d8e6e8' },
+    ambient: { kind: 'wisps_mist', color: '#b4e4ec', colorAlt: '#d4ecea', count: 20, shimmer: '#7cc4d4', torchGlow: '#92dce6', flag: '#366884', flagTrim: '#d8e6e8' },
+  },
+  'sunken-galleon': {
+    props: [
+      { type: 'hull_rib',    count: 5, minGap: 195, scale: 0.64, clearance: 48 },
+      { type: 'coral',       count: 7, minGap: 150, scale: 0.64, clearance: 44 },
+      { type: 'lantern',     count: 5, minGap: 215, scale: 0.74, clearance: 48 },
+      { type: 'banner',      count: 3, minGap: 240, scale: 0.72, clearance: 52 },
+      { type: 'shell',       count: 4, minGap: 170, scale: 0.56, clearance: 42 },
+      { type: 'rock',        count: 5, minGap: 150, scale: 0.60, clearance: 40 },
+    ],
+    gate: { style: 'reef', stone: '#5e4c3a', stoneHi: '#846c52', trim: '#382c20', glow: '#f0bc68', dust: '#88b4b0' },
+    keepDecor: { apron: '#6c5a46', apronRim: '#443628', fence: '#5c422c', brazier: '#4e3c2c', flame: '#f0b652', banner: '#b84232', bannerTrim: '#f0d898' },
+    ambient: { kind: 'bubbles', color: '#b6ece8', colorAlt: '#f4d498', count: 20, shimmer: '#7ec8c6', torchGlow: '#f0bc68', flag: '#b84232', flagTrim: '#f0d898' },
+  },
+  'hollow-bell': {
+    props: [
+      { type: 'ruin_pillar', count: 5, minGap: 185, scale: 0.66, clearance: 48 },
+      { type: 'gravestone',  count: 6, minGap: 145, scale: 0.60, clearance: 44 },
+      { type: 'lantern',     count: 5, minGap: 210, scale: 0.72, clearance: 48 },
+      { type: 'banner',      count: 3, minGap: 245, scale: 0.72, clearance: 52 },
+      { type: 'dead_tree',   count: 3, minGap: 240, scale: 0.58, clearance: 52 },
+      { type: 'rock',        count: 5, minGap: 150, scale: 0.60, clearance: 40 },
+    ],
+    gate: { style: 'crypt', stone: '#76707c', stoneHi: '#9c96a4', trim: '#4e4854', glow: '#d2b4f4', dust: '#a89cb4' },
+    keepDecor: { apron: '#7c7884', apronRim: '#4e4a56', fence: '#4a424e', brazier: '#443e4a', flame: '#d8b4f4', banner: '#6c42a8', bannerTrim: '#f0d278' },
+    ambient: { kind: 'wisps_mist', color: '#dac2f8', colorAlt: '#f2e4b0', count: 20, shimmer: '#9a84bc', torchGlow: '#d8b4f4', flag: '#6c42a8', flagTrim: '#f0d278' },
+  },
+  'sunken-king': {
+    props: [
+      { type: 'obsidian',    count: 8, minGap: 160, scale: 0.66, clearance: 46 },
+      { type: 'ruin_pillar', count: 4, minGap: 210, scale: 0.66, clearance: 50 },
+      { type: 'torch',       count: 6, minGap: 195, scale: 0.76, clearance: 48 },
+      { type: 'banner',      count: 4, minGap: 230, scale: 0.74, clearance: 52 },
+      { type: 'bones',       count: 5, minGap: 165, scale: 0.66, clearance: 42 },
+      { type: 'crystal',     count: 5, minGap: 180, scale: 0.58, clearance: 44 },
+    ],
+    gate: { style: 'basalt', stone: '#32282a', stoneHi: '#524244', trim: '#1a1214', glow: '#f26a3c', dust: '#985c48' },
+    keepDecor: { apron: '#4e3c36', apronRim: '#2a1e1a', fence: '#342624', brazier: '#261c1c', flame: '#f26e38', banner: '#9c2620', bannerTrim: '#f2cc4b' },
+    ambient: { kind: 'embers', color: '#f26a38', colorAlt: '#f6c858', count: 26, shimmer: '#c46444', torchGlow: '#f2783c', flag: '#9c2620', flagTrim: '#f2cc4b' },
+  },
+};
+
+export function envConfigFor(map) {
+  const m = typeof map === 'string' ? MAPS.find((x) => x.id === map) : map;
+  const biome = String(m?.biome || 'graveyard').toLowerCase();
+  const base = BIOME_ENV_CONFIG[biome] || BIOME_ENV_CONFIG.graveyard;
+  const ov = m?.id ? MAP_ENV_OVERRIDES[m.id] : null;
+  if (!ov) return base;
+  return {
+    strata:    { ...base.strata,    ...(ov.strata || {}) },
+    surface:   { ...base.surface,   ...(ov.surface || {}) },
+    props:     ov.props || base.props,
+    gate:      { ...base.gate,      ...(ov.gate || {}) },
+    keepDecor: { ...base.keepDecor, ...(ov.keepDecor || {}) },
+    ambient:   { ...base.ambient,   ...(ov.ambient || {}) },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // MAP_GOBLINS — per-map goblin distinction: body color family + a 1-2px
 // marking baked into the patch texture, readable at river scale.
 // body = main patch color, mark = accessory color, markType = shape drawn

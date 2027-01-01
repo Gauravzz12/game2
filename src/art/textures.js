@@ -16,7 +16,7 @@
 
 import {
   WORLD_L, WORLD_P, orientMap,
-  CHANNEL_BASE_W, buildSplineRoute, distToSplineSamples, MAP_GOBLINS,
+  CHANNEL_BASE_W, buildSplineRoute, distToSplineSamples, MAP_GOBLINS, envConfigFor,
 } from '../data/gameData.js';
 
 const OUTLINE = '#140f0a';
@@ -1582,6 +1582,26 @@ const FX_BUILDERS = {
     circ(ctx, cx, cy, 68, 'rgba(235,176,88,0.14)');
     circ(ctx, cx, cy, 40, 'rgba(235,176,88,0.16)');
   }),
+  amb_dot: () => fxCanvas(14, 14, (ctx) => {
+    circ(ctx, 7, 7, 5.5, '#ffffff');
+  }),
+  amb_petal: () => fxCanvas(18, 12, (ctx) => {
+    ell(ctx, 9, 6, 7.2, 3.8, '#ffffff');
+    ell(ctx, 7.5, 5.2, 3.5, 1.6, 'rgba(255,255,255,0.55)');
+  }),
+  amb_mist: () => fxCanvas(128, 56, (ctx) => {
+    ell(ctx, 64, 30, 56, 20, 'rgba(255,255,255,0.28)');
+    ell(ctx, 44, 26, 32, 16, 'rgba(255,255,255,0.34)');
+    ell(ctx, 84, 28, 30, 15, 'rgba(255,255,255,0.32)');
+    ell(ctx, 62, 24, 28, 13, 'rgba(255,255,255,0.38)');
+  }),
+  amb_glow: () => fxCanvas(120, 120, (ctx) => {
+    const cx = 60, cy = 60;
+    circ(ctx, cx, cy, 56, 'rgba(255,255,255,0.08)');
+    circ(ctx, cx, cy, 40, 'rgba(255,255,255,0.11)');
+    circ(ctx, cx, cy, 24, 'rgba(255,255,255,0.16)');
+    circ(ctx, cx, cy, 11, 'rgba(255,255,255,0.22)');
+  }),
 };
 
 // ------------------------------------------------------------- createTextures
@@ -3097,14 +3117,420 @@ export function makeKeepTexture(scene, map, tier = 0, damage = 0) {
   return key;
 }
 
+// Cached animated environment anchor points per rendered mesa map texture.
+const MESA_ENV_ANCHORS = new Map();
+
+export function getMapEnvAnchors(mapId, portrait) {
+  const key = portrait ? 'map_' + mapId + '_p' : 'map_' + mapId;
+  return MESA_ENV_ANCHORS.get(key) || {
+    torches: [], banners: [], gates: [], keepBraziers: [], keepBanners: [], shimmers: [],
+  };
+}
+
+// Crisp flat horizontal strata band between vertical offsets dyTop..dyBot below mesa lip.
+function mesaStrataBand(maskCanvas, dyTop, dyBot, color, w, h) {
+  const bc = mkCanvas(w, h);
+  const bctx = bc.getContext('2d');
+  const step = Math.max(2, Math.min(4, Math.floor((dyBot - dyTop) / 2) || 2));
+  for (let dy = dyBot; dy > dyTop; dy -= step) {
+    bctx.drawImage(maskCanvas, 0, dy);
+  }
+  bctx.drawImage(maskCanvas, 0, dyTop + 1);
+  bctx.globalCompositeOperation = 'destination-out';
+  bctx.drawImage(maskCanvas, 0, dyTop);
+  bctx.globalCompositeOperation = 'source-in';
+  bctx.fillStyle = color;
+  bctx.fillRect(0, 0, w, h);
+  return bc;
+}
+
+// Subtle flat-color biome surface textures drawn inside mesa tops (strictly masked off rim & channel).
+function drawMesaSurfacePattern(ctx, worldW, worldH, surface, pal, rand) {
+  const pat = surface?.pattern || 'grass_slabs';
+  const dens = surface?.density || 1;
+  const toneA = col(surface?.toneA, shade(pal.topInner || pal.wall, -0.10));
+  const toneB = col(surface?.toneB, shade(pal.topInner || pal.wall, 0.10));
+  const slab = col(surface?.slab, shade(pal.wallAlt || pal.wall, -0.12));
+  const aBase = surface?.alpha ?? 0.26;
+
+  if (pat === 'grass_slabs') {
+    for (let i = 0; i < Math.round(36 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH;
+      ell(ctx, x, y, 22 + rand() * 44, 12 + rand() * 24, alpha(rand() < 0.55 ? toneA : toneB, aBase * 0.72), null, 0, (rand() - 0.5) * 0.7);
+    }
+    for (let i = 0; i < Math.round(28 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH;
+      const w = 14 + rand() * 14, h = 9 + rand() * 8;
+      ctx.save(); ctx.translate(x, y); ctx.rotate((rand() - 0.5) * 0.28);
+      rrect(ctx, -w * 0.5, -h * 0.5, w, h, 2, alpha(slab, aBase * 1.05), alpha(OUTLINE, aBase * 0.55), 1);
+      ctx.restore();
+    }
+    ctx.lineCap = 'round';
+    for (let i = 0; i < Math.round(95 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH;
+      ctx.strokeStyle = alpha(toneA, aBase * 1.45);
+      ctx.lineWidth = 1.6;
+      for (let b = -1; b <= 1; b++) {
+        ctx.beginPath();
+        ctx.moveTo(x + b * 2.4, y + 2);
+        ctx.lineTo(x + b * 4.4, y - 4 - rand() * 3.5);
+        ctx.stroke();
+      }
+    }
+  } else if (pat === 'sand_ripples') {
+    ctx.lineCap = 'round';
+    for (let i = 0; i < Math.round(58 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH, len = 34 + rand() * 64;
+      const ang = -0.22 + (rand() - 0.5) * 0.26;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      ctx.strokeStyle = alpha(toneA, aBase * 0.95); ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(-len * 0.5, 2.2); ctx.quadraticCurveTo(0, -5.5, len * 0.5, 2.2); ctx.stroke();
+      ctx.strokeStyle = alpha(toneB, aBase * 1.05); ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(-len * 0.5, 0); ctx.quadraticCurveTo(0, -7.2, len * 0.5, 0); ctx.stroke();
+      ctx.restore();
+    }
+    for (let i = 0; i < Math.round(48 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH;
+      circ(ctx, x, y, 1.8 + rand() * 2.2, alpha(slab, aBase * 1.25));
+      if (rand() < 0.55) circ(ctx, x + 5.5, y + 2.2, 1.2 + rand() * 1.4, alpha(toneA, aBase * 1.1));
+    }
+  } else if (pat === 'coral_sand') {
+    for (let i = 0; i < Math.round(32 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH;
+      ell(ctx, x, y, 26 + rand() * 44, 10 + rand() * 18, alpha(rand() < 0.5 ? toneA : toneB, aBase * 0.72), null, 0, (rand() - 0.5) * 0.6);
+    }
+    ctx.lineCap = 'round';
+    for (let i = 0; i < Math.round(52 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH, len = 28 + rand() * 46;
+      ctx.strokeStyle = alpha(toneB, aBase * 0.95); ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(x - len * 0.5, y); ctx.quadraticCurveTo(x, y - 6, x + len * 0.5, y); ctx.stroke();
+    }
+    for (let i = 0; i < Math.round(46 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH;
+      circ(ctx, x, y, 1.8 + rand() * 2.0, alpha(slab, aBase * 1.3));
+    }
+  } else if (pat === 'ash_cracks') {
+    for (let i = 0; i < Math.round(34 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH;
+      ell(ctx, x, y, 18 + rand() * 34, 10 + rand() * 20, alpha(toneA, aBase * 0.75), null, 0, rand() * Math.PI);
+    }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = 0; i < Math.round(46 * dens); i++) {
+      let cx = rand() * worldW, cy = rand() * worldH;
+      ctx.strokeStyle = alpha(toneB, aBase * 1.3); ctx.lineWidth = 1.9;
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      for (let s = 0; s < 3; s++) {
+        cx += (rand() - 0.5) * 32; cy += (rand() - 0.5) * 26;
+        ctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
+    }
+    for (let i = 0; i < Math.round(24 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH;
+      rrect(ctx, x, y, 12 + rand() * 14, 8 + rand() * 9, 2, alpha(slab, aBase * 0.9));
+    }
+  } else if (pat === 'snow_drifts') {
+    for (let i = 0; i < Math.round(44 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH;
+      const rx = 20 + rand() * 36, ry = 8 + rand() * 13;
+      const rot = (rand() - 0.5) * 0.35;
+      ell(ctx, x, y + 3.2, rx, ry, alpha(toneA, aBase * 0.9), null, 0, rot);
+      ell(ctx, x - 1.5, y, rx * 0.92, ry * 0.84, alpha(toneB, aBase * 1.35), null, 0, rot);
+    }
+    ctx.lineCap = 'round';
+    for (let i = 0; i < Math.round(32 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH;
+      ctx.strokeStyle = alpha(slab, aBase * 1.15); ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 14 + rand() * 18, y - 6 + rand() * 14);
+      ctx.lineTo(x + 8 + rand() * 16, y + 10 + rand() * 12); ctx.stroke();
+    }
+  } else {
+    // moss_slabs (jungle / flooded crypts)
+    for (let i = 0; i < Math.round(34 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH;
+      ell(ctx, x, y, 18 + rand() * 34, 11 + rand() * 20, alpha(rand() < 0.55 ? toneA : toneB, aBase * 0.8), null, 0, rand() * Math.PI);
+    }
+    for (let i = 0; i < Math.round(34 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH;
+      const w = 15 + rand() * 16, h = 10 + rand() * 10;
+      ctx.save(); ctx.translate(x, y); ctx.rotate((rand() - 0.5) * 0.2);
+      rrect(ctx, -w * 0.5, -h * 0.5, w, h, 2, alpha(slab, aBase * 1.1), alpha(OUTLINE, aBase * 0.55), 1.1);
+      ctx.restore();
+    }
+    for (let i = 0; i < Math.round(40 * dens); i++) {
+      const x = rand() * worldW, y = rand() * worldH;
+      circ(ctx, x, y, 2 + rand() * 2, alpha(toneB, aBase * 1.3));
+    }
+  }
+}
+
+// Compact flat-shaded mesa prop drawers (always small, grounded, drawn under turrets).
+function drawMesaCactus(ctx, x, y, s, rand) {
+  ell(ctx, x, y + 8 * s, 9 * s, 3 * s, 'rgba(18,14,10,0.24)');
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const flip = rand() < 0.5 ? 1 : -1;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // left/right arms
+  const arm = (side, y0, dx, dy) => {
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 8.4;
+    ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(side * dx, y0); ctx.lineTo(side * dx, y0 - dy); ctx.stroke();
+    ctx.strokeStyle = '#3d8f4d'; ctx.lineWidth = 4.8;
+    ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(side * dx, y0); ctx.lineTo(side * dx, y0 - dy); ctx.stroke();
+  };
+  arm(-flip, -1, 9, 8);
+  arm(flip, 2, 8, 7);
+  // main stem
+  line(ctx, 0, 8, 0, -14, OUTLINE, 10.2);
+  line(ctx, 0, 8, 0, -14, '#3d8f4d', 6.4);
+  line(ctx, -1.2, 6, -1.2, -13, '#5cb466', 2.0);
+  ctx.restore();
+}
+
+function drawMesaRock(ctx, x, y, s, rand, pal) {
+  ell(ctx, x, y + 7 * s, 14 * s, 4.2 * s, 'rgba(18,14,10,0.22)');
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const baseCol = shade(pal.cliff || '#7a786e', 0.14);
+  const hiCol = shade(baseCol, 0.16);
+  const shCol = shade(baseCol, -0.14);
+  poly(ctx, [[-12, 6], [-10, -4], [-2, -9], [8, -6], [12, 6]], baseCol, OUTLINE, 2);
+  poly(ctx, [[-9, -3], [-2, -8], [5, -5], [-1, 0]], hiCol);
+  poly(ctx, [[3, -4], [8, -5], [11, 5], [2, 5]], shCol);
+  if (rand() < 0.7) {
+    poly(ctx, [[8, 8], [10, 1], [17, 2], [18, 8]], shCol, OUTLINE, 1.6);
+  }
+  ctx.restore();
+}
+
+function drawMesaRuinPillar(ctx, x, y, s, rand, gateCfg) {
+  ell(ctx, x, y + 10 * s, 14 * s, 4.2 * s, 'rgba(18,14,10,0.25)');
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const st = gateCfg?.stone || '#888a80';
+  const hi = gateCfg?.stoneHi || '#aeb0a4';
+  const dark = gateCfg?.trim || '#585a52';
+  // stepped plinth
+  rrect(ctx, -11, 4, 22, 7, 1.5, dark, OUTLINE, 1.9);
+  // broken fluted column shaft
+  const h = 18 + rand() * 8;
+  poly(ctx, [[-7, 5], [-7, -h], [-2, -h - 3], [2, -h + 2], [7, -h - 2], [7, 5]], st, OUTLINE, 2);
+  poly(ctx, [[-6, 4], [-6, -h + 1], [-1, -h - 1], [-1, 4]], hi);
+  line(ctx, -2, -h + 2, -2, 4, dark, 1.2);
+  line(ctx, 2.5, -h + 3, 2.5, 4, dark, 1.2);
+  // small fallen drum stone beside plinth
+  if (rand() < 0.65) {
+    ell(ctx, 13, 8, 5.2, 3.2, st, OUTLINE, 1.5);
+    ell(ctx, 12, 7, 2.8, 1.6, hi);
+  }
+  ctx.restore();
+}
+
+function drawMesaTorch(ctx, x, y, s, keepDecor) {
+  ell(ctx, x, y + 8 * s, 9 * s, 3 * s, 'rgba(18,14,10,0.25)');
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const metal = keepDecor?.brazier || '#3c3834';
+  rrect(ctx, -6, 3, 12, 6, 1.5, '#686a62', OUTLINE, 1.6);
+  line(ctx, 0, 4, 0, -11, OUTLINE, 5.6);
+  line(ctx, 0, 4, 0, -11, metal, 3.0);
+  // brazier cup
+  poly(ctx, [[-7.5, -13], [7.5, -13], [5, -7], [-5, -7]], metal, OUTLINE, 1.8);
+  ell(ctx, 0, -13, 6.2, 2.4, keepDecor?.flame || '#f0a842', OUTLINE, 1.1);
+  ctx.restore();
+}
+
+function drawMesaLantern(ctx, x, y, s, keepDecor) {
+  ell(ctx, x, y + 9 * s, 8.5 * s, 2.8 * s, 'rgba(18,14,10,0.25)');
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const metal = keepDecor?.brazier || '#343230';
+  rrect(ctx, -5, 4, 10, 5.5, 1.5, '#6a6c64', OUTLINE, 1.6);
+  line(ctx, 0, 5, 0, -18, OUTLINE, 5.2);
+  line(ctx, 0, 5, 0, -18, metal, 2.6);
+  line(ctx, 0, -17, 7, -17, OUTLINE, 4.0);
+  line(ctx, 0, -17, 7, -17, metal, 2.0);
+  // lantern glass housing
+  rrect(ctx, 3.5, -14, 7, 8.5, 1.5, keepDecor?.flame || '#f2bc58', OUTLINE, 1.5);
+  rrect(ctx, 5.2, -12, 3.5, 4.5, 1, '#fff6dc');
+  poly(ctx, [[2.5, -14], [7, -17.5], [11.5, -14]], metal, OUTLINE, 1.3);
+  ctx.restore();
+}
+
+function drawMesaBannerPost(ctx, x, y, s) {
+  ell(ctx, x, y + 9 * s, 9 * s, 2.8 * s, 'rgba(18,14,10,0.24)');
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  rrect(ctx, -5.5, 4, 11, 5.5, 1.5, '#72746c', OUTLINE, 1.6);
+  line(ctx, 0, 5, 0, -24, OUTLINE, 5.0);
+  line(ctx, 0, 5, 0, -24, '#5a4228', 2.4);
+  circ(ctx, 0, -25.5, 2.6, BRASS_LIGHT, OUTLINE, 1.2);
+  ctx.restore();
+}
+
+function drawMesaCrystal(ctx, x, y, s, rand, pal) {
+  ell(ctx, x, y + 6 * s, 9 * s, 3 * s, 'rgba(18,14,10,0.22)');
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const cMain = col(pal.accent, '#8ecad4');
+  const cHi = shade(cMain, 0.22);
+  const cDark = shade(cMain, -0.18);
+  const shard = (ox, h, w, ang, fill) => {
+    const dx = Math.cos(ang), dy = Math.sin(ang), px = -dy, py = dx;
+    poly(ctx, [[ox + px * w, 5 + py * w], [ox + dx * h, 5 + dy * h], [ox - px * w, 5 - py * w]], fill, OUTLINE, 1.5);
+  };
+  shard(-4, 11 + rand() * 3, 3.0, -2.0, cDark);
+  shard(4, 10 + rand() * 3, 2.8, -1.15, cMain);
+  shard(0, 15 + rand() * 4, 3.6, -Math.PI / 2, cHi);
+  ctx.restore();
+}
+
+// Detailed biome-themed stone arch / ruin gate portal at each spawn channel mouth.
+function drawMesaGatePortal(ctx, gx, gy, tx, ty, halfW, gateCfg) {
+  const ang = Math.atan2(ty, tx);
+  const st = gateCfg?.stone || '#787c72';
+  const hi = gateCfg?.stoneHi || '#9ea296';
+  const trim = gateCfg?.trim || '#4c5048';
+  const glow = gateCfg?.glow || '#e8e2b8';
+  const span = halfW + 12;
+
+  ctx.save();
+  ctx.translate(gx, gy);
+  ctx.rotate(ang);
+
+  // Subtle dark entry threshold sill hugging the outer edge (keeps river crisp & readable)
+  rrect(ctx, -26, -halfW * 0.86, 26, halfW * 1.72, 4, 'rgba(4,8,14,0.36)');
+  for (let i = -2; i <= 2; i++) {
+    const py = i * (halfW * 0.34);
+    rrect(ctx, -16, py - 7, 10, 14, 2, alpha(st, 0.30), alpha(OUTLINE, 0.32), 1.2);
+  }
+
+  // Carved outer stone arch header hugging the screen-edge side
+  rrect(ctx, -30, -span - 8, 22, (span + 8) * 2, 4, trim, OUTLINE, 2.6);
+  rrect(ctx, -27, -span - 4, 16, (span + 4) * 2, 3, st, OUTLINE, 1.8);
+  rrect(ctx, -25, -span, 6, span * 2, 2, hi);
+  // Masonry block joints along lintel
+  for (let yj = -span + 18; yj < span - 12; yj += 24) {
+    line(ctx, -27, yj, -11, yj, trim, 1.8);
+  }
+  // Central inward-pointing rune keystone
+  poly(ctx, [[-14, -14], [4, 0], [-14, 14], [-24, 9], [-24, -9]], hi, OUTLINE, 2.2);
+  poly(ctx, [[-13, -7], [-2, 0], [-13, 7]], glow, OUTLINE, 1.2);
+
+  // Two flanking stone ruin piers anchored on the mesa rims
+  const pierCenters = [];
+  for (const sgn of [-1, 1]) {
+    const py = sgn * (span + 4);
+    ell(ctx, 2, py + 4, 18, 16, 'rgba(10,12,16,0.32)');
+    rrect(ctx, -18, py - 15, 32, 30, 4, trim, OUTLINE, 2.6);
+    rrect(ctx, -15, py - 12, 26, 24, 3, st, OUTLINE, 1.8);
+    rrect(ctx, -13, py - 10, 10, 20, 2, hi);
+    // Corner battlements + brazier bowl
+    circ(ctx, 0, py, 7.2, '#2a2624', OUTLINE, 1.8);
+    circ(ctx, 0, py, 4.4, glow);
+    pierCenters.push([
+      gx - Math.sin(ang) * py,
+      gy + Math.cos(ang) * py,
+    ]);
+  }
+
+  ctx.restore();
+  return pierCenters;
+}
+
+// Detailed keep surroundings: stone path apron, fence posts, braziers, banner poles.
+function drawMesaKeepSurroundings(ctx, keepPos, approachAng, keepDecor, worldW, worldH) {
+  const [kx, ky] = keepPos;
+  const apron = keepDecor?.apron || '#7f8476';
+  const rim = keepDecor?.apronRim || '#54594e';
+  const fence = keepDecor?.fence || '#524436';
+  const brazier = keepDecor?.brazier || '#484a48';
+  const flame = keepDecor?.flame || '#f0a842';
+  const ca = Math.cos(approachAng), sa = Math.sin(approachAng);
+  const px = -sa, py = ca; // perpendicular to approach
+
+  const clampPt = (x, y, pad = 28) => [
+    Math.max(pad, Math.min(worldW - pad, x)),
+    Math.max(pad, Math.min(worldH - pad, y)),
+  ];
+
+  // 1. Stone path apron tongue toward incoming lane + rounded flagstone courtyard
+  ctx.save();
+  ctx.translate(kx, ky + 6);
+  ctx.rotate(approachAng);
+  rrect(ctx, 12, -26, 56, 52, 10, rim, OUTLINE, 2.2);
+  rrect(ctx, 14, -22, 50, 44, 8, apron);
+  // Subtle fitted stepping slabs on apron tongue
+  for (let sx = 22; sx <= 54; sx += 16) {
+    line(ctx, sx, -21, sx, 21, alpha(rim, 0.72), 1.6);
+  }
+  line(ctx, 18, 0, 62, 0, alpha(rim, 0.62), 1.4);
+  ctx.restore();
+
+  // Main rounded courtyard plinth under the Keep
+  ell(ctx, kx, ky + 10, 78, 58, 'rgba(10,12,16,0.26)');
+  ell(ctx, kx, ky + 6, 74, 54, rim, OUTLINE, 2.4);
+  ell(ctx, kx, ky + 5, 67, 48, apron);
+  ell(ctx, kx, ky + 5, 52, 36, null, alpha(rim, 0.62), 1.5);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    line(ctx, kx + Math.cos(a) * 32, ky + 5 + Math.sin(a) * 22,
+      kx + Math.cos(a) * 65, ky + 5 + Math.sin(a) * 46, alpha(rim, 0.55), 1.4);
+  }
+
+  // 2. Flanking fence posts & rail segments around courtyard sides (approach lane left wide open)
+  const fencePts = [];
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const diff = Math.abs(Math.atan2(Math.sin(a - approachAng), Math.cos(a - approachAng)));
+    if (diff < 0.78) continue; // keep entrance clear
+    const fx = kx + Math.cos(a) * 74;
+    const fy = ky + 4 + Math.sin(a) * 54;
+    if (fx < 18 || fy < 18 || fx > worldW - 18 || fy > worldH - 18) continue;
+    fencePts.push([fx, fy, a]);
+  }
+  // Connect adjacent fence posts with timber/iron rails
+  for (let i = 0; i < fencePts.length; i++) {
+    const [x1, y1] = fencePts[i];
+    const [x2, y2] = fencePts[(i + 1) % fencePts.length];
+    if (Math.hypot(x2 - x1, y2 - y1) < 58) {
+      line(ctx, x1, y1 - 5, x2, y2 - 5, OUTLINE, 4.2);
+      line(ctx, x1, y1 - 5, x2, y2 - 5, fence, 2.2);
+    }
+  }
+  for (const [fx, fy] of fencePts) {
+    ell(ctx, fx, fy + 3, 5, 2.2, 'rgba(14,12,10,0.28)');
+    rrect(ctx, fx - 3, fy - 11, 6, 13, 1.5, fence, OUTLINE, 1.6);
+    circ(ctx, fx, fy - 11.5, 2.2, shade(fence, 0.16), OUTLINE, 1);
+  }
+
+  // 3. Flanking braziers beside keep approach
+  const braziers = [];
+  for (const sgn of [-1, 1]) {
+    const [bx, by] = clampPt(kx + px * sgn * 56 + ca * 26, ky + 4 + py * sgn * 44 + sa * 20, 30);
+    ell(ctx, bx, by + 6, 11, 4.2, 'rgba(14,12,10,0.32)');
+    rrect(ctx, bx - 7.5, by - 2, 15, 8, 2, rim, OUTLINE, 1.8);
+    poly(ctx, [[bx - 9, by - 9], [bx + 9, by - 9], [bx + 6, by - 1], [bx - 6, by - 1]], brazier, OUTLINE, 2);
+    ell(ctx, bx, by - 9, 7.6, 3.0, flame, OUTLINE, 1.2);
+    braziers.push({ x: bx, y: by - 10, r: 58, flameColor: flame });
+  }
+
+  // 4. Flanking banner poles beside keep (kept visible above bottom HUD in portrait)
+  const banners = [];
+  for (const sgn of [-1, 1]) {
+    const [bx, by] = clampPt(kx + px * sgn * 74 + ca * 6, ky + py * sgn * 50 + sa * 6, 26);
+    ell(ctx, bx, by + 6, 8, 3, 'rgba(14,12,10,0.28)');
+    rrect(ctx, bx - 5.5, by + 1, 11, 6, 1.5, rim, OUTLINE, 1.6);
+    line(ctx, bx, by + 3, bx, by - 30, OUTLINE, 5.2);
+    line(ctx, bx, by + 3, bx, by - 30, '#5a4228', 2.6);
+    circ(ctx, bx, by - 31.5, 2.8, BRASS_LIGHT, OUTLINE, 1.2);
+    banners.push({ x: bx, y: by - 29, h: 16 });
+  }
+
+  return { braziers, banners };
+}
+
 function drawMesaMapTexture(scene, map, opts = {}) {
   const portrait = !!(opts && opts.portrait);
   const worldW = portrait ? WORLD_P.w : WORLD_L.w;
   const worldH = portrait ? WORLD_P.h : WORLD_L.h;
   const m = orientMap(map, portrait);
-  const biome = String(m.biome || 'graveyard').toLowerCase();
   const mapKey = portrait ? 'map_' + map.id + '_p' : 'map_' + map.id;
   const miniKey = portrait ? 'minimap_' + map.id + '_p' : 'minimap_' + map.id;
+  const env = envConfigFor(map);
 
   const pal = { ...MESA_DEFAULT_PALETTE };
   if (m.palette) {
@@ -3137,7 +3563,7 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   const c = mkCanvas(SW, SH);
   const ctx = c.getContext('2d');
 
-  // -- Layer 1: Pure crisp flat navy channel floor (no ruts, chevrons, cobbles, ripples)
+  // -- Layer 1: Pure crisp flat dark channel floor (horde river readability is king)
   ctx.fillStyle = pal.path;
   ctx.fillRect(0, 0, SW, SH);
 
@@ -3157,57 +3583,213 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   }
   pmCtx.globalCompositeOperation = 'source-over';
 
-  // -- Clean Plateau Top: bright sage base + BFS cream mesas + stepped terraces + ultra-sparse speckle
+  // -- Plateau Top: bright inner flat tone + subtle biome surface texture + crisp rim band & top highlight
+  const innerMask = mesaErodeMask(platMask, Math.round(14 * SS), SW, SH);
   const platTop = mkCanvas(SW, SH);
   const ptCtx = platTop.getContext('2d');
-  ptCtx.fillStyle = pal.wall;
+  ptCtx.fillStyle = pal.topInner || shade(pal.wall, 0.14);
   ptCtx.fillRect(0, 0, SW, SH);
 
-  // Clean amoeba top (user refs): darker rim band + one flat inner tone.
-  // No cream blobs, no tone patches, no speckle.
-  const innerMask = mesaErodeMask(platMask, Math.round(15 * SS), SW, SH);
-  ptCtx.drawImage(mesaTintMask(innerMask, pal.topInner || shade(pal.wall, 0.14), SW, SH), 0, 0);
+  // Subtle biome surface variation strictly inside mesa interiors (supersampled crisp)
+  ptCtx.save();
+  ptCtx.scale(SS, SS);
+  drawMesaSurfacePattern(ptCtx, worldW, worldH, env.surface, pal, rand);
+  ptCtx.restore();
+
+  // Clean outer rim border band (platMask minus innerMask) keeps mesa silhouettes super clean
+  const rimBand = mkCanvas(SW, SH);
+  const rbCtx = rimBand.getContext('2d');
+  rbCtx.drawImage(platMask, 0, 0);
+  rbCtx.globalCompositeOperation = 'destination-out';
+  rbCtx.drawImage(innerMask, 0, 0);
+  rbCtx.globalCompositeOperation = 'source-in';
+  rbCtx.fillStyle = pal.wall;
+  rbCtx.fillRect(0, 0, SW, SH);
+  ptCtx.drawImage(rimBand, 0, 0);
+
+  // Crisp sunlit rim edge highlight along mesa top bevel
+  const strata = env.strata || {};
+  const rimHiCol = col(strata.rimHighlight, shade(pal.topInner || pal.wall, 0.22));
+  const rimHiBand = mkCanvas(SW, SH);
+  const rhCtx = rimHiBand.getContext('2d');
+  rhCtx.drawImage(platMask, 0, 0);
+  rhCtx.globalCompositeOperation = 'destination-out';
+  rhCtx.drawImage(platMask, 0, Math.round(3.5 * SS));
+  rhCtx.globalCompositeOperation = 'source-in';
+  rhCtx.fillStyle = rimHiCol;
+  rhCtx.fillRect(0, 0, SW, SH);
+  ptCtx.save();
+  ptCtx.globalAlpha = strata.rimAlpha ?? 0.52;
+  ptCtx.drawImage(rimHiBand, 0, 0);
+  ptCtx.restore();
+
+  // Thin crisp dark south-lip edge separating plateau top from upper cliff terrace
+  const lipBand = mkCanvas(SW, SH);
+  const lbCtx = lipBand.getContext('2d');
+  lbCtx.drawImage(platMask, 0, 0);
+  lbCtx.globalCompositeOperation = 'destination-out';
+  lbCtx.drawImage(platMask, 0, -Math.round(2.2 * SS));
+  lbCtx.globalCompositeOperation = 'source-in';
+  lbCtx.fillStyle = OUTLINE;
+  lbCtx.fillRect(0, 0, SW, SH);
+  ptCtx.save();
+  ptCtx.globalAlpha = 0.26;
+  ptCtx.drawImage(lipBand, 0, 0);
+  ptCtx.restore();
 
   ptCtx.globalCompositeOperation = 'destination-in';
   ptCtx.drawImage(platMask, 0, 0);
   ptCtx.globalCompositeOperation = 'source-over';
 
-  // Soft cast shadow under south cliff base
+  // -- Layer 2: Soft stepped drop shadow into channel (zero gradients)
   const CLIFF_H = Math.round(58 * SS);
-  const castShadow = mesaTintMask(platMask, '#050b12', SW, SH);
+  const castShadow = mesaTintMask(platMask, '#040910', SW, SH);
+  const shAlpha = strata.shadowAlpha ?? 0.32;
   ctx.save();
-  ctx.globalAlpha = 0.30;
-  ctx.drawImage(castShadow, 0, CLIFF_H + Math.round(8 * SS));
+  ctx.globalAlpha = shAlpha * 0.45;
+  ctx.drawImage(castShadow, Math.round(3 * SS), CLIFF_H + Math.round(14 * SS));
+  ctx.globalAlpha = shAlpha * 0.85;
+  ctx.drawImage(castShadow, Math.round(1.5 * SS), CLIFF_H + Math.round(6 * SS));
   ctx.restore();
 
-  // -- Layer 3: ONE tall sheer flat cliff band (zero gradients, zero banding)
+  // -- Layer 3: Layered 3-band cliff strata/terraces + subtle vertical rock-facet grooves
   const cliffRaw = mkCanvas(SW, SH);
   const crCtx = cliffRaw.getContext('2d');
   for (let dy = CLIFF_H; dy >= 2; dy -= 2) {
     crCtx.drawImage(platMask, 0, dy);
   }
   crCtx.globalCompositeOperation = 'source-in';
-  crCtx.fillStyle = pal.cliff;
+  crCtx.fillStyle = shade(pal.cliff, strata.b1 ?? 0.10);
   crCtx.fillRect(0, 0, SW, SH);
   crCtx.globalCompositeOperation = 'destination-out';
   crCtx.drawImage(platMask, 0, 0);
 
-  // ONE flat sheer cliff tone (refs) + darker base rim only. No strata banding.
-  const cliffBaseCol = shade(pal.cliff, -0.38);
   crCtx.globalCompositeOperation = 'source-atop';
+  const yBand2 = Math.round(CLIFF_H * 0.31);
+  const yBand3 = Math.round(CLIFF_H * 0.67);
+  const yFoot = CLIFF_H - Math.round(6 * SS);
+  const band2Col = shade(pal.cliff, strata.b2 ?? -0.02);
+  const band3Col = shade(pal.cliff, strata.b3 ?? -0.22);
+  const seamCol = shade(pal.cliff, -0.32);
+  const footCol = shade(pal.cliff, strata.foot ?? -0.38);
+
+  crCtx.drawImage(mesaStrataBand(platMask, yBand2, CLIFF_H, band2Col, SW, SH), 0, 0);
+  crCtx.drawImage(mesaStrataBand(platMask, yBand3, CLIFF_H, band3Col, SW, SH), 0, 0);
+
+  // Thin dark strata terrace seams between bands
   crCtx.save();
-  crCtx.globalAlpha = 0.55;
-  crCtx.drawImage(mesaShiftBand(platMask, CLIFF_H, CLIFF_H - Math.round(5 * SS), cliffBaseCol, SW, SH), 0, 0);
+  crCtx.globalAlpha = 0.42;
+  crCtx.drawImage(mesaShiftBand(platMask, yBand2 + Math.round(2.5 * SS), yBand2, seamCol, SW, SH), 0, 0);
+  crCtx.drawImage(mesaShiftBand(platMask, yBand3 + Math.round(2.5 * SS), yBand3, seamCol, SW, SH), 0, 0);
+  crCtx.globalAlpha = 0.68;
+  crCtx.drawImage(mesaShiftBand(platMask, CLIFF_H, yFoot, footCol, SW, SH), 0, 0);
+  crCtx.restore();
+
+  // Subtle vertical rock-facet grooves strictly masked inside cliffRaw
+  crCtx.save();
+  crCtx.strokeStyle = 'rgba(10,12,18,0.18)';
+  crCtx.lineWidth = 2.2 * SS;
+  crCtx.lineCap = 'round';
+  for (const spline of allSplines) {
+    for (let i = 4; i < spline.length - 4; i += 14) {
+      const s = spline[i];
+      for (const side of [-1, 1]) {
+        const edgeY = s.y + s.ny * side * (s.halfW + 1);
+        const edgeX = s.x + s.nx * side * (s.halfW + 1);
+        // Only south-facing cliff rims (normal pointing toward channel = downward)
+        if (s.ny * side >= -0.25) continue;
+        crCtx.beginPath();
+        crCtx.moveTo(edgeX * SS, (edgeY + 4) * SS);
+        crCtx.lineTo(edgeX * SS, edgeY * SS + CLIFF_H - 5 * SS);
+        crCtx.stroke();
+      }
+    }
+  }
   crCtx.restore();
   crCtx.globalCompositeOperation = 'source-over';
 
   ctx.drawImage(cliffRaw, 0, 0);
-
   ctx.drawImage(platTop, 0, 0);
+
+  // -- Layer 4: Gate portals, Keep surroundings, and small mesa-top biome props
+  const anchors = {
+    torches: [],
+    banners: [],
+    gates: [],
+    keepBraziers: [],
+    keepBanners: [],
+    shimmers: [],
+  };
 
   ctx.save();
   ctx.scale(SS, SS);
-  // -- Sparse tiny props (density cut ~85%, strictly off cliff rims, islands, and keep)
+
+  // 4a. Detailed Gate Portals at spawn mouths
+  const spawnEdgeList = [];
+  if (m.graph?.edges?.length) {
+    const spIds = new Set(m.graph.spawns || []);
+    for (let i = 0; i < m.graph.edges.length; i++) {
+      if (spIds.has(m.graph.edges[i].id)) spawnEdgeList.push(routeSplines[i]);
+    }
+  }
+  if (!spawnEdgeList.length && routeSplines.length) spawnEdgeList.push(routeSplines[0]);
+
+  for (const sp of spawnEdgeList) {
+    if (!sp || sp.length < 4) continue;
+    const fromTop = sp[0].y < 0;
+    const minY = (portrait && fromTop) ? 168 : 22;
+    let entryIdx = -1;
+    for (let i = 0; i < sp.length; i++) {
+      const pt = sp[i];
+      if (pt.x >= 22 && pt.x <= worldW - 22 && pt.y >= minY && pt.y <= worldH - 22) {
+        entryIdx = Math.min(sp.length - 1, i + 2);
+        break;
+      }
+    }
+    if (entryIdx < 0) entryIdx = 0;
+    const gs = sp[entryIdx];
+    if (anchors.gates.some((g) => Math.hypot(g.x - gs.x, g.y - gs.y) < 70)) continue;
+    const piers = drawMesaGatePortal(ctx, gs.x, gs.y, gs.tx, gs.ty, gs.halfW || CHANNEL_BASE_W * 0.5, env.gate);
+    anchors.gates.push({
+      x: gs.x, y: gs.y, tx: gs.tx, ty: gs.ty, nx: gs.nx, ny: gs.ny,
+      halfW: gs.halfW || CHANNEL_BASE_W * 0.5,
+      glow: env.gate.glow, dust: env.gate.dust, phase: rand() * Math.PI * 2,
+    });
+    for (const [px, py] of piers) {
+      anchors.torches.push({
+        x: px, y: py - 2, r: 46, color: env.gate.glow, flameColor: env.gate.glow,
+        kind: 'brazier', phase: rand() * Math.PI * 2,
+      });
+    }
+  }
+
+  // 4b. Keep Surroundings (stone path apron, fence posts, braziers, banner poles)
+  let approachAng = -Math.PI / 2;
+  if (m.graph?.edges?.length) {
+    const keepEdge = m.graph.edges.find((e) => e.to === 'keep' && e.pts?.length >= 2);
+    if (keepEdge) {
+      const p1 = keepEdge.pts[keepEdge.pts.length - 2];
+      const p2 = keepEdge.pts[keepEdge.pts.length - 1];
+      approachAng = Math.atan2(p1[1] - p2[1], p1[0] - p2[0]);
+    }
+  } else if (routes.length) {
+    const r = routes[0];
+    const p1 = r[r.length - 2], p2 = r[r.length - 1];
+    approachAng = Math.atan2(p1[1] - p2[1], p1[0] - p2[0]);
+  }
+  const keepAnchors = drawMesaKeepSurroundings(ctx, keepPos, approachAng, env.keepDecor, worldW, worldH);
+  for (const b of keepAnchors.braziers) {
+    anchors.keepBraziers.push({
+      ...b, color: env.ambient.torchGlow, phase: rand() * Math.PI * 2,
+    });
+  }
+  for (const bn of keepAnchors.banners) {
+    anchors.keepBanners.push({
+      ...bn, color: env.keepDecor.banner, trim: env.keepDecor.bannerTrim, phase: rand() * Math.PI * 2,
+    });
+  }
+
+  // 4c. Data-driven small scattered mesa-top props (away from placement-critical edges, keep, gates)
   const placedProps = [];
   const nearTerraceRim = (x, y) => {
     for (const blob of terraceBlobs) {
@@ -3221,60 +3803,104 @@ function drawMesaMapTexture(scene, map, opts = {}) {
     }
     return false;
   };
-  const clearMesaProp = (x, y, minGap) => {
+  const clearMesaProp = (x, y, minGap, minClearance) => {
     if (x < 46 || y < 46 || x > worldW - 46 || y > worldH - 46) return false;
-    if (allSplines.length && distToSplineSamples(allSplines, x, y).signedClearance < 38) return false;
+    if (allSplines.length && distToSplineSamples(allSplines, x, y).signedClearance < minClearance) return false;
     for (const isl of islands) {
       const [ix, iy] = Array.isArray(isl) ? isl : [isl.x, isl.y];
       if (ix != null && Math.hypot(x - ix, y - iy) < 54) return false;
     }
-    if (Math.hypot(x - keepPos[0], y - keepPos[1]) < 115) return false;
+    if (Math.hypot(x - keepPos[0], y - keepPos[1]) < 124) return false;
+    for (const g of anchors.gates) {
+      if (Math.hypot(x - g.x, y - g.y) < 112) return false;
+    }
     if (nearTerraceRim(x, y)) return false;
     for (const [px, py] of placedProps) {
       if (Math.hypot(x - px, y - py) < minGap) return false;
     }
     return true;
   };
-  const tryPlaceMesa = (count, minGap, draw) => {
-    let done = 0;
-    let guard = count * 140;
-    while (done < count && guard-- > 0) {
-      const x = 48 + rand() * (worldW - 96);
-      const y = 48 + rand() * (worldH - 96);
-      if (!clearMesaProp(x, y, minGap)) continue;
-      placedProps.push([x, y]);
-      draw(x, y);
-      done++;
+  const drawPropByType = (type, x, y, sc) => {
+    switch (type) {
+      case 'dead_tree':   drawMesaDeadTree(ctx, x, y, sc, rand); break;
+      case 'gravestone':  drawMesaTombstone(ctx, x, y, sc, rand); break;
+      case 'cactus':      drawMesaCactus(ctx, x, y, sc, rand); break;
+      case 'palm':        drawPalmTree(ctx, x, y, sc, rand); break;
+      case 'snow_pine':   drawSnowPine(ctx, x, y, sc, rand); break;
+      case 'coral':       drawCoralFan(ctx, x, y, sc, rand); break;
+      case 'obsidian':    drawObsidianSpire(ctx, x, y, sc, rand); break;
+      case 'hibiscus':    drawHibiscusTuft(ctx, x, y, sc, rand); break;
+      case 'shell':       drawGiantClam(ctx, x, y, sc); break;
+      case 'hull_rib':    drawHullRibs(ctx, x, y, sc, rand); break;
+      case 'bones':       drawBones(ctx, x, y, sc, rand); break;
+      case 'rock':        drawMesaRock(ctx, x, y, sc, rand, pal); break;
+      case 'ruin_pillar': drawMesaRuinPillar(ctx, x, y, sc, rand, env.gate); break;
+      case 'crystal':     drawMesaCrystal(ctx, x, y, sc, rand, pal); break;
+      case 'torch':
+        drawMesaTorch(ctx, x, y, sc, env.keepDecor);
+        anchors.torches.push({
+          x, y: y - 14 * sc, r: 54, color: env.ambient.torchGlow,
+          flameColor: env.keepDecor.flame, kind: 'torch', phase: rand() * Math.PI * 2,
+        });
+        break;
+      case 'lantern':
+        drawMesaLantern(ctx, x, y, sc, env.keepDecor);
+        anchors.torches.push({
+          x: x + 7 * sc, y: y - 10 * sc, r: 52, color: env.ambient.torchGlow,
+          flameColor: env.keepDecor.flame, kind: 'lantern', phase: rand() * Math.PI * 2,
+        });
+        break;
+      case 'banner':
+        drawMesaBannerPost(ctx, x, y, sc);
+        anchors.banners.push({
+          x, y: y - 22 * sc, h: 14 * sc, color: env.ambient.flag,
+          trim: env.ambient.flagTrim, phase: rand() * Math.PI * 2,
+        });
+        break;
+      default:
+        drawMesaRock(ctx, x, y, sc, rand, pal);
+        break;
     }
   };
 
-  // Near-zero props like the refs: a tiny tree/cactus here and there.
-  if (biome === 'graveyard') {
-    tryPlaceMesa(3, 260, (x, y) => drawMesaDeadTree(ctx, x, y, 0.55, rand));
-    tryPlaceMesa(5, 200, (x, y) => drawMesaTombstone(ctx, x, y, 0.6, rand));
-  } else if (biome === 'desert') {
-    tryPlaceMesa(9, 170, (x, y) => {
-      ctx.strokeStyle = '#3e8e4e'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x, y - 12); ctx.stroke();
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(x, y - 2); ctx.lineTo(x - 7, y - 2); ctx.lineTo(x - 7, y - 8); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x, y + 2); ctx.lineTo(x + 7, y + 2); ctx.lineTo(x + 7, y - 5); ctx.stroke();
-    });
-    tryPlaceMesa(4, 220, (x, y) => circ(ctx, x, y, 4, 'rgba(60,40,20,0.35)'));
-  } else if (biome === 'jungle') {
-    tryPlaceMesa(4, 240, (x, y) => drawPalmTree(ctx, x, y, 0.6, rand));
-  } else if (biome === 'tundra') {
-    tryPlaceMesa(4, 240, (x, y) => drawSnowPine(ctx, x, y, 0.6, rand));
-  } else if (biome === 'volcano') {
-    tryPlaceMesa(3, 260, (x, y) => drawObsidianSpire(ctx, x, y, 0.6, rand));
-  } else if (biome === 'undersea') {
-    tryPlaceMesa(4, 240, (x, y) => drawCoralFan(ctx, x, y, 0.6, rand));
+  for (const spec of env.props || []) {
+    let done = 0;
+    let guard = (spec.count || 3) * 140;
+    const minClear = spec.clearance || 46;
+    const minGap = spec.minGap || 150;
+    const baseScale = spec.scale || 0.62;
+    while (done < (spec.count || 0) && guard-- > 0) {
+      const x = 48 + rand() * (worldW - 96);
+      const y = 48 + rand() * (worldH - 96);
+      if (!clearMesaProp(x, y, minGap, minClear)) continue;
+      placedProps.push([x, y]);
+      const sc = baseScale * (0.88 + rand() * 0.24);
+      drawPropByType(spec.type, x, y, sc);
+      done++;
+    }
   }
 
-  // -- Original flat-shaded medieval Keep fortress (NO exit glow, NO cave mouths, NO barricade)
-  // Keep is a dynamic sprite (tiers/damage/flag) drawn by the engine.
   ctx.restore();
 
+  // 4d. Pre-sample channel-edge shimmer points hugging the channel shoreline (never mid-river)
+  for (const sp of routeSplines) {
+    for (let i = 10; i < sp.length - 10 && anchors.shimmers.length < 36; i += 28) {
+      const s = sp[i];
+      const side = (i % 56 === 10) ? 1 : -1;
+      const rx = s.x + s.nx * side * (s.halfW - 4);
+      const ry = s.y + s.ny * side * (s.halfW - 4);
+      if (rx < 28 || ry < 28 || rx > worldW - 28 || ry > worldH - 28) continue;
+      if (Math.hypot(rx - keepPos[0], ry - keepPos[1]) < 105) continue;
+      if (distToSplineSamples(allSplines, rx, ry).signedClearance < -9) continue;
+      if (anchors.shimmers.some((sh) => Math.hypot(sh.x - rx, sh.y - ry) < 76)) continue;
+      anchors.shimmers.push({
+        x: rx, y: ry, ang: Math.atan2(s.ty, s.tx),
+        len: 16 + rand() * 14, phase: rand() * Math.PI * 2,
+      });
+    }
+  }
+
+  MESA_ENV_ANCHORS.set(mapKey, anchors);
   addCanvas(scene, mapKey, c, true);
 
   // -- Minimap: flat navy basin + scaled platTop + Keep dot & spawn dots
@@ -3308,7 +3934,6 @@ export function drawMapTexture(scene, map, opts = {}) {
   const worldW = portrait ? WORLD_P.w : WORLD_L.w;
   const worldH = portrait ? WORLD_P.h : WORLD_L.h;
   const m = orientMap(map, portrait);
-  const biome = String(m.biome || 'graveyard').toLowerCase();
   const mapKey = portrait ? 'map_' + map.id + '_p' : 'map_' + map.id;
   const miniKey = portrait ? 'minimap_' + map.id + '_p' : 'minimap_' + map.id;
 

@@ -528,184 +528,195 @@ export function bossStyleFor(map) {
 
 // Edge tuple: [id, from, to, portraitPts, weight?]
 const MAP_LAYOUTS = [
-  { // 0 Boot Hill — twin gates, fork around island, second fork
-    identity: 'Twin-Gate Fork', channelW: 122, keep: [540, 1810],
+  { // 0 Boot Hill — Twin-Gate Braid: twin top gates -> upper flood basin -> dramatic mid island split -> Bell basin -> lower crypt split -> last-stand funnel
+    identity: 'Twin-Gate Braid', channelW: 122, keep: [540, 1810],
     spawns: ['gateA', 'gateB'],
     edges: [
-      ['gateA', 'gateA', 'merge', [[170, -80], [180, 190], [350, 300], [540, 330]]],
-      ['gateB', 'gateB', 'merge', [[910, -80], [900, 190], [730, 300], [540, 330]]],
-      ['merge-fork', 'merge', 'fork', [[540, 330], [500, 500], [540, 650]]],
-      ['fork-left', 'fork', 'mid', [[540, 650], [250, 730], [190, 920], [330, 1040], [540, 1060]]],
-      ['fork-right', 'fork', 'mid', [[540, 650], [830, 730], [890, 920], [750, 1040], [540, 1060]]],
-      ['mid-fork2', 'mid', 'fork2', [[540, 1060], [580, 1200], [540, 1330]]],
-      ['fork2-left', 'fork2', 'low', [[540, 1330], [300, 1400], [280, 1540], [540, 1620]]],
-      ['fork2-right', 'fork2', 'low', [[540, 1330], [780, 1400], [800, 1540], [540, 1620]]],
-      ['low-keep', 'low', 'keep', [[540, 1620], [540, 1740], [540, 1810]]],
+      ['gateA', 'gateA', 'merge', [[165, -80], [165, 190], [320, 290], [540, 325]]],
+      ['gateB', 'gateB', 'merge', [[915, -80], [915, 190], [760, 290], [540, 325]]],
+      ['merge-fork', 'merge', 'fork', [[540, 325], [495, 455], [540, 580]]],
+      ['fork-left', 'fork', 'mid', [[540, 580], [270, 650], [155, 810], [210, 995], [380, 1065], [540, 1080]]],
+      ['fork-right', 'fork', 'mid', [[540, 580], [810, 650], [925, 810], [870, 995], [700, 1065], [540, 1080]]],
+      ['mid-fork2', 'mid', 'fork2', [[540, 1080], [585, 1185], [540, 1285]]],
+      ['fork2-left', 'fork2', 'low', [[540, 1285], [275, 1345], [220, 1485], [360, 1605], [540, 1635]]],
+      ['fork2-right', 'fork2', 'low', [[540, 1285], [805, 1345], [860, 1485], [720, 1605], [540, 1635]]],
+      ['low-keep', 'low', 'keep', [[540, 1635], [540, 1730], [540, 1810]]],
     ],
-    widen: [[540, 330, 150, 1.18], [540, 1060, 150, 1.15], [540, 1620, 140, 1.12]],
-    carve: [[[-40, 520], [120, 560]], [[1120, 1180], [950, 1210]]],
+    widen: [[540, 325, 165, 1.22], [540, 1080, 175, 1.22], [540, 1635, 155, 1.18]],
+    carve: [[[-40, 480], [115, 515]], [[1120, 1180], [965, 1215]]],
   },
-  { // 1 Abyssal Reef — ring around the keep, final approach from below
-    identity: 'Keep Ring', channelW: 132, keep: [540, 960],
+  { // 1 Abyssal Reef — Tidal Maelstrom: 2 top gates + east ambush gate -> braided reef ring around central Keep -> south flood basin -> straight last-stand funnel up
+    identity: 'Tidal Maelstrom', channelW: 126, keep: [540, 960],
     spawns: ['gateA', 'gateB', 'gateC'],
     edges: [
-      ['gateA', 'gateA', 'nw', [[140, -80], [170, 220], [300, 430]]],
-      ['gateB', 'gateB', 'n', [[540, -80], [540, 180], [540, 330]]],
-      ['gateC', 'gateC', 'ne', [[940, -80], [910, 220], [780, 430]]],
-      ['n-ne', 'n', 'ne', [[540, 330], [680, 360], [780, 430]]],
-      ['nw-w', 'nw', 'w', [[300, 430], [220, 650], [250, 900]]],
-      ['ne-e', 'ne', 'e', [[780, 430], [860, 650], [830, 900]]],
-      ['w-sw', 'w', 'sw', [[250, 900], [260, 1160], [340, 1340]]],
-      ['e-se', 'e', 'se', [[830, 900], [820, 1160], [740, 1340]]],
-      ['sw-s', 'sw', 's', [[340, 1340], [430, 1480], [540, 1520]]],
-      ['se-s', 'se', 's', [[740, 1340], [650, 1480], [540, 1520]]],
-      ['s-keep', 's', 'keep', [[540, 1520], [540, 1240], [540, 1040], [540, 960]]],
+      ['gateA', 'gateA', 'nw', [[155, -80], [170, 210], [260, 410]]],
+      ['gateB', 'gateB', 'n', [[540, -80], [540, 175], [540, 300]]],
+      ['n-nw', 'n', 'nw', [[540, 300], [390, 330], [260, 410]]],
+      ['n-ne', 'n', 'ne', [[540, 300], [690, 330], [820, 410]]],
+      ['gateC', 'gateC', 'ne', [[1160, 390], [985, 395], [820, 410]], 0.85],
+      ['nw-w', 'nw', 'w', [[260, 410], [165, 650], [185, 920]]],
+      ['ne-e', 'ne', 'e', [[820, 410], [915, 650], [895, 920]]],
+      ['w-sw', 'w', 'sw', [[185, 920], [190, 1200], [310, 1420]]],
+      ['e-se', 'e', 'se', [[895, 920], [890, 1200], [770, 1420]]],
+      ['sw-s', 'sw', 's', [[310, 1420], [415, 1555], [540, 1605]]],
+      ['se-s', 'se', 's', [[770, 1420], [665, 1555], [540, 1605]]],
+      ['s-keep', 's', 'keep', [[540, 1605], [540, 1360], [540, 1130], [540, 960]]],
     ],
-    widen: [[540, 1520, 160, 1.18], [250, 900, 140, 1.1], [830, 900, 140, 1.1]],
-    carve: [[[540, 330], [430, 430]], [[1120, 1520], [920, 1560]]],
+    widen: [[540, 300, 150, 1.18], [185, 920, 165, 1.20], [895, 920, 165, 1.20], [540, 1605, 185, 1.24]],
+    carve: [[[-40, 1460], [115, 1490]], [[1120, 1460], [965, 1490]]],
   },
-  { // 2 Ember Caldera — one gate, three-way delta braid
-    identity: 'Delta Braid', channelW: 138, keep: [540, 1810],
-    spawns: ['gateA'],
+  { // 2 Ember Caldera — Magma Delta: top caldera mouth + west fissure ambush -> 3-way braided delta -> twin staggered magma basins -> obsidian last-stand island -> funnel
+    identity: 'Magma Delta', channelW: 128, keep: [540, 1810],
+    spawns: ['gateA', 'gateW'],
     edges: [
-      ['gateA', 'gateA', 'delta', [[540, -80], [540, 160], [540, 300]]],
-      ['delta-left', 'delta', 'left', [[540, 300], [320, 430], [190, 660]]],
-      ['delta-mid', 'delta', 'mid', [[540, 300], [540, 500], [540, 700]]],
-      ['delta-right', 'delta', 'right', [[540, 300], [760, 430], [890, 660]]],
-      ['left-center', 'left', 'center', [[190, 660], [260, 920], [430, 1060], [540, 1100]]],
-      ['mid-right', 'mid', 'rightlow', [[540, 700], [680, 880], [770, 1060], [760, 1160]]],
-      ['right-center', 'right', 'center', [[890, 660], [820, 920], [650, 1060], [540, 1100]]],
-      ['center-fork', 'center', 'fork', [[540, 1100], [500, 1260], [540, 1400]]],
-      ['rightlow-fork', 'rightlow', 'fork', [[760, 1160], [680, 1300], [540, 1400]]],
-      ['fork-left', 'fork', 'low', [[540, 1400], [300, 1470], [300, 1600], [540, 1660]]],
-      ['fork-right', 'fork', 'low', [[540, 1400], [780, 1470], [780, 1600], [540, 1660]]],
-      ['low-keep', 'low', 'keep', [[540, 1660], [540, 1760], [540, 1810]]],
+      ['gateA', 'gateA', 'delta', [[540, -80], [540, 145], [540, 275]]],
+      ['delta-left', 'delta', 'left', [[540, 275], [305, 390], [165, 620]]],
+      ['delta-mid', 'delta', 'mid', [[540, 275], [520, 480], [540, 665]]],
+      ['delta-right', 'delta', 'right', [[540, 275], [775, 390], [915, 620]]],
+      ['gateW', 'gateW', 'left', [[-80, 620], [50, 620], [165, 620]], 0.72],
+      ['left-wl', 'left', 'wl', [[165, 620], [210, 825], [350, 955]]],
+      ['mid-wl', 'mid', 'wl', [[540, 665], [450, 830], [350, 955]]],
+      ['mid-er', 'mid', 'er', [[540, 665], [645, 845], [740, 1005]]],
+      ['right-er', 'right', 'er', [[915, 620], [870, 840], [740, 1005]]],
+      ['wl-choke', 'wl', 'choke', [[350, 955], [430, 1110], [540, 1220]]],
+      ['er-choke', 'er', 'choke', [[740, 1005], [660, 1135], [540, 1220]]],
+      ['choke-left', 'choke', 'low', [[540, 1220], [265, 1320], [225, 1485], [385, 1615], [540, 1645]]],
+      ['choke-right', 'choke', 'low', [[540, 1220], [815, 1320], [855, 1485], [695, 1615], [540, 1645]]],
+      ['low-keep', 'low', 'keep', [[540, 1645], [540, 1740], [540, 1810]]],
     ],
-    widen: [[540, 300, 170, 1.2], [540, 1100, 160, 1.15]],
-    carve: [[[-40, 1050], [130, 1080]], [[1120, 1050], [950, 1080]]],
+    widen: [[540, 275, 175, 1.22], [350, 955, 165, 1.20], [740, 1005, 165, 1.20], [540, 1220, 155, 1.16]],
+    carve: [[[-40, 1140], [115, 1170]], [[1120, 1140], [965, 1170]]],
   },
-  { // 3 Flooded Crypts — X crossroads
-    identity: 'X Crossroads', channelW: 116, keep: [540, 1810],
+  { // 3 Flooded Crypts — Crossroads Vault: opposing side pincer gates -> X-crossroads flood basin -> wide outer crypt canals -> second vault basin -> lower fork -> keep funnel
+    identity: 'Crossroads Vault', channelW: 126, keep: [540, 1810],
     spawns: ['gateA', 'gateB'],
     edges: [
-      ['gateA', 'gateA', 'cross', [[160, -80], [280, 260], [540, 620]]],
-      ['gateB', 'gateB', 'cross', [[920, -80], [800, 260], [540, 620]]],
-      ['cross-left', 'cross', 'left', [[540, 620], [330, 820], [190, 1060]]],
-      ['cross-right', 'cross', 'right', [[540, 620], [750, 820], [890, 1060]]],
-      ['left-merge', 'left', 'merge', [[190, 1060], [280, 1260], [540, 1360]]],
-      ['right-merge', 'right', 'merge', [[890, 1060], [800, 1260], [540, 1360]]],
-      ['merge-fork', 'merge', 'fork', [[540, 1360], [540, 1480]]],
-      ['fork-left', 'fork', 'low', [[540, 1480], [330, 1540], [350, 1660], [540, 1690]]],
-      ['fork-right', 'fork', 'low', [[540, 1480], [750, 1540], [730, 1660], [540, 1690]]],
-      ['low-keep', 'low', 'keep', [[540, 1690], [540, 1780], [540, 1810]]],
+      ['gateA', 'gateA', 'cross', [[-80, 200], [140, 275], [355, 415], [540, 560]]],
+      ['gateB', 'gateB', 'cross', [[1160, 200], [940, 275], [725, 415], [540, 560]]],
+      ['cross-left', 'cross', 'left', [[540, 560], [315, 685], [165, 895]]],
+      ['cross-right', 'cross', 'right', [[540, 560], [765, 685], [915, 895]]],
+      ['left-merge', 'left', 'merge', [[165, 895], [210, 1075], [375, 1155], [540, 1175]]],
+      ['right-merge', 'right', 'merge', [[915, 895], [870, 1075], [705, 1155], [540, 1175]]],
+      ['merge-fork', 'merge', 'fork', [[540, 1175], [540, 1320]]],
+      ['fork-left', 'fork', 'low', [[540, 1320], [270, 1390], [240, 1525], [385, 1630], [540, 1655]]],
+      ['fork-right', 'fork', 'low', [[540, 1320], [810, 1390], [840, 1525], [695, 1630], [540, 1655]]],
+      ['low-keep', 'low', 'keep', [[540, 1655], [540, 1745], [540, 1810]]],
     ],
-    widen: [[540, 620, 170, 1.22], [540, 1360, 150, 1.15]],
-    carve: [[[-40, 760], [110, 790]], [[1120, 760], [970, 790]]],
+    widen: [[540, 560, 185, 1.24], [540, 1175, 175, 1.22], [540, 1655, 145, 1.15]],
+    carve: [[[540, 120], [540, 260]], [[-40, 1180], [105, 1205]], [[1120, 1180], [975, 1205]]],
   },
-  { // 4 Sunken Galleon — wide funnel into a narrow choke, hull split
-    identity: 'Funnel Choke', channelW: 118, keep: [540, 1810],
+  { // 4 Sunken Galleon — Galleon Funnel: triple wide mouths -> Bow Choke -> wide Hull Island split + mid keel braid -> Stern Choke -> rudder split -> keep funnel
+    identity: 'Galleon Funnel', channelW: 122, keep: [540, 1810],
     spawns: ['gateA', 'gateB', 'gateC'],
     edges: [
-      ['gateA', 'gateA', 'funnel', [[170, -80], [240, 300], [430, 540], [540, 640]]],
-      ['gateB', 'gateB', 'funnel', [[540, -80], [540, 300], [540, 640]]],
-      ['gateC', 'gateC', 'funnel', [[910, -80], [840, 300], [650, 540], [540, 640]]],
-      ['funnel-fork', 'funnel', 'fork', [[540, 640], [540, 800]]],
-      ['fork-left', 'fork', 'merge', [[540, 800], [260, 900], [220, 1120], [400, 1240], [540, 1260]]],
-      ['fork-right', 'fork', 'merge', [[540, 800], [820, 900], [860, 1120], [680, 1240], [540, 1260]]],
-      ['merge-choke', 'merge', 'choke', [[540, 1260], [540, 1420], [540, 1540]]],
-      ['choke-keep', 'choke', 'keep', [[540, 1540], [540, 1700], [540, 1810]]],
+      ['gateA', 'gateA', 'funnel', [[155, -80], [195, 250], [375, 460], [540, 540]]],
+      ['gateB', 'gateB', 'funnel', [[540, -80], [540, 240], [540, 540]]],
+      ['gateC', 'gateC', 'funnel', [[925, -80], [885, 250], [705, 460], [540, 540]]],
+      ['funnel-fork', 'funnel', 'fork', [[540, 540], [540, 710]]],
+      ['fork-left', 'fork', 'merge', [[540, 710], [260, 810], [175, 1020], [260, 1220], [415, 1300], [540, 1320]]],
+      ['fork-right', 'fork', 'merge', [[540, 710], [820, 810], [905, 1020], [820, 1220], [665, 1300], [540, 1320]]],
+      ['merge-fork2', 'merge', 'fork2', [[540, 1320], [540, 1430]]],
+      ['fork2-left', 'fork2', 'low', [[540, 1430], [310, 1495], [305, 1605], [540, 1660]]],
+      ['fork2-right', 'fork2', 'low', [[540, 1430], [770, 1495], [775, 1605], [540, 1660]]],
+      ['low-keep', 'low', 'keep', [[540, 1660], [540, 1750], [540, 1810]]],
     ],
-    widen: [[240, 300, 190, 1.28], [840, 300, 190, 1.28], [540, 640, 130, 1.05]],
-    carve: [[[-40, 1420], [150, 1460]], [[1120, 1420], [930, 1460]]],
+    widen: [[195, 250, 170, 1.22], [885, 250, 170, 1.22], [540, 540, 160, 1.18], [540, 1320, 170, 1.20]],
+    carve: [[[-40, 1370], [115, 1405]], [[1120, 1370], [965, 1405]]],
   },
-  { // 5 Frostbite — zigzag switchbacks + late side gate
-    identity: 'Switchbacks', channelW: 104, keep: [540, 1810],
+  { // 5 Frostbite Glacier — Glacier Switchbacks: sweeping high-clearance switchbacks + twin ice island forks + east avalanche ambush gate -> keep funnel (100% floor-only)
+    identity: 'Glacier Switchbacks', channelW: 126, keep: [540, 1810],
     spawns: ['gateA', 'gateC'],
     edges: [
-      ['gateA', 'gateA', 'r1', [[150, -80], [160, 180], [420, 270], [900, 300]]],
-      ['r1-down', 'r1', 'r2', [[900, 300], [920, 460], [820, 560]]],
-      ['r2-left', 'r2', 'fork', [[820, 560], [520, 640], [330, 700]]],
-      ['fork-upper', 'fork', 'r3', [[330, 700], [190, 780], [190, 950], [330, 1020]]],
-      ['fork-lower', 'fork', 'r3', [[330, 700], [430, 830], [430, 970], [330, 1020]]],
-      ['r3-right', 'r3', 'r4', [[330, 1020], [650, 1090], [900, 1100]]],
-      ['gateC', 'gateC', 'r4', [[1160, 1100], [1020, 1100], [900, 1100]], 0.75],
-      ['r4-down', 'r4', 'r5', [[900, 1100], [920, 1280], [800, 1380]]],
-      ['r5-left', 'r5', 'low', [[800, 1380], [520, 1460], [300, 1520]]],
-      ['low-keep', 'low', 'keep', [[300, 1520], [380, 1680], [540, 1810]]],
+      ['gateA', 'gateA', 'r1', [[155, -80], [160, 175], [485, 255], [905, 315]]],
+      ['r1-down', 'r1', 'r2', [[905, 315], [925, 465], [815, 570]]],
+      ['r2-left', 'r2', 'fork', [[815, 570], [555, 625], [335, 685]]],
+      ['fork-outer', 'fork', 'r3', [[335, 685], [155, 765], [155, 935], [335, 1005]]],
+      ['fork-inner', 'fork', 'r3', [[335, 685], [465, 800], [465, 940], [335, 1005]]],
+      ['r3-right', 'r3', 'r4', [[335, 1005], [615, 1055], [905, 1085]]],
+      ['gateC', 'gateC', 'r4', [[1160, 1050], [1030, 1070], [905, 1085]], 0.78],
+      ['r4-down', 'r4', 'r5', [[905, 1085], [925, 1245], [790, 1345]]],
+      ['r5-upper', 'r5', 'low', [[790, 1345], [520, 1375], [240, 1465]]],
+      ['r5-lower', 'r5', 'low', [[790, 1345], [565, 1525], [240, 1465]]],
+      ['low-keep', 'low', 'keep', [[240, 1465], [355, 1670], [540, 1810]]],
     ],
-    widen: [[900, 300, 130, 1.12], [330, 1020, 130, 1.12], [900, 1100, 130, 1.12]],
-    carve: [[[540, 460], [540, 560]], [[540, 1240], [540, 1340]]],
+    widen: [[905, 315, 160, 1.20], [335, 1005, 165, 1.20], [905, 1085, 175, 1.22], [520, 1375, 140, 1.14], [240, 1465, 165, 1.20]],
+    carve: [[[540, 445], [540, 520]], [[540, 1200], [540, 1265]]],
   },
-  { // 6 Overgrown Ziggurat — spiral inward to a central keep
-    identity: 'Spiral Keep', channelW: 112, keep: [540, 980],
-    spawns: ['gateA'],
+  { // 6 Overgrown Ziggurat — Temple Spiral: sweeping outer temple ring + SE jungle ambush gate -> inner sanctum spiral -> central Ziggurat Keep (100% floor-only)
+    identity: 'Temple Spiral', channelW: 126, keep: [540, 980],
+    spawns: ['gateA', 'gateSE'],
     edges: [
-      ['gateA', 'gateA', 'o1', [[540, -80], [420, 120], [200, 300]]],
-      ['o1-o2', 'o1', 'o2', [[200, 300], [140, 620], [150, 950]]],
-      ['o2-o3', 'o2', 'o3', [[150, 950], [190, 1330], [340, 1580]]],
-      ['o3-o4', 'o3', 'o4', [[340, 1580], [650, 1660], [880, 1600]]],
-      ['o4-o5', 'o4', 'o5', [[880, 1600], [950, 1250], [940, 900]]],
-      ['o5-o6', 'o5', 'o6', [[940, 900], [920, 590], [810, 430]]],
-      ['o6-i1', 'o6', 'i1', [[810, 430], [620, 500], [430, 570]]],
-      ['i1-i2', 'i1', 'i2', [[430, 570], [340, 800], [340, 1060]]],
-      ['i2-i3', 'i2', 'i3', [[340, 1060], [430, 1280], [660, 1330]]],
-      ['i3-i4', 'i3', 'i4', [[660, 1330], [770, 1180], [765, 980]]],
-      ['i4-keep', 'i4', 'keep', [[765, 980], [650, 980], [540, 980]]],
+      ['gateA', 'gateA', 'o1', [[540, -80], [395, 135], [190, 295]]],
+      ['o1-o2', 'o1', 'o2', [[190, 295], [140, 625], [145, 960]]],
+      ['o2-o3', 'o2', 'o3', [[145, 960], [185, 1340], [335, 1590]]],
+      ['o3-o4', 'o3', 'o4', [[335, 1590], [625, 1665], [885, 1575]]],
+      ['gateSE', 'gateSE', 'o4', [[1160, 1525], [1020, 1555], [885, 1575]], 0.65],
+      ['o4-o5', 'o4', 'o5', [[885, 1575], [945, 1245], [935, 895]]],
+      ['o5-o6', 'o5', 'o6', [[935, 895], [910, 565], [790, 415]]],
+      ['o6-i1', 'o6', 'i1', [[790, 415], [610, 480], [425, 565]]],
+      ['i1-i2', 'i1', 'i2', [[425, 565], [345, 800], [345, 1065]]],
+      ['i2-i3', 'i2', 'i3', [[345, 1065], [440, 1295], [665, 1340]]],
+      ['i3-i4', 'i3', 'i4', [[665, 1340], [765, 1185], [765, 980]]],
+      ['i4-keep', 'i4', 'keep', [[765, 980], [655, 980], [540, 980]]],
     ],
-    widen: [[150, 950, 140, 1.12], [940, 900, 140, 1.12], [660, 1330, 130, 1.1]],
-    carve: [[[540, 300], [540, 400]]],
+    widen: [[145, 960, 155, 1.18], [885, 1575, 175, 1.22], [935, 895, 155, 1.18], [665, 1340, 155, 1.18], [655, 980, 140, 1.14]],
+    carve: [[[540, 265], [540, 345]]],
   },
-  { // 7 Scorched Dunes — long S-canyon + side gate + dune fork
-    identity: 'S-Canyon', channelW: 126, keep: [540, 1810],
-    spawns: ['gateA', 'gateC'],
+  { // 7 Scorched Dunes — Serpent Canyon: sweeping S-canyon + mid Sun Mesa split + east & west desert ambush gates -> canyon choke -> keep funnel
+    identity: 'Serpent Canyon', channelW: 126, keep: [540, 1810],
+    spawns: ['gateA', 'gateE', 'gateW'],
     edges: [
-      ['gateA', 'gateA', 's1', [[210, -80], [260, 200], [560, 300], [780, 380]]],
-      ['s1-s2', 's1', 's2', [[780, 380], [760, 580], [470, 680], [300, 740]]],
-      ['s2-fork', 's2', 'fork', [[300, 740], [360, 900], [520, 980]]],
-      ['fork-upper', 'fork', 's3', [[520, 980], [760, 960], [840, 1080]]],
-      ['fork-lower', 'fork', 's3', [[520, 980], [650, 1120], [840, 1080]]],
-      ['gateC', 'gateC', 's3', [[1160, 900], [1000, 990], [840, 1080]], 0.7],
-      ['s3-s4', 's3', 's4', [[840, 1080], [720, 1280], [420, 1380], [280, 1440]]],
-      ['s4-keep', 's4', 'keep', [[280, 1440], [330, 1640], [540, 1810]]],
+      ['gateA', 'gateA', 's1', [[195, -80], [235, 185], [565, 285], [845, 365]]],
+      ['s1-s2', 's1', 's2', [[845, 365], [835, 550], [505, 635], [225, 695]]],
+      ['s2-fork', 's2', 'fork', [[225, 695], [290, 845], [445, 915]]],
+      ['fork-upper', 'fork', 's3', [[445, 915], [685, 875], [875, 1005]]],
+      ['fork-lower', 'fork', 's3', [[445, 915], [625, 1055], [875, 1005]]],
+      ['gateE', 'gateE', 's3', [[1160, 920], [1015, 965], [875, 1005]], 0.70],
+      ['s3-s4', 's3', 's4', [[875, 1005], [765, 1210], [465, 1300], [235, 1385]]],
+      ['gateW', 'gateW', 's4', [[-80, 1335], [80, 1365], [235, 1385]], 0.65],
+      ['s4-choke', 's4', 'choke', [[235, 1385], [375, 1525], [540, 1615]]],
+      ['choke-keep', 'choke', 'keep', [[540, 1615], [540, 1725], [540, 1810]]],
     ],
-    widen: [[780, 380, 150, 1.14], [300, 740, 150, 1.14], [840, 1080, 150, 1.14]],
-    carve: [[[-40, 1180], [140, 1210]], [[1120, 560], [950, 590]]],
+    widen: [[845, 365, 165, 1.20], [225, 695, 165, 1.20], [875, 1005, 180, 1.22], [235, 1385, 170, 1.20]],
+    carve: [[[-40, 1045], [110, 1075]], [[1120, 565], [970, 595]]],
   },
-  { // 8 Hollow Bell — concentric terrace arcs, inner approach
-    identity: 'Terrace Arcs', channelW: 108, keep: [540, 1520],
+  { // 8 Hollow Bell — Bell Amphitheater: wide outer cloister arcs -> South Nave flood basin -> twin inner terrace arcs -> Bell Belfry basin -> central nave last-stand funnel
+    identity: 'Bell Amphitheater', channelW: 120, keep: [540, 1520],
     spawns: ['gateA', 'gateB'],
     edges: [
-      ['gateA', 'gateA', 'ol', [[170, -80], [180, 320], [190, 720]]],
-      ['gateB', 'gateB', 'or', [[910, -80], [900, 320], [890, 720]]],
-      ['ol-obl', 'ol', 'obl', [[190, 720], [210, 1120], [320, 1460]]],
-      ['or-obr', 'or', 'obr', [[890, 720], [870, 1120], [760, 1460]]],
-      ['obl-bottom', 'obl', 'bottom', [[320, 1460], [430, 1580], [540, 1600]]],
-      ['obr-bottom', 'obr', 'bottom', [[760, 1460], [650, 1580], [540, 1600]]],
-      ['bottom-il', 'bottom', 'il', [[540, 1600], [420, 1400], [350, 1160]]],
-      ['bottom-ir', 'bottom', 'ir', [[540, 1600], [660, 1400], [730, 1160]]],
-      ['il-top', 'il', 'top', [[350, 1160], [370, 920], [540, 780]]],
-      ['ir-top', 'ir', 'top', [[730, 1160], [710, 920], [540, 780]]],
-      ['top-keep', 'top', 'keep', [[540, 780], [540, 1080], [540, 1360], [540, 1520]]],
+      ['gateA', 'gateA', 'ol', [[165, -80], [155, 315], [160, 725]]],
+      ['gateB', 'gateB', 'or', [[915, -80], [925, 315], [920, 725]]],
+      ['ol-obl', 'ol', 'obl', [[160, 725], [175, 1140], [295, 1500]]],
+      ['or-obr', 'or', 'obr', [[920, 725], [905, 1140], [785, 1500]]],
+      ['obl-bottom', 'obl', 'bottom', [[295, 1500], [415, 1630], [540, 1660]]],
+      ['obr-bottom', 'obr', 'bottom', [[785, 1500], [665, 1630], [540, 1660]]],
+      ['bottom-il', 'bottom', 'il', [[540, 1660], [415, 1455], [345, 1145]]],
+      ['bottom-ir', 'bottom', 'ir', [[540, 1660], [665, 1455], [735, 1145]]],
+      ['il-top', 'il', 'top', [[345, 1145], [360, 865], [540, 705]]],
+      ['ir-top', 'ir', 'top', [[735, 1145], [720, 865], [540, 705]]],
+      ['top-keep', 'top', 'keep', [[540, 705], [540, 1020], [540, 1315], [540, 1520]]],
     ],
-    widen: [[540, 1600, 150, 1.16], [540, 780, 140, 1.12]],
-    carve: [[[540, 420], [540, 540]]],
+    widen: [[160, 725, 150, 1.16], [920, 725, 150, 1.16], [540, 1660, 180, 1.24], [540, 705, 175, 1.22]],
+    carve: [[[540, 320], [540, 460]]],
   },
-  { // 9 Obsidian Throne — figure-8, centre cross, twin lower loops
-    identity: 'Figure-8', channelW: 118, keep: [540, 1810],
-    spawns: ['gateA', 'gateB'],
+  { // 9 Obsidian Throne — Twin Figure-8: twin top gates + twin mid-flank side rifts -> massive central obsidian crossroads -> braided lower wings -> throne last-stand funnel
+    identity: 'Twin Figure-8', channelW: 126, keep: [540, 1810],
+    spawns: ['gateA', 'gateB', 'gateW', 'gateE'],
     edges: [
-      ['gateA', 'gateA', 'ul', [[200, -80], [220, 240], [280, 450]]],
-      ['gateB', 'gateB', 'ur', [[880, -80], [860, 240], [800, 450]]],
-      ['ul-cross', 'ul', 'cross', [[280, 450], [400, 620], [540, 760]]],
-      ['ur-cross', 'ur', 'cross', [[800, 450], [680, 620], [540, 760]]],
-      ['cross-lr', 'cross', 'lr', [[540, 760], [700, 960], [810, 1200]]],
-      ['cross-ll', 'cross', 'll', [[540, 760], [380, 960], [270, 1200]]],
-      ['lr-low', 'lr', 'low', [[810, 1200], [780, 1470], [640, 1620], [540, 1660]]],
-      ['ll-low', 'll', 'low', [[270, 1200], [300, 1470], [440, 1620], [540, 1660]]],
-      ['low-keep', 'low', 'keep', [[540, 1660], [540, 1760], [540, 1810]]],
+      ['gateA', 'gateA', 'ul', [[185, -80], [175, 225], [245, 445]]],
+      ['gateB', 'gateB', 'ur', [[895, -80], [905, 225], [835, 445]]],
+      ['ul-cross', 'ul', 'cross', [[245, 445], [375, 610], [540, 760]]],
+      ['ur-cross', 'ur', 'cross', [[835, 445], [705, 610], [540, 760]]],
+      ['gateW', 'gateW', 'cross', [[-80, 680], [225, 715], [540, 760]], 0.55],
+      ['gateE', 'gateE', 'cross', [[1160, 680], [855, 715], [540, 760]], 0.55],
+      ['cross-ll', 'cross', 'll', [[540, 760], [345, 955], [190, 1185]]],
+      ['cross-lr', 'cross', 'lr', [[540, 760], [735, 955], [890, 1185]]],
+      ['ll-low', 'll', 'low', [[190, 1185], [235, 1455], [405, 1605], [540, 1645]]],
+      ['lr-low', 'lr', 'low', [[890, 1185], [845, 1455], [675, 1605], [540, 1645]]],
+      ['low-keep', 'low', 'keep', [[540, 1645], [540, 1740], [540, 1810]]],
     ],
-    widen: [[540, 760, 175, 1.24], [540, 1660, 140, 1.12]],
-    carve: [[[-40, 900], [110, 930]], [[1120, 900], [970, 930]]],
+    widen: [[540, 760, 200, 1.24], [190, 1185, 150, 1.15], [890, 1185, 150, 1.15], [540, 1645, 165, 1.20]],
+    carve: [[[540, 150], [540, 310]], [[540, 1140], [540, 1280]]],
   },
 ];
 
@@ -754,7 +765,7 @@ export const MAPS = [
     difficulty: 'HARD',
     mesaMode: true,
     skullBonus: 1.0,
-    desc: 'Twin gates merge, fork around a mesa island, then fork again. Cover both branches or the river finds the gap.',
+    desc: 'Twin gates merge into a flood basin, split wide around twin graveyard islands, then compress into a last-stand funnel.',
     waves: 10,
     startCoins: 150,
     health: 100,
@@ -767,7 +778,7 @@ export const MAPS = [
     // flowing through forks; weights shift per raid.
     ...layoutMap(0, {
       type: 'bell', name: 'Grave Bell', interval: 35, radius: 430, stunDur: 1.1,
-      point: [540, 1060],
+      point: [540, 1080],
       desc: 'Every 35s the grave bell tolls at the island merge, briefly stunning goblins there.',
     }),
   },
@@ -778,7 +789,7 @@ export const MAPS = [
     difficulty: 'HARD',
     mesaMode: true,
     skullBonus: 1.05,
-    desc: 'Three gates feed a ring channel around the Keep itself. The river circles you, then strikes from below.',
+    desc: 'Two top mouths and an east ambush trench wrap a braided maelstrom around the central Keep before surging up the south funnel.',
     waves: 10,
     startCoins: 155,
     health: 100,
@@ -790,7 +801,7 @@ export const MAPS = [
       type: 'undertow',
       name: 'Tidal Undertow',
       interval: 22,
-      zonePts: [[250, 900], [830, 900]], zoneRadius: 185,
+      zonePts: [[185, 920], [895, 920]], zoneRadius: 185,
       damage: 36,
       push: 155,
       desc: 'Ocean currents surge every 22s, damaging & pushing sea hordes back.'
@@ -803,7 +814,7 @@ export const MAPS = [
     difficulty: 'HARD',
     mesaMode: true,
     skullBonus: 1.1,
-    desc: 'One gate, three-way delta. The braid crosses itself — pressure can come down any channel.',
+    desc: 'Caldera mouth and a west fissure feed a 3-way magma delta into twin staggered geyser basins and a final obsidian fork.',
     waves: 10,
     startCoins: 160,
     health: 100,
@@ -815,7 +826,7 @@ export const MAPS = [
       type: 'geyser',
       name: 'Magma Geysers',
       interval: 20,
-      zonePts: [[540, 700], [540, 1100]], zoneRadius: 185,
+      zonePts: [[350, 955], [740, 1005]], zoneRadius: 185,
       damage: 45,
       dot: 14,
       dotDur: 3,
@@ -829,7 +840,7 @@ export const MAPS = [
     difficulty: 'BRUTAL',
     mesaMode: true,
     skullBonus: 1.2,
-    desc: 'Two gates cross in an X at the flood basin, split wide, and rejoin at the vault fork.',
+    desc: 'Opposing side pincer gates crash into an X-crossroads flood basin, split wide around the central vault, and funnel to the Keep.',
     waves: 10,
     startCoins: 170,
     health: 100,
@@ -842,7 +853,7 @@ export const MAPS = [
       name: 'Floodgate Surge',
       desc: 'Every 25 seconds the crypt gates burst, damaging goblins in the flood zones and washing them back.',
       interval: 25,
-      zonePts: [[540, 620], [540, 1360]], zoneRadius: 185,
+      zonePts: [[540, 560], [540, 1175]], zoneRadius: 185,
       damage: 38,
       push: 140
     }),
@@ -854,7 +865,7 @@ export const MAPS = [
     difficulty: 'BRUTAL',
     mesaMode: true,
     skullBonus: 1.3,
-    desc: 'Three wide mouths funnel into one narrow choke. Hold the choke — then survive the hull split.',
+    desc: 'Three wide armada mouths compress into the Bow Choke, split around the massive Hull Island, and slam through the Stern Choke.',
     waves: 10,
     startCoins: 175,
     health: 100,
@@ -864,7 +875,7 @@ export const MAPS = [
     palette: BIOME_MESA_PALETTES.undersea,
     ...layoutMap(4, {
       type: 'undertow', name: 'Choke Undertow', interval: 24,
-      zonePts: [[540, 640], [540, 1540]], zoneRadius: 170,
+      zonePts: [[540, 540], [540, 1320]], zoneRadius: 175,
       damage: 30, push: 170,
       desc: 'Currents flush both chokes every 24s, shoving the river back.',
     }),
@@ -876,7 +887,7 @@ export const MAPS = [
     difficulty: 'BRUTAL',
     mesaMode: true,
     skullBonus: 1.4,
-    desc: 'Narrow zigzag switchbacks with a late side gate. Long exposure — if your arcs actually cover the rows.',
+    desc: 'Long glacial switchbacks split around an ice bluff while an east avalanche gate dumps fresh surges onto the mid-shelf.',
     waves: 10,
     startCoins: 180,
     health: 100,
@@ -901,7 +912,7 @@ export const MAPS = [
     difficulty: 'SAVAGE',
     mesaMode: true,
     skullBonus: 1.55,
-    desc: 'One gate spirals inward around the temple to a central Keep. Every ring is a new front line.',
+    desc: 'An inward temple spiral joined by a southeast jungle ambush gate — every ring tightens around the central Keep.',
     waves: 10,
     startCoins: 190,
     health: 100,
@@ -910,9 +921,9 @@ export const MAPS = [
     bossId: 'grave_king',
     palette: BIOME_MESA_PALETTES.jungle,
     ...layoutMap(6, {
-      type: 'quicksand', name: 'Briar Mire', zonePts: [[340, 1060], [660, 1330]], zoneRadius: 175,
+      type: 'quicksand', name: 'Briar Mire', zonePts: [[345, 1065], [885, 1575]], zoneRadius: 175,
       slowPct: 40, dps: 10,
-      desc: 'Briar mire on the inner spiral drags goblins to a crawl and wears them down.',
+      desc: 'Briar mire on the inner spiral and SE terrace drags goblins to a crawl and wears them down.',
     }),
   },
   {
@@ -922,7 +933,7 @@ export const MAPS = [
     difficulty: 'SAVAGE',
     mesaMode: true,
     skullBonus: 1.65,
-    desc: 'A long S-canyon with a side gate and a dune fork. The river changes direction five times.',
+    desc: 'A sweeping serpent S-canyon with a Sun Mesa split and flanking east/west dune gates funneling into the Keep.',
     waves: 10,
     startCoins: 195,
     health: 100,
@@ -933,7 +944,7 @@ export const MAPS = [
     ...layoutMap(7, {
       type: 'quicksand',
       name: 'Quicksand Basins',
-      zonePts: [[300, 740], [840, 1080]], zoneRadius: 185,
+      zonePts: [[225, 695], [875, 1005]], zoneRadius: 185,
       slowPct: 45,
       dps: 12,
       desc: 'Shifting sand basins drag enemies to a crawl and wear them down.'
@@ -946,7 +957,7 @@ export const MAPS = [
     difficulty: 'RELENTLESS',
     mesaMode: true,
     skullBonus: 1.8,
-    desc: 'Concentric terrace arcs: outer ring, inner ring, then straight down the chapel nave to the Keep.',
+    desc: 'Wide amphitheater cloisters flood the south nave, sweep back up the inner terraces, then plunge straight down the belfry funnel.',
     waves: 10,
     startCoins: 205,
     health: 100,
@@ -961,7 +972,7 @@ export const MAPS = [
       interval: 30,
       radius: 520,
       stunDur: 2.5,
-      point: [540, 780]
+      point: [540, 705]
     }),
   },
   {
@@ -971,7 +982,7 @@ export const MAPS = [
     difficulty: 'NIGHTMARE',
     mesaMode: true,
     skullBonus: 2,
-    desc: 'A figure-8: twin upper loops cross at the centre, twin lower loops race to the Throne.',
+    desc: 'Four gates — twin upper horns and twin side rifts — slam into the central crossroads before racing down the lower figure-8 to the Throne.',
     waves: 10,
     startCoins: 220,
     health: 100,
@@ -984,7 +995,7 @@ export const MAPS = [
       name: 'Grave Portals',
       desc: 'Portals spit golden goblins worth a fortune. The center bridge periodically collapses.',
       interval: 18,
-      zonePts: [[540, 760], [540, 1660]], zoneRadius: 185,
+      zonePts: [[540, 760], [540, 1645]], zoneRadius: 185,
       bonusReward: 40,
       bridgePt: [540, 760],
       bridgeCollapseInterval: 40,
@@ -1738,7 +1749,10 @@ export function wavePlan(map, raid) {
   // count/HP/speed/elites all climb steeply; growth comes from the
   // after-raid draft + automatic +1 spot, not base weapon power.
   const total = Math.min(90000, Math.round(1750 * Math.pow(1.145, r - 1) * (1 + tier * 0.12)));
-  const interval = 0.0032; // per-goblin spawn pacing; packs stream continuously
+  // Spawn window ~24s so RAID_PHASES (lull/surge/elite/final, keyed to
+  // spawned fraction) actually pace the raid instead of flashing past in
+  // the first seconds; river still builds to a solid mass via travel time.
+  const interval = 24 / total;
   const hpMul = (0.52 + (r - 1) * 0.07 + Math.max(0, r - 6) ** 2 * 0.085) * (1 + tier * 0.3);
   const rewardMul = 0.055 * Math.pow(0.94, r - 1);
   const speedMul = Math.min(2.35, 1.62 + (r - 1) * 0.035 + tier * 0.03);
@@ -1773,6 +1787,29 @@ export function wavePlan(map, raid) {
 
   const event = boss ? 'boss' : (r % 4 === 3 ? 'elite-surge' : (r % 3 === 2 ? 'golden-rush' : null));
   return { total, interval, mix, hpMul, bossHpMul, rewardMul, speedMul, armorBonus, eliteChance, boss, bossId, miniBoss, miniHpMul, event };
+}
+
+// ---------------------------------------------------------------------------
+// RAID_PHASES — waves-within-raid pacing (lull -> surge -> elite spike -> final)
+// Keeps total enemy count & HP curve intact while creating clear tension peaks.
+// ---------------------------------------------------------------------------
+
+export const RAID_PHASES = [
+  { id: 'opening', start: 0.00, end: 0.22, rateMul: 1.00, eliteMul: 0.90, bias: null,     label: '',             tone: 'calm' },
+  { id: 'lull1',   start: 0.22, end: 0.30, rateMul: 0.45, eliteMul: 0.60, bias: null,     label: 'LULL',         tone: 'lull' },
+  { id: 'surge1',  start: 0.30, end: 0.56, rateMul: 1.55, eliteMul: 1.15, bias: 'swarm',  label: 'SURGE!',       tone: 'surge' },
+  { id: 'lull2',   start: 0.56, end: 0.63, rateMul: 0.42, eliteMul: 0.70, bias: null,     label: 'LULL',         tone: 'lull' },
+  { id: 'elite',   start: 0.63, end: 0.84, rateMul: 1.38, eliteMul: 2.10, bias: 'heavy',  label: 'ELITE SPIKE!', tone: 'elite' },
+  { id: 'final',   start: 0.84, end: 1.01, rateMul: 1.72, eliteMul: 1.50, bias: 'swarm',  label: 'FINAL SURGE!', tone: 'final' },
+];
+
+export function raidPhaseAt(frac) {
+  const f = Math.max(0, Math.min(1, Number(frac) || 0));
+  for (let i = 0; i < RAID_PHASES.length; i++) {
+    const p = RAID_PHASES[i];
+    if (f >= p.start && f < p.end) return p;
+  }
+  return RAID_PHASES[RAID_PHASES.length - 1];
 }
 
 // ---------------------------------------------------------------------------
@@ -1989,6 +2026,149 @@ function buildSpotCard(amount, rarity) {
     weight: amount > 1 ? 1.4 : 2.1,
     immediate: true,
   };
+}
+
+// ---------------------------------------------------------------------------
+// DRAFT RARITY TIERS & WEIGHTED ROLLS (common / rare / epic / legendary)
+// ---------------------------------------------------------------------------
+
+export const DRAFT_RARITY_ODDS = {
+  early: { common: 0.58, rare: 0.30, epic: 0.10, legendary: 0.02 }, // Raid 1-2
+  mid:   { common: 0.48, rare: 0.32, epic: 0.15, legendary: 0.05 }, // Raid 3-5
+  late:  { common: 0.38, rare: 0.34, epic: 0.20, legendary: 0.08 }, // Raid 6+
+};
+
+export const DRAFT_RARITY_SCALE = {
+  common: 1.0,
+  rare: 1.25,
+  epic: 1.55,
+  legendary: 2.0,
+};
+
+export function draftRarityOddsFor(raid) {
+  const r = Math.max(1, Math.floor(raid) || 1);
+  if (r <= 2) return DRAFT_RARITY_ODDS.early;
+  if (r <= 5) return DRAFT_RARITY_ODDS.mid;
+  return DRAFT_RARITY_ODDS.late;
+}
+
+export function rollDraftRarity(raid, rng = Math.random) {
+  const odds = draftRarityOddsFor(raid);
+  const roll = rng();
+  if (roll < odds.legendary) return 'legendary';
+  if (roll < odds.legendary + odds.epic) return 'epic';
+  if (roll < odds.legendary + odds.epic + odds.rare) return 'rare';
+  return 'common';
+}
+
+function applyRarityToCard(card, rarity, raid, remainingSpots = 4) {
+  const out = { ...card, payload: { ...(card.payload || {}) }, rarity };
+  const mult = DRAFT_RARITY_SCALE[rarity] || 1;
+  const p = out.payload;
+  const bonusCoins = rarity === 'legendary' ? (95 + raid * 22) : rarity === 'epic' ? (45 + raid * 10) : 0;
+
+  if (out.category === 'add_spot') {
+    const amt = (rarity === 'legendary' || rarity === 'epic') && remainingSpots >= 2 ? 2 : 1;
+    p.amount = amt;
+    if (rarity === 'legendary') p.coins = bonusCoins;
+    out.title = `+${amt} Weapon Spot${amt > 1 ? 's' : ''}`;
+    out.subtitle = rarity === 'legendary'
+      ? `Legendary Expansion · +${bonusCoins}c`
+      : amt > 1 ? 'Major Expansion' : 'Expansion';
+    out.desc = `Place up to ${amt} more weapon${amt > 1 ? 's' : ''} free on any mesa top${p.coins ? ` and gain +${p.coins}c` : ''}.`;
+  } else if (out.category === 'new_weapon') {
+    if (bonusCoins > 0) {
+      p.coins = bonusCoins;
+      out.subtitle = `${out.subtitle} · +${bonusCoins}c`;
+    }
+    if (rarity === 'legendary') {
+      p.mod = { dmgMul: 1.25, rateMul: 1.12 };
+      out.desc = `${out.desc} Legendary blueprint: +25% DMG & +12% Rate.`;
+    } else if (rarity === 'epic') {
+      p.mod = { dmgMul: 1.14 };
+      out.desc = `${out.desc} Epic blueprint: +14% DMG.`;
+    }
+  } else if (out.category === 'weapon_upgrade') {
+    if (p.levelUpAll) {
+      const inc = rarity === 'legendary' ? 2 : 1;
+      p.levelUpAll = inc;
+      if (rarity === 'epic' || rarity === 'legendary') {
+        p.mod = { dmgMul: rarity === 'legendary' ? 1.18 : 1.12 };
+      }
+      out.subtitle = `+${inc} Lv All${p.mod ? ` · +${Math.round((p.mod.dmgMul - 1) * 100)}% DMG` : ''}`;
+      out.desc = `Upgrade every placed ${out.title.replace(' Promotion', '')} by +${inc} level${inc > 1 ? 's' : ''} for free${p.mod ? ` and +${Math.round((p.mod.dmgMul - 1) * 100)}% damage` : ''}.`;
+    } else if (p.addCap) {
+      const capAdd = rarity === 'legendary' ? 2 : 1;
+      const ratePct = Math.round(12 * mult);
+      p.addCap = capAdd;
+      p.mod = { rateMul: 1 + ratePct / 100 };
+      out.subtitle = `+${capAdd} Cap · +${ratePct}% Rate`;
+      out.desc = `Raise cap by +${capAdd} and boost fire rate +${ratePct}%.`;
+    } else if (p.mod) {
+      const m = { ...p.mod };
+      const parts = [];
+      if (m.dmgMul) {
+        const pct = Math.round((m.dmgMul - 1) * 100 * mult);
+        m.dmgMul = 1 + pct / 100;
+        parts.push(`+${pct}% DMG`);
+      }
+      if (m.rateMul) {
+        const pct = Math.round((m.rateMul - 1) * 100 * mult);
+        m.rateMul = 1 + pct / 100;
+        parts.push(`+${pct}% Rate`);
+      }
+      if (m.splash) {
+        const pct = Math.round((m.splash - 1) * 100 * mult);
+        m.splash = 1 + pct / 100;
+        parts.push(`+${pct}% Blast`);
+      }
+      if (m.chain) {
+        m.chain = rarity === 'legendary' ? m.chain + 1 : m.chain;
+        parts.push(`+${m.chain} Chain`);
+      }
+      if (m.slow) {
+        m.slow = Math.min(0.25, Math.round(m.slow * mult * 100) / 100);
+        parts.push(`+${Math.round(m.slow * 100)}% Slow`);
+      }
+      p.mod = m;
+      out.subtitle = parts.join(' · ');
+      out.desc = `Enhanced retrofit: ${parts.join(', ')} for this weapon type.`;
+    }
+  } else if (out.category === 'relic') {
+    if (bonusCoins > 0) {
+      p.coins = bonusCoins;
+      out.subtitle = `${out.subtitle} · +${bonusCoins}c`;
+    }
+  } else if (out.category === 'ability') {
+    if (p.unlock) {
+      if (bonusCoins > 0) {
+        p.coins = bonusCoins;
+        out.subtitle = `New Ability · +${bonusCoins}c`;
+      }
+    } else {
+      const cd = Math.min(0.45, Math.round((p.cdPct || 0.20) * mult * 100) / 100);
+      const dmg = Math.round((p.dmgPct || 0.25) * mult * 100) / 100;
+      p.cdPct = cd;
+      p.dmgPct = dmg;
+      out.subtitle = `-${Math.round(cd * 100)}% CD · +${Math.round(dmg * 100)}% DMG`;
+      out.desc = `Upgrade ability: ${Math.round(cd * 100)}% faster recharge and +${Math.round(dmg * 100)}% damage.`;
+    }
+  } else if (out.category === 'economy') {
+    if (p.coins) {
+      p.coins = Math.round(p.coins * mult);
+      out.subtitle = p.chargeAbilities ? `+${p.coins}c · Reset CDs` : `+${p.coins} Coins`;
+      out.desc = p.chargeAbilities
+        ? `Gain ${p.coins} coins and recharge all active abilities now.`
+        : `Claim ${p.coins} coins immediately for upgrades.`;
+    } else if (p.maxHp) {
+      p.maxHp = Math.round(p.maxHp * mult);
+      p.heal = Math.round((p.heal || 25) * mult);
+      out.subtitle = `+${p.maxHp} Max HP · Heal ${p.heal}`;
+      out.desc = `Fortify the Keep: +${p.maxHp} max HP and repair ${p.heal} HP immediately.`;
+    }
+  }
+
+  return out;
 }
 
 export function generateDraftChoices(ctx = {}) {
@@ -2322,5 +2502,14 @@ export function generateDraftChoices(ctx = {}) {
     picked[j] = tmp;
   }
 
-  return picked.map((e) => e.card);
+  return picked.map((e) => {
+    const rolled = rollDraftRarity(raid, rng);
+    const baseRank = { common: 0, rare: 1, epic: 2, legendary: 3 }[e.card.rarity] || 0;
+    const rollRank = { common: 0, rare: 1, epic: 2, legendary: 3 }[rolled] || 0;
+    // Epic relics stay at least rare, and rolled rarity can promote up to legendary
+    const finalRarity = e.card.category === 'relic' && baseRank >= 2 && rollRank === 0
+      ? 'rare'
+      : rolled;
+    return applyRarityToCard(e.card, finalRarity, raid, remainingSpots);
+  });
 }

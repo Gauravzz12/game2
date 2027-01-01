@@ -9,7 +9,7 @@ import {
   wavePlan, turretStats, upgradeCost, overclockCost, ECONOMY,
   ELITE_MODS, RUN_CONFIG, RELICS, generateDraftChoices,
   isRealmUnlocked, threatPreview, bossStyleFor, WEAPON_EVOLUTIONS, RELIC_SYNERGIES,
-  envConfigFor,
+  envConfigFor, raidPhaseAt,
 } from '../data/gameData.js'
 import { createTextures, drawMapTexture, makeKeepTexture, getMapEnvAnchors } from '../art/textures.js'
 import { FX_SHEETS } from '../art/fxManifest.js'
@@ -30,6 +30,7 @@ const PROJ_POOL_CAP = 240
 const CORPSE_POOL_CAP = 180
 const FX_POOL_CAP = 160
 const ENV_AMBIENT_POOL_CAP = 32
+const KILL_MILESTONES = [100, 250, 500, 1000, 2500, 5000, 10000]
 const RIVER_LANES = [-0.88,-0.76,-0.64,-0.52,-0.40,-0.28,-0.16,-0.05,0.05,0.16,0.28,0.40,0.52,0.64,0.76,0.88]
 const CLIFF_H_WORLD = 58 // must match textures.js cliff extrusion
 const RING10_COS = Array.from({ length: 10 }, (_, i) => Math.cos((i / 10) * Math.PI * 2))
@@ -151,6 +152,19 @@ export class GraveyardGame {
     this.blizzardUntil = 0
     this.streak = 0
     this.streakTimer = 0
+    this.bestStreak = 0
+    this.biggestBlastKills = 0
+    this.closestCallHp = null
+    this.closestCallRaid = 0
+    this.raidPhase = null
+    this.recentLeakCount = 0
+    this.recentLeakTimer = 0
+    this.slowMoTimer = 0
+    this.slowMoCd = 0
+    this.heartbeatTimer = 0
+    this.nearBreachActive = false
+    this.nextKillMilestoneIdx = 0
+    this.nextKillMilestone = KILL_MILESTONES[0]
     this.lowHpWarned = false
     this.waveTotal = 0
     this.time = 0
@@ -1340,6 +1354,13 @@ export class GraveyardGame {
     this.demoMode = false
     this.streak = 0
     this.streakTimer = 0
+    this.raidPhase = null
+    this.recentLeakCount = 0
+    this.recentLeakTimer = 0
+    this.slowMoTimer = 0
+    this.slowMoCd = 0
+    this.heartbeatTimer = 0
+    this.nearBreachActive = false
     this.lowHpWarned = false
     this.awaitingDraft = false
     this.currentDraft = null
@@ -1531,7 +1552,8 @@ export class GraveyardGame {
     if (choices.some(c => c.category === 'add_spot')) this.seenSpotCard = true
     this.awaitingDraft = true
     this.paused = true
-    this.sound.play('draftOpen')
+    const hasLegendary = choices.some(c => c.rarity === 'legendary')
+    this.sound.play(hasLegendary ? 'legendary' : 'draftOpen')
     this.sound.setHordeIntensity?.(0, false)
     this.selectWeapon(null, true)
     this.selectTurret(null)
@@ -1548,8 +1570,8 @@ export class GraveyardGame {
   }
 
   pickDraftCard(cardId) {
-    this.sound.play('draftPick')
     const card = (this.currentDraft || []).find(c => c.id === cardId)
+    this.sound.play(card?.rarity === 'legendary' ? 'legendary' : 'draftPick')
     if (!card) {
       const relic = RELICS.find(r => r.id === cardId)
       if (relic) this.grantRelic(relic)
@@ -1558,30 +1580,35 @@ export class GraveyardGame {
       return
     }
     const p = card.payload || {}
+    const applyModForWeapon = (wid, mod) => {
+      if (!wid || !mod) return
+      const cur = this.weaponMods[wid] || {}
+      const next = { ...cur }
+      if (mod.dmgMul) next.dmgMul = (next.dmgMul || 1) * mod.dmgMul
+      if (mod.rateMul) next.rateMul = (next.rateMul || 1) * mod.rateMul
+      if (mod.splash) next.splash = (next.splash || 1) * mod.splash
+      if (mod.chain) next.chain = (next.chain || 0) + mod.chain
+      if (mod.slow) next.slow = (next.slow || 0) + mod.slow
+      this.weaponMods[wid] = next
+    }
     if (card.category === 'new_weapon' && p.weaponId) {
       if (!this.runWeapons.includes(p.weaponId)) {
         this.runWeapons.push(p.weaponId)
       }
+      if (p.mod) applyModForWeapon(p.weaponId, p.mod)
+      if (p.coins) { this.coins += p.coins; this.coinsEarned += p.coins }
       const w = WEAPONS.find(x => x.id === p.weaponId)
       this.ui.toast(`Unlocked ${w?.name || p.weaponId}!`)
     } else if (card.category === 'add_spot') {
       const amt = p.amount || 1
       this.maxSpots = Math.min(RUN_CONFIG.maxSpotsCap, this.maxSpots + amt)
+      if (p.coins) { this.coins += p.coins; this.coinsEarned += p.coins }
       this.ui.toast(`Spots expanded to ${this.maxSpots}!`)
     } else if (card.category === 'weapon_upgrade' && p.weaponId) {
       if (p.addCap) {
         this.runTypeCapBonus[p.weaponId] = (this.runTypeCapBonus[p.weaponId] || 0) + p.addCap
       }
-      if (p.mod) {
-        const cur = this.weaponMods[p.weaponId] || {}
-        const next = { ...cur }
-        if (p.mod.dmgMul) next.dmgMul = (next.dmgMul || 1) * p.mod.dmgMul
-        if (p.mod.rateMul) next.rateMul = (next.rateMul || 1) * p.mod.rateMul
-        if (p.mod.splash) next.splash = (next.splash || 1) * p.mod.splash
-        if (p.mod.chain) next.chain = (next.chain || 0) + p.mod.chain
-        if (p.mod.slow) next.slow = (next.slow || 0) + p.mod.slow
-        this.weaponMods[p.weaponId] = next
-      }
+      if (p.mod) applyModForWeapon(p.weaponId, p.mod)
       for (const t of this.turrets) {
         if (t.weapon.id !== p.weaponId) continue
         if (p.levelUpAll && t.level < 5) {
@@ -1601,11 +1628,13 @@ export class GraveyardGame {
       const relicId = p.relicId || card.id
       const relic = RELICS.find(r => r.id === relicId)
       if (relic) this.grantRelic(relic)
+      if (p.coins) { this.coins += p.coins; this.coinsEarned += p.coins }
     } else if (card.category === 'ability' && p.abilityId) {
       if (p.unlock) {
         if (!this.runAbilities.includes(p.abilityId)) this.runAbilities.push(p.abilityId)
         this.abilityCd[p.abilityId] = 0
       }
+      if (p.coins) { this.coins += p.coins; this.coinsEarned += p.coins }
       if (p.cdPct || p.dmgPct) {
         const cur = this.abilityMods[p.abilityId] || { cdPct: 0, dmgPct: 0 }
         this.abilityMods[p.abilityId] = {
@@ -1788,6 +1817,19 @@ export class GraveyardGame {
     this.waveTotal = 0
     this.streak = 0
     this.streakTimer = 0
+    this.bestStreak = 0
+    this.biggestBlastKills = 0
+    this.closestCallHp = null
+    this.closestCallRaid = 0
+    this.raidPhase = null
+    this.recentLeakCount = 0
+    this.recentLeakTimer = 0
+    this.slowMoTimer = 0
+    this.slowMoCd = 0
+    this.heartbeatTimer = 0
+    this.nearBreachActive = false
+    this.nextKillMilestoneIdx = 0
+    this.nextKillMilestone = KILL_MILESTONES[0]
     this.lowHpWarned = false
     this.coins = Math.round(this.map.startCoins + this.fx.startCoins)
     this.maxHealth = Math.round(this.map.health + this.fx.health)
@@ -1867,11 +1909,50 @@ export class GraveyardGame {
     this.spawnCounts = {}
     this._bossWarned = false
     this._miniWarned = false
+    this.raidPhase = raidPhaseAt(0)
+    this.recentLeakCount = 0
+    this.recentLeakTimer = 0
+    this.slowMoTimer = 0
+    this.nearBreachActive = false
+    this.heartbeatTimer = 0
     this.sound.play('horn', { volume: 1.1 })
     this.pushHUD()
   }
 
+  spawnCoinFountain(x, y, count = 18) {
+    if (!this.scene || !this.scene.textures.exists('coin')) return
+    const n = Math.max(6, Math.round(count * this.fxBudget()))
+    for (let i = 0; i < n; i++) {
+      const s = this.acquireFxImage('coin', x + (Math.random() - 0.5) * 24, y, 11.4)
+        .setScale(0.75 + Math.random() * 0.45)
+      const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.15
+      const spd = 240 + Math.random() * 210
+      const life = 0.72 + Math.random() * 0.36
+      this.effects.push({
+        sprite: s, life, maxLife: life,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 60,
+        spin: (Math.random() - 0.5) * 12,
+        baseAlpha: 0.98, pooled: true,
+      })
+    }
+  }
+
   waveCleared() {
+    // Track closest call survived across cleared raids
+    if (this.health > 0 && this.health < this.maxHealth) {
+      const hpNow = Math.round(this.health)
+      if (this.closestCallHp == null || hpNow < this.closestCallHp) {
+        this.closestCallHp = hpNow
+        this.closestCallRaid = this.wave
+      }
+    }
+    this.raidPhase = null
+    this.nearBreachActive = false
+    this.slowMoTimer = 0
+    this.recentLeakCount = 0
+    const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
+    this.spawnCoinFountain(keep[0], keep[1] - 28, Math.min(26, 14 + this.wave * 2))
     const bonus = Math.round((ECONOMY.waveClearBase + this.wave * ECONOMY.waveClearPerWave) * (1 + this.fx.coinPct))
     const interest = Math.round(this.coins * (ECONOMY.baseInterest + this.fx.interestPct))
     this.coins += bonus + interest
@@ -1915,6 +1996,9 @@ export class GraveyardGame {
     // Sound-never-stops fix: kill the horde bed/squeaks the moment the run
     // ends (was: bed kept swelling under the report, even minimised).
     this.sound.stopHorde?.()
+    this.raidPhase = null
+    this.nearBreachActive = false
+    this.slowMoTimer = 0
     this.vibrateKeepFall()
     clearActiveRun()
     this.state = 'report'
@@ -1951,6 +2035,11 @@ export class GraveyardGame {
       mapName: this.map.name,
       layoutName: this.baseMap.layoutName || '',
       leaks: this.leaks || 0,
+      bestStreak: this.bestStreak || 0,
+      biggestBlastKills: this.biggestBlastKills || 0,
+      closestCall: this.closestCallHp != null
+        ? `${this.closestCallHp} HP (R${this.closestCallRaid || 1})`
+        : (this.wave > 1 ? 'Unscathed' : '—'),
       leakSource: (() => {
         const entries = Object.entries(this.leakBy || {}).sort((a, b) => b[1] - a[1])
         if (!entries.length) return 'No leaks — the Keep fell to a single blow.'
@@ -1970,6 +2059,7 @@ export class GraveyardGame {
       doubledFangs: this.doubledFangs,
     }
     this.ui.showReport(this.lastReport)
+    this.pushHUD()
   }
 
   buyMeta(id) {
@@ -2019,6 +2109,10 @@ export class GraveyardGame {
       health: this.health,
       maxHealth: this.maxHealth,
       kills: this.kills,
+      bestStreak: this.bestStreak || 0,
+      biggestBlastKills: this.biggestBlastKills || 0,
+      closestCallHp: this.closestCallHp,
+      closestCallRaid: this.closestCallRaid || 0,
       maxSpots: this.maxSpots,
       runWeapons: [...this.runWeapons],
       runAbilities: [...this.runAbilities],
@@ -2083,6 +2177,18 @@ export class GraveyardGame {
     const hpFrac = savedMax > 0 ? clamp((Number(saved.health) || savedMax) / savedMax, 0.01, 1) : 1
     this.health = clamp(Math.round(this.maxHealth * hpFrac), 1, this.maxHealth)
     this.kills = Math.max(0, Number(saved.kills) || 0)
+    this.bestStreak = Math.max(0, Number(saved.bestStreak) || 0)
+    this.biggestBlastKills = Math.max(0, Number(saved.biggestBlastKills) || 0)
+    this.closestCallHp = saved.closestCallHp != null ? Number(saved.closestCallHp) : null
+    this.closestCallRaid = Math.max(0, Number(saved.closestCallRaid) || 0)
+    this.syncKillMilestoneCursor()
+    this.raidPhase = null
+    this.recentLeakCount = 0
+    this.recentLeakTimer = 0
+    this.slowMoTimer = 0
+    this.slowMoCd = 0
+    this.heartbeatTimer = 0
+    this.nearBreachActive = false
     this.wave = Math.max(0, Number(saved.raid) || 0)
     this.waveTotal = 0
     this.streak = 0
@@ -3455,7 +3561,9 @@ export class GraveyardGame {
           this.addDecal(mx, my, a.radius * 0.38, 0x2c1c10, 0.4, 11)
           this.burst(mx, my, 0xe08a4c, 12, 200)
           this.applyBlastKnockback(mx, my, a.radius * 0.62, 240)
+          const k0 = this.kills
           for (const e of this.enemiesNear(mx, my, a.radius * 0.62)) this.damageEnemy(e, abilDmg, 'aoe')
+          this.recordBlastKills(this.kills - k0)
           this.playAt('explosion', mx, { volume: 0.92 })
           this.shake(115, 0.0032)
         })
@@ -3470,6 +3578,7 @@ export class GraveyardGame {
       this.addDecal(x, y, a.radius * 0.85, 0x8bcad8, 0.28, 4.2)
       this.shake(120, 0.0028)
       let hitCount = 0
+      const k0 = this.kills
       for (const e of this.enemiesNear(x, y, a.radius)) {
         e.stunUntil = Math.max(e.stunUntil, this.time + 3.5)
         this.applySlow(e, 0.52, 5.2)
@@ -3479,6 +3588,7 @@ export class GraveyardGame {
         }
         this.damageEnemy(e, abilDmg, 'aoe')
       }
+      this.recordBlastKills(this.kills - k0)
       this.floatText(x, y - 28, 'DEEP FREEZE!', '#a6e6f5')
     } else if (a.kind === 'nova') {
       // Soul Vortex: spinning whirlwind pulling & pulsing 3 waves before outward burst
@@ -3499,6 +3609,7 @@ export class GraveyardGame {
           const isFinal = pulse === 2
           this.addRing(x, y, a.radius * (isFinal ? 1.08 : 0.9 - pulse * 0.12), isFinal ? 0xf3d478 : 0x8ecad4, 0.36, isFinal ? 5 : 3.5)
           const targets = this.enemiesNear(x, y, a.radius)
+          const k0 = this.kills
           for (const e of targets) {
             const dx = x - e.x, dy = y - e.y
             const d = Math.hypot(dx, dy) || 1
@@ -3509,6 +3620,7 @@ export class GraveyardGame {
             this.applySlow(e, 0.58, 3.2)
             this.damageEnemy(e, abilDmg * (isFinal ? 0.65 : 0.45), 'aoe')
           }
+          this.recordBlastKills(this.kills - k0)
           if (isFinal) {
             this.spawnPuff(x, y, 0.5, 1.8, 0.36, 0xe8f6f8, 0.78)
             this.playFxSheet('fx_holy', x, y, { size: a.radius * 1.95, tint: 0xffe49c, depth: 12 })
@@ -3562,12 +3674,32 @@ export class GraveyardGame {
       }
     }
     this.applyBlastKnockback(x, y, radius, knockForce ?? (big ? 275 : 170))
+    const k0 = this.kills
     for (const e of this.enemiesNear(x, y, radius)) {
       const d = Math.hypot(e.x - x, e.y - y)
       const falloff = 1 - 0.55 * clamp(d / Math.max(1, radius), 0, 1) // centre full, rim 45%
       this.damageEnemy(e, damage * falloff, 'aoe')
     }
+    this.recordBlastKills(this.kills - k0)
     this.shake(big ? 150 : 70, big ? 0.0042 : 0.0016)
+  }
+
+  recordBlastKills(delta) {
+    if (!this.demoMode && delta > (this.biggestBlastKills || 0)) {
+      this.biggestBlastKills = delta
+    }
+  }
+
+  syncKillMilestoneCursor() {
+    let idx = 0
+    while (idx < KILL_MILESTONES.length && this.kills >= KILL_MILESTONES[idx]) idx++
+    this.nextKillMilestoneIdx = idx
+    if (idx < KILL_MILESTONES.length) {
+      this.nextKillMilestone = KILL_MILESTONES[idx]
+    } else {
+      const last = KILL_MILESTONES[KILL_MILESTONES.length - 1]
+      this.nextKillMilestone = last + (Math.floor((this.kills - last) / 5000) + 1) * 5000
+    }
   }
 
   // ---------- spawning & enemies ----------
@@ -3600,7 +3732,8 @@ export class GraveyardGame {
       useMapPatch && this.scene.textures.exists(mapPatchKey) ? mapPatchKey : 'enemy_patch', sx, sy)
     const isStandard = !this.demoMode && def.behavior !== 'boss' && def.id !== 'golden_skeleton'
     let elite = null
-    if (isStandard && this.plan?.eliteChance > 0 && Math.random() < this.plan.eliteChance) {
+    const effEliteChance = (this.plan?.eliteChance || 0) * (this.raidPhase?.eliteMul || 1)
+    if (isStandard && effEliteChance > 0 && Math.random() < effEliteChance) {
       const avail = ELITE_MODS.filter(m => this.wave >= m.minWave)
       if (avail.length > 0) {
         let wSum = 0
@@ -3654,12 +3787,25 @@ export class GraveyardGame {
     return e
   }
 
-  pickEnemyDef() {
+  pickEnemyDef(bias = null) {
     const mix = this.plan.mix
     let total = 0
-    for (const m of mix) total += m.weight
+    const weights = mix.map((m) => {
+      let w = m.weight
+      if (bias) {
+        const def = ENEMIES.find(e => e.id === m.enemy)
+        const b = def?.behavior
+        if (bias === 'swarm' && (b === 'runner' || b === 'normal')) w *= 1.5
+        else if (bias === 'heavy' && (b === 'armored' || b === 'brute' || b === 'shield' || b === 'splitter' || b === 'necro')) w *= 1.85
+      }
+      total += w
+      return w
+    })
     let r = Math.random() * total
-    for (const m of mix) { r -= m.weight; if (r <= 0) return ENEMIES.find(e => e.id === m.enemy) || ENEMIES[0] }
+    for (let i = 0; i < mix.length; i++) {
+      r -= weights[i]
+      if (r <= 0) return ENEMIES.find(e => e.id === mix[i].enemy) || ENEMIES[0]
+    }
     return ENEMIES[0]
   }
 
@@ -3712,10 +3858,21 @@ export class GraveyardGame {
     if (!routes.length) return
     while (this.spawnTimer <= 0 && this.spawnLeft > 0) {
       if (this.enemies.length >= maxAlive) break
+      const spawnedNow = this.plan.total - this.spawnLeft
+      const phaseFrac = spawnedNow / Math.max(1, this.plan.total)
+      const phase = raidPhaseAt(phaseFrac)
+      if (!this.raidPhase || this.raidPhase.id !== phase.id) {
+        this.raidPhase = phase
+        if (phase.tone === 'surge' || phase.tone === 'elite' || phase.tone === 'final') {
+          this.sound.play('surgeDrum')
+        }
+        this.pushHUD()
+      }
       // Spawn dense mini-squads across ALL routes simultaneously for wall-to-wall horde rivers!
       const pack = Math.min(this.spawnLeft, 64, maxAlive - this.enemies.length)
       if (pack <= 0) break
-      this.spawnTimer += this.plan.interval * pack
+      const effInterval = this.plan.interval / Math.max(0.35, phase.rateMul || 1)
+      this.spawnTimer += effInterval * pack
       for (let p = 0; p < pack && this.spawnLeft > 0; p++) {
         if (this.enemies.length >= maxAlive) break
         this.spawnLeft--
@@ -3732,17 +3889,17 @@ export class GraveyardGame {
           }
           return false
         }
-        // Boss embedded at 55%+ of the stream; mini-boss at 35%+.
-        const isBoss = crosses(0.55, 0.45, bossCount)
-        const isMini = !isBoss && crosses(0.35, 0.55, miniCount)
+        // Boss embedded in elite spike (66%+); mini-boss in surge (36%+).
+        const isBoss = crosses(0.66, 0.30, bossCount)
+        const isMini = !isBoss && crosses(0.36, 0.48, miniCount)
         // Warning telegraph shortly before they arrive.
-        if (bossCount > 0 && frac >= 0.48 && !this._bossWarned) {
+        if (bossCount > 0 && frac >= 0.58 && !this._bossWarned) {
           this._bossWarned = true
           const st = bossStyleFor(this.baseMap || this.map).boss
           this.ui.showBanner?.(`${st.name.toUpperCase()} APPROACHES`, 'IT COMES WITH THE SWARM — HOLD THE LINE', 'boss')
           this.sound.play('warning')
         }
-        if (miniCount > 0 && frac >= 0.28 && !this._miniWarned) {
+        if (miniCount > 0 && frac >= 0.30 && !this._miniWarned) {
           this._miniWarned = true
           const st = bossStyleFor(this.baseMap || this.map).mini
           this.ui.showBanner?.(`${st.name.toUpperCase()} APPROACHES`, 'MINI-BOSS IN THE SWARM', 'boss')
@@ -3750,8 +3907,8 @@ export class GraveyardGame {
         }
         const bossId = this.plan.bossId || this.baseMap?.bossId || 'grave_king'
         const def = (isBoss || isMini)
-          ? (ENEMIES.find(e => e.id === bossId) || ENEMIES.find(e => e.behavior === 'boss') || this.pickEnemyDef())
-          : this.pickEnemyDef()
+          ? (ENEMIES.find(e => e.id === bossId) || ENEMIES.find(e => e.behavior === 'boss') || this.pickEnemyDef(phase.bias))
+          : this.pickEnemyDef(phase.bias)
         const hpMul = isBoss ? (this.plan.bossHpMul || this.plan.hpMul)
           : isMini ? (this.plan.miniHpMul || this.plan.hpMul * 0.3)
           : this.plan.hpMul
@@ -4164,11 +4321,21 @@ export class GraveyardGame {
     // 25+), elites double, Blood Ledger +1. Golden goblin stays harmless.
     const baseLeak = Math.max(0, Math.round(e.leakOverride ?? e.def.damage ?? 1))
     const leakDmg = baseLeak * (e.elite ? 2 : 1) + (baseLeak > 0 && this.hasRelic('blood_ledger') ? 1 : 0)
+    const prevHp = this.health
     this.health -= leakDmg
     this.leakBy = this.leakBy || {}
     this.leakBy[e.def.behavior] = (this.leakBy[e.def.behavior] || 0) + leakDmg
     this.leaks = (this.leaks || 0) + 1
     if (leakDmg > 0) {
+      this.recentLeakCount = (this.recentLeakCount || 0) + 1
+      this.recentLeakTimer = 3.5
+      const adrenalineOn = this.save?.settings?.adrenalineFx !== false
+      const crossedCritical = prevHp > this.maxHealth * 0.25 && this.health > 0 && this.health <= this.maxHealth * 0.25
+      const heavyBreach = this.health > 0 && this.health <= this.maxHealth * 0.25 && leakDmg >= 5
+      if (adrenalineOn && (crossedCritical || heavyBreach) && (this.slowMoCd || 0) <= 0) {
+        this.slowMoTimer = 0.52
+        this.slowMoCd = 6.5
+      }
       // Subtle aggregated feedback only: -HP tick by the heart, throttled
       // sound/shake. No center toast covering counters/map.
       this.ui.leakTick?.(leakDmg)
@@ -4252,7 +4419,17 @@ export class GraveyardGame {
       const prevKills = this.kills
       this.kills += count
       this.streak += count
+      if (this.streak > (this.bestStreak || 0)) this.bestStreak = this.streak
       this.streakTimer = 2.4
+      // Kill-milestone visual celebrations only (counter pop + ring at Keep, NO banner/sound)
+      if (this.nextKillMilestone && this.kills >= this.nextKillMilestone) {
+        this.syncKillMilestoneCursor()
+        this.ui.killMilestonePop?.()
+        const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
+        this.addRing(keep[0], keep[1] - 12, 138, 0xf2cb68, 0.58, 4.2)
+        this.addRing(keep[0], keep[1] - 12, 84, 0xfff0b8, 0.44, 3.0)
+        this.burst(keep[0], keep[1] - 24, 0xf2cb68, 8, 125)
+      }
       let triggeredStreak = 0
       let rawBonus = 0
       for (let s = prevStreak + 1; s <= this.streak; s++) {
@@ -6058,6 +6235,9 @@ export class GraveyardGame {
         : '',
       waveProgress,
       streak: this.streak,
+      nearBreach: !!this.nearBreachActive && this.save?.settings?.adrenalineFx !== false,
+      phaseLabel: this.state === 'battle' ? (this.raidPhase?.label || '') : '',
+      phaseTone: this.raidPhase?.tone || 'calm',
       supplyLeft: this.supplyUsesLeft,
       supplyAmount: this.supplyAmount(),
       nextWaveThreat: this.state === 'build' ? this.nextWaveThreatText() : '',
@@ -6175,7 +6355,13 @@ export class GraveyardGame {
       this.updateEffects(rawDt * 0.25)
       return
     }
-    const totalDt = Math.min(rawDt, 0.05) * this.speed
+    let timeScale = 1
+    if (this.slowMoCd > 0) this.slowMoCd = Math.max(0, this.slowMoCd - rawDt)
+    if (this.slowMoTimer > 0 && this.state === 'battle') {
+      this.slowMoTimer = Math.max(0, this.slowMoTimer - rawDt)
+      timeScale = 0.42
+    }
+    const totalDt = Math.min(rawDt, 0.05) * this.speed * timeScale
     const steps = Math.min(12, Math.max(1, Math.ceil(totalDt / (1 / 60))))
     const dt = totalDt / steps
     for (let step = 0; step < steps; step++) this.stepGame(dt)
@@ -6202,6 +6388,23 @@ export class GraveyardGame {
       }
     }
     if (this.state === 'battle') {
+      if (this.recentLeakTimer > 0) {
+        this.recentLeakTimer -= dt
+        if (this.recentLeakTimer <= 0) { this.recentLeakTimer = 0; this.recentLeakCount = 0 }
+      }
+      const isBreach = !this.demoMode && this.health > 0
+        && (this.health <= this.maxHealth * 0.25 || (this.recentLeakCount || 0) >= 5)
+      this.nearBreachActive = isBreach
+      if (isBreach) {
+        this.heartbeatTimer -= dt
+        if (this.heartbeatTimer <= 0) {
+          const critical = this.health <= this.maxHealth * 0.12
+          this.heartbeatTimer = critical ? 0.56 : 0.78
+          this.sound.play('heartbeat', { volume: critical ? 0.85 : 0.65 })
+        }
+      } else {
+        this.heartbeatTimer = 0
+      }
       this.updateSpawning(dt)
       this._hordeSndT = (this._hordeSndT || 0) - dt
       if (this._hordeSndT <= 0) { this._hordeSndT = 0.4; this.sound.setHordeIntensity?.(this.enemies.length, this.state === 'battle') }

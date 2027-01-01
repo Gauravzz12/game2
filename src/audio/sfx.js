@@ -87,6 +87,9 @@ const THROTTLE = {
   overclock:  { gap: 240,  voices: 2, dur: 0.95, jitter: 0.01, prio: true },
   split:      { gap: 90,   voices: 4, dur: 0.30, jitter: 0.14 },
   surge:      { gap: 900,  voices: 1, dur: 0.60, jitter: 0.10 },
+  surgeDrum:  { gap: 800,  voices: 1, dur: 0.72, jitter: 0.03, prio: true },
+  heartbeat:  { gap: 450,  voices: 1, dur: 0.42, jitter: 0.02, prio: true },
+  legendary:  { gap: 450,  voices: 1, dur: 1.05, jitter: 0.01, prio: true },
   draftOpen:  { gap: 400,  voices: 1, dur: 0.70, jitter: 0.02, prio: true },
   draftPick:  { gap: 200,  voices: 2, dur: 0.60, jitter: 0.03, prio: true },
   squeak:     { gap: 70,   voices: 6, dur: 0.12, jitter: 0.35 },
@@ -860,6 +863,24 @@ export class SoundBank {
           const f = (1100 + Math.random() * 1100) * p;
           this._tone(d, { type: 'square', f, f1: f * 1.5, t: t + i * 0.06 + Math.random() * 0.03, dur: 0.07, vol: 0.03, filter: 3600 });
         }
+        break;
+      case 'surgeDrum': // war-drum triple beat cue for surge / elite spike
+        this._tone(d, { type: 'sine', f: 118 * p, f1: 48 * p, t, dur: 0.22, vol: 0.42, attack: 0.003 });
+        this._noise(d, { t, dur: 0.07, vol: 0.12, f: 720, f1: 220 });
+        this._tone(d, { type: 'sine', f: 126 * p, f1: 50 * p, t: t + 0.17, dur: 0.22, vol: 0.46, attack: 0.003 });
+        this._noise(d, { t: t + 0.17, dur: 0.07, vol: 0.14, f: 780, f1: 240 });
+        this._tone(d, { type: 'sine', f: 146 * p, f1: 44 * p, t: t + 0.34, dur: 0.34, vol: 0.56, attack: 0.003 });
+        this._noise(d, { t: t + 0.34, dur: 0.12, vol: 0.16, f: 920, f1: 200 });
+        break;
+      case 'heartbeat': // tense low lub-dub pulse during near-breach
+        this._tone(d, { type: 'sine', f: 78 * p, f1: 42 * p, t, dur: 0.16, vol: 0.44, attack: 0.008 });
+        this._tone(d, { type: 'sine', f: 68 * p, f1: 36 * p, t: t + 0.18, dur: 0.20, vol: 0.34, attack: 0.008 });
+        break;
+      case 'legendary': // resonant golden fanfare chime for legendary draft reveal/pick
+        this._seq(d, [[69, 0, 0.45], [73, 0.06, 0.48], [76, 0.12, 0.55], [81, 0.19, 0.72], [88, 0.28, 0.78]],
+          { t, pitch: p, vol: 0.14, type: 'triangle' });
+        this._tone(d, { type: 'sine', f: 1760 * p, t: t + 0.28, dur: 0.65, vol: 0.08, attack: 0.01 });
+        this._noise(d, { t: t + 0.18, dur: 0.5, vol: 0.04, type: 'highpass', f: 6500, attack: 0.04 });
         break;
       case 'draftOpen': // satisfying chime arpeggio
         this._seq(d, [[69, 0, 0.5], [73, 0.07, 0.5], [76, 0.14, 0.65], [81, 0.21, 0.8]], { t, vol: 0.11, type: 'triangle' });

@@ -785,9 +785,10 @@ export class UI {
             </div>
           </div>
           <div class="gd-hud-counters" data-ref="counters" hidden>
+            <span class="gd-phase-chip" data-ref="phaseChip" data-tone="surge" hidden></span>
             <span>COMING <b data-ref="comingVal">0</b></span>
             <span>ALIVE <b data-ref="aliveVal">0</b></span>
-            <span>KILLED <b data-ref="killedVal">0</b></span>
+            <span class="gd-killed-wrap" data-ref="killedWrap">KILLED <b data-ref="killedVal">0</b></span>
             <span class="gd-streak-chip" data-ref="streakBox" hidden><b data-ref="streakNum">0×</b> streak</span>
           </div>
           <div class="gd-hud-right">
@@ -881,7 +882,7 @@ export class UI {
       abilities: q('abilities'), aimBar: q('aimBar'), aimBarLabel: q('aimBarLabel'), aimConfirm: q('aimConfirm'), turretPanel: q('turretPanel'), hint: q('hint'),
       hotbar: q('hotbar'), hotbarMore: q('hotbarMore'),
       startWave: q('startWave'), startWaveSub: q('startWaveSub'),
-      speedBtn: q('speedBtn'), counters: q('counters'), comingVal: q('comingVal'), aliveVal: q('aliveVal'), killedVal: q('killedVal'),
+      speedBtn: q('speedBtn'), counters: q('counters'), phaseChip: q('phaseChip'), comingVal: q('comingVal'), aliveVal: q('aliveVal'), killedVal: q('killedVal'), killedWrap: q('killedWrap'),
       minimapBox: q('minimapBox'), minimapCanvas: q('minimapCanvas'),
     };
 
@@ -1400,6 +1401,13 @@ export class UI {
           </select>
         </div>
         <div class="gd-setting-row">
+          <label class="gd-setting-label" for="gd-set-adrenaline">Adrenaline FX (slow-mo &amp; vignette)</label>
+          <select id="gd-set-adrenaline" data-setting="adrenalineFx">
+            <option value="on" ${s.adrenalineFx !== false ? 'selected' : ''}>On</option>
+            <option value="off" ${s.adrenalineFx === false ? 'selected' : ''}>Off</option>
+          </select>
+        </div>
+        <div class="gd-setting-row">
           <label class="gd-setting-label" for="gd-set-quality">Quality</label>
           <select id="gd-set-quality" data-setting="quality">
             ${qualities.map((q) => `<option value="${esc(q)}" ${q === s.quality ? 'selected' : ''}>${esc(label(q))}</option>`).join('')}
@@ -1418,6 +1426,8 @@ export class UI {
       this._settings.quality = input.value;
     } else if (key === 'vibration') {
       this._settings.vibration = input.value !== 'off';
+    } else if (key === 'adrenalineFx') {
+      this._settings.adrenalineFx = input.value !== 'off';
     } else {
       const pctVal = Number(input.value) || 0;
       this._settings[key] = this._settingsScale === 1 ? pctVal / 100 : pctVal;
@@ -1578,6 +1588,11 @@ export class UI {
           <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(r.kills)}</div><div class="gd-report-stat-label">Kills</div></div>
           <div class="gd-report-stat gd-stat-skulls"><div class="gd-report-stat-value">${skullSvg(16, '#eab94e')} +${fmt(r.metaEarned)}</div><div class="gd-report-stat-label">Fangs</div></div>
         </div>
+        <div class="gd-report-highs">
+          <div class="gd-report-high"><span class="gd-high-val">${fmt(r.bestStreak || 0)}×</span><span class="gd-high-lbl">Best Streak</span></div>
+          <div class="gd-report-high"><span class="gd-high-val">${fmt(r.biggestBlastKills || 0)}</span><span class="gd-high-lbl">Biggest Blast</span></div>
+          <div class="gd-report-high"><span class="gd-high-val">${esc(r.closestCall || '—')}</span><span class="gd-high-lbl">Closest Call</span></div>
+        </div>
         ${r.leakSource ? `<p class="gd-report-leak">${esc(r.leakSource)}</p>` : ''}
         ${r.buildRecap ? `<p class="gd-report-build">${esc(r.buildRecap)}</p>` : ''}
         ${r.canDoubleFangs ? `
@@ -1609,18 +1624,16 @@ export class UI {
     this._hudState.nextRaid = raid + 1;
     this._setText(this.el.startWaveSub, `RAID ${fmt(raid + 1)}`);
 
-    const cards = choices.map((raw) => {
+    const cards = choices.map((raw, idx) => {
       const c = raw || {};
       const cat = String(c.category || 'relic').toLowerCase();
       const meta = DRAFT_CAT_META[cat] || { label: c.tag || 'REWARD', color: '#b8764a' };
       const title = c.title || c.name || c.id || 'Reward';
       const subtitle = c.subtitle || '';
       const rarity = String(c.rarity || 'common').toLowerCase();
-      const rarityBadge = (rarity === 'rare' || rarity === 'epic')
-        ? `<span class="gd-draft-rarity gd-rarity-${rarity}">${rarity.toUpperCase()}</span>`
-        : '';
+      const rarityBadge = `<span class="gd-draft-rarity gd-rarity-${esc(rarity)}">${esc(rarity.toUpperCase())}</span>`;
       return `
-        <button type="button" class="gd-draft-card" data-act="draft-pick" data-id="${esc(c.id)}" data-cat="${esc(cat)}">
+        <button type="button" class="gd-draft-card gd-draft-reveal" style="--card-idx:${idx}" data-act="draft-pick" data-id="${esc(c.id)}" data-cat="${esc(cat)}" data-rarity="${esc(rarity)}">
           <div class="gd-draft-stripe" style="background:${meta.color}">
             <span class="gd-draft-tag">${esc(c.tag || meta.label)}</span>
             ${rarityBadge}
@@ -1844,7 +1857,24 @@ export class UI {
       if (this.el.healthFill.style.width !== w) this.el.healthFill.style.width = w;
       const low = frac <= 0.3;
       this.el.healthBox.classList.toggle('gd-health-low', low);
-      this.el.hud.classList.toggle('gd-low-hp', low);
+      this.el.hud.classList.toggle('gd-low-hp', low && !s.nearBreach);
+    }
+
+    if (s.nearBreach != null || s.state != null) {
+      const breach = !!(this._hudState.nearBreach) && String(this._hudState.state || '').toLowerCase() === 'battle';
+      this.el.hud.classList.toggle('gd-near-breach', breach);
+    }
+
+    if (this.el.phaseChip && (s.phaseLabel != null || s.phaseTone != null || s.state != null)) {
+      const inBat = String(this._hudState.state || '').toLowerCase() === 'battle';
+      const lbl = String(this._hudState.phaseLabel || '').trim();
+      const tone = String(this._hudState.phaseTone || 'surge');
+      const show = inBat && !!lbl;
+      this.el.phaseChip.hidden = !show;
+      if (show) {
+        this._setText(this.el.phaseChip, lbl);
+        if (this.el.phaseChip.dataset.tone !== tone) this.el.phaseChip.dataset.tone = tone;
+      }
     }
 
     if (s.raid != null || s.wave != null || s.nextRaid != null || s.wavesTotal != null || s.mode != null) {
@@ -1926,6 +1956,16 @@ export class UI {
         this._syncHotbarRealmTags();
       }
     }
+  }
+
+  killMilestonePop() {
+    const el = this.el?.killedWrap;
+    if (!el) return;
+    el.classList.remove('gd-kill-pop');
+    void el.offsetWidth;
+    el.classList.add('gd-kill-pop');
+    clearTimeout(this._killPopTimer);
+    this._killPopTimer = setTimeout(() => el.classList.remove('gd-kill-pop'), 520);
   }
 
   _isBiomeNative(w) {

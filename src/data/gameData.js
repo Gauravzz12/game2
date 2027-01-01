@@ -1955,14 +1955,16 @@ export function wavePlan(map, raid) {
   // above 50% alive cap while pacing cleanly through lull/surge/elite/final phases.
   const spawnWindow = 22 + Math.min(12, (r - 1) * 1.3);
   const interval = spawnWindow / total;
-  const hpMul = Math.pow(1.58, r - 1) * (1 + Math.max(0, r - 5) * 0.10) * (1 + tier * 0.22);
-  const rewardMul = 0.030 * Math.pow(0.99, r - 1);
-  const speedMul = Math.min(2.25, 1.452 + (r - 1) * 0.042 + tier * 0.025);
-  const armorBonus = Math.floor(Math.max(0, r - 1) / 3) + Math.floor(tier / 2);
-  const eliteChance = r < 2 ? 0.02 : Math.min(0.32, 0.055 + (r - 2) * 0.028 + tier * 0.018);
+  const hpMul = (r === 1
+    ? 1
+    : 2.75 * Math.pow(2.38, Math.min(4, r - 2)) * Math.pow(1.62, Math.max(0, r - 6))) * (1 + tier * 0.22);
+  const rewardMul = 0.026 * Math.pow(0.99, r - 1);
+  const speedMul = Math.min(2.25, 1.452 + (r - 1) * 0.048 + tier * 0.025);
+  const armorBonus = Math.floor(Math.max(0, r - 1) / 2) + Math.floor(tier / 2);
+  const eliteChance = r < 2 ? 0.02 : Math.min(0.36, 0.065 + (r - 2) * 0.032 + tier * 0.018);
 
   const boss = r % 5 === 0 ? Math.min(4, Math.floor(r / 5)) : 0;
-  const bossHpMul = Math.pow(1.60, r - 1) * (1 + Math.max(0, r - 5) * 0.14) * (1 + tier * 0.25) * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45);
+  const bossHpMul = hpMul * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45) * 1.12;
   const bossId = m.bossId || 'grave_king';
   // Mini-boss: first at raid 3, then every non-boss raid, recurring stronger.
   const miniBoss = (r >= 3 && !boss) ? Math.min(3, 1 + Math.floor((r - 3) / 4)) : 0;
@@ -2026,6 +2028,176 @@ export function raidPhaseAt(frac) {
 
 export const MAX_WEAPON_LEVEL = 25;
 export const WEAPON_MASTERY_LEVELS = [5, 10, 15, 20, 25];
+
+// ---------------------------------------------------------------------------
+// DRAG-AND-MERGE TIERS (Build phase only, max 3 merges per weapon: I / II / III)
+// Simple rule: same weapon type + weapon type level >= 5 + target tier < 3.
+// ---------------------------------------------------------------------------
+
+export const MAX_MERGE_TIER = 3;
+export const MERGE_MIN_LEVEL = 5;
+
+export const MERGE_TIERS = [
+  { tier: 0, roman: '',    label: 'Base',      dmgMul: 1.00, rateMul: 1.00, rangeMul: 1.00, aoeMul: 1.00, scaleMul: 1.00, badgeColor: null,      ringColor: null },
+  { tier: 1, roman: 'I',   label: 'Merge I',   dmgMul: 1.75, rateMul: 1.04, rangeMul: 1.05, aoeMul: 1.08, scaleMul: 1.14, badgeColor: '#c99742', ringColor: 0xd9a84e },
+  { tier: 2, roman: 'II',  label: 'Merge II',  dmgMul: 2.90, rateMul: 1.08, rangeMul: 1.10, aoeMul: 1.16, scaleMul: 1.27, badgeColor: '#6ab8d8', ringColor: 0x72c8e8 },
+  { tier: 3, roman: 'III', label: 'Merge III', dmgMul: 4.60, rateMul: 1.12, rangeMul: 1.15, aoeMul: 1.25, scaleMul: 1.40, badgeColor: '#f2c84b', ringColor: 0xf4cf58 },
+];
+
+export const MERGE_PATTERNS = {
+  cannon:      ['1 Heavy Shell',    '3-Shell Salvo',    'Cluster Rain',      'Mega Shell'],
+  ballista:    ['1 Pierce Bolt',    '3-Bolt Fan',       '5-Bolt Pierce Fan', 'Rail Lance'],
+  tesla:       ['Chain Arc',        'Chain+ (+2)',      'Forked Lightning',  'Storm Nova'],
+  frost:       ['Frost Pulse',      'Wide Deep Chill',  'Glacial Wave',      'Blizzard Freeze'],
+  flamer:      ['Flame Cone',       'Long Scorch Cone', 'Twin Split Jets',   'Triple Inferno Jets'],
+  gatling:     ['Single Stream',    'Twin Streams',     'Triple Streams',    'Quad Bullet Storm'],
+  mortar:      ['Single Shell',     'Twin Shells',      'Cluster Mortar',    'Siege Cluster Rain'],
+  harpoon:     ['Barbed Spear',     'Twin Chain Spear', 'Multi-Chain Fan',   'Kraken Anchor Net'],
+  hydro_jet:   ['Water Sweep',      'Wide Riptide',     'Twin Surge Jets',   'Tsunami Sweep'],
+  torpedo:     ['Single Torpedo',   'Twin Torpedoes',   'Cluster Torpedoes', 'Depth Barrage'],
+  coral_spire: ['Shock Pulse',      'Wide Venom Pulse', 'Double Shock Ring', 'Reef Tempest'],
+  magma:       ['Lava Shell',       'Twin Lava Shells', 'Caldera Cluster',   'Eruption Barrage'],
+  rail:        ['Rail Spike',       'Heavy Rail Beam',  'Twin Rail Lance',   'Obliterator Lance'],
+  flak:        ['Airburst',         'Twin Airburst',    'Triple Shrapnel',   'Skyshatter Volley'],
+  blowdart:    ['Venom Dart',       'Twin Darts',       'Triple Plague Fan', 'Blight Volley'],
+  acid:        ['Acid Glob',        'Wide Mire Glob',   'Twin Acid Globs',   'Meltdown Volley'],
+  cryo_lance:  ['Ice Lance',        'Twin Ice Lances',  'Triple Freeze Fan', 'Absolute Lance'],
+  scatter:     ['5-Slug Blast',     '7-Slug Blast',     '9-Slug Wall',       '12-Slug Cannonade'],
+  beam:        ['Sunbeam',          'Wide Solar Ray',   'Twin Solar Beams',  'Supernova Beam'],
+  shredder:    ['Saw Ring',         'Wide Twin Saws',   'Razor Storm Ring',  'Whirlwind Blades'],
+  quake:       ['Ground Slam',      'Heavy Shockwave',  'Twin Tremor Slam',  'Cataclysm Quake'],
+  nova:        ['Soul Pulse',       'Wide Nova Wave',   'Double Astral Ring','Supernova Pulse'],
+  holy:        ['Chapel Toll',      'Wide Smite Ring',  'Twin Bell Toll',    'Judgment Sanctum'],
+};
+
+export function mergeTierInfo(tier = 0) {
+  const t = Math.max(0, Math.min(MAX_MERGE_TIER, Math.floor(Number(tier) || 0)));
+  return MERGE_TIERS[t] || MERGE_TIERS[0];
+}
+
+export function mergePatternFor(weapon, tier = 0) {
+  const w = resolveWeapon(weapon);
+  const t = Math.max(0, Math.min(MAX_MERGE_TIER, Math.floor(Number(tier) || 0)));
+  const arr = MERGE_PATTERNS[w?.id];
+  if (arr && arr[t]) return arr[t];
+  return ['Base Pattern', 'Merged I Pattern', 'Merged II Pattern', 'Merged III Pattern'][t];
+}
+
+/**
+ * Validate dragging/merging `source` turret into `target` turret.
+ * Returns { ok: boolean, reason: string|null, nextTier: number }.
+ */
+export function canMergeTurrets(source, target, weaponLevels = {}) {
+  if (!source || !target || source === target) {
+    return { ok: false, reason: null, nextTier: 0 };
+  }
+  const sid = source.weapon?.id || source.weaponId;
+  const tid = target.weapon?.id || target.weaponId;
+  if (!sid || sid !== tid) {
+    return { ok: false, reason: 'Need same weapon', nextTier: 0 };
+  }
+  const lv = Math.max(1, Math.floor(Number(weaponLevels?.[sid]) || source.level || 1));
+  if (lv < MERGE_MIN_LEVEL) {
+    return { ok: false, reason: `Need Lv${MERGE_MIN_LEVEL}`, nextTier: 0 };
+  }
+  const sTier = Math.max(0, Math.floor(Number(source.mergeTier) || 0));
+  const tTier = Math.max(0, Math.floor(Number(target.mergeTier) || 0));
+  if (tTier >= MAX_MERGE_TIER || sTier >= MAX_MERGE_TIER) {
+    return { ok: false, reason: `Max merges (${MAX_MERGE_TIER})`, nextTier: tTier };
+  }
+  const nextTier = Math.min(MAX_MERGE_TIER, tTier + sTier + 1);
+  return { ok: true, reason: null, nextTier };
+}
+
+// ---------------------------------------------------------------------------
+// MID-LEVEL UNIQUE ATTACKS (Unlocks at Lv 13 for every weapon type)
+// Periodic cooldown proc during battle with telegraph + tiny turret arc pip.
+// ---------------------------------------------------------------------------
+
+export const UNIQUE_ATTACK_LEVEL = 13;
+
+export const WEAPON_UNIQUE_ATTACKS = {
+  cannon:      { id: 'carpet_barrage',  name: 'Carpet Barrage',   cooldown: 18, color: '#f09a44', shortDesc: 'Carpet Barrage every 18s',   desc: 'Rains 5 explosive shells down the lane.' },
+  ballista:    { id: 'piercing_volley', name: 'Piercing Volley',  cooldown: 14, color: '#7cc4ff', shortDesc: 'Piercing Volley every 14s',  desc: 'Fires a 9-bolt fan with massive pierce.' },
+  frost:       { id: 'frost_nova',      name: 'Frost Nova Freeze',cooldown: 16, color: '#9ee8ff', shortDesc: 'Frost Nova Freeze every 16s',desc: 'Freezes all foes in wide range for 2.2s.' },
+  tesla:       { id: 'overcharge_chain',name: 'Overcharge Chain', cooldown: 15, color: '#c4a4ff', shortDesc: 'Overcharge Chain every 15s', desc: 'Leaps lightning across 14 foes with stun.' },
+  flamer:      { id: 'firestorm_patch', name: 'Firestorm Patch',  cooldown: 16, color: '#ff7d3c', shortDesc: 'Firestorm Patch every 16s',  desc: 'Ignites 3 roaring firestorm pools downrange.' },
+  gatling:     { id: 'bullet_hose',     name: 'Bullet Hose',      cooldown: 14, color: '#f5d472', shortDesc: 'Bullet Hose every 14s',      desc: 'Unleashes a rapid 18-bolt shredder burst.' },
+  mortar:      { id: 'meteor_cluster',  name: 'Meteor Cluster',   cooldown: 20, color: '#e68c4c', shortDesc: 'Meteor Cluster every 20s',   desc: 'Drops a giant shell splitting into 8 clusters.' },
+  harpoon:     { id: 'drag_net',        name: 'Drag-Net',         cooldown: 16, color: '#6ce0d0', shortDesc: 'Drag-Net every 16s',         desc: 'Casts a 5-spear net dragging & stunning packs.' },
+  hydro_jet:   { id: 'tidal_wall',      name: 'Tidal Wall',       cooldown: 15, color: '#6cc8f0', shortDesc: 'Tidal Wall every 15s',       desc: 'Sweeps a pressurized wave shoving the river back.' },
+  torpedo:     { id: 'salvo_spread',    name: 'Torpedo Salvo',    cooldown: 18, color: '#6aa4e8', shortDesc: 'Torpedo Salvo every 18s',    desc: 'Launches 4 homing torpedoes into clusters.' },
+  coral_spire: { id: 'reef_maelstrom',  name: 'Reef Maelstrom',   cooldown: 16, color: '#78e6d4', shortDesc: 'Reef Maelstrom every 16s',   desc: 'Pulses a triple venomous electric wave.' },
+  magma:       { id: 'volcanic_fissure',name: 'Volcanic Fissure', cooldown: 18, color: '#f27834', shortDesc: 'Volcanic Fissure every 18s', desc: 'Erupts 4 burning lava pools down the lane.' },
+  rail:        { id: 'hyper_lance',     name: 'Hyper Lance',      cooldown: 17, color: '#ffe588', shortDesc: 'Hyper Lance every 17s',      desc: 'Fires a scorching 3× DMG corridor beam.' },
+  flak:        { id: 'sky_barrage',     name: 'Sky Barrage',      cooldown: 15, color: '#9cd688', shortDesc: 'Sky Barrage every 15s',      desc: 'Fires 6 rapid airburst flak explosions.' },
+  blowdart:    { id: 'venom_cloud',     name: 'Venom Cloud',      cooldown: 14, color: '#8ee668', shortDesc: 'Venom Cloud every 14s',      desc: 'Blankets the lane in a wide toxic dart cloud.' },
+  acid:        { id: 'caustic_deluge',  name: 'Caustic Deluge',   cooldown: 16, color: '#b4e058', shortDesc: 'Caustic Deluge every 16s',   desc: 'Drops 3 overlapping corrosive acid puddles.' },
+  cryo_lance:  { id: 'glacier_shatter', name: 'Glacier Shatter',  cooldown: 16, color: '#9cecff', shortDesc: 'Glacier Shatter every 16s',  desc: 'Fires 3 freezing lances that stun & pierce.' },
+  scatter:     { id: 'thunder_wall',    name: 'Thunder Wall',     cooldown: 14, color: '#f0b858', shortDesc: 'Thunder Wall every 14s',     desc: 'Blasts a 14-slug knockback wall downrange.' },
+  beam:        { id: 'solar_flare',     name: 'Solar Flare',      cooldown: 17, color: '#ffe668', shortDesc: 'Solar Flare every 17s',      desc: 'Sweeps a wide scorching sunbeam flare.' },
+  shredder:    { id: 'whirlwind_blades',name: 'Whirlwind Blades', cooldown: 15, color: '#e88cb4', shortDesc: 'Whirlwind Blades every 15s', desc: 'Flings 8 radial saw blades slicing nearby packs.' },
+  quake:       { id: 'tectonic_rupture',name: 'Tectonic Rupture', cooldown: 18, color: '#d89b60', shortDesc: 'Tectonic Rupture every 18s', desc: 'Triggers a double seismic shockwave & stun.' },
+  nova:        { id: 'astral_collapse', name: 'Astral Collapse',  cooldown: 18, color: '#b894f2', shortDesc: 'Astral Collapse every 18s',  desc: 'Unleashes dual 360° slowing blast waves.' },
+  holy:        { id: 'sanctum_toll',    name: 'Sanctum Toll',     cooldown: 18, color: '#f5dc78', shortDesc: 'Sanctum Toll every 18s',     desc: 'Tolls a wide golden shockwave stunning foes.' },
+};
+
+export function weaponUniqueAttack(weapon) {
+  const w = resolveWeapon(weapon);
+  return WEAPON_UNIQUE_ATTACKS[w?.id] || {
+    id: 'overdrive_burst', name: 'Overdrive Burst', cooldown: 16, color: '#f2c84b',
+    shortDesc: 'Overdrive Burst every 16s', desc: 'Unleashes an amplified weapon volley.',
+  };
+}
+
+// ---------------------------------------------------------------------------
+// SPECIAL MECHANICS: ELEMENTAL COMBOS & KILL-CHARGED ABILITIES
+// 1. SHATTER: Frozen/Chilled enemies take +50% BLAST damage!
+// 2. TOXIC BLAST: Burning + Venom/Acid triggers a toxic AoE explosion!
+// 3. KILL CHARGE: Kills charge active abilities faster (100% = Overcharge -4s CDs).
+// ---------------------------------------------------------------------------
+
+export const ELEMENTAL_COMBOS = {
+  shatter: {
+    id: 'shatter',
+    name: 'SHATTER',
+    dmgMul: 1.5,
+    color: '#9eeeff',
+    shortDesc: 'Frozen/Chilled + Blast = +50% SHATTER DMG',
+  },
+  toxic: {
+    id: 'toxic',
+    name: 'TOXIC BLAST',
+    radius: 86,
+    baseDamage: 26,
+    perWave: 9,
+    cooldownPerEnemy: 1.4,
+    color: '#b6f268',
+    shortDesc: 'Burning + Venom/Acid = TOXIC BLAST AoE',
+  },
+};
+
+export const ABILITY_KILL_CHARGE = {
+  cdShavePerKill: 0.035,
+  maxShavePerSec: 0.75,
+  chargePerKill: 0.005, // 200 kills = 100% Overcharge
+  overchargeShaveSec: 4.0,
+};
+
+const CHILL_WEAPON_IDS = new Set(['frost', 'cryo_lance', 'hydro_jet']);
+const SHATTER_BLAST_IDS = new Set(['cannon', 'mortar', 'torpedo', 'flak', 'quake', 'nova']);
+const BURN_WEAPON_IDS = new Set(['flamer', 'magma']);
+const VENOM_WEAPON_IDS = new Set(['blowdart', 'acid', 'coral_spire']);
+
+export function weaponComboTag(weapon) {
+  const w = resolveWeapon(weapon);
+  if (!w) return null;
+  if (CHILL_WEAPON_IDS.has(w.id)) return 'Combo: Frozen + Blast = +50% SHATTER';
+  if (SHATTER_BLAST_IDS.has(w.id)) return 'Combo: +50% SHATTER vs Frozen/Chilled';
+  if (BURN_WEAPON_IDS.has(w.id)) return 'Combo: Burn + Venom/Acid = TOXIC BLAST';
+  if (VENOM_WEAPON_IDS.has(w.id)) return 'Combo: Venom/Acid + Burn = TOXIC BLAST';
+  return null;
+}
 
 const BLAST_KINDS = new Set(['shell', 'mortar', 'magma', 'torpedo', 'flak', 'acid']);
 const CONTROL_KINDS = new Set(['frost', 'hydro', 'quake', 'holy', 'nova', 'coral', 'shredder']);
@@ -2098,8 +2270,8 @@ export function weaponUpgradeCost(weapon, currentLevel = 1, discountPct = 0) {
   const lvl = Math.max(1, Math.floor(Number(currentLevel) || 1));
   if (lvl >= MAX_WEAPON_LEVEL) return Infinity;
   const w = resolveWeapon(weapon);
-  const base = Math.round(18 + (Number(w?.cost) || 50) * 0.15);
-  const raw = base * Math.pow(1.36, lvl - 1);
+  const base = Math.round(24 + (Number(w?.cost) || 50) * 0.20);
+  const raw = base * Math.pow(1.38, lvl - 1);
   const disc = Math.max(0, Math.min(0.5, Number(discountPct) || 0));
   return Math.max(5, Math.round(raw * (1 - disc)));
 }
@@ -2147,9 +2319,11 @@ export function weaponBulkUpgradePlan(weapon, currentLevel, coins, mode = 1, dis
  * Stats for a weapon type at Lv 1..25 (applies to every placed & future copy).
  * Clean numbers: Lv 1 equals the weapon's base stats directly.
  */
-export function turretStats(weapon, level) {
+export function turretStats(weapon, level, mergeTier = 0) {
   const base = resolveWeapon(weapon);
   const lvl = Math.min(MAX_WEAPON_LEVEL, Math.max(1, Math.floor(level) || 1));
+  const mTier = Math.max(0, Math.min(MAX_MERGE_TIER, Math.floor(Number(mergeTier) || 0)));
+  const mt = MERGE_TIERS[mTier] || MERGE_TIERS[0];
   const n = lvl - 1;
   const fam = weaponFamily(base);
   const m1 = lvl >= 5 ? 1.10 : 1.0;
@@ -2157,32 +2331,36 @@ export function turretStats(weapon, level) {
   const m3 = lvl >= 15 ? (fam === 'blast' || fam === 'chain' ? 1.14 : 1.06) : 1.0;
   const m4 = lvl >= 20 ? 1.18 : 1.0;
   const m5 = lvl >= 25 ? 1.24 : 1.0;
-  const dmgMul = Math.pow(1.102, n) * m1 * m2 * m3 * m4 * m5;
+  const dmgMul = Math.pow(1.102, n) * m1 * m2 * m3 * m4 * m5 * mt.dmgMul;
   const rateMul = Math.pow(1.024, n)
     * (lvl >= 15 && PROJ_KINDS.has(base.kind) ? 1.15 : 1.0)
-    * (lvl >= 25 ? 1.15 : 1.0);
+    * (lvl >= 25 ? 1.15 : 1.0)
+    * mt.rateMul;
   const rangeMul = Math.pow(1.012, n)
-    * (lvl >= 15 && CONTROL_KINDS.has(base.kind) ? 1.16 : 1.0);
+    * (lvl >= 15 && CONTROL_KINDS.has(base.kind) ? 1.16 : 1.0)
+    * mt.rangeMul;
   const aoeMul = Math.pow(1.016, n)
     * (lvl >= 10 ? 1.10 : 1.0)
     * (lvl >= 15 && BLAST_KINDS.has(base.kind) ? 1.22 : 1.0)
-    * (lvl >= 20 && BLAST_KINDS.has(base.kind) ? 1.18 : 1.0);
+    * (lvl >= 20 && BLAST_KINDS.has(base.kind) ? 1.18 : 1.0)
+    * mt.aoeMul;
   const dotBoost = (lvl >= 15 && fam === 'burn' ? 1.30 : 1.0) * (lvl >= 20 && fam === 'burn' ? 1.30 : 1.0);
 
   const stats = {
     ...base,
     level: lvl,
+    mergeTier: mTier,
     masteryTier: Math.floor(lvl / 5),
     spec: null,
     damage: base.damage * dmgMul,
     range: base.range * rangeMul,
     rate: base.rate * rateMul,
     aoe: base.aoe ? base.aoe * aoeMul : 0,
-    slow: base.slow ? Math.min(0.88, base.slow + 0.01 * n + (lvl >= 15 && fam === 'control' ? 0.06 : 0)) : 0,
-    slowDur: base.slowDur ? base.slowDur * Math.pow(1.025, n) + (lvl >= 20 && fam === 'control' ? 0.3 : 0) : 0,
+    slow: base.slow ? Math.min(0.88, base.slow + 0.01 * n + mTier * 0.05 + (lvl >= 15 && fam === 'control' ? 0.06 : 0)) : 0,
+    slowDur: base.slowDur ? base.slowDur * Math.pow(1.025, n) * (1 + mTier * 0.14) + (lvl >= 20 && fam === 'control' ? 0.3 : 0) : 0,
     dot: base.dot ? base.dot * dmgMul * dotBoost : 0,
-    chain: base.chain ? base.chain + Math.floor(n / 5) + (lvl >= 15 ? 2 : 0) + (lvl >= 20 ? 2 : 0) : 0,
-    pierce: base.pierce ? base.pierce + Math.floor(n / 5) + (lvl >= 15 && PROJ_KINDS.has(base.kind) ? 2 : 0) : 0,
+    chain: base.chain ? base.chain + Math.floor(n / 5) + mTier * 2 + (lvl >= 15 ? 2 : 0) + (lvl >= 20 ? 2 : 0) : 0,
+    pierce: base.pierce ? base.pierce + Math.floor(n / 5) + mTier + (lvl >= 15 && PROJ_KINDS.has(base.kind) ? 2 : 0) : 0,
     pellets: base.pellets ? base.pellets + (lvl >= 15 ? 2 : 0) + (lvl >= 20 ? 1 : 0) : 0,
     stunDur: base.stunDur ? base.stunDur + (lvl >= 20 && fam === 'control' ? 0.3 : 0) : 0,
     sweep: (base.sweep || 0) * Math.pow(1.02, n),
@@ -2627,12 +2805,17 @@ export function formatWeaponUpgradeDiff(weapon, curLv, nextLv, fx = null, mod = 
 
   let evoNote = null;
   const crossed = weaponMasteryMilestones(w).filter((m) => m.level > curLv && m.level <= nextLv);
-  if (crossed.length > 0) {
+  const uniq = weaponUniqueAttack(w);
+  if (curLv < UNIQUE_ATTACK_LEVEL && nextLv >= UNIQUE_ATTACK_LEVEL) {
+    evoNote = `★ UNLOCKS Lv${UNIQUE_ATTACK_LEVEL} UNIQUE: ${uniq.shortDesc}`;
+  } else if (crossed.length > 0) {
     const m = crossed[crossed.length - 1];
     evoNote = `★ UNLOCKS Lv${m.level} MASTERY: ${m.name} — ${m.desc}`;
   } else {
+    const combo = weaponComboTag(w);
     const nxt = nextWeaponMastery(w, nextLv);
-    if (nxt) evoNote = `Next Milestone at Lv${nxt.level}: ${nxt.name} (${nxt.desc})`;
+    if (combo) evoNote = combo;
+    else if (nxt) evoNote = `Next Lv${nxt.level}: ${nxt.name}`;
   }
 
   return { statLine: bits.join(' · '), evoNote };
@@ -2851,7 +3034,7 @@ export function generateDraftChoices(ctx = {}) {
         title: w.name,
         subtitle: `${weaponRole(w).tag} · Starts Lv 1/${MAX_WEAPON_LEVEL}`,
         desc: `${weaponRole(w).explain} ${weaponStatLine(w)}`,
-        synergy: WEAPON_EVOLUTIONS[w.id] ? `Lv5 Mastery: ${WEAPON_EVOLUTIONS[w.id].name}` : null,
+        synergy: weaponComboTag(w) || (WEAPON_EVOLUTIONS[w.id] ? `Lv5 Mastery: ${WEAPON_EVOLUTIONS[w.id].name}` : null),
         rarity: w.cost >= 95 ? 'rare' : 'common',
         iconKey: w.id,
         color: DRAFT_COLORS.new_weapon,

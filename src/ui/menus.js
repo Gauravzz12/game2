@@ -767,6 +767,9 @@ export class UI {
     this._settingsScale = 1;
     this._toastTimer = null;
     this._bannerTimer = null;
+    this._hintQueue = [];
+    this._hintTimer = null;
+    this._hintSeenIds = new Set();
     this._textCache = new WeakMap();
 
     rootEl.classList.add('gd-ui');
@@ -858,6 +861,10 @@ export class UI {
           </div>
 
           <div class="gd-dock-battle">
+            <div class="gd-charge-wrap" data-ref="chargeWrap" title="Kills charge abilities faster — 100% shaves 4s off all cooldowns">
+              <div class="gd-charge-bar"><div class="gd-charge-fill" data-ref="chargeFill"></div></div>
+              <span class="gd-charge-lbl" data-ref="chargeLbl">CHARGE 0%</span>
+            </div>
             <div class="gd-abilities" data-ref="abilities"></div>
             <div class="gd-kills-compat" data-ref="killsBox" hidden>
               <span data-ref="killsBattle">0</span>
@@ -883,7 +890,8 @@ export class UI {
       streakBox: q('streakBox'), streakNum: q('streakNum'), streakTier: q('streakTier'), streakBonus: q('streakBonus'), coinTick: q('coinTick'),
       killsBox: q('killsBox'), killsBattle: q('killsBattle'), pctBattle: q('pctBattle'),
       banner: q('banner'), bannerTitle: q('bannerTitle'), bannerSub: q('bannerSub'),
-      abilities: q('abilities'), aimBar: q('aimBar'), aimBarLabel: q('aimBarLabel'), aimConfirm: q('aimConfirm'), turretPanel: q('turretPanel'), hint: q('hint'),
+      abilities: q('abilities'), chargeWrap: q('chargeWrap'), chargeFill: q('chargeFill'), chargeLbl: q('chargeLbl'),
+      aimBar: q('aimBar'), aimBarLabel: q('aimBarLabel'), aimConfirm: q('aimConfirm'), turretPanel: q('turretPanel'), hint: q('hint'),
       hotbar: q('hotbar'), hotbarMore: q('hotbarMore'),
       startWave: q('startWave'), startWaveSub: q('startWaveSub'),
       speedBtn: q('speedBtn'), counters: q('counters'), phaseChip: q('phaseChip'), comingVal: q('comingVal'), aliveVal: q('aliveVal'), killedVal: q('killedVal'), killedWrap: q('killedWrap'),
@@ -1102,6 +1110,7 @@ export class UI {
       case 'turret-sell': cb.onSellTurret?.(); break;
       case 'turret-remove': cb.onRemoveTurret?.(); break;
       case 'turret-move': cb.onMoveTurret?.(); break;
+      case 'turret-merge': cb.onMergeTurret?.(); break;
       case 'upgrades-open': cb.onOpenUpgrades?.(); break;
       case 'upgrades-close': this.hideScreens(); break;
       case 'buy-upgrade': cb.onBuyUpgrade?.(btn.dataset.kind, id, btn.dataset.stat); break;
@@ -1471,8 +1480,15 @@ export class UI {
         ? `DMG <b>${fmtNum(w.dmgNow)}</b> · ${fmtNum(w.rateNow)}/s · MAXED`
         : `DMG <b>${fmtNum(w.dmgNow)}</b> → <b class="gd-upg-next">${fmtNum(w.dmgNext)}</b> · ${fmtNum(w.rateNow)}→${fmtNum(w.rateNext)}/s`;
       const milestoneLine = w.nextMastery
-        ? `Next Lv${w.nextMastery.level}: <b>${esc(w.nextMastery.name)}</b> — ${esc(w.nextMastery.desc)}`
+        ? `Next Lv${w.nextMastery.level}: <b>${esc(w.nextMastery.name)}</b>`
         : '★ Grandmaster Mastery Unlocked';
+      const uniqueLine = w.uniqueDesc
+        ? `<div class="gd-upg-uniq ${w.uniqueUnlocked ? 'gd-upg-uniq-on' : ''}">${w.uniqueUnlocked ? '★ ' : ''}${esc(w.uniqueDesc)}</div>`
+        : '';
+      const comboLine = w.comboTag
+        ? `<div class="gd-upg-combo">${esc(w.comboTag)}</div>`
+        : '';
+      const mergeBadge = w.mergeUnlocked ? '<span class="gd-upg-merge-ok">MERGE✓</span>' : '';
       const x10Label = b10.levels > 0 && b10.levels < 10 ? `×${b10.levels}` : '×10';
       const maxLabel = bMax.affordable && bMax.levels > 0 ? `MAX (+${bMax.levels})` : 'MAX';
       return `
@@ -1484,10 +1500,13 @@ export class UI {
                 <span class="gd-upg-wname">${esc(w.name)}</span>
                 <span class="gd-upg-lvl">Lv ${lv}/${maxLv}</span>
                 ${masteryBadge}
+                ${mergeBadge}
                 ${w.placedCount > 0 ? `<span class="gd-upg-placed">×${w.placedCount}</span>` : ''}
               </div>
               <div class="gd-upg-stat">${statText}</div>
+              ${uniqueLine}
               <div class="gd-upg-ms">${milestoneLine}</div>
+              ${comboLine}
             </div>
           </div>
           <div class="gd-upg-actions">
@@ -1540,9 +1559,10 @@ export class UI {
 
   showHowTo() {
     const loop = [
-      ['1. PLACE FREE & UNLOCK BY RAID', 'Place unlocked weapons FREE on mesa tops (move/remove free between raids). Weapons unlock as you clear raids (Raid 2: Frost + Repeater, Raid 3: Pyre + Tesla, Raid 4: Harpoon + Mortar, Raid 5+: Venom, Rail & more).'],
-      ['2. UPGRADE LV 1–25 WITH COINS & MASTERY', 'Between raids, open UPGRADE to spend kill & raid coins on any unlocked weapon up to Lv 25 (×1 / ×10 / MAX) or repair/fortify the Keep. Every 5 levels (Lv 5/10/15/20/25) unlocks a Mastery Milestone (evolutions sit at Lv 5 & Lv 10).'],
-      ['3. DRAFT FREE LEVELS, STREAKS & EVENTS', 'Clearing each raid grants +1 spot and a 1-of-3 Draft (FREE +1/+3 weapon levels, new weapons, relics, synergies, cursed pacts). Killstreaks award bonus coins, and every 3 raids offers an optional risk/reward Event.'],
+      ['1. PLACE FREE & DRAG-MERGE', 'Place unlocked weapons FREE on mesas. At Lv 5+, drag a weapon onto the SAME weapon (or tap MERGE) to fuse it into Tier I → II → III (max 3), freeing a slot and evolving its model & attack pattern.'],
+      ['2. UPGRADE LV 1–25 & LV 13 UNIQUE', 'Spend kill & raid coins in UPGRADE between raids (×1 / ×10 / MAX). Mastery milestones trigger every 5 levels, and Lv 13 unlocks each weapon’s periodic Unique Attack.'],
+      ['3. COMBOS & KILL-CHARGED SKILLS', 'Frozen/Chilled + Blast deals +50% SHATTER damage. Burning + Venom/Acid triggers a TOXIC BLAST AoE. Kills also charge active abilities faster during battle.'],
+      ['4. DRAFTS, STREAKS & EVENTS', 'Clearing each raid grants +1 spot and a 1-of-3 Draft (FREE +1/+3 weapon levels, new weapons, relics, cursed pacts). Killstreaks award bonus coins and every 3 raids offers an optional Event.'],
     ].map(([h, b]) => `<section><h3>${h}</h3><p>${b}</p></section>`).join('');
     const elites = ELITE_MODS.map((m) =>
       `<div class="gd-guide-row"><span class="gd-guide-dot" style="background:${m.ringColor}"></span><b>${esc(m.name)}</b><span>${esc(m.desc)} (${esc(m.tell)})</span></div>`).join('');
@@ -2293,10 +2313,16 @@ export class UI {
     this.cb.onSelectWeapon?.(id);
   }
 
-  showAbilities(abilities = [], cooldowns = {}, armedId = null) {
+  showAbilities(abilities = [], cooldowns = {}, armedId = null, abilityCharge = 0) {
     this._abilities = Array.isArray(abilities) ? abilities : [];
     this._cooldowns = cooldowns || {};
     this._armedId = armedId ?? null;
+    if (this.el.chargeFill && this.el.chargeLbl) {
+      const pct = Math.max(0, Math.min(100, Math.round((Number(abilityCharge) || 0) * 100)));
+      const w = `${pct}%`;
+      if (this.el.chargeFill.style.width !== w) this.el.chargeFill.style.width = w;
+      this._setText(this.el.chargeLbl, `KILL CHARGE ${pct}%`);
+    }
     const sig = this._abilities.map((a) => a.id).join('|');
     if (sig !== this._abilitySig) {
       this._abilitySig = sig;
@@ -2351,6 +2377,8 @@ export class UI {
     const maxLv = Math.max(1, Math.round(Number(t.maxLevel) || MAX_WEAPON_LEVEL));
     const lv = Math.max(1, Math.min(maxLv, Math.round(Number(t.level) || 1)));
     const mTier = Math.floor(lv / 5);
+    const mergeTier = Math.max(0, Math.floor(Number(t.mergeTier) || 0));
+    const mergeRoman = t.mergeRoman || ['', 'I', 'II', 'III'][mergeTier] || '';
     const wMatch = this._weapons.find((w) => (t.id && w.id === t.id) || w.name === t.name)
       || WEAPON_BY_NAME[t.name]
       || {};
@@ -2365,6 +2393,14 @@ export class UI {
     const pips = Array.from({ length: 5 }, (_, i) =>
       `<span class="gd-tpip ${i < mTier ? `gd-tpip-m${i + 1}` : ''}" title="Lv ${(i + 1) * 5} Mastery"></span>`
     ).join('');
+    const tierBadge = mergeTier > 0
+      ? `<span class="gd-merge-tier-badge gd-merge-t${mergeTier}">TIER ${esc(mergeRoman)}</span>`
+      : '';
+    const hintLine = t.uniqueUnlocked && t.uniqueLabel
+      ? `★ ${t.uniqueLabel}`
+      : (t.inBuild && lv >= 5 && mergeTier < 3)
+        ? 'Drag onto same weapon to merge (max 3)'
+        : (t.comboTag || `Upgrade Lv 1–${maxLv} in UPGRADE${hideAim ? '' : ' · Drag dial to rotate'}`);
 
     this.el.turretPanel.innerHTML = `
       <div class="gd-turret-head">
@@ -2373,9 +2409,10 @@ export class UI {
           <span class="gd-turret-name">${esc(t.name || 'Turret')}</span>
           <span class="gd-turret-level">Lv ${lv}/${maxLv} <span class="gd-tpips">${pips}</span></span>
           <span class="gd-turret-badges">
+            ${tierBadge}
             <span class="gd-aim-badge gd-aim-${esc(aimMode)}">${esc(aimBadge)}</span>
-            ${t.biomeBonus ? '<span class="gd-biome-bonus">+BIOME</span>' : ''}
-            ${t.topMastery ? `<span class="gd-aim-badge gd-evo-tag gd-mtier-${mTier}">★ ${esc(t.topMastery)}</span>` : ''}
+            ${t.mergePattern ? `<span class="gd-aim-badge gd-pat-badge">${esc(t.mergePattern)}</span>` : ''}
+            ${t.biomeBonus ? '<span class="gd-biome-bonus">+MAP</span>' : ''}
           </span>
         </div>
         <button type="button" class="gd-turret-close" data-act="turret-close" aria-label="Close turret panel">✕</button>
@@ -2386,8 +2423,9 @@ export class UI {
         <span><b>${fmtNum(t.rate)}/s</b> RATE</span>
         ${t.evoNext ? `<span class="gd-evo-tag">${esc(t.evoNext)}</span>` : ''}
       </div>
-      <div class="gd-turret-drafthint">Upgrade Lv 1–${maxLv} in UPGRADE between raids${hideAim ? '' : ' · Drag handle to rotate'}</div>
+      <div class="gd-turret-drafthint">${esc(hintLine)}</div>
       <div class="gd-turret-actions">
+        ${t.inBuild ? `<button type="button" class="gd-turret-merge ${t.canMerge ? 'gd-merge-ready' : ''}" data-act="turret-merge">MERGE<span class="gd-turret-btn-sub">${esc(t.mergeSub || 'LV5')}</span></button>` : ''}
         ${t.inBuild ? `<button type="button" class="gd-turret-upglink" data-act="upgrades-open">UPGRADE<span class="gd-turret-btn-sub">COINS</span></button>` : ''}
         <button type="button" class="gd-turret-sell" data-act="turret-move">
           MOVE<span class="gd-turret-btn-sub">FREE</span>
@@ -2423,7 +2461,36 @@ export class UI {
     if (this.el.toast) this.el.toast.classList.remove('gd-toast-show');
   }
 
+  queueHint(id, msg, durationMs = 4600) {
+    if (!msg) return;
+    if (id && this._hintSeenIds.has(id)) return;
+    if (id) this._hintSeenIds.add(id);
+    this._hintQueue.push({ id, msg, durationMs });
+    if (this.el.hint.hidden && !this._hintTimer) {
+      this._pumpHintQueue();
+    }
+  }
+
+  _pumpHintQueue() {
+    clearTimeout(this._hintTimer);
+    this._hintTimer = null;
+    if (!this._hintQueue.length) {
+      this.el.hint.hidden = true;
+      this.el.hint.textContent = '';
+      return;
+    }
+    const next = this._hintQueue.shift();
+    this._setText(this.el.hint, String(next.msg));
+    this.el.hint.hidden = false;
+    this._hintTimer = setTimeout(() => {
+      this._hintTimer = null;
+      this._pumpHintQueue();
+    }, Math.max(1800, Number(next.durationMs) || 4600));
+  }
+
   setHint(msg) {
+    clearTimeout(this._hintTimer);
+    this._hintTimer = null;
     if (!msg) {
       this.el.hint.hidden = true;
       this.el.hint.textContent = '';

@@ -885,6 +885,191 @@ function kindOf(weapon) {
   return 'stream';
 }
 
+function drawMergeTierBase(ctx, cx, cy, tier, accent) {
+  if (tier <= 0) return;
+  const trim = tier >= 3 ? '#e8c252' : tier === 2 ? '#78bdd6' : '#c79648';
+  const rimDark = tier >= 3 ? '#6b4c18' : tier === 2 ? '#2c4c5c' : '#4f3b1e';
+  const r = 29 + tier * 2.4;
+
+  // Outer armored bastion shadow & ring
+  circ(ctx, cx, cy + 2.5, r + 2, 'rgba(18,14,10,0.45)');
+  circ(ctx, cx, cy, r + 1.5, rimDark, OUTLINE, 2.4);
+  circ(ctx, cx, cy, r - 1.5, trim, OUTLINE, 1.8);
+
+  // Corner armor bastions / lugs
+  const lugs = tier >= 3 ? 8 : 4;
+  for (let i = 0; i < lugs; i++) {
+    const a = (i / lugs) * Math.PI * 2 + Math.PI / 4;
+    const lx = cx + Math.cos(a) * (r + 1.2);
+    const ly = cy + Math.sin(a) * (r + 1.2);
+    circ(ctx, lx, ly, tier >= 3 ? 3.8 : 3.2, i % 2 === 0 ? trim : IRON_LIGHT, OUTLINE, 1.4);
+  }
+
+  // Tier 2+: twin side armor plates
+  if (tier >= 2) {
+    for (const sgn of [-1, 1]) {
+      rrect(ctx, cx - 10, cy + sgn * (r - 2) - 3.5, 20, 7, 2.5, IRON_DARK, OUTLINE, 1.8);
+      rrect(ctx, cx - 6, cy + sgn * (r - 2) - 1.8, 12, 3.6, 1.2, trim);
+    }
+  }
+
+  // Tier 3: twin trailing war-banners on rear flanks
+  if (tier >= 3) {
+    for (const sgn of [-1, 1]) {
+      poly(ctx, [
+        [cx - 22, cy + sgn * 16],
+        [cx - 38, cy + sgn * 22],
+        [cx - 34, cy + sgn * 14],
+        [cx - 39, cy + sgn * 9],
+        [cx - 22, cy + sgn * 9],
+      ], '#a83c2c', OUTLINE, 1.8);
+      line(ctx, cx - 24, cy + sgn * 13, cx - 34, cy + sgn * 15, '#f2cc4b', 1.8);
+    }
+    // Inner arcane/gilded halo ring
+    circ(ctx, cx, cy, r - 4.5, null, alpha(accent || '#f2cc4b', 0.65), 1.8);
+  }
+}
+
+function drawMergeTierWeaponExtras(ctx, kind, accentHex, cx, cy, tier) {
+  if (tier <= 0) return;
+  const accent = col(accentHex, BRASS);
+  const trim = tier >= 3 ? '#f2cc4b' : tier === 2 ? '#8ed0e8' : '#d4a24c';
+
+  if (kind === 'shell') {
+    // Cannon: Tier 1 twin flanking barrels -> Tier 2 cluster rack -> Tier 3 mega heavy siege barrel
+    for (const sgn of [-1, 1]) {
+      const len = tier >= 3 ? 28 : 22;
+      rrect(ctx, cx - 6, cy + sgn * 12.5 - 3.2, len, 6.4, 2, IRON_DARK, OUTLINE, 1.8);
+      rrect(ctx, cx - 4, cy + sgn * 12.5 - 2.6, len - 4, 2.2, 1, IRON_LIGHT);
+      rrect(ctx, cx + len - 9, cy + sgn * 12.5 - 4, 4.5, 8, 1.4, trim, OUTLINE, 1.3);
+    }
+    if (tier >= 2) {
+      // Cluster ordnance rack on rear
+      for (const dy of [-9, 0, 9]) {
+        circ(ctx, cx - 17, cy + dy, 4.2, '#3a3e44', OUTLINE, 1.5);
+        circ(ctx, cx - 18, cy + dy - 1, 1.4, trim);
+      }
+    }
+    if (tier >= 3) {
+      // Heavy mega-barrel shroud + gilded muzzle crown
+      rrect(ctx, cx - 8, cy - 11.5, 38, 23, 4, IRON, OUTLINE, 2.4);
+      rrect(ctx, cx - 6, cy - 9.8, 34, 6.5, 2, IRON_LIGHT);
+      rrect(ctx, cx + 22, cy - 13, 9, 26, 2.5, trim, OUTLINE, 2);
+      ell(ctx, cx + 31.5, cy, 3.6, 9.5, '#14161a', OUTLINE, 1.6);
+      rrect(ctx, cx + 2, cy - 12.5, 6, 25, 2, trim, OUTLINE, 1.6);
+    }
+  } else if (kind === 'stream') {
+    // Ballista: Tier 1 reinforced dual-bolt -> Tier 2 triple fan bolts -> Tier 3 gilded Rail-Lance
+    for (const sgn of [-1, 1]) {
+      const a = sgn * 0.14;
+      const bx = cx + 28, by = cy + sgn * 8;
+      line(ctx, cx - 4, cy + sgn * 4, bx, by, '#e8dcc0', 2.8);
+      poly(ctx, [[bx - 4, by - 3.6], [bx + 6, by + a * 6], [bx - 4, by + 3.6]], trim, OUTLINE, 1.3);
+    }
+    if (tier >= 2) {
+      // Heavy brass cross-rail & bow brace
+      rrect(ctx, cx + 6, cy - 19, 5.5, 38, 2, trim, OUTLINE, 1.7);
+      circ(ctx, cx + 9, cy - 18, 3.4, IRON_LIGHT, OUTLINE, 1.3);
+      circ(ctx, cx + 9, cy + 18, 3.4, IRON_LIGHT, OUTLINE, 1.3);
+    }
+    if (tier >= 3) {
+      // Rail-lance twin forward accelerator prongs
+      for (const sgn of [-1, 1]) {
+        rrect(ctx, cx - 4, cy + sgn * 8 - 2.6, 38, 5.2, 1.8, IRON_DARK, OUTLINE, 1.8);
+        line(ctx, cx + 2, cy + sgn * 8, cx + 31, cy + sgn * 8, '#f2cc4b', 2);
+      }
+      poly(ctx, [[cx + 22, cy - 5.5], [cx + 38, cy], [cx + 22, cy + 5.5]], '#fff0b8', OUTLINE, 1.8);
+    }
+  } else if (kind === 'zap') {
+    // Tesla: Tier 1 twin flank coils -> Tier 2 4-prong crown -> Tier 3 storm ring + 6 nodes
+    const nodes = tier >= 3 ? 6 : tier === 2 ? 4 : 2;
+    const rad = tier >= 3 ? 25 : 22;
+    if (tier >= 2) circ(ctx, cx, cy - 2, rad, null, trim, 2.2);
+    for (let i = 0; i < nodes; i++) {
+      const a = (i / nodes) * Math.PI * 2 + (tier === 1 ? 0 : Math.PI / nodes);
+      const nx = cx + Math.cos(a) * rad, ny = cy - 2 + Math.sin(a) * rad;
+      line(ctx, cx, cy - 6, nx, ny, IRON_LIGHT, 2.4);
+      circ(ctx, nx, ny, tier >= 3 ? 4.2 : 3.4, trim, OUTLINE, 1.4);
+    }
+    if (tier >= 3) {
+      circ(ctx, cx, cy - 13, 12.5, trim, OUTLINE, 2.4);
+      circ(ctx, cx - 3, cy - 16, 4, '#fff8d8');
+    }
+  } else if (kind === 'frost') {
+    // Frost: extra crystal shards & outer glacial crown
+    const extra = tier >= 3 ? 6 : tier === 2 ? 4 : 2;
+    for (let i = 0; i < extra; i++) {
+      const a = (i / extra) * Math.PI * 2 - Math.PI / 2;
+      const sx = cx + Math.cos(a) * 18, sy = cy + Math.sin(a) * 18;
+      const tx = cx + Math.cos(a) * (27 + tier * 2), ty = cy + Math.sin(a) * (27 + tier * 2);
+      const px = -Math.sin(a) * 4, py = Math.cos(a) * 4;
+      poly(ctx, [[sx + px, sy + py], [tx, ty], [sx - px, sy - py]], tier >= 3 ? ICE_WHITE : ICE_LIGHT, OUTLINE, 1.6);
+    }
+    if (tier >= 2) circ(ctx, cx, cy + 2, 23, null, ICE_WHITE, 2);
+  } else if (kind === 'cone') {
+    // Flamer: Tier 1 side tanks -> Tier 2 twin split nozzles -> Tier 3 triple inferno jets
+    for (const sgn of [-1, 1]) {
+      rrect(ctx, cx - 18, cy + sgn * 16 - 4, 18, 8, 3, '#a64d32', OUTLINE, 1.8);
+      if (tier >= 2) {
+        poly(ctx, [[cx + 10, cy + sgn * 9 - 3.5], [cx + 30, cy + sgn * 15 - 4], [cx + 30, cy + sgn * 15 + 4], [cx + 10, cy + sgn * 9 + 3.5]], IRON, OUTLINE, 1.8);
+        circ(ctx, cx + 31, cy + sgn * 15, 2.8, LAVA_HOT);
+      }
+    }
+    if (tier >= 3) {
+      rrect(ctx, cx + 4, cy - 12, 7, 24, 2, trim, OUTLINE, 1.7);
+      circ(ctx, cx + 33, cy, 4.2, LAVA_CORE, OUTLINE, 1.3);
+    }
+  } else if (kind === 'gatling') {
+    // Gatling: Tier 1 dual drum -> Tier 2 heavy shield -> Tier 3 twin flank rotary pods
+    rrect(ctx, cx - 20, cy + 6, 17, 11, 3, BRASS_DARK, OUTLINE, 1.8);
+    if (tier >= 2) {
+      rrect(ctx, cx + 4, cy - 14.5, 6.5, 29, 2, trim, OUTLINE, 1.8);
+    }
+    if (tier >= 3) {
+      for (const sgn of [-1, 1]) {
+        rrect(ctx, cx + 2, cy + sgn * 14 - 3.4, 30, 6.8, 2, BRASS, OUTLINE, 1.7);
+        rrect(ctx, cx + 24, cy + sgn * 14 - 4.4, 5, 8.8, 1.4, trim, OUTLINE, 1.4);
+      }
+    }
+  } else if (kind === 'mortar' || kind === 'magma') {
+    // Mortar / Magma: side spare shells + reinforced crown rim
+    for (const sgn of [-1, 1]) {
+      circ(ctx, cx + 18, cy + sgn * 14, 5.2, kind === 'magma' ? LAVA_MID : '#3c4145', OUTLINE, 1.6);
+      circ(ctx, cx + 17, cy + sgn * 14 - 1.2, 1.8, trim);
+    }
+    if (tier >= 2) {
+      rrect(ctx, cx - 18, cy - 16, 10, 32, 3, IRON_DARK, OUTLINE, 1.8);
+      rrect(ctx, cx - 16, cy - 12, 6, 24, 2, trim);
+    }
+    if (tier >= 3) {
+      circ(ctx, cx, cy, 24, null, trim, 2.4);
+    }
+  } else if (kind === 'harpoon' || kind === 'cryo' || kind === 'sniper' || kind === 'venom') {
+    // Piercing lances: flanking twin spears/rails
+    for (const sgn of [-1, 1]) {
+      const yOff = sgn * (tier >= 2 ? 11 : 9);
+      line(ctx, cx - 6, cy + yOff, cx + 28 + tier * 2, cy + yOff, IRON_LIGHT, 2.8);
+      poly(ctx, [[cx + 24 + tier * 2, cy + yOff - 3.6], [cx + 34 + tier * 2, cy + yOff], [cx + 24 + tier * 2, cy + yOff + 3.6]], trim, OUTLINE, 1.4);
+    }
+    if (tier >= 3) {
+      rrect(ctx, cx + 2, cy - 15, 6, 30, 2, trim, OUTLINE, 1.7);
+    }
+  } else {
+    // All other weapons: distinct armored side plates, extra nodes & gilded crown
+    for (const sgn of [-1, 1]) {
+      rrect(ctx, cx - 6, cy + sgn * 15 - 3, 22 + tier * 2, 6, 2, IRON_DARK, OUTLINE, 1.7);
+      circ(ctx, cx + 15 + tier * 2, cy + sgn * 15, 3, trim, OUTLINE, 1.3);
+    }
+    if (tier >= 2) circ(ctx, cx, cy, 24, null, trim, 2);
+    if (tier >= 3) {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        circ(ctx, cx + Math.cos(a) * 26, cy + Math.sin(a) * 26, 3, accent, OUTLINE, 1.3);
+      }
+    }
+  }
+}
+
 function turretCanvas(kind, accent) {
   // Old weapon sprites restored (user: no crystals): stone/wood plinth +
   // distinct weapon silhouette per kind, directed kinds point RIGHT (+x).
@@ -894,6 +1079,29 @@ function turretCanvas(kind, accent) {
   turretBase(ctx, 36, 36, kind, accent);
   drawTurretWeapon(ctx, kind, accent, 36, 36);
   return c;
+}
+
+function turretTierCanvas(kind, accent, tier) {
+  const t = Math.max(1, Math.min(3, Math.floor(Number(tier) || 1)));
+  const c = mkCanvas(168, 168);
+  const ctx = c.getContext('2d');
+  ctx.scale(2, 2);
+  drawMergeTierBase(ctx, 42, 42, t, accent);
+  turretBase(ctx, 42, 42, kind, accent);
+  drawTurretWeapon(ctx, kind, accent, 42, 42);
+  drawMergeTierWeaponExtras(ctx, kind, accent, 42, 42, t);
+  return c;
+}
+
+export function ensureTurretTierTexture(scene, weapon, mergeTier = 0) {
+  if (!weapon || !weapon.id) return 'turret_ballista';
+  const t = Math.max(0, Math.min(3, Math.floor(Number(mergeTier) || 0)));
+  if (t <= 0) return 'turret_' + weapon.id;
+  const key = `turret_${weapon.id}_m${t}`;
+  if (scene && !scene.textures.exists(key)) {
+    addCanvas(scene, key, turretTierCanvas(kindOf(weapon), weapon.color, t));
+  }
+  return key;
 }
 
 // ------------------------------------------------ road trap / hole sprites

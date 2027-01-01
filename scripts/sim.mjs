@@ -7,6 +7,8 @@ import {
   MAPS, WEAPONS, ENEMIES, ABILITIES, META_UPGRADES,
   WORLD_P, orientMap, buildSplineRoute, CHANNEL_BASE_W,
   wavePlan, raidPhaseAt, turretStats, ECONOMY, MAX_WEAPON_LEVEL,
+  MAX_MERGE_TIER, MERGE_MIN_LEVEL, canMergeTurrets,
+  UNIQUE_ATTACK_LEVEL, weaponUniqueAttack, ELEMENTAL_COMBOS, ABILITY_KILL_CHARGE,
   weaponUpgradeCost, weaponMetaUnlocked, weaponsUnlockingAtWave,
   ELITE_MODS, RUN_CONFIG, RELICS, WEAPON_EVOLUTIONS, WEAPON_EVOLUTIONS_T2,
   generateDraftChoices,
@@ -119,8 +121,8 @@ function findGoodSpots(g, count) {
   return chosen;
 }
 
-function computeStatsSim(weapon, lv, fx, mod, mapBiome) {
-  const s = { ...turretStats(weapon, lv) };
+function computeStatsSim(weapon, lv, fx, mod, mapBiome, mergeTier = 0) {
+  const s = { ...turretStats(weapon, lv, mergeTier) };
   if (mod) {
     if (mod.dmgMul) s.damage *= mod.dmgMul;
     if (mod.rateMul) s.rate *= mod.rateMul;
@@ -182,11 +184,44 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
   let totalKills = 0;
   let metaEarned = 0;
   let totalCoinUpgrades = 0;
+  let totalMerges = 0;
+  let totalUniques = 0;
+  let totalCombos = 0;
 
   const spotCoords = findGoodSpots(g, RUN_CONFIG.maxSpotsCap);
   const turrets = [];
 
   const unlockedWeaponIds = WEAPONS.filter((w) => weaponMetaUnlocked(w, save, baseMap).unlocked).map((w) => w.id);
+
+  function mergeTurretsSim() {
+    if (idle) return;
+    // Bot merges whenever spots are full (or 2+ of same Lv5+ weapon exist and we can refill the freed slot!)
+    let merged = true;
+    while (merged) {
+      merged = false;
+      for (let i = 0; i < turrets.length; i++) {
+        const tgt = turrets[i];
+        const wid = tgt.weapon.id;
+        if ((weaponLevels[wid] || 1) < MERGE_MIN_LEVEL) continue;
+        if ((tgt.mergeTier || 0) >= MAX_MERGE_TIER) continue;
+        // Find another same-type turret (prefer lower mergeTier as source)
+        let srcIdx = -1;
+        for (let j = turrets.length - 1; j >= 0; j--) {
+          if (j === i) continue;
+          const check = canMergeTurrets(turrets[j], tgt, weaponLevels);
+          if (check.ok) { srcIdx = j; break; }
+        }
+        if (srcIdx >= 0) {
+          const check = canMergeTurrets(turrets[srcIdx], tgt, weaponLevels);
+          tgt.mergeTier = check.nextTier;
+          turrets.splice(srcIdx, 1);
+          totalMerges++;
+          merged = true;
+          break;
+        }
+      }
+    }
+  }
 
   function fillTurrets() {
     if (idle) return;
@@ -208,18 +243,21 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
         if ((counts[wid] || 0) < cap) { pickedW = w; break; }
       }
       if (!pickedW) break;
-      const pos = spotCoords[turrets.length];
+      const usedSpots = new Set(turrets.map((t) => `${t.x},${t.y}`));
+      const pos = spotCoords.find((p) => !usedSpots.has(`${p.x},${p.y}`)) || spotCoords[turrets.length % spotCoords.length];
       turrets.push({
         weapon: pickedW,
+        mergeTier: 0,
         x: pos.x,
         y: pos.y,
         cd: rng() * 0.25,
+        uniqueCd: null,
         stats: null,
       });
       counts[pickedW.id] = (counts[pickedW.id] || 0) + 1;
     }
     for (const t of turrets) {
-      t.stats = computeStatsSim(t.weapon, weaponLevels[t.weapon.id] || 1, fx, weaponMods[t.weapon.id], baseMap.biome);
+      t.stats = computeStatsSim(t.weapon, weaponLevels[t.weapon.id] || 1, fx, weaponMods[t.weapon.id], baseMap.biome, t.mergeTier || 0);
     }
   }
 
@@ -270,6 +308,11 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
       }
     }
     fillTurrets();
+    // Bot merges Lv5+ duplicates to free slots, then refills freed slots!
+    mergeTurretsSim();
+    fillTurrets();
+    mergeTurretsSim();
+    fillTurrets();
 
     const plan = wavePlan(baseMap, raid);
     const maxAlive = RUN_CONFIG.maxAliveEnemies;
@@ -278,6 +321,9 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
     const enemies = [];
     let time = 0;
     let missileCd = 4;
+    let abilityCharge = 0;
+    let cdShavedThisSec = 0;
+    let cdShaveClock = 0;
     let streak = 0;
     let streakTimer = 0;
 
@@ -366,7 +412,13 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
       if (time < e.shieldUntil) d *= 0.35;
       if (e.def.behavior === 'ghost' && (src === 'stream' || src === 'shell' || src === 'sniper' || src === 'gatling' || src === 'scatter')) d *= 0.4;
       if (e.def.behavior === 'shield' && (src === 'stream' || src === 'sniper' || src === 'gatling')) d *= 0.45;
-      if (runRelics.includes('frost_shatter') && (time < e.slowUntil || time < e.stunUntil)) d *= 1.35;
+      const isChilled = time < e.slowUntil || time < e.stunUntil;
+      const isBlast = src === 'aoe' || src === 'shell' || src === 'mortar' || src === 'magma' || src === 'torpedo' || src === 'flak' || src === 'quake' || src === 'nova';
+      if (isBlast && isChilled) {
+        d *= ELEMENTAL_COMBOS.shatter.dmgMul;
+        totalCombos++;
+      }
+      if (runRelics.includes('frost_shatter') && isChilled) d *= 1.35;
       if (runRelics.includes('executioner') && (e.elite || e.def.behavior === 'boss') && e.hp < e.maxHp * 0.5) d *= 1.45;
       const effArmor = Math.max(0, e.armor - (fx.armorPen || 0));
       if (effArmor > 0 && src !== 'aoe' && src !== 'dot') d = Math.max(0.25, d - effArmor);
@@ -377,6 +429,18 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
         totalKills++;
         streak++;
         streakTimer = 2.4;
+        // Kill-charged ability cooldown reduction
+        const sbBudget = Math.max(0, ABILITY_KILL_CHARGE.maxShavePerSec - cdShavedThisSec);
+        if (sbBudget > 0 && missileCd > 0) {
+          const sh = Math.min(sbBudget, ABILITY_KILL_CHARGE.cdShavePerKill);
+          cdShavedThisSec += sh;
+          missileCd = Math.max(0, missileCd - sh);
+        }
+        abilityCharge += ABILITY_KILL_CHARGE.chargePerKill;
+        if (abilityCharge >= 1) {
+          abilityCharge = 0;
+          missileCd = Math.max(0, missileCd - ABILITY_KILL_CHARGE.overchargeShaveSec);
+        }
         const sb = ECONOMY.streakBonuses[streak]
           || (streak > ECONOMY.streakRepeatStart && (streak - ECONOMY.streakRepeatStart) % ECONOMY.streakRepeatEvery === 0 ? ECONOMY.streakRepeatBonus : 0);
         if (sb > 0) coins += Math.round(sb * (1 + (fx.streakBonusPct || 0)));
@@ -394,6 +458,8 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
     let guard = 0;
     while ((spawnLeft > 0 || enemies.length > 0) && health > 0 && guard++ < 4000) {
       time += DT;
+      cdShaveClock += DT;
+      if (cdShaveClock >= 1) { cdShaveClock = 0; cdShavedThisSec = 0; }
       if (streakTimer > 0) { streakTimer -= DT; if (streakTimer <= 0) streak = 0; }
       // Spawning
       if (spawnLeft > 0 && enemies.length < maxAlive) {
@@ -494,15 +560,31 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
         }
       }
 
-      // Turrets fire
+      // Turrets fire (+ Lv13 Unique Attack periodic procs!)
       for (const t of turrets) {
+        const s = t.stats;
+        const lv = weaponLevels[t.weapon.id] || 1;
+        if (lv >= UNIQUE_ATTACK_LEVEL) {
+          const u = weaponUniqueAttack(t.weapon);
+          if (t.uniqueCd == null) t.uniqueCd = u.cooldown * 0.45;
+          t.uniqueCd -= DT;
+          if (t.uniqueCd <= 0) {
+            const uTargets = nearEnemies(t.x, t.y, s.range * 1.15);
+            if (uTargets.length) {
+              t.uniqueCd = u.cooldown;
+              totalUniques++;
+              const hitN = Math.min(uTargets.length, 32);
+              for (let i = 0; i < hitN; i++) dmgEnemy(uTargets[i], s.damage * 1.8, 'aoe');
+            }
+          }
+        }
         t.cd -= DT;
         if (t.cd > 0) continue;
-        const s = t.stats;
         const targets = nearEnemies(t.x, t.y, s.range);
         if (!targets.length) { t.cd = 0.1; continue; }
         t.cd = 1 / Math.max(0.05, s.rate);
         const wKind = t.weapon.kind;
+        const mTier = t.mergeTier || 0;
         if (wKind === 'frost' || wKind === 'nova' || wKind === 'holy' || wKind === 'quake' || wKind === 'shredder' || wKind === 'coral') {
           for (const e of targets) {
             if (s.slow) {
@@ -510,38 +592,57 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
               e.slowMul = Math.min(e.slowMul, 1 - eff);
               e.slowUntil = Math.max(e.slowUntil, time + (s.slowDur || 2));
             }
-            if (s.stunDur && (wKind === 'holy' || wKind === 'quake' || s.empowered)) {
-              e.stunUntil = Math.max(e.stunUntil, time + s.stunDur);
+            if ((s.stunDur && (wKind === 'holy' || wKind === 'quake' || s.empowered)) || (wKind === 'frost' && mTier >= 2)) {
+              if (time >= (e.stunImmUntil || 0)) {
+                const dur = wKind === 'frost' ? (mTier >= 3 ? 0.45 : 0.24) : Math.min(0.9, s.stunDur || 0.4);
+                const eff = e.def.behavior === 'boss' ? dur * 0.45 : dur;
+                e.stunUntil = Math.max(e.stunUntil, time + eff);
+                e.stunImmUntil = time + eff + 2.5;
+              }
             }
             if (s.dot) { e.dotDps = Math.max(e.dotDps, s.dot); e.dotUntil = Math.max(e.dotUntil, time + (s.dotDur || 2.5)); }
             dmgEnemy(e, s.damage, 'aoe');
           }
         } else if (wKind === 'shell' || wKind === 'mortar' || wKind === 'magma' || wKind === 'torpedo' || wKind === 'flak' || wKind === 'acid') {
-          const aim = targets[Math.floor(rng() * Math.min(8, targets.length))];
-          const aoeR = s.aoe || 85;
-          for (const e of nearEnemies(aim.x, aim.y, aoeR)) {
-            if (s.slow) { e.slowMul = Math.min(e.slowMul, 1 - s.slow); e.slowUntil = Math.max(e.slowUntil, time + (s.slowDur || 1.6)); }
-            if (s.dot) { e.dotDps = Math.max(e.dotDps, s.dot); e.dotUntil = Math.max(e.dotUntil, time + (s.dotDur || 3.5)); }
-            dmgEnemy(e, s.damage, 'aoe');
-          }
-          if (s.cluster > 0) {
-            for (let c = 0; c < s.cluster; c++) {
-              const ca = (Math.PI * 2 * c) / s.cluster;
-              for (const e of nearEnemies(aim.x + Math.cos(ca) * 44, aim.y + Math.sin(ca) * 44, 52)) {
-                dmgEnemy(e, s.damage * 0.42, 'aoe');
+          const shots = (wKind === 'shell' && (mTier === 1 || mTier === 2)) ? 3
+            : ((wKind === 'mortar' || wKind === 'magma') && mTier === 3) ? 3
+            : ((wKind === 'mortar' || wKind === 'magma') && mTier === 1) ? 2
+            : 1;
+          const shotDmgMul = shots === 3 ? (wKind === 'shell' ? 0.36 : 0.40) : shots === 2 ? 0.54 : (wKind === 'shell' && mTier >= 3 ? 0.92 : 1);
+          const aoeR = (s.aoe || 85) * (wKind === 'shell' && mTier >= 3 ? 1.24 : 1);
+          const clus = (wKind === 'shell' && mTier >= 3) ? Math.max(6, s.cluster || 0)
+            : (wKind === 'shell' && mTier === 2) ? Math.max(3, s.cluster || 0)
+            : ((wKind === 'mortar' || wKind === 'magma') && mTier >= 2) ? Math.max(5, s.cluster || 0)
+            : (s.cluster || 0);
+          for (let sh = 0; sh < shots; sh++) {
+            const aim = targets[Math.floor(rng() * Math.min(8, targets.length))];
+            for (const e of nearEnemies(aim.x, aim.y, aoeR)) {
+              if (s.slow) { e.slowMul = Math.min(e.slowMul, 1 - s.slow); e.slowUntil = Math.max(e.slowUntil, time + (s.slowDur || 1.6)); }
+              if (s.dot) { e.dotDps = Math.max(e.dotDps, s.dot); e.dotUntil = Math.max(e.dotUntil, time + (s.dotDur || 3.5)); }
+              dmgEnemy(e, s.damage * shotDmgMul, 'aoe');
+            }
+            if (clus > 0) {
+              for (let c = 0; c < clus; c++) {
+                const ca = (Math.PI * 2 * c) / clus;
+                for (const e of nearEnemies(aim.x + Math.cos(ca) * 44, aim.y + Math.sin(ca) * 44, 52)) {
+                  dmgEnemy(e, s.damage * shotDmgMul * 0.40, 'aoe');
+                }
               }
             }
           }
         } else if (wKind === 'zap') {
-          const hits = Math.min(s.chain || 4, targets.length);
+          const branches = mTier >= 3 ? 3 : mTier >= 2 ? 2 : 1;
+          const hits = Math.min((s.chain || 4) * branches, targets.length);
           for (let h = 0; h < hits; h++) {
             const e = targets[h];
             if (s.slow) { e.slowMul = Math.min(e.slowMul, 1 - s.slow); e.slowUntil = Math.max(e.slowUntil, time + 0.6); }
-            dmgEnemy(e, s.damage * Math.pow(0.75, h), 'zap');
+            dmgEnemy(e, s.damage * Math.pow(0.78, h % (s.chain || 4)), 'zap');
+          }
+          if (mTier >= 3) {
+            for (const e of targets) dmgEnemy(e, s.damage * 0.45, 'zap');
           }
         } else if (wKind === 'cone' || wKind === 'hydro') {
-          // Hits ~35% of targets in range (cone slice)
-          const limit = Math.max(1, Math.ceil(targets.length * 0.35));
+          const limit = Math.max(1, Math.ceil(targets.length * (0.35 + mTier * 0.12)));
           for (let i = 0; i < limit; i++) {
             const e = targets[i];
             if (s.dot) { e.dotDps = Math.max(e.dotDps, s.dot); e.dotUntil = Math.max(e.dotUntil, time + (s.dotDur || 3)); }
@@ -550,17 +651,23 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
           }
         } else {
           // Stream / sniper / gatling / harpoon / scatter / venom / cryo / beam
-          const bolts = (t.weapon.id === 'ballista' && s.empowered) ? 5
-            : (t.weapon.id === 'ballista' && s.evolved) ? 3
-            : (t.weapon.id === 'gatling' && s.empowered) ? 3
-            : (t.weapon.id === 'gatling' && s.evolved) ? 2
-            : (s.pellets || 1);
-          const dmgPerBolt = (t.weapon.id === 'ballista' && s.empowered) ? s.damage * 0.72
-            : (t.weapon.id === 'ballista' && s.evolved) ? s.damage * 0.78
-            : (t.weapon.id === 'gatling' && s.empowered) ? s.damage * 0.65
-            : (t.weapon.id === 'gatling' && s.evolved) ? s.damage * 0.72
+          const bolts = (t.weapon.id === 'ballista')
+            ? (mTier >= 3 ? 5 : (mTier === 2 || s.empowered) ? 5 : (mTier === 1 || s.evolved) ? 3 : 1)
+            : (t.weapon.id === 'gatling')
+              ? Math.min(4, 1 + Math.max(mTier, s.empowered ? 2 : s.evolved ? 1 : 0))
+              : (s.pellets || 1);
+          const dmgPerBolt = (t.weapon.id === 'ballista' && mTier >= 3) ? s.damage * 0.27
+            : (t.weapon.id === 'ballista' && mTier === 2) ? s.damage * 0.28
+            : (t.weapon.id === 'ballista' && mTier === 1) ? s.damage * 0.42
+            : (t.weapon.id === 'ballista' && s.empowered) ? s.damage * 0.65
+            : (t.weapon.id === 'ballista' && s.evolved) ? s.damage * 0.74
+            : (t.weapon.id === 'gatling' && mTier > 0 && bolts >= 4) ? s.damage * 0.30
+            : (t.weapon.id === 'gatling' && mTier > 0 && bolts === 3) ? s.damage * 0.40
+            : (t.weapon.id === 'gatling' && mTier > 0 && bolts === 2) ? s.damage * 0.56
+            : (t.weapon.id === 'gatling' && bolts >= 3) ? s.damage * 0.60
+            : (t.weapon.id === 'gatling' && bolts === 2) ? s.damage * 0.72
             : s.damage;
-          const pierce = (s.pierce || 0) + 1;
+          const pierce = (s.pierce || 0) + 1 + (t.weapon.id === 'ballista' && mTier >= 3 ? 6 : 0);
           for (let b = 0; b < bolts; b++) {
             for (let pi = 0; pi < pierce && pi < targets.length; pi++) {
               const e = targets[(b * pierce + pi) % targets.length];
@@ -568,7 +675,6 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
               if (s.slow) { e.slowMul = Math.min(e.slowMul, 1 - s.slow); e.slowUntil = Math.max(e.slowUntil, time + (s.slowDur || 1.5)); }
               if (s.dot) { e.dotDps = Math.max(e.dotDps, s.dot); e.dotUntil = Math.max(e.dotUntil, time + (s.dotDur || 3.5)); }
               dmgEnemy(e, dmgPerBolt, wKind);
-              // Micro-cleave capped at 4
               const nbrs = nearEnemies(e.x, e.y, 14, 5);
               let c = 0;
               for (const n of nbrs) {
@@ -658,6 +764,9 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
     totalKills,
     metaEarned,
     totalCoinUpgrades,
+    totalMerges,
+    totalUniques,
+    totalCombos,
     maxLvReached,
   };
 }
@@ -705,8 +814,9 @@ for (const prof of PROFILES) {
   const avgHighFrac = Math.round((runs.reduce((a, r) => a + r.raid1HighFrac, 0) / runs.length) * 100);
   const avgFangs = Math.round(runs.reduce((a, r) => a + r.metaEarned, 0) / runs.length);
   const avgUpgs = (runs.reduce((a, r) => a + r.totalCoinUpgrades, 0) / runs.length).toFixed(1);
+  const avgMerges = (runs.reduce((a, r) => a + r.totalMerges, 0) / runs.length).toFixed(1);
   const avgMaxLv = (runs.reduce((a, r) => a + r.maxLvReached, 0) / runs.length).toFixed(1);
   console.log(
-    `${prof.name.padEnd(24)} | deathRaid avg=${avgDeath.toFixed(2)} [${minDeath}..${maxDeath}] | R1 clear=${String(r1Clear).padStart(3)}% | R1 peakAlive=${String(avgPeak).padStart(4)} | alive>50%cap=${String(avgHighFrac).padStart(2)}% | coinUpgs=${avgUpgs} maxLv=${avgMaxLv} | avgFangs=${avgFangs}`
+    `${prof.name.padEnd(24)} | deathRaid avg=${avgDeath.toFixed(2)} [${minDeath}..${maxDeath}] | R1 clear=${String(r1Clear).padStart(3)}% | R1 peakAlive=${String(avgPeak).padStart(4)} | alive>50%cap=${String(avgHighFrac).padStart(2)}% | upgs=${avgUpgs} merges=${avgMerges} maxLv=${avgMaxLv} | avgFangs=${avgFangs}`
   );
 }

@@ -7,6 +7,9 @@ import {
   WORLD_L, WORLD_P, orientMap,
   CHANNEL_BASE_W, buildSplineRoute, distToSplineSamples,
   wavePlan, turretStats, ECONOMY, MAX_WEAPON_LEVEL,
+  MAX_MERGE_TIER, MERGE_MIN_LEVEL, mergeTierInfo, mergePatternFor, canMergeTurrets,
+  UNIQUE_ATTACK_LEVEL, weaponUniqueAttack,
+  ELEMENTAL_COMBOS, ABILITY_KILL_CHARGE, weaponComboTag,
   weaponBulkUpgradePlan, weaponGateStatus, weaponMetaUnlocked,
   weaponsUnlockingAtWave, nextWaveUnlockHint,
   weaponMasteryMilestones, nextWeaponMastery, activeWeaponMasteries,
@@ -16,7 +19,7 @@ import {
   WEAPON_EVOLUTIONS, WEAPON_EVOLUTIONS_T2, RELIC_SYNERGIES,
   envConfigFor, raidPhaseAt, computeBuildLean, nextMetaUnlock,
 } from '../data/gameData.js'
-import { createTextures, drawMapTexture, makeKeepTexture, getMapEnvAnchors } from '../art/textures.js'
+import { createTextures, drawMapTexture, makeKeepTexture, getMapEnvAnchors, ensureTurretTierTexture } from '../art/textures.js'
 import { FX_SHEETS } from '../art/fxManifest.js'
 import { SoundBank } from '../audio/sfx.js'
 import { UI } from '../ui/menus.js'
@@ -149,6 +152,17 @@ export class GraveyardGame {
     this.selectedTurret = null
     this.pendingPlace = null // { weapon, x, y, angle }
     this.aimDragging = null  // { kind: 'pending'|'turret', sx, sy, moved, lastTickAngle }
+    this.mergeDrag = null    // { source, sx, sy, active, worldX, worldY, hoverTarget }
+    this.mergeSelectSource = null // tap-select merge fallback
+    this.comboStats = { shatter: 0, toxic: 0 }
+    this.uniqueAttacksFired = 0
+    this.abilityCharge = 0
+    this._cdShavedThisSec = 0
+    this._cdShaveResetTimer = 0
+    this._lastShatterFx = 0
+    this._lastToxicFx = 0
+    this._lastUniquePop = 0
+    this._hintSeen = {}
     this.lastAimTick = 0
     this.armedAbility = null
     this.abilityCd = {}
@@ -245,6 +259,7 @@ export class GraveyardGame {
       onSellTurret: () => this.removeTurret(),
       onRemoveTurret: () => this.removeTurret(),
       onMoveTurret: () => this.startMoveTurret(),
+      onMergeTurret: () => this.startMergeSelect(),
       onOpenUpgrades: () => this.openUpgrades(),
       onBuyUpgrade: (kind, id, stat) => this.buyRunUpgrade(kind, id, stat),
       onBuyWeaponUpgrade: (weaponId, mode) => this.buyWeaponUpgrade(weaponId, mode),
@@ -771,14 +786,23 @@ export class GraveyardGame {
   turretBaseScale(t) {
     const lvl = this.weaponLevel(t?.weapon?.id) || t?.level || 1
     const tier = Math.floor(lvl / 5)
-    if (this.baseMap?.mesaMode) {
-      return 0.56 + 0.006 * (lvl - 1) + 0.012 * tier // 144px supersampled sprite, scales smoothly Lv1..25
-    }
-    return 1 + (lvl - 1) * 0.015 + 0.025 * tier
+    const mTier = clamp(Math.floor(Number(t?.mergeTier) || 0), 0, MAX_MERGE_TIER)
+    const mt = mergeTierInfo(mTier)
+    // Merged tier canvases are 168x168 vs 144x144 base; normalize so scaleMul reflects true on-screen size jump
+    const texNorm = mTier > 0 ? (144 / 168) : 1
+    const base = this.baseMap?.mesaMode
+      ? (0.56 + 0.005 * (lvl - 1) + 0.010 * tier)
+      : (1 + (lvl - 1) * 0.014 + 0.022 * tier)
+    return base * mt.scaleMul * texNorm
   }
 
   applyTurretMilestoneTint(t) {
     if (!t?.sprite) return
+    const mTier = clamp(Math.floor(Number(t.mergeTier) || 0), 0, MAX_MERGE_TIER)
+    const texKey = ensureTurretTierTexture(this.scene, t.weapon, mTier)
+    if (this.scene?.textures.exists(texKey) && t.sprite.texture?.key !== texKey) {
+      t.sprite.setTexture(texKey)
+    }
     const lv = this.weaponLevel(t.weapon?.id)
     const tier = Math.floor(lv / 5)
     // Flat subtle warm/arcane milestone tints (never neon)
@@ -786,6 +810,42 @@ export class GraveyardGame {
     const col = tints[Math.min(tints.length - 1, tier)]
     if (col) t.sprite.setTint(col)
     else t.sprite.clearTint()
+  }
+
+  closeBuildOverlays(keep = null) {
+    if (keep !== 'turret' && this.selectedTurret) {
+      this.selectedTurret = null
+      this.ui?.hideTurretPanel?.()
+    }
+    if (keep !== 'upgrades' && this.ui?._screen === 'upgrades') {
+      this.ui.hideScreens()
+    }
+    if (keep !== 'weapon' && this.selectedWeapon) {
+      this.selectedWeapon = null
+      this.ui?.updateHotbar?.(Math.floor(this.coins), null, this.weaponCounts(), this.weaponCapsMap())
+    }
+    if (keep !== 'pending' && this.pendingPlace) {
+      this.pendingPlace = null
+      this.aimDragging = null
+      this.ui?.setPendingAim?.(false)
+    }
+    if (keep !== 'move' && this.movingTurret) {
+      this.movingTurret = null
+    }
+    if (keep !== 'mergeSelect' && this.mergeSelectSource) {
+      this.mergeSelectSource = null
+    }
+    if (keep !== 'mergeDrag' && this.mergeDrag) {
+      if (this.mergeDrag.source?.sprite?.active) this.mergeDrag.source.sprite.setAlpha(1)
+      this.mergeDrag = null
+    }
+    if (keep !== 'weapon' && keep !== 'pending' && keep !== 'mergeDrag' && this.ghost) {
+      this.ghost.setVisible(false)
+    }
+    if (keep !== 'turret' && keep !== 'weapon' && keep !== 'pending' && keep !== 'mergeSelect' && keep !== 'mergeDrag') {
+      this.ghostGfx?.clear()
+    }
+    this.syncPlacingUI?.()
   }
 
   hudInsetsCss() {
@@ -981,6 +1041,15 @@ export class GraveyardGame {
 
   keepFortifyCost(lvl = this.keepUpgrades || 0) {
     return Math.max(15, Math.round(60 * Math.pow(1.45, lvl) * (1 - Math.min(0.5, this.fx.upgradeDiscountPct || 0))))
+  }
+
+  applyTurretStun(e, dur, immGap = 2.2) {
+    if (!e || e.dead || dur <= 0) return false
+    if (this.time < (e.stunImmUntil || 0)) return false
+    const effDur = e.def.behavior === 'boss' ? dur * 0.45 : dur
+    e.stunUntil = Math.max(e.stunUntil, this.time + effDur)
+    e.stunImmUntil = this.time + effDur + immGap
+    return true
   }
 
   applySlow(e, slowFrac, dur) {
@@ -1415,6 +1484,7 @@ export class GraveyardGame {
     this.currentDraft = null
     this.ui?.hideRewardDraft?.()
     this.selectedWeapon = null; this.selectedTurret = null; this.pendingPlace = null; this.aimDragging = null; this.armedAbility = null
+    this.mergeDrag = null; this.mergeSelectSource = null; this.movingTurret = null
     this.ui?.setPendingAim?.(false)
     if (this.ghost) this.ghost.setVisible(false)
     if (this.ghostGfx) this.ghostGfx.clear()
@@ -1505,19 +1575,15 @@ export class GraveyardGame {
   nextWaveThreatText() {
     const t = threatPreview(this.baseMap || this.map, this.wave + 1)
     const fmtK = (n) => n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : String(n)
-    const types = t.types.slice(0, 3).map(x => x.name.replace('Goblin ', '')).join(' · ')
-    const parts = [`RAID ${t.raid}: ${fmtK(t.total)} coming`]
-    if (this.nextRaidMod?.label) parts.push(`EVENT: ${this.nextRaidMod.label}`)
-    if (t.eventText) parts.push(t.eventText)
-    if (types) parts.push(types)
-    if (t.armorBonus > 0) parts.push(`+${t.armorBonus} armor`)
-    if (t.eliteChance > 0 && t.eliteNames?.length) {
-      parts.push(`Elites (${Math.round(t.eliteChance * 100)}%): ${t.eliteNames.slice(0, 4).join('/')}`)
-    }
+    const parts = [`R${t.raid}: ${fmtK(t.total)}`]
+    if (this.nextRaidMod?.label) parts.push(this.nextRaidMod.label)
+    else if (t.event === 'boss') parts.push('BOSS')
+    else if (t.event === 'elite-surge') parts.push('ELITES')
+    else if (t.event === 'golden-rush') parts.push('GOLD')
+    else if (t.eliteChance > 0) parts.push(`${Math.round(t.eliteChance * 100)}% Elites`)
     const nextUnlock = nextWaveUnlockHint(this.wave, this.save, this.baseMap)
-    if (nextUnlock?.text) parts.push(nextUnlock.text)
-    if (t.counterHint) parts.push(`Counter: ${t.counterHint}`)
-    return parts.join(' — ')
+    if (nextUnlock?.wave) parts.push(`R${nextUnlock.wave} unlock`)
+    return parts.join(' · ')
   }
 
   activeAbilityDefs() {
@@ -1580,7 +1646,7 @@ export class GraveyardGame {
   }
 
   refreshAbilities() {
-    this.ui.showAbilities(this.activeAbilityDefs(), this.abilityFractions(), this.armedAbility)
+    this.ui.showAbilities(this.activeAbilityDefs(), this.abilityFractions(), this.armedAbility, this.abilityCharge || 0)
   }
 
   grantRelic(relic) {
@@ -2018,6 +2084,12 @@ export class GraveyardGame {
     this.pendingUnlockToast = null
     this._eventShownForWave = 0
     this.lastReport = null
+    this.comboStats = { shatter: 0, toxic: 0 }
+    this.uniqueAttacksFired = 0
+    this.abilityCharge = 0
+    this._cdShavedThisSec = 0
+    this._cdShaveResetTimer = 0
+    this._hintSeen = {}
 
     this.clearBattlefield()
     this.ensureMapTexture(baseMap, this.detectPortrait())
@@ -2069,9 +2141,9 @@ export class GraveyardGame {
     this.leakBy = {}; this.leaks = 0; this._hinted = {}
     const isFirstRun = (this.save.stats.runs || 0) <= 1
     const firstUnlock = nextWaveUnlockHint(0, this.save, this.baseMap)
-    this.ui.setHint(isFirstRun
-      ? `Place FREE on mesas · Spend coins in UPGRADE · ${firstUnlock?.text || 'Hold the Keep!'}`
-      : `Place FREE · UPGRADE weapons Lv1–25 with coins · ${firstUnlock?.text || 'Hold the Keep!'}`)
+    this.ui.queueHint?.('start', isFirstRun
+      ? `Tap a weapon, place FREE on mesas · ${firstUnlock?.text || 'Hold the Keep!'}`
+      : `Place FREE on mesas · UPGRADE weapons Lv1–25 · ${firstUnlock?.text || 'Hold the Keep!'}`, 5500)
     this.pushHUD()
 
     // Frame camera AFTER HUD & dock are fully rendered so entire map fits cleanly
@@ -2112,16 +2184,17 @@ export class GraveyardGame {
     this.spawnLeft = this.plan.total
     this.spawnTimer = 0
     this.state = 'battle'
-    this.selectedWeapon = null
-    this.pendingPlace = null
-    this.aimDragging = null
-    this.ui?.setPendingAim?.(false)
-    this.ghost.setVisible(false)
-    this.ghostGfx.clear()
-    if (this.coverageGfx) this.coverageGfx.clear()
-    this.selectTurret(null)
+    this.closeBuildOverlays(null)
+    this.coverageGfx?.clear()
     this.ui.setHint('')
     this.dismissToast()
+    for (const t of this.turrets) {
+      if (this.weaponLevel(t.weapon.id) >= UNIQUE_ATTACK_LEVEL) {
+        const u = weaponUniqueAttack(t.weapon)
+        t.uniqueCd = Math.min(t.uniqueCd ?? u.cooldown * 0.45, u.cooldown * 0.5)
+      }
+      t.uniqueTelegraph = 0
+    }
     this.sound.play('horn')
     if (this.plan.boss) this.sound.play('boss')
     this.sound.startMusic(this.plan.boss ? 'boss' : 'battle')
@@ -2350,12 +2423,13 @@ export class GraveyardGame {
         y: ly,
         angle: lang,
         level: this.weaponLevel(t.weapon.id),
+        mergeTier: clamp(Math.floor(Number(t.mergeTier) || 0), 0, MAX_MERGE_TIER),
         invested: 0,
         placedWave: t.placedWave,
       }
     })
     return {
-      v: 3,
+      v: 4,
       savedAt: Date.now(),
       mapId: this.baseMap.id,
       mapName: this.baseMap.name,
@@ -2510,11 +2584,14 @@ export class GraveyardGame {
       const baseAngle = (mode === 'aura' || mode === 'spin')
         ? 0
         : (this.isPortrait ? Math.atan2(Math.cos(rawAng), Math.sin(rawAng)) : rawAng)
-      const sprite = this.scene.add.image(px, py, `turret_${w.id}`).setDepth(6).setRotation(baseAngle)
+      const mTier = clamp(Math.floor(Number(st.mergeTier) || 0), 0, MAX_MERGE_TIER)
+      const texKey = ensureTurretTierTexture(this.scene, w, mTier)
+      const sprite = this.scene.add.image(px, py, texKey).setDepth(6).setRotation(baseAngle)
       this.turretLayer.add(sprite)
       const turret = {
         weapon: w,
         level: this.weaponLevel(w.id),
+        mergeTier: mTier,
         spec: null,
         x: px,
         y: py,
@@ -2523,6 +2600,8 @@ export class GraveyardGame {
         angle: baseAngle,
         phase: Math.random() * Math.PI * 2,
         cooldown: Math.random() * 0.2,
+        uniqueCd: null,
+        uniqueTelegraph: 0,
         invested: 0,
         placedWave: Number.isFinite(Number(st.placedWave)) ? Number(st.placedWave) : this.wave,
         stats: null,
@@ -2648,6 +2727,18 @@ export class GraveyardGame {
           this.drag = null
           return
         }
+        // Touch-friendly Drag-and-Merge: press & drag any placed turret onto another of the same type
+        if (!this.selectedWeapon && !this.movingTurret && !this.mergeSelectSource) {
+          const hitTurret = this.turrets.find(t => dist2(p.worldX, p.worldY, t.x, t.y) < 42 ** 2)
+          if (hitTurret) {
+            this.mergeDrag = {
+              source: hitTurret, sx: p.x, sy: p.y, active: false,
+              worldX: p.worldX, worldY: p.worldY, hoverTarget: null,
+            }
+            this.drag = null
+            return
+          }
+        }
       }
       this.drag = { sx: p.x, sy: p.y, camX: scene.cameras.main.scrollX, camY: scene.cameras.main.scrollY, moved: false, button: p.button }
     })
@@ -2661,6 +2752,24 @@ export class GraveyardGame {
         const [a, b] = [...this.pointers.values()]
         const d = Math.hypot(a.x - b.x, a.y - b.y)
         this.setZoom(this.pinch.zoom * d / Math.max(1, this.pinch.d))
+        return
+      }
+      if (this.mergeDrag && p.isDown) {
+        const md = this.mergeDrag
+        md.worldX = p.worldX
+        md.worldY = p.worldY
+        if (!md.active && Math.hypot(p.x - md.sx, p.y - md.sy) > 14) {
+          md.active = true
+          if (this.selectedTurret) {
+            this.selectedTurret = null
+            this.ui.hideTurretPanel()
+          }
+          if (md.source?.sprite?.active) md.source.sprite.setAlpha(0.35)
+          this.sound.play('click')
+        }
+        if (md.active) {
+          this.updateMergeDragVisual(p.worldX, p.worldY)
+        }
         return
       }
       if (this.aimDragging && p.isDown) {
@@ -2716,6 +2825,27 @@ export class GraveyardGame {
         if (endedTurretDrag) this.persistActiveRun()
         return
       }
+      if (this.mergeDrag) {
+        const md = this.mergeDrag
+        this.mergeDrag = null
+        if (md.source?.sprite?.active) md.source.sprite.setAlpha(1)
+        if (this.ghost) this.ghost.setVisible(false)
+        this.ghostGfx?.clear()
+        if (!md.active) {
+          this.selectTurret(md.source)
+          return
+        }
+        const dropTarget = this.findMergeDropTarget(md.source, p.worldX, p.worldY)
+        this.ui.setHint('')
+        if (dropTarget) {
+          this.mergeTurrets(md.source, dropTarget)
+        } else {
+          // Dropped elsewhere: weapon cleanly returns to its slot
+          this.drawCoverageOverlay()
+          this.drawTurretMeta()
+        }
+        return
+      }
       if (this.aimDragging) {
         const wasDrag = this.aimDragging.moved
         const kind = this.aimDragging.kind
@@ -2764,7 +2894,8 @@ export class GraveyardGame {
         if (this.pendingPlace) this.confirmPendingPlacement()
         else this.startWave()
       } else if (k === 'escape') {
-        if (this.pendingPlace) this.cancelPendingPlacement()
+        if (this.mergeSelectSource) { this.cancelMergeSelect() }
+        else if (this.pendingPlace) this.cancelPendingPlacement()
         else if (this.selectedWeapon) this.selectWeapon(null, true)
         else if (this.state === 'build' || this.state === 'battle') {
           this.paused = !this.paused
@@ -2807,6 +2938,17 @@ export class GraveyardGame {
       return
     }
     if (this.state !== 'build') return
+    if (this.mergeSelectSource) {
+      const src = this.mergeSelectSource
+      const hit = this.turrets.find(t => t !== src && dist2(wx, wy, t.x, t.y) < 52 ** 2)
+      if (!hit) {
+        this.cancelMergeSelect()
+        return
+      }
+      this.cancelMergeSelect(true)
+      this.mergeTurrets(src, hit)
+      return
+    }
     if (this.movingTurret) {
       const t = this.movingTurret
       if (this.placementValidAt(wx, wy, t)) {
@@ -2926,11 +3068,212 @@ export class GraveyardGame {
     this.updateGhost(null)
   }
 
+  // ---------- Drag-and-Merge & Tap-Select Merge (Build Phase Only) ----------
+
+  checkMerge(source, target) {
+    return canMergeTurrets(source, target, this.weaponLevels)
+  }
+
+  findMergeDropTarget(source, wx, wy, maxRadius = 56) {
+    let best = null, bestD = maxRadius * maxRadius
+    for (const t of this.turrets) {
+      if (t === source) continue
+      const d = dist2(wx, wy, t.x, t.y)
+      if (d < bestD) { bestD = d; best = t }
+    }
+    return best
+  }
+
+  drawMergeTargetRings(source, hoverTarget = null) {
+    if (!this.ghostGfx || !source) return
+    const g = this.ghostGfx
+    g.clear()
+    // Source anchor dashed-style dim ring
+    g.lineStyle(2.2, 0xf2cf6c, 0.55)
+    g.strokeCircle(source.x, source.y, 26)
+    for (const t of this.turrets) {
+      if (t === source) continue
+      const res = this.checkMerge(source, t)
+      const isHover = t === hoverTarget
+      if (res.ok) {
+        const r = isHover ? 34 : 29
+        g.fillStyle(0x57c95e, isHover ? 0.28 : 0.16)
+        g.fillCircle(t.x, t.y, r)
+        g.lineStyle(isHover ? 4.5 : 3.2, 0x6ce872, isHover ? 1 : 0.92)
+        g.strokeCircle(t.x, t.y, r)
+        g.lineStyle(2, 0xd8ffd8, isHover ? 0.9 : 0.5)
+        g.strokeCircle(t.x, t.y, r + 5)
+      } else {
+        g.fillStyle(0xb8382a, isHover ? 0.22 : 0.10)
+        g.fillCircle(t.x, t.y, 25)
+        g.lineStyle(isHover ? 3.2 : 2, 0xd94e38, isHover ? 0.92 : 0.52)
+        g.strokeCircle(t.x, t.y, 25)
+      }
+    }
+  }
+
+  updateMergeDragVisual(wx, wy) {
+    const md = this.mergeDrag
+    if (!md || !md.source) return
+    const src = md.source
+    const hover = this.findMergeDropTarget(src, wx, wy, 56)
+    md.hoverTarget = hover
+    this.drawMergeTargetRings(src, hover)
+    // Ghost follows pointer/finger
+    const texKey = ensureTurretTierTexture(this.scene, src.weapon, src.mergeTier || 0)
+    const mode = src.weapon.aimMode || 'fixed'
+    const hoverCheck = hover ? this.checkMerge(src, hover) : null
+    const tint = hover ? (hoverCheck.ok ? 0xb8ffb0 : 0xff7a68) : 0xfff4d4
+    this.ghost
+      .setTexture(texKey)
+      .setPosition(wx, wy)
+      .setVisible(true)
+      .setScale(this.turretBaseScale(src) * 1.12)
+      .setRotation((mode === 'aura' || mode === 'spin') ? 0 : (src.baseAngle || 0))
+      .setTint(tint)
+      .setAlpha(0.92)
+    // Line connecting source slot to dragged ghost
+    this.ghostGfx.lineStyle(2.5, hoverCheck?.ok ? 0x6ce872 : 0xf2cf6c, 0.72)
+    this.ghostGfx.beginPath()
+    this.ghostGfx.moveTo(src.x, src.y)
+    this.ghostGfx.lineTo(wx, wy)
+    this.ghostGfx.strokePath()
+    if (hover) {
+      if (hoverCheck.ok) {
+        const nextRoman = mergeTierInfo(hoverCheck.nextTier).roman
+        const pat = mergePatternFor(src.weapon, hoverCheck.nextTier)
+        this.ui.setHint(`Drop to Merge → ${src.weapon.shortName || src.weapon.name} ${nextRoman} (${pat})`)
+      } else {
+        this.ui.setHint(`Cannot merge: ${hoverCheck.reason}`)
+      }
+    } else {
+      const lv = this.weaponLevel(src.weapon.id)
+      this.ui.setHint(lv < MERGE_MIN_LEVEL
+        ? `Need Lv${MERGE_MIN_LEVEL} to merge (currently Lv${lv})`
+        : `Drop on another ${src.weapon.shortName || src.weapon.name} to merge (max ${MAX_MERGE_TIER})`)
+    }
+  }
+
+  /** QA / preview helper: display drag-merge highlight state for a source turret. */
+  previewMergeHighlights(sourceTurret, wx = null, wy = null) {
+    if (this.state !== 'build' || !sourceTurret) return false
+    this.closeBuildOverlays('mergeDrag')
+    const px = wx ?? (sourceTurret.x + 56)
+    const py = wy ?? (sourceTurret.y - 32)
+    this.mergeDrag = {
+      source: sourceTurret, sx: sourceTurret.x, sy: sourceTurret.y,
+      active: true, worldX: px, worldY: py, hoverTarget: null,
+    }
+    if (sourceTurret.sprite?.active) sourceTurret.sprite.setAlpha(0.35)
+    this.updateMergeDragVisual(px, py)
+    return true
+  }
+
+  clearMergePreview() {
+    if (!this.mergeDrag) return
+    if (this.mergeDrag.source?.sprite?.active) this.mergeDrag.source.sprite.setAlpha(1)
+    this.mergeDrag = null
+    if (this.ghost) this.ghost.setVisible(false)
+    this.ghostGfx?.clear()
+    this.ui.setHint('')
+    this.drawCoverageOverlay()
+  }
+
+  startMergeSelect() {
+    const t = this.selectedTurret
+    if (!t || this.state !== 'build') return false
+    const lv = this.weaponLevel(t.weapon.id)
+    if (lv < MERGE_MIN_LEVEL) {
+      this.sound.play('invalid')
+      this.ui.toast(`Need Lv${MERGE_MIN_LEVEL}`)
+      return false
+    }
+    if ((t.mergeTier || 0) >= MAX_MERGE_TIER) {
+      this.sound.play('invalid')
+      this.ui.toast(`Max merges (${MAX_MERGE_TIER})`)
+      return false
+    }
+    const validTargets = this.turrets.filter(other => other !== t && this.checkMerge(t, other).ok)
+    if (!validTargets.length) {
+      this.sound.play('invalid')
+      this.ui.toast(`Need same weapon (${t.weapon.shortName || t.weapon.name})`)
+      return false
+    }
+    this.closeBuildOverlays('mergeSelect')
+    this.mergeSelectSource = t
+    this.drawMergeTargetRings(t, null)
+    this.ui.setHint(`Tap a green ${t.weapon.shortName || t.weapon.name} to merge · tap empty to cancel`)
+    this.sound.play('click')
+    return true
+  }
+
+  cancelMergeSelect(silent = false) {
+    if (!this.mergeSelectSource) return
+    this.mergeSelectSource = null
+    this.ghostGfx?.clear()
+    this.ui.setHint('')
+    this.drawCoverageOverlay()
+    if (!silent) this.sound.play('click')
+  }
+
+  mergeTurrets(source, target) {
+    if (this.state !== 'build') return { ok: false, reason: 'Build phase only' }
+    const check = this.checkMerge(source, target)
+    if (!check.ok) {
+      if (check.reason) {
+        this.sound.play('invalid')
+        this.ui.toast(check.reason)
+      }
+      return { ok: false, reason: check.reason }
+    }
+    // Remove source turret (frees its spot!)
+    source.sprite?.destroy?.()
+    this.turrets = this.turrets.filter(x => x !== source)
+    if (this.movingTurret === source) this.movingTurret = null
+    if (this.selectedTurret === source) this.selectedTurret = null
+
+    // Upgrade target merge tier
+    target.mergeTier = check.nextTier
+    const tierInfo = mergeTierInfo(target.mergeTier)
+    const pat = mergePatternFor(target.weapon, target.mergeTier)
+    target.stats = this.computeStats(target)
+    this.applyTurretMilestoneTint(target)
+    const ts = this.turretBaseScale(target)
+    this.scene?.tweens?.killTweensOf?.(target.sprite)
+    target.sprite?.setScale?.(ts * 1.38)
+    this.scene?.tweens?.add?.({ targets: target.sprite, scaleX: ts, scaleY: ts, duration: 240, ease: 'Back.Out' })
+
+    const ringCol = tierInfo.ringColor || 0xf2c84b
+    this.burst(source.x, source.y, ringCol, 10, 120)
+    this.burst(target.x, target.y, ringCol, 18, 175)
+    this.addRing(target.x, target.y, 58 + target.mergeTier * 12, ringCol, 0.48, 5)
+    this.addRing(target.x, target.y, 36 + target.mergeTier * 8, 0xfff4d0, 0.34, 3.5)
+    this.floatText(target.x, target.y - 28, `MERGE ${tierInfo.roman}!`, tierInfo.badgeColor || '#f2c84b')
+    this.playAt(target.mergeTier >= 3 ? 'legendary' : 'upgrade', target.x)
+    this.shake(110, 0.0024)
+
+    this.ui.toast(`Merged ${target.weapon.shortName || target.weapon.name} ${tierInfo.roman} — ${pat}!`)
+    this.drawCoverageOverlay()
+    this.drawTurretMeta()
+    this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
+    this.pushHUD()
+    this.persistActiveRun()
+    return { ok: true, tier: target.mergeTier, pattern: pat }
+  }
+
+  maybeQueueMergeHint() {
+    if (this.state !== 'build' || this._hintSeen?.merge) return
+    const counts = this.weaponCounts()
+    const canAnyMerge = Object.entries(counts).some(([wid, cnt]) => cnt >= 2 && this.weaponLevel(wid) >= MERGE_MIN_LEVEL)
+    if (canAnyMerge) {
+      this._hintSeen.merge = true
+      this.ui.queueHint?.('merge', `Drag a weapon onto same weapon to merge (max ${MAX_MERGE_TIER})`, 5200)
+    }
+  }
+
   selectWeapon(id, forceOff = false) {
     if (this.state !== 'build') return
-    this.pendingPlace = null
-    this.aimDragging = null
-    this.ui.setPendingAim?.(false)
+    this.closeBuildOverlays('weapon')
     if (this.isTrapId(id)) {
       this.selectedWeapon = (!forceOff && this.selectedWeapon !== id) ? id : null
       this.selectTurret(null)
@@ -3068,8 +3411,9 @@ export class GraveyardGame {
     const sprite = this.scene.add.image(x, y, `turret_${w.id}`).setDepth(6).setRotation(baseAngle)
     this.turretLayer.add(sprite)
     const turret = {
-      weapon: w, level: this.weaponLevel(w.id), spec: null, x, y, sprite, baseAngle, angle: baseAngle,
+      weapon: w, level: this.weaponLevel(w.id), mergeTier: 0, spec: null, x, y, sprite, baseAngle, angle: baseAngle,
       phase: Math.random() * Math.PI * 2, cooldown: Math.random() * 0.2,
+      uniqueCd: null, uniqueTelegraph: 0,
       invested: 0, placedWave: this.wave, stats: null, recoil: 0,
     }
     turret.stats = this.computeStats(turret)
@@ -3087,6 +3431,7 @@ export class GraveyardGame {
     this.drawCoverageOverlay()
     this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
     this.pushHUD()
+    this.maybeQueueMergeHint()
     this.persistActiveRun()
     return true
   }
@@ -3094,7 +3439,9 @@ export class GraveyardGame {
   computeStats(turret) {
     const lv = this.weaponLevel(turret.weapon.id)
     turret.level = lv
-    const s = { ...turretStats(turret.weapon, lv) }
+    const mTier = clamp(Math.floor(Number(turret.mergeTier) || 0), 0, MAX_MERGE_TIER)
+    turret.mergeTier = mTier
+    const s = { ...turretStats(turret.weapon, lv, mTier) }
     const mod = this.weaponMods?.[turret.weapon.id]
     if (mod) {
       if (mod.dmgMul) s.damage *= mod.dmgMul
@@ -3460,23 +3807,15 @@ export class GraveyardGame {
   }
 
   selectTurret(turret) {
-    this.selectedTurret = turret
     if (turret) {
-      this.pendingPlace = null
-      this.aimDragging = null
-      this.ui.setPendingAim?.(false)
+      this.closeBuildOverlays('turret')
     }
+    this.selectedTurret = turret
     if (!turret) {
       this.ui.hideTurretPanel()
       if (this.ghostGfx) this.ghostGfx.clear()
       this.drawCoverageOverlay()
       return
-    }
-    // Clear active build weapon so the floating right-side AIM bar never conflicts with the turret panel.
-    if (this.selectedWeapon) {
-      this.selectedWeapon = null
-      if (this.ghost) this.ghost.setVisible(false)
-      this.ui.updateHotbar(Math.floor(this.coins), null, this.weaponCounts(), this.weaponCapsMap())
     }
     this.drawCoverageOverlay()
     if (this.ghostGfx) {
@@ -3486,8 +3825,20 @@ export class GraveyardGame {
     const s = turret.stats
     const lv = this.weaponLevel(turret.weapon.id)
     turret.level = lv
+    const mTier = clamp(Math.floor(Number(turret.mergeTier) || 0), 0, MAX_MERGE_TIER)
+    const tierInfo = mergeTierInfo(mTier)
     const activeMs = activeWeaponMasteries(turret.weapon, lv)
     const nextM = nextWeaponMastery(turret.weapon, lv)
+    const uniq = weaponUniqueAttack(turret.weapon)
+    const sameTargets = this.turrets.filter(other => other !== turret && this.checkMerge(turret, other).ok)
+    const canMergeNow = this.state === 'build' && sameTargets.length > 0
+    const mergeSub = mTier >= MAX_MERGE_TIER
+      ? `MAX (${MAX_MERGE_TIER})`
+      : lv < MERGE_MIN_LEVEL
+        ? `NEED LV${MERGE_MIN_LEVEL}`
+        : sameTargets.length > 0
+          ? `→ ${mergeTierInfo(Math.min(MAX_MERGE_TIER, mTier + 1)).roman}`
+          : 'NEED 2×'
     this.ui.showTurretPanel({
       id: turret.weapon.id,
       name: turret.weapon.name,
@@ -3496,6 +3847,15 @@ export class GraveyardGame {
       aimMode: turret.weapon.aimMode || 'fixed',
       level: lv,
       maxLevel: MAX_WEAPON_LEVEL,
+      mergeTier: mTier,
+      maxMergeTier: MAX_MERGE_TIER,
+      mergeRoman: tierInfo.roman,
+      mergePattern: mergePatternFor(turret.weapon, mTier),
+      canMerge: canMergeNow,
+      mergeSub,
+      uniqueUnlocked: lv >= UNIQUE_ATTACK_LEVEL,
+      uniqueLabel: `Lv${UNIQUE_ATTACK_LEVEL}: ${uniq.shortDesc}`,
+      comboTag: weaponComboTag(turret.weapon),
       masteryTier: Math.floor(lv / 5),
       inBuild: this.state === 'build',
       biomeBonus: !!(turret.weapon.biome && turret.weapon.biome === this.baseMap?.biome),
@@ -3556,6 +3916,14 @@ export class GraveyardGame {
     if (this.selectedTurret && this.selectedTurret.weapon.id === wid) {
       this.selectTurret(this.selectedTurret)
     }
+    if (prevLv < UNIQUE_ATTACK_LEVEL && nextLv >= UNIQUE_ATTACK_LEVEL) {
+      const w = WEAPONS.find(x => x.id === wid)
+      const u = weaponUniqueAttack(wid)
+      this.ui.toast(`★ Lv${UNIQUE_ATTACK_LEVEL} UNIQUE: ${w?.shortName || wid} — ${u.shortDesc}!`)
+    }
+    if (prevLv < MERGE_MIN_LEVEL && nextLv >= MERGE_MIN_LEVEL) {
+      this.maybeQueueMergeHint()
+    }
     return topHit
   }
 
@@ -3576,6 +3944,7 @@ export class GraveyardGame {
         const buyMax = weaponBulkUpgradePlan(w, lv, coins, 'max', disc)
         const activeMs = activeWeaponMasteries(w, lv)
         const nextM = nextWeaponMastery(w, lv)
+        const uniq = weaponUniqueAttack(w)
         return {
           id: w.id,
           name: w.name,
@@ -3585,6 +3954,11 @@ export class GraveyardGame {
           level: lv,
           maxLevel: MAX_WEAPON_LEVEL,
           masteryTier: Math.floor(lv / 5),
+          mergeUnlocked: lv >= MERGE_MIN_LEVEL,
+          uniqueLevel: UNIQUE_ATTACK_LEVEL,
+          uniqueUnlocked: lv >= UNIQUE_ATTACK_LEVEL,
+          uniqueDesc: `Lv${UNIQUE_ATTACK_LEVEL}: ${uniq.shortDesc}`,
+          comboTag: weaponComboTag(w),
           placedCount: counts[w.id] || 0,
           dmgNow: Math.round(curS.damage * 10) / 10,
           dmgNext: Math.round(nxtS.damage * 10) / 10,
@@ -3617,7 +3991,7 @@ export class GraveyardGame {
 
   openUpgrades() {
     if (this.state !== 'build' || this.awaitingDraft || this.awaitingEvent) return
-    this.selectTurret(null)
+    this.closeBuildOverlays('upgrades')
     this.ui.showUpgrades?.(this.upgradePanelData())
     this.sound.play('click')
   }
@@ -4718,13 +5092,60 @@ export class GraveyardGame {
     this.pushHUD()
   }
 
+  applyElementalDot(e, dps, dur, kind) {
+    if (!e || e.dead || dps <= 0) return
+    const prevActive = e.dotUntil > this.time && e.dotDps > 0
+    const prevKind = e.dotKind
+    const isNewFire = kind === 'fire'
+    const isNewVenom = kind === 'acid' || kind === 'coral'
+    const isPrevFire = prevActive && prevKind === 'fire'
+    const isPrevVenom = prevActive && (prevKind === 'acid' || prevKind === 'coral')
+    if (!this.demoMode && ((isPrevFire && isNewVenom) || (isPrevVenom && isNewFire))) {
+      if (this.time >= (e.toxicComboCdUntil || 0)) {
+        const cfg = ELEMENTAL_COMBOS.toxic
+        e.toxicComboCdUntil = this.time + cfg.cooldownPerEnemy
+        this.comboStats.toxic = (this.comboStats.toxic || 0) + 1
+        const toxDmg = (cfg.baseDamage + (this.wave || 1) * cfg.perWave) * (1 + (this.fx.dotPct || 0))
+        if (this.time - (this._lastToxicFx || 0) > 0.22) {
+          this._lastToxicFx = this.time
+          this.addRing(e.x, e.y, cfg.radius, 0x9ce852, 0.36, 4.5)
+          this.addRing(e.x, e.y, cfg.radius * 0.56, 0xf2963c, 0.28, 3.2)
+          this.burst(e.x, e.y, 0x9ce852, 9, 175)
+          this.floatText(e.x, e.y - 22, 'TOXIC BLAST!', cfg.color)
+          this.playAt('explosion', e.x, { pitch: 1.25, volume: 0.72 })
+        }
+        for (const t of this.enemiesNear(e.x, e.y, cfg.radius)) {
+          if (!t.dead) this.damageEnemy(t, toxDmg, 'toxic_combo')
+        }
+      }
+    }
+    e.dotDps = Math.max(e.dotDps || 0, dps)
+    e.dotUntil = Math.max(e.dotUntil || 0, this.time + (dur || 3))
+    e.dotKind = kind
+  }
+
   damageEnemy(e, amount, source) {
     if (e.dead) return
     let dmg = amount * (e.moonlit ? 1 + (this.map.mechanic?.enemyDamageTakenPct || 25) / 100 : 1)
     if (this.time < (e.shieldUntil || 0)) dmg *= (e.elite?.id === 'shielded' && !e.isBoss ? 0.35 : 0.2)
     if (e.def.behavior === 'ghost' && (source === 'stream' || source === 'shell' || source === 'sniper' || source === 'gatling' || source === 'scatter')) dmg *= 0.4
     if (e.def.behavior === 'shield' && (source === 'stream' || source === 'sniper' || source === 'gatling')) dmg *= 0.45
-    if (this.hasRelic('frost_shatter') && (this.time < e.slowUntil || this.time < e.stunUntil)) {
+    // Special Mechanic: SHATTER — Frozen/Chilled enemies take +50% BLAST damage!
+    const isBlastSrc = source === 'aoe' || source === 'shell' || source === 'mortar' || source === 'magma' || source === 'torpedo' || source === 'flak' || source === 'quake' || source === 'nova'
+    const isChilled = this.time < e.slowUntil || this.time < e.stunUntil
+    if (isBlastSrc && isChilled) {
+      dmg *= ELEMENTAL_COMBOS.shatter.dmgMul
+      if (!this.demoMode) {
+        this.comboStats.shatter = (this.comboStats.shatter || 0) + 1
+        if (this.time - (this._lastShatterFx || 0) > 0.28) {
+          this._lastShatterFx = this.time
+          this.burst(e.x, e.y, 0xb8f0ff, 6, 150)
+          this.addRing(e.x, e.y, 34, 0x9eeeff, 0.24, 3)
+          this.floatText(e.x, e.y - 22, 'SHATTER!', ELEMENTAL_COMBOS.shatter.color)
+        }
+      }
+    }
+    if (this.hasRelic('frost_shatter') && isChilled) {
       dmg *= 1.35
     }
     if (this.hasRelic('executioner') && (e.elite || e.def.behavior === 'boss') && e.hp / Math.max(1, e.maxHp) < 0.5) {
@@ -4809,6 +5230,36 @@ export class GraveyardGame {
       }
       if (this.hasRelic('necro_banner') && Math.floor(this.kills / 6) > Math.floor(prevKills / 6) && this.allies.length < 18) {
         this.spawnAllySkeleton(e)
+      }
+      // Special Mechanic: Kills charge active abilities faster!
+      if (this.state === 'battle' && this.runAbilities?.length) {
+        const shaveBudget = Math.max(0, ABILITY_KILL_CHARGE.maxShavePerSec - (this._cdShavedThisSec || 0))
+        if (shaveBudget > 0) {
+          const shave = Math.min(shaveBudget, count * ABILITY_KILL_CHARGE.cdShavePerKill)
+          this._cdShavedThisSec = (this._cdShavedThisSec || 0) + shave
+          for (const aid of this.runAbilities) {
+            if ((this.abilityCd[aid] || 0) > 0) {
+              this.abilityCd[aid] = Math.max(0, this.abilityCd[aid] - shave)
+            }
+          }
+        }
+        this.abilityCharge = (this.abilityCharge || 0) + count * ABILITY_KILL_CHARGE.chargePerKill
+        if (this.abilityCharge >= 1) {
+          this.abilityCharge = 0
+          let anyShaved = false
+          for (const aid of this.runAbilities) {
+            if ((this.abilityCd[aid] || 0) > 0) {
+              this.abilityCd[aid] = Math.max(0, this.abilityCd[aid] - ABILITY_KILL_CHARGE.overchargeShaveSec)
+              anyShaved = true
+            }
+          }
+          if (anyShaved) {
+            const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
+            this.addRing(keep[0], keep[1] - 20, 96, 0x9ce8ff, 0.42, 3.5)
+            this.floatText(keep[0], keep[1] - 44, 'SKILL CHARGE -4s!', '#9ce8ff')
+            this.sound.play('ready', { volume: 0.7 })
+          }
+        }
       }
       if (!noReward) {
         const reward = e.def.reward * (this.plan?.rewardMul ?? 1) * (e.rewardMul || 1) * (1 + this.fx.coinPct)
@@ -5092,10 +5543,44 @@ export class GraveyardGame {
       }
 
       const isFixedSpinAura = mode === 'aura' || mode === 'spin'
+      // Improved animations: subtle living idle aim sway, rotary spin jitter, aura breathing pulse
+      if (!t._target && directed && mode !== 'sweep') {
+        t.angle = t.baseAngle + Math.sin(this.time * 1.5 + t.phase) * 0.075
+      }
+      if (w.kind === 'gatling' && t._target) {
+        t.spinPhase = (t.spinPhase || 0) + dt * 28
+      }
       const rx = isFixedSpinAura ? 0 : -Math.cos(t.angle) * (t.recoil || 0)
       const ry = isFixedSpinAura ? 0 : -Math.sin(t.angle) * (t.recoil || 0)
-      t.sprite.setPosition(t.x + rx, t.y + ry)
+      const jitter = (w.kind === 'gatling' && (t.recoil || 0) > 0.4) ? Math.sin((t.spinPhase || 0) * 3) * 1.1 : 0
+      t.sprite.setPosition(t.x + rx - Math.sin(t.angle) * jitter, t.y + ry + Math.cos(t.angle) * jitter)
       t.sprite.setRotation(mode === 'aura' ? 0 : t.angle)
+
+      // Mid-level Unique Attack (Lv 13+): periodic special proc with telegraph!
+      const lv = this.weaponLevel(w.id)
+      t.uniqueTelegraph = 0
+      if (this.state === 'battle' && lv >= UNIQUE_ATTACK_LEVEL) {
+        const uDef = weaponUniqueAttack(w)
+        if (t.uniqueCd == null) t.uniqueCd = uDef.cooldown * 0.45
+        t.uniqueCd -= dt
+        const hasFoe = !!(t._target && !t._target.dead) || !!this.nearestEnemy(t.x, t.y, s.range * 1.12)
+        if (hasFoe) {
+          if (t.uniqueCd <= 0.85 && t.uniqueCd > 0) {
+            t.uniqueTelegraph = clamp(1 - t.uniqueCd / 0.85, 0, 1)
+          } else if (t.uniqueCd <= 0) {
+            const didUnique = this.fireUniqueAttack(t, buff)
+            t.uniqueCd = didUnique ? uDef.cooldown : 0.4
+          }
+        } else {
+          t.uniqueCd = Math.max(t.uniqueCd, 0.35)
+        }
+      }
+
+      // Charge glow progress before heavy shots
+      const isHeavy = w.kind === 'shell' || w.kind === 'mortar' || w.kind === 'magma' || w.kind === 'sniper' || w.kind === 'torpedo' || w.kind === 'quake' || w.kind === 'nova' || w.kind === 'holy' || w.kind === 'beam' || w.kind === 'cryo'
+      t.chargeFrac = (isHeavy && t.cooldown > 0 && t.cooldown < 0.38 && (t._target || isFixedSpinAura))
+        ? clamp(1 - t.cooldown / 0.38, 0, 1)
+        : 0
 
       t.cooldown -= dt
       if (t.cooldown > 0) continue
@@ -5107,103 +5592,344 @@ export class GraveyardGame {
       }
       const fired = this.fireTurret(t, buff)
       if (fired && !isFixedSpinAura) {
-        t.recoil = (w.kind === 'shell' || w.kind === 'mortar' || w.kind === 'magma' || w.kind === 'sniper' || w.kind === 'scatter') ? 6 : 2.5
+        const tierBoost = 1 + (t.mergeTier || 0) * 0.24
+        t.recoil = ((w.kind === 'shell' || w.kind === 'mortar' || w.kind === 'magma' || w.kind === 'sniper' || w.kind === 'scatter') ? 7.5 : 3.2) * tierBoost
       }
       t.cooldown = fired ? 1 / Math.max(0.05, s.rate) : 0.05
+    }
+  }
+
+  fireUniqueAttack(t, buff) {
+    const w = t.weapon, s = t.stats
+    const u = weaponUniqueAttack(w)
+    const target = (t._target && !t._target.dead) ? t._target : this.nearestEnemy(t.x, t.y, s.range * 1.15)
+    if (!target) return false
+    const ang = (w.aimMode === 'aura' || w.aimMode === 'spin')
+      ? Math.atan2(target.y - t.y, target.x - t.x)
+      : (t.angle ?? t.baseAngle ?? 0)
+    const mx = t.x + Math.cos(ang) * 28, my = t.y + Math.sin(ang) * 28
+    const dmg = s.damage * buff
+    const colHex = hexToInt(u.color, 0xf2c84b)
+
+    this.uniqueAttacksFired = (this.uniqueAttacksFired || 0) + 1
+    this.addRing(t.x, t.y, 64, colHex, 0.42, 4.5)
+    this.burst(t.x, t.y, colHex, 10, 140)
+    if (this.time - (this._lastUniquePop || 0) > 1.0) {
+      this._lastUniquePop = this.time
+      this.floatText(t.x, t.y - 30, u.name.toUpperCase() + '!', u.color || '#ffe578')
+    }
+
+    switch (w.id) {
+      case 'cannon': {
+        // Carpet Barrage: 5 staggered shells down the lane!
+        for (let i = 0; i < 5; i++) {
+          const distF = 0.36 + i * 0.16
+          const tx = t.x + Math.cos(ang) * s.range * distF + (Math.random() - 0.5) * 32
+          const ty = t.y + Math.sin(ang) * s.range * distF + (Math.random() - 0.5) * 32
+          this.scene?.time?.delayedCall(i * 95, () => {
+            if (this.state !== 'battle') return
+            this.explodeAt(tx, ty, (s.aoe || 95) * 1.1, dmg * 1.25, 0xf09a44, true, 220, 2)
+            this.playAt('explosion', tx, { volume: 0.78 })
+          })
+        }
+        this.playAt('cannon', t.x, { volume: 1.0 })
+        return true
+      }
+      case 'ballista': {
+        // Piercing Volley: 9-bolt fan with huge pierce!
+        for (let i = -4; i <= 4; i++) {
+          this.spawnProjectile(t, mx, my, ang + i * 0.065, dmg * 1.35, { pierceAdd: 6, isUnique: true })
+        }
+        this.addLine(mx, my, mx + Math.cos(ang) * s.range, my + Math.sin(ang) * s.range, 0x9ce2ff, 5, 0.22)
+        this.playAt('sniper', t.x)
+        return true
+      }
+      case 'frost': {
+        // Frost Nova Freeze: wide solid freeze!
+        const rad = s.range * 1.35
+        this.playFxSheet('fx_frost_nova', t.x, t.y, { size: rad * 2.1, tint: 0xbef2ff, depth: 11.4 })
+        this.addRing(t.x, t.y, rad, 0x9ee8ff, 0.55, 5.5)
+        this.addRing(t.x, t.y, rad * 0.65, 0xffffff, 0.4, 3.5)
+        for (const e of this.enemiesNear(t.x, t.y, rad)) {
+          e.stunUntil = Math.max(e.stunUntil, this.time + 2.2)
+          this.applySlow(e, 0.72, 4.5)
+          this.damageEnemy(e, dmg * 2.2, 'aoe')
+        }
+        this.playAt('freeze', t.x)
+        return true
+      }
+      case 'tesla': {
+        // Overcharge Chain: leaps across up to 14 enemies with shock stun!
+        const hitSet = new Set()
+        let from = { x: t.x, y: t.y }
+        let pool = this.enemiesNear(t.x, t.y, s.range * 1.25)
+        for (let hop = 0; hop < 14 && pool.length; hop++) {
+          pool.sort((a, b) => dist2(a.x, a.y, from.x, from.y) - dist2(b.x, b.y, from.x, from.y))
+          const nxt = pool.find(e => !hitSet.has(e))
+          if (!nxt) break
+          hitSet.add(nxt)
+          this.zapFx(from.x, from.y, nxt.x, nxt.y)
+          nxt.stunUntil = Math.max(nxt.stunUntil, this.time + 0.85)
+          this.damageEnemy(nxt, dmg * 1.45, 'zap')
+          from = nxt
+          pool = this.enemiesNear(from.x, from.y, 195)
+        }
+        this.playAt('zap', t.x, { volume: 1.05 })
+        return hitSet.size > 0
+      }
+      case 'flamer': {
+        // Firestorm Patch: 3 blazing pools along the lane!
+        for (let i = 0; i < 3; i++) {
+          const px = t.x + Math.cos(ang) * s.range * (0.42 + i * 0.28)
+          const py = t.y + Math.sin(ang) * s.range * (0.42 + i * 0.28)
+          this.addHazardPool(px, py, 96, (s.dot || 10) * 1.8, 4.2, 4.8)
+          this.explodeAt(px, py, 92, dmg * 2.4, 0xff7d3c, false, 120)
+        }
+        this.coneFx(t.x, t.y, ang, s.range * 1.25)
+        this.playAt('flame', t.x, { volume: 1.05 })
+        return true
+      }
+      case 'gatling': {
+        // Bullet Hose: 18-bolt rapid hose burst!
+        for (let i = 0; i < 6; i++) {
+          this.scene?.time?.delayedCall(i * 65, () => {
+            if (this.state !== 'battle' || !t.sprite?.active) return
+            const baseA = t.angle ?? ang
+            for (const off of [-0.08, 0, 0.08]) {
+              this.spawnProjectile(t, t.x + Math.cos(baseA) * 26, t.y + Math.sin(baseA) * 26, baseA + off, dmg * 1.1, { pierceAdd: 2, isUnique: true })
+            }
+          })
+        }
+        this.playAt('shoot', t.x, { pitch: 1.35, volume: 0.95 })
+        return true
+      }
+      case 'mortar': {
+        // Meteor Cluster: giant shell splitting into 8 clusters!
+        this.explodeAt(target.x, target.y, (s.aoe || 116) * 1.35, dmg * 1.85, 0xf29644, true, 280, 8)
+        this.playFxSheet('fx_meteor', target.x, target.y, { size: 220, depth: 12 })
+        this.playAt('meteor', target.x)
+        return true
+      }
+      case 'harpoon': {
+        // Drag-Net: 5-spear wide fan dragging & stunning a huge pack!
+        for (const off of [-0.28, -0.14, 0, 0.14, 0.28]) {
+          this.spawnProjectile(t, mx, my, ang + off, dmg * 1.3, { pierceAdd: 4, isUnique: true })
+          this.addLine(t.x, t.y, mx + Math.cos(ang + off) * s.range * 0.78, my + Math.sin(ang + off) * s.range * 0.78, 0x8ce8dc, 3, 0.26)
+        }
+        for (const e of this.enemiesNear(target.x, target.y, 115)) {
+          this.pushEnemyBack(e, 190)
+          e.stunUntil = Math.max(e.stunUntil, this.time + 1.2)
+        }
+        this.playAt('harpoon', t.x, { volume: 1.05 })
+        return true
+      }
+      default: {
+        // Tailored unique burst for all other 15 weapons!
+        if (w.kind === 'cone' || w.kind === 'hydro') {
+          const rad = s.range * 1.2
+          this.addRing(t.x, t.y, rad, colHex, 0.45, 5)
+          for (const e of this.enemiesNear(t.x, t.y, rad)) {
+            this.applySlow(e, 0.55, 3)
+            this.pushEnemyBack(e, 185)
+            this.damageEnemy(e, dmg * 2.2, 'aoe')
+          }
+          this.playAt('hydro', t.x)
+        } else if (w.kind === 'beam' || w.kind === 'sniper') {
+          this.beamFx(mx, my, ang, s.range * 1.3)
+          this.addLine(mx, my, mx + Math.cos(ang) * s.range * 1.3, my + Math.sin(ang) * s.range * 1.3, colHex, 8, 0.26)
+          for (const e of this.enemiesNear(t.x, t.y, s.range * 1.3)) {
+            const a = Math.atan2(e.y - t.y, e.x - t.x)
+            let d = Math.abs((a - ang) % (Math.PI * 2))
+            if (d > Math.PI) d = Math.PI * 2 - d
+            if (d * Math.hypot(e.x - t.x, e.y - t.y) < 42) this.damageEnemy(e, dmg * 3.0, 'beam')
+          }
+          this.playAt('laser', t.x, { volume: 1.05 })
+        } else if (w.kind === 'torpedo' || w.kind === 'flak' || w.kind === 'magma' || w.kind === 'acid') {
+          const n = w.kind === 'flak' ? 5 : 3
+          for (let i = 0; i < n; i++) {
+            const off = (i - (n - 1) / 2) * 0.16
+            this.spawnProjectile(t, mx, my, ang + off, dmg * 1.25, { target, isUnique: true })
+          }
+          this.playAt(w.kind === 'magma' ? 'magma' : 'torpedo', t.x)
+        } else if (w.kind === 'scatter' || w.kind === 'venom' || w.kind === 'cryo') {
+          const cnt = w.kind === 'scatter' ? 12 : w.kind === 'venom' ? 7 : 3
+          for (let i = 0; i < cnt; i++) {
+            const frac = cnt > 1 ? i / (cnt - 1) - 0.5 : 0
+            this.spawnProjectile(t, mx, my, ang + frac * 0.6, dmg * 1.2, { pierceAdd: 2, isUnique: true })
+          }
+          this.playAt(w.kind === 'cryo' ? 'frost' : 'scatter', t.x)
+        } else {
+          // Aura / spin weapons: quake, nova, holy, coral, shredder
+          const rad = s.range * 1.32
+          this.addRing(t.x, t.y, rad, colHex, 0.5, 5.5)
+          this.addRing(t.x, t.y, rad * 0.6, 0xffffff, 0.36, 3.5)
+          for (const e of this.enemiesNear(t.x, t.y, rad)) {
+            if (w.kind === 'quake' || w.kind === 'holy') e.stunUntil = Math.max(e.stunUntil, this.time + 1.5)
+            if (w.kind === 'coral') this.applyElementalDot(e, (s.dot || 10) * 1.5, 4, 'coral')
+            if (w.kind === 'nova') this.applySlow(e, 0.55, 3)
+            this.damageEnemy(e, dmg * 2.2, 'aoe')
+          }
+          this.playAt(w.kind === 'holy' ? 'holyBell' : 'quake', t.x)
+        }
+        return true
+      }
     }
   }
 
   fireTurret(t, buff) {
     const w = t.weapon, s = t.stats
     const dmg = s.damage * buff
+    const mTier = clamp(Math.floor(Number(t.mergeTier) || 0), 0, MAX_MERGE_TIER)
     const fireAng = t.angle
-    const mx = t.x + Math.cos(fireAng) * 26, my = t.y + Math.sin(fireAng) * 26
+    const muzzleDist = 26 + mTier * 4
+    const mx = t.x + Math.cos(fireAng) * muzzleDist, my = t.y + Math.sin(fireAng) * muzzleDist
     switch (w.kind) {
       case 'stream': case 'sniper': case 'acid': case 'gatling': case 'harpoon': case 'venom': case 'cryo': {
-        if (s.apex && w.id === 'ballista') {
-          for (const off of [-0.18, -0.11, -0.04, 0.04, 0.11, 0.18]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.72)
-          this.addLine(mx, my, mx + Math.cos(fireAng) * s.range * 0.78, my + Math.sin(fireAng) * s.range * 0.78, 0xfff0b0, 4, 0.11)
-        } else if (s.empowered && w.id === 'ballista') {
-          for (const off of [-0.16, -0.08, 0, 0.08, 0.16]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.72)
-          this.addLine(mx, my, mx + Math.cos(fireAng) * s.range * 0.75, my + Math.sin(fireAng) * s.range * 0.75, 0xffe4a8, 3.5, 0.1)
-        } else if (s.evolved && w.id === 'ballista') {
-          for (const off of [-0.09, 0, 0.09]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.78)
-          this.addLine(mx, my, mx + Math.cos(fireAng) * s.range * 0.7, my + Math.sin(fireAng) * s.range * 0.7, 0xcfe4ff, 3, 0.1)
-        } else if (s.apex && w.id === 'gatling') {
-          const nx = -Math.sin(fireAng) * 11, ny = Math.cos(fireAng) * 11
-          for (const k of [-1.2, -0.4, 0.4, 1.2]) this.spawnProjectile(t, mx + nx * k, my + ny * k, fireAng, dmg * 0.65)
-        } else if (s.empowered && w.id === 'gatling') {
-          const nx = -Math.sin(fireAng) * 10, ny = Math.cos(fireAng) * 10
-          this.spawnProjectile(t, mx + nx, my + ny, fireAng, dmg * 0.65)
-          this.spawnProjectile(t, mx, my, fireAng, dmg * 0.65)
-          this.spawnProjectile(t, mx - nx, my - ny, fireAng, dmg * 0.65)
-        } else if (s.evolved && w.id === 'gatling') {
+        if (w.id === 'ballista') {
+          if (mTier >= 3) {
+            // Merge III: Rail Lance down center + 4 flanking bolts!
+            this.spawnProjectile(t, mx, my, fireAng, dmg * 0.72, { pierceAdd: 8, speedMul: 1.45, scaleMul: 1.5, railLance: true })
+            for (const off of [-0.15, -0.07, 0.07, 0.15]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.16)
+            this.addLine(mx, my, mx + Math.cos(fireAng) * s.range * 0.95, my + Math.sin(fireAng) * s.range * 0.95, 0xfff0b0, 6, 0.18)
+          } else if (mTier === 2 || s.empowered || s.apex) {
+            // Merge II / Mastery II+: 5-bolt pierce fan
+            const bMul = mTier === 2 ? 0.28 : 0.65
+            for (const off of [-0.16, -0.08, 0, 0.08, 0.16]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * bMul, { pierceAdd: mTier >= 2 ? 2 : 0 })
+            this.addLine(mx, my, mx + Math.cos(fireAng) * s.range * 0.78, my + Math.sin(fireAng) * s.range * 0.78, 0xffe4a8, 4, 0.12)
+          } else if (mTier === 1 || s.evolved) {
+            // Merge I / Mastery I: 3-bolt fan
+            const bMul = mTier === 1 ? 0.42 : 0.74
+            for (const off of [-0.09, 0, 0.09]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * bMul)
+            this.addLine(mx, my, mx + Math.cos(fireAng) * s.range * 0.7, my + Math.sin(fireAng) * s.range * 0.7, 0xcfe4ff, 3, 0.1)
+          } else {
+            this.spawnProjectile(t, mx, my, fireAng, dmg)
+          }
+        } else if (w.id === 'gatling') {
+          const streams = Math.min(4, 1 + Math.max(mTier, s.apex ? 3 : s.empowered ? 2 : s.evolved ? 1 : 0))
           const nx = -Math.sin(fireAng) * 9, ny = Math.cos(fireAng) * 9
-          this.spawnProjectile(t, mx + nx, my + ny, fireAng, dmg * 0.72)
-          this.spawnProjectile(t, mx - nx, my - ny, fireAng, dmg * 0.72)
-        } else if (s.apex && w.id === 'blowdart') {
-          for (const off of [-0.14, -0.05, 0.05, 0.14]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.75)
-        } else if (s.empowered && w.id === 'blowdart') {
-          for (const off of [-0.11, 0, 0.11]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.75)
-        } else if (s.evolved && w.id === 'blowdart') {
-          for (const off of [-0.07, 0.07]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.8)
-        } else if (s.apex) {
-          this.spawnProjectile(t, mx, my, fireAng - 0.04, dmg * 0.68)
-          this.spawnProjectile(t, mx, my, fireAng + 0.04, dmg * 0.68)
+          const dmgMul = mTier > 0
+            ? (streams === 4 ? 0.30 : streams === 3 ? 0.40 : streams === 2 ? 0.56 : 1)
+            : (streams === 4 ? 0.52 : streams === 3 ? 0.62 : streams === 2 ? 0.72 : 1)
+          for (let i = 0; i < streams; i++) {
+            const k = streams > 1 ? (i - (streams - 1) / 2) : 0
+            this.spawnProjectile(t, mx + nx * k, my + ny * k, fireAng, dmg * dmgMul, { pierceAdd: mTier >= 3 ? 2 : 0 })
+          }
+        } else if (w.id === 'harpoon') {
+          const spears = 1 + mTier
+          const dmgMul = spears >= 4 ? 0.45 : spears === 3 ? 0.56 : spears === 2 ? 0.72 : 1
+          const cnt = Math.min(3, spears)
+          for (let i = 0; i < cnt; i++) {
+            const off = cnt > 1 ? (i - (cnt - 1) / 2) * 0.14 : 0
+            this.spawnProjectile(t, mx, my, fireAng + off, dmg * dmgMul, { pierceAdd: mTier * 2 })
+            this.addLine(t.x, t.y, mx + Math.cos(fireAng + off) * s.range * 0.58, my + Math.sin(fireAng + off) * s.range * 0.58, mTier >= 3 ? 0xffe49c : 0xa8c6cc, 2.5 + mTier * 0.6, 0.16)
+          }
+          if (mTier >= 3 && t._target && !t._target.dead) {
+            for (const e of this.enemiesNear(t._target.x, t._target.y, 75)) {
+              this.pushEnemyBack(e, 110)
+              e.stunUntil = Math.max(e.stunUntil, this.time + 0.55)
+            }
+          }
+        } else if (w.id === 'blowdart') {
+          const darts = Math.min(4, 1 + Math.max(mTier, s.apex ? 3 : s.empowered ? 2 : s.evolved ? 1 : 0))
+          const dmgMul = darts >= 4 ? 0.58 : darts === 3 ? 0.68 : darts === 2 ? 0.78 : 1
+          for (let i = 0; i < darts; i++) {
+            const off = darts > 1 ? (i - (darts - 1) / 2) * 0.08 : 0
+            this.spawnProjectile(t, mx, my, fireAng + off, dmg * dmgMul)
+          }
+        } else if (mTier >= 2 || s.apex) {
+          const shots = mTier >= 3 ? 3 : 2
+          const mul = shots === 3 ? 0.58 : 0.72
+          for (let i = 0; i < shots; i++) {
+            const off = (i - (shots - 1) / 2) * 0.075
+            this.spawnProjectile(t, mx, my, fireAng + off, dmg * mul, { pierceAdd: mTier })
+          }
         } else {
-          this.spawnProjectile(t, mx, my, fireAng, dmg)
-        }
-        if (w.kind === 'harpoon') {
-          // visible chain back to the turret
-          this.addLine(t.x, t.y, mx + Math.cos(fireAng) * s.range * 0.55, my + Math.sin(fireAng) * s.range * 0.55, 0xa8c6cc, 2.5, 0.14)
+          this.spawnProjectile(t, mx, my, fireAng, dmg, { pierceAdd: mTier })
         }
         if (w.kind === 'sniper') {
           this.spawnMuzzleFlash(t, mx, my, true)
-          this.addLine(mx, my, mx + Math.cos(fireAng) * s.range, my + Math.sin(fireAng) * s.range, 0xfff0c8, 4, 0.16)
-          this.addRing(mx, my, 18, 0xfff0c8, 0.12, 2.5)
+          this.addLine(mx, my, mx + Math.cos(fireAng) * s.range, my + Math.sin(fireAng) * s.range, 0xfff0c8, 4 + mTier * 1.4, 0.16)
+          this.addRing(mx, my, 18 + mTier * 4, 0xfff0c8, 0.12, 2.5)
           this.playAt('sniper', t.x)
         } else if (w.kind === 'acid') {
+          this.spawnMuzzleFlash(t, mx, my, false)
           this.playAt('acid', t.x)
         } else if (w.kind === 'venom') {
+          this.spawnMuzzleFlash(t, mx, my, false)
           this.playAt('acid', t.x, { pitch: 1.32, volume: 0.68 })
         } else if (w.kind === 'harpoon') {
-          this.spawnMuzzleFlash(t, mx, my, false)
-          this.addRing(mx, my, 16, 0xa8c6cc, 0.12, 2.5)
+          this.spawnMuzzleFlash(t, mx, my, mTier >= 2)
+          this.addRing(mx, my, 16 + mTier * 4, 0xa8c6cc, 0.12, 2.5)
           this.playAt('harpoon', t.x)
         } else if (w.kind === 'cryo') {
-          this.spawnMuzzleFlash(t, mx, my, false)
-          this.addRing(mx, my, 18, 0xa6e6f5, 0.14, 2.5)
+          this.spawnMuzzleFlash(t, mx, my, mTier >= 2)
+          this.addRing(mx, my, 18 + mTier * 4, 0xa6e6f5, 0.14, 2.5)
           this.playAt('frost', t.x, { pitch: 0.88 })
         } else if (w.kind === 'gatling') {
-          this.spawnMuzzleFlash(t, mx, my, false)
+          this.spawnMuzzleFlash(t, mx, my, mTier >= 3)
           this.playAt('shoot', t.x, { pitch: 1.18, volume: 0.72 })
         } else {
-          this.spawnMuzzleFlash(t, mx, my, false)
+          this.spawnMuzzleFlash(t, mx, my, mTier >= 3)
           this.playAt('shoot', t.x)
         }
         return true
       }
       case 'scatter': {
         if (!t._target || t._target.dead) return false
-        const pellets = s.pellets || 5
-        const span = Phaser.Math.DegToRad(40)
+        const pellets = (s.pellets || 5) + mTier * 2
+        const span = Phaser.Math.DegToRad(40 + mTier * 6)
+        const dmgScale = pellets > 5 ? (5 / pellets) * (1 + mTier * 0.25) : 1
         for (let i = 0; i < pellets; i++) {
           const frac = pellets > 1 ? i / (pellets - 1) - 0.5 : 0
           const ang = fireAng + frac * span
-          this.spawnProjectile(t, mx, my, ang, dmg)
+          this.spawnProjectile(t, mx, my, ang, dmg * dmgScale)
         }
         this.spawnMuzzleFlash(t, mx, my, true)
-        this.addRing(mx, my, 24, 0xf2c87a, 0.16, 3)
-        this.burst(mx, my, 0xd8c9a3, 6, 90)
+        this.addRing(mx, my, 24 + mTier * 5, 0xf2c87a, 0.16, 3)
+        this.burst(mx, my, 0xd8c9a3, 6 + mTier * 2, 95)
         this.playAt('scatter', t.x)
         return true
       }
       case 'shell': case 'mortar': case 'magma': {
-        this.spawnProjectile(t, mx, my, fireAng, dmg, { target: t._target })
+        if (w.kind === 'shell') {
+          if (mTier === 1) {
+            // Merge I Cannon: 3-shell spread salvo!
+            for (const off of [-0.14, 0, 0.14]) {
+              this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.38, { target: off === 0 ? t._target : null })
+            }
+          } else if (mTier === 2) {
+            // Merge II Cannon: 3-shell Cluster Rain!
+            for (const off of [-0.15, 0, 0.15]) {
+              this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.34, { target: off === 0 ? t._target : null, clusterOverride: Math.max(3, s.cluster || 0) })
+            }
+          } else if (mTier >= 3) {
+            // Merge III Cannon: Mega Shell (huge blast + heavy cluster ring!)
+            this.spawnProjectile(t, mx, my, fireAng, dmg * 0.92, {
+              target: t._target, scaleMul: 1.65, aoeMul: 1.24, clusterOverride: Math.max(6, s.cluster || 0), megaShell: true,
+            })
+          } else {
+            this.spawnProjectile(t, mx, my, fireAng, dmg, { target: t._target })
+          }
+        } else {
+          // Mortar & Magma: Tier 1 twin shells -> Tier 2 cluster mortar -> Tier 3 siege barrage (3 shells + clusters)
+          if (mTier === 1) {
+            for (const off of [-0.08, 0.08]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.54, { target: t._target, spreadOffset: off * 380 })
+          } else if (mTier === 2) {
+            this.spawnProjectile(t, mx, my, fireAng, dmg * 0.92, { target: t._target, scaleMul: 1.3, clusterOverride: Math.max(5, s.cluster || 0) })
+          } else if (mTier >= 3) {
+            for (const off of [-0.12, 0, 0.12]) {
+              this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.40, {
+                target: t._target, spreadOffset: off * 420, scaleMul: 1.35, clusterOverride: Math.max(5, s.cluster || 0),
+              })
+            }
+          } else {
+            this.spawnProjectile(t, mx, my, fireAng, dmg, { target: t._target })
+          }
+        }
         this.spawnMuzzleFlash(t, mx, my, true)
-        const ringCol = w.kind === 'magma' ? 0xf08c48 : 0xf2c87a
-        this.addRing(mx, my, 24, ringCol, 0.16, 3)
-        this.burst(mx, my, w.kind === 'magma' ? 0xe07840 : 0xd8c9a3, 5, 70)
+        const ringCol = w.kind === 'magma' ? 0xf08c48 : (mTier >= 3 ? 0xffe494 : 0xf2c87a)
+        this.addRing(mx, my, 24 + mTier * 7, ringCol, 0.18, 3 + mTier * 0.7)
+        this.burst(mx, my, w.kind === 'magma' ? 0xe07840 : 0xd8c9a3, 5 + mTier * 3, 85)
         this.playAt(w.kind === 'magma' ? 'magma' : 'cannon', t.x)
         return true
       }
@@ -5214,14 +5940,19 @@ export class GraveyardGame {
         const aim = Math.atan2(pp.y - t.y, pp.x - t.x)
         t.angle = aim
         t.sprite.setRotation(aim)
-        const nx = t.x + Math.cos(aim) * 26, ny = t.y + Math.sin(aim) * 26
-        this.spawnProjectile(t, nx, ny, aim, dmg, { target })
-        this.spawnMuzzleFlash(t, nx, ny, w.kind === 'flak')
+        const nx = t.x + Math.cos(aim) * muzzleDist, ny = t.y + Math.sin(aim) * muzzleDist
+        const count = mTier >= 3 ? 3 : mTier >= 1 ? 2 : 1
+        const mul = count === 3 ? 0.56 : count === 2 ? 0.68 : 1
+        for (let i = 0; i < count; i++) {
+          const off = count > 1 ? (i - (count - 1) / 2) * 0.14 : 0
+          this.spawnProjectile(t, nx, ny, aim + off, dmg * mul, { target, clusterOverride: mTier >= 2 ? Math.max(3, s.cluster || 0) : undefined })
+        }
+        this.spawnMuzzleFlash(t, nx, ny, w.kind === 'flak' || mTier >= 2)
         if (w.kind === 'torpedo') {
-          this.spawnPuff(nx, ny, 0.25, 0.55, 0.22, 0xd8f0f4, 0.72)
+          this.spawnPuff(nx, ny, 0.25, 0.55 + mTier * 0.14, 0.22, 0xd8f0f4, 0.72)
           this.playAt('torpedo', t.x)
         } else {
-          this.addRing(nx, ny, 16, 0xf2c87a, 0.12, 2)
+          this.addRing(nx, ny, 16 + mTier * 4, 0xf2c87a, 0.12, 2)
           this.playAt('cannon', t.x, { pitch: 1.38, volume: 0.72 })
         }
         return true
@@ -5229,12 +5960,14 @@ export class GraveyardGame {
       case 'frost': {
         const targets = this.enemiesNear(t.x, t.y, s.range)
         if (!targets.length) return false
-        this.playFxSheet('fx_frost_nova', t.x, t.y, { size: s.range * (s.evolved ? 2.2 : 1.9), tint: 0xb6e6ee, depth: 11 })
-        this.burst(t.x, t.y, 0xcfeef8, s.evolved ? 18 : 9, 210)
-        this.addRing(t.x, t.y, s.range, 0x9cd8e8, 0.42, 4)
+        this.playFxSheet('fx_frost_nova', t.x, t.y, { size: s.range * (s.evolved || mTier >= 1 ? 2.2 : 1.9), tint: 0xb6e6ee, depth: 11 })
+        this.burst(t.x, t.y, 0xcfeef8, (s.evolved ? 14 : 8) + mTier * 4, 210)
+        this.addRing(t.x, t.y, s.range, 0x9cd8e8, 0.42, 4 + mTier)
+        if (mTier >= 2) this.addRing(t.x, t.y, s.range * 0.65, 0xe8fbff, 0.32, 3.2)
         for (const e of targets) {
-          this.applySlow(e, s.slow || 0.45, s.slowDur || 2.2)
-          if (s.empowered && s.stunDur) e.stunUntil = Math.max(e.stunUntil, this.time + s.stunDur)
+          this.applySlow(e, Math.min(0.88, (s.slow || 0.45) + mTier * 0.05), (s.slowDur || 2.2) + mTier * 0.45)
+          if (mTier >= 2) this.applyTurretStun(e, mTier >= 3 ? 0.45 : 0.24, 2.6)
+          else if (s.empowered && s.stunDur) this.applyTurretStun(e, Math.min(0.45, s.stunDur), 2.6)
           this.damageEnemy(e, dmg, 'aoe')
         }
         this.playAt('frost', t.x)
@@ -5245,18 +5978,16 @@ export class GraveyardGame {
         if (!targets.length) return false
         let zapped = 0
         for (const e of targets) {
-          if (zapped < 4) {
-            this.playFxSheet('fx_zap', e.x, e.y, { size: 54, tint: 0x7ae4d8, depth: 11 })
+          if (zapped < 4 + mTier) {
+            this.playFxSheet('fx_zap', e.x, e.y, { size: 54 + mTier * 8, tint: 0x7ae4d8, depth: 11 })
             zapped++
           }
           if (s.dot) {
-            e.dotDps = Math.max(e.dotDps, s.dot * buff)
-            e.dotUntil = Math.max(e.dotUntil, this.time + (s.dotDur || 2.5))
-            e.dotKind = 'coral'
+            this.applyElementalDot(e, s.dot * buff, s.dotDur || 2.5, 'coral')
           }
           this.damageEnemy(e, dmg, 'aoe')
         }
-        this.addRing(t.x, t.y, s.range, 0x5cc4b8, 0.36, 4.5)
+        this.addRing(t.x, t.y, s.range, 0x5cc4b8, 0.36, 4.5 + mTier)
         this.addRing(t.x, t.y, s.range * 0.72, 0xb6f2e8, 0.28, 2.5)
         this.playAt('zap', t.x, { pitch: 1.15 })
         return true
@@ -5273,80 +6004,101 @@ export class GraveyardGame {
             startScale: 0.35, endScale: endSc, baseAlpha: 0.95, fadeOnly: true,
           })
         }
-        this.addRing(t.x, t.y, s.range, 0xc29864, 0.45, 5.5)
-        this.burst(t.x, t.y, 0x9b7e54, 14, 175)
+        this.addRing(t.x, t.y, s.range, 0xc29864, 0.45, 5.5 + mTier)
+        if (mTier >= 2) this.addRing(t.x, t.y, s.range * 0.6, 0xf2c878, 0.34, 4)
+        this.burst(t.x, t.y, 0x9b7e54, 14 + mTier * 4, 175)
         this.shake(150, 0.004)
-        const kb = s.knockback || 165
+        const kb = (s.knockback || 165) * (1 + mTier * 0.15)
         for (const e of targets) {
           const dx = e.x - t.x, dy = e.y - t.y
           const d = Math.hypot(dx, dy) || 1
           const wt = e.def.behavior === 'boss' ? 0.14 : e.def.behavior === 'brute' ? 0.4 : 1
           e.kbTargetS = clamp((e.kbTargetS || 0) - kb * wt * 0.3, -110, 40)
           e.kbTargetLat = clamp((e.kbTargetLat || 0) + ((dx * (e.nx || 1) + dy * (e.ny || 0)) / d) * kb * wt * 0.16, -42, 42)
-          e.stunUntil = Math.max(e.stunUntil, this.time + (s.stunDur || 0.9))
+          this.applyTurretStun(e, (s.stunDur || 0.9) + mTier * 0.15, 2.4)
           this.damageEnemy(e, dmg, 'aoe')
         }
         this.playAt('quake', t.x)
         return true
       }
       case 'zap': {
-        let from = { x: t.x, y: t.y }
-        let pool = this.enemiesNear(t.x, t.y, s.range)
-        if (!pool.length) return false
-        let hit = 0
+        const initPool = this.enemiesNear(t.x, t.y, s.range)
+        if (!initPool.length) return false
+        const branches = mTier >= 3 ? 3 : mTier >= 2 ? 2 : 1
         const hitSet = new Set()
-        while (hit < (s.chain || 3) && pool.length) {
-          pool.sort((a, b) => dist2(a.x, a.y, from.x, from.y) - dist2(b.x, b.y, from.x, from.y))
-          const target = pool.find(e => !hitSet.has(e))
-          if (!target) break
-          hitSet.add(target)
-          this.zapFx(from.x, from.y, target.x, target.y)
-          if (hit < 3) this.playFxSheet('fx_zap', target.x, target.y, { size: 58, tint: 0xd4ecff, depth: 11 })
-          if (s.slow) this.applySlow(target, s.slow, s.slowDur || 0.6)
-          if (s.empowered && s.stunDur) target.stunUntil = Math.max(target.stunUntil, this.time + s.stunDur)
-          this.damageEnemy(target, dmg * Math.pow(0.75, hit), 'zap')
-          from = target
-          pool = this.enemiesNear(from.x, from.y, 150)
-          hit++
+        let totalHits = 0
+        for (let b = 0; b < branches; b++) {
+          let from = { x: t.x, y: t.y }
+          let pool = initPool
+          let hit = 0
+          const maxHops = Math.max(3, (s.chain || 3) + (mTier === 1 ? 2 : 0))
+          while (hit < maxHops && pool.length) {
+            pool.sort((a, b2) => dist2(a.x, a.y, from.x, from.y) - dist2(b2.x, b2.y, from.x, from.y))
+            const target = pool.find(e => !hitSet.has(e))
+            if (!target) break
+            hitSet.add(target)
+            this.zapFx(from.x, from.y, target.x, target.y)
+            if (totalHits < 5) this.playFxSheet('fx_zap', target.x, target.y, { size: 58 + mTier * 8, tint: 0xd4ecff, depth: 11 })
+            if (s.slow) this.applySlow(target, s.slow, s.slowDur || 0.6)
+            if ((s.empowered || mTier >= 2) && (s.stunDur || mTier >= 2)) {
+              this.applyTurretStun(target, s.stunDur || 0.32, 2.4)
+            }
+            this.damageEnemy(target, dmg * Math.pow(0.78, hit), 'zap')
+            from = target
+            pool = this.enemiesNear(from.x, from.y, 165)
+            hit++
+            totalHits++
+          }
+        }
+        // Merge III Tesla: Storm Nova electric shockwave ring!
+        if (mTier >= 3) {
+          this.addRing(t.x, t.y, s.range * 0.92, 0x9ce2ff, 0.38, 5)
+          this.addRing(t.x, t.y, s.range * 0.56, 0xffffff, 0.28, 3)
+          for (const e of initPool) this.damageEnemy(e, dmg * 0.45, 'zap')
         }
         this.playAt('zap', t.x)
-        return hit > 0
+        return totalHits > 0
       }
       case 'cone': {
-        const arc = Phaser.Math.DegToRad((w.arc || 55) * (s.arcMul || 1))
+        const jetAngles = mTier >= 3 ? [-0.30, 0, 0.30] : mTier === 2 ? [-0.22, 0.22] : [0]
+        const effRange = s.range * (mTier >= 1 ? 1.12 : 1)
+        const arc = Phaser.Math.DegToRad((w.arc || 55) * (s.arcMul || 1) * (1 + mTier * 0.1))
         let any = false
-        for (const e of this.enemiesNear(t.x, t.y, s.range)) {
+        for (const e of this.enemiesNear(t.x, t.y, effRange)) {
           const a = Math.atan2(e.y - t.y, e.x - t.x)
-          let d = Math.abs((a - fireAng) % (Math.PI * 2))
-          if (d > Math.PI) d = Math.PI * 2 - d
-          if (d < arc / 2 + 0.25) {
-            e.dotDps = Math.max(e.dotDps, (s.dot || dmg) * buff)
-            e.dotUntil = this.time + (s.dotDur || 2)
-            e.dotKind = 'fire'
+          const hitJet = jetAngles.some(off => {
+            let d = Math.abs((a - (fireAng + off)) % (Math.PI * 2))
+            if (d > Math.PI) d = Math.PI * 2 - d
+            return d < arc / 2 + 0.25
+          })
+          if (hitJet) {
+            this.applyElementalDot(e, (s.dot || dmg) * buff, s.dotDur || 2.5, 'fire')
             this.damageEnemy(e, dmg * 0.35, 'dot')
             any = true
           }
         }
         if (any) {
-          this.spawnMuzzleFlash(t, mx, my, false)
-          this.coneFx(t.x, t.y, fireAng, s.range)
-          const ex = t.x + Math.cos(fireAng) * s.range * 0.7, ey = t.y + Math.sin(fireAng) * s.range * 0.7
-          this.burst(ex, ey, 0xf07830, 7, 170)
-          this.burst(ex, ey, 0xffc46a, 4, 120)
+          this.spawnMuzzleFlash(t, mx, my, mTier >= 2)
+          for (const off of jetAngles) {
+            this.coneFx(t.x, t.y, fireAng + off, effRange)
+          }
+          const ex = t.x + Math.cos(fireAng) * effRange * 0.7, ey = t.y + Math.sin(fireAng) * effRange * 0.7
+          this.burst(ex, ey, 0xf07830, 7 + mTier * 2, 170)
+          this.burst(ex, ey, 0xffc46a, 4 + mTier, 120)
           this.playAt('flame', t.x)
-          if (this.time - (t._poolAt || 0) > 1.1) {
+          if (this.time - (t._poolAt || 0) > (mTier >= 3 ? 0.85 : 1.1)) {
             t._poolAt = this.time
-            const px = t.x + Math.cos(fireAng) * s.range * 0.62
-            const py = t.y + Math.sin(fireAng) * s.range * 0.62
-            this.addHazardPool(px, py, 86, s.dot || 8, s.dotDur || 3, 2.6)
+            const px = t.x + Math.cos(fireAng) * effRange * 0.62
+            const py = t.y + Math.sin(fireAng) * effRange * 0.62
+            this.addHazardPool(px, py, 86 + mTier * 10, s.dot || 8, s.dotDur || 3, 2.8)
           }
         }
         return any
       }
       case 'hydro': {
-        const arc = Phaser.Math.DegToRad(w.arc || 68)
+        const arc = Phaser.Math.DegToRad((w.arc || 68) * (1 + mTier * 0.14))
         let any = false
-        const kb = s.knockback || 115
+        const kb = (s.knockback || 115) * (1 + mTier * 0.18)
         for (const e of this.enemiesNear(t.x, t.y, s.range)) {
           const a = Math.atan2(e.y - t.y, e.x - t.x)
           let d = Math.abs((a - fireAng) % (Math.PI * 2))
@@ -5359,13 +6111,16 @@ export class GraveyardGame {
           }
         }
         if (any) {
-          this.spawnMuzzleFlash(t, mx, my, false)
+          this.spawnMuzzleFlash(t, mx, my, mTier >= 2)
           if (this.scene.textures.exists('hydro_stream')) {
-            const hs = this.scene.add.image(mx, my, 'hydro_stream')
-              .setDepth(10.8).setOrigin(0.08, 0.5).setRotation(fireAng)
-              .setDisplaySize(s.range * 1.02, s.range * 0.58).setAlpha(0.9)
-            this.fxLayer.add(hs)
-            this.effects.push({ sprite: hs, life: 0.22, maxLife: 0.22, fadeOnly: true, baseAlpha: 0.9 })
+            const jets = mTier >= 2 ? [-0.16, 0.16] : [0]
+            for (const off of jets) {
+              const hs = this.scene.add.image(mx, my, 'hydro_stream')
+                .setDepth(10.8).setOrigin(0.08, 0.5).setRotation(fireAng + off)
+                .setDisplaySize(s.range * 1.02, s.range * (0.58 + mTier * 0.08)).setAlpha(0.9)
+              this.fxLayer.add(hs)
+              this.effects.push({ sprite: hs, life: 0.22, maxLife: 0.22, fadeOnly: true, baseAlpha: 0.9 })
+            }
           } else {
             this.addRing(mx, my, s.range * 0.65, 0x7ecae0, 0.22, 4)
           }
@@ -5374,16 +6129,21 @@ export class GraveyardGame {
         return any
       }
       case 'beam': {
-        // hitscan along lane line, pierces
+        const beamOffsets = mTier >= 2 ? [-0.07, 0.07] : [0]
+        const widthTol = 26 + mTier * 8
         for (const e of this.enemiesNear(t.x, t.y, s.range)) {
           const a = Math.atan2(e.y - t.y, e.x - t.x)
-          let d = Math.abs((a - fireAng) % (Math.PI * 2))
-          if (d > Math.PI) d = Math.PI * 2 - d
           const dist = Math.hypot(e.x - t.x, e.y - t.y)
-          if (d * dist < 26) this.damageEnemy(e, dmg, 'beam')
+          if (beamOffsets.some(off => {
+            let d = Math.abs((a - (fireAng + off)) % (Math.PI * 2))
+            if (d > Math.PI) d = Math.PI * 2 - d
+            return d * dist < widthTol
+          })) {
+            this.damageEnemy(e, dmg, 'beam')
+          }
         }
-        this.beamFx(mx, my, fireAng, s.range)
-        this.addRing(mx, my, 16, 0xfff0c4, 0.14, 2.5)
+        for (const off of beamOffsets) this.beamFx(mx, my, fireAng + off, s.range)
+        this.addRing(mx, my, 16 + mTier * 5, 0xfff0c4, 0.14, 2.5)
         this.playAt('laser', t.x)
         return true
       }
@@ -5392,16 +6152,18 @@ export class GraveyardGame {
         if (!targets.length) return false
         if (w.kind === 'holy') {
           this.playFxSheet('fx_holy', t.x, t.y, { size: s.range * 1.6, tint: 0xfbe196, depth: 11 })
-          this.addRing(t.x, t.y, s.range, 0xf3d478, 0.42, 4.5)
+          this.addRing(t.x, t.y, s.range, 0xf3d478, 0.42, 4.5 + mTier)
+          if (mTier >= 2) this.addRing(t.x, t.y, s.range * 0.62, 0xfff4d0, 0.3, 3.2)
           this.playAt('holyBell', t.x, { volume: 0.75 })
         } else {
           this.playFxSheet('fx_frost_nova', t.x, t.y, { size: s.range * 1.85, tint: 0xcab0e8, depth: 11 })
-          this.addRing(t.x, t.y, s.range, 0xb89ad8, 0.4, 4)
+          this.addRing(t.x, t.y, s.range, 0xb89ad8, 0.4, 4 + mTier)
+          if (mTier >= 2) this.addRing(t.x, t.y, s.range * 0.62, 0xe8d8ff, 0.3, 3.2)
           this.playAt('ability', t.x, { volume: 0.8 })
         }
         for (const e of targets) {
           this.damageEnemy(e, dmg, 'aoe')
-          if (w.kind === 'holy') e.stunUntil = Math.max(e.stunUntil, this.time + 0.7)
+          if (w.kind === 'holy') this.applyTurretStun(e, 0.7 + mTier * 0.15, 2.2)
           else if (s.slow) this.applySlow(e, s.slow, s.slowDur || 1.2)
         }
         return true
@@ -5410,8 +6172,9 @@ export class GraveyardGame {
         const targets = this.enemiesNear(t.x, t.y, s.range)
         if (!targets.length) return false
         for (const e of targets) this.damageEnemy(e, dmg, 'aoe')
-        this.addRing(t.x, t.y, s.range * 0.9, 0xd8cfc0, 0.14, 3.5)
-        this.burst(t.x, t.y, 0xd8c9a3, 7, 150)
+        this.addRing(t.x, t.y, s.range * 0.9, 0xd8cfc0, 0.14, 3.5 + mTier)
+        if (mTier >= 2) this.addRing(t.x, t.y, s.range * 0.58, 0xf2c878, 0.16, 2.5)
+        this.burst(t.x, t.y, 0xd8c9a3, 7 + mTier * 2, 150)
         this.playAt('shredder', t.x)
         return true
       }
@@ -5446,18 +6209,22 @@ export class GraveyardGame {
           : 'proj_stream'
     const tex = this.scene.textures.exists(prefTex) ? prefTex : fallbackTex
     this.shotsFired = (this.shotsFired || 0) + 1
+    const mTier = clamp(Math.floor(Number(t.mergeTier) || 0), 0, MAX_MERGE_TIER)
     const sprite = this.acquireProjSprite(tex, x, y, angle)
-    if (w.kind === 'acid') sprite.setTint(0x9fd068)
-    else if (w.kind === 'venom' && tex !== 'proj_venom') sprite.setTint(0x78c858)
-    else if (w.kind === 'gatling') sprite.setTint(0xf5d482).setScale(1.05, 0.9)
-    else if (w.kind === 'sniper') sprite.setTint(0xfff0c4).setScale(1.3, 0.85)
-    const speed = s.projSpeed || w.projSpeed || 700
+    const scaleBoost = (opts.scaleMul || 1) * (1 + mTier * 0.14)
+    if (w.kind === 'acid') sprite.setTint(0x9fd068).setScale(scaleBoost)
+    else if (w.kind === 'venom' && tex !== 'proj_venom') sprite.setTint(0x78c858).setScale(scaleBoost)
+    else if (w.kind === 'gatling') sprite.setTint(0xf5d482).setScale(1.05 * scaleBoost, 0.9 * scaleBoost)
+    else if (w.kind === 'sniper' || opts.railLance) sprite.setTint(0xfff0c4).setScale(1.35 * scaleBoost, 0.9 * scaleBoost)
+    else if (opts.megaShell) sprite.setTint(0xffe09c).setScale(scaleBoost * 1.15)
+    else if (scaleBoost !== 1) sprite.setScale(scaleBoost)
+    const speed = (s.projSpeed || w.projSpeed || 700) * (opts.speedMul || 1)
     const range = s.range || 320
-    const isLob = w.kind === 'mortar' || w.kind === 'magma'
     let tx, ty
     if (opts.target && !opts.target.dead) {
       const pp = this.predictedPos(opts.target, t.x, t.y, speed)
-      tx = pp.x; ty = pp.y
+      tx = pp.x + (opts.spreadOffset ? -Math.sin(angle) * opts.spreadOffset * 0.3 : 0)
+      ty = pp.y + (opts.spreadOffset ? Math.cos(angle) * opts.spreadOffset * 0.3 : 0)
       // Clamp impact point inside real range (ring == reach, exactly).
       const dd = Math.hypot(tx - t.x, ty - t.y)
       const maxD = range * 0.97
@@ -5467,13 +6234,17 @@ export class GraveyardGame {
       ty = t.y + Math.sin(angle) * range * 0.92
     }
     const flyDist = Math.max(40, Math.hypot(tx - x, ty - y))
+    const aoeVal = (s.aoe || 0) * (opts.aoeMul || 1)
     this.projectiles.push({
       sprite, x, y, prevX: x, prevY: y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-      speed, dmg, kind: w.kind, aoe: s.aoe || 0, pierce: s.pierce || 0,
+      speed, dmg, kind: w.kind, aoe: aoeVal, pierce: (s.pierce || 0) + (opts.pierceAdd || 0),
       slow: s.slow || 0, slowDur: s.slowDur || 0, dot: s.dot || 0, dotDur: s.dotDur || 0,
       stunDur: s.stunDur || 0,
       knockback: w.kind === 'harpoon' ? 70 : (s.knockback || 0),
-      cluster: s.cluster || 0,
+      cluster: opts.clusterOverride != null ? opts.clusterOverride : (s.cluster || 0),
+      mergeTier: mTier,
+      megaShell: !!opts.megaShell,
+      railLance: !!opts.railLance,
       target: opts.target || null,
       life: Math.max(0.05, (range - 26) / speed), // muzzle offset 26: max reach == range ring
       hitSet: new Set(),
@@ -5531,9 +6302,7 @@ export class GraveyardGame {
           if (isMagma) {
             this.addHazardPool(p.tx, p.ty, rad * 0.72, p.dot || 13, p.dotDur || 4, 4.4)
             for (const e of this.enemiesNear(p.tx, p.ty, rad)) {
-              e.dotDps = Math.max(e.dotDps, p.dot || 13)
-              e.dotUntil = Math.max(e.dotUntil, this.time + (p.dotDur || 4))
-              e.dotKind = 'fire'
+              this.applyElementalDot(e, p.dot || 13, p.dotDur || 4, 'fire')
             }
           } else {
             this.addDecal(p.tx, p.ty, rad * 0.45, 0x2a1c10, 0.36, 9)
@@ -5584,22 +6353,33 @@ export class GraveyardGame {
             }
           }
         }
-        if ((p.kind === 'shell' || p.kind === 'torpedo' || p.kind === 'flak') && p.trailTimer <= 0 && this.effects.length < 180) {
+        const mt = p.mergeTier || 0
+        const trailCap = Math.round(180 * this.fxBudget())
+        if ((p.kind === 'shell' || p.kind === 'torpedo' || p.kind === 'flak') && p.trailTimer <= 0 && this.effects.length < trailCap) {
           p.trailTimer = p.kind === 'torpedo' ? 0.04 : 0.048
           this.spawnPuff(
-            p.x, p.y, 0.2, 0.32, 0.24,
-            p.kind === 'torpedo' ? 0xd2eef5 : 0xeae2d2,
-            p.kind === 'torpedo' ? 0.65 : 0.56
+            p.x, p.y, 0.2 + mt * 0.05, 0.34 + mt * 0.09, 0.24,
+            p.megaShell ? 0xffd284 : p.kind === 'torpedo' ? 0xd2eef5 : 0xeae2d2,
+            p.kind === 'torpedo' ? 0.65 : 0.58
           )
-        } else if ((p.kind === 'frost' || p.kind === 'cryo') && p.trailTimer <= 0 && this.effects.length < 180) {
+        } else if ((p.kind === 'frost' || p.kind === 'cryo') && p.trailTimer <= 0 && this.effects.length < trailCap) {
           p.trailTimer = 0.05
-          this.spawnPuff(p.x, p.y, 0.16, 0.22, 0.2, 0xc9eef8, 0.55)
-        } else if ((p.kind === 'stream' || p.kind === 'sniper' || p.kind === 'gatling') && this.arcLines.length < 120) {
+          this.spawnPuff(p.x, p.y, 0.16 + mt * 0.04, 0.24 + mt * 0.06, 0.2, 0xc9eef8, 0.58)
+        } else if ((p.kind === 'venom' || p.kind === 'acid') && p.trailTimer <= 0 && this.effects.length < trailCap) {
+          p.trailTimer = 0.055
+          this.spawnPuff(p.x, p.y, 0.14 + mt * 0.03, 0.22 + mt * 0.05, 0.18, 0x9ce264, 0.52)
+        } else if ((p.kind === 'stream' || p.kind === 'sniper' || p.kind === 'gatling' || p.kind === 'harpoon' || p.kind === 'scatter') && this.arcLines.length < 130) {
+          const tCol = p.railLance ? 0xfff09c
+            : p.kind === 'sniper' ? 0xfff6d8
+            : p.kind === 'gatling' ? 0xf5d482
+            : p.kind === 'harpoon' ? 0x8ad8d0
+            : p.kind === 'scatter' ? 0xf0b868
+            : (mt >= 2 ? 0xffe49c : 0xf2e4be)
           this.addLine(
             p.prevX, p.prevY, p.x, p.y,
-            p.kind === 'sniper' ? 0xfff6d8 : p.kind === 'gatling' ? 0xf5d482 : 0xf2e4be,
-            p.kind === 'sniper' ? 4.5 : 3,
-            p.kind === 'sniper' ? 0.14 : 0.09
+            tCol,
+            (p.railLance ? 6 : p.kind === 'sniper' ? 4.5 : 3) + mt * 0.85,
+            p.railLance || p.kind === 'sniper' ? 0.15 : 0.095
           )
         }
 
@@ -5640,16 +6420,15 @@ export class GraveyardGame {
             for (const t of this.enemiesNear(p.x, p.y, p.aoe)) {
               if (p.slow) this.applySlow(t, p.slow, p.slowDur || 1.5)
               if (p.dot) {
-                t.dotDps = Math.max(t.dotDps, p.dot)
-                t.dotUntil = Math.max(t.dotUntil, this.time + p.dotDur)
-                t.dotKind = (p.kind === 'acid' || p.kind === 'venom') ? 'acid' : 'fire'
+                const dk = (p.kind === 'acid' || p.kind === 'venom') ? 'acid' : 'fire'
+                this.applyElementalDot(t, p.dot, p.dotDur || 3, dk)
               }
             }
             if (p.kind === 'acid') {
               this.acidPuddle(p.x, p.y, p)
               this.playAt('acid', p.x)
             } else if (p.kind === 'torpedo') {
-              this.explodeAt(p.x, p.y, p.aoe, p.dmg, 0x8ccad8, true)
+              this.explodeAt(p.x, p.y, p.aoe, p.dmg, 0x8ccad8, true, null, p.cluster || 0)
               this.spawnPuff(p.x, p.y, 0.45, 1.35, 0.34, 0xf2f8fa, 0.92)
               this.playAt('explosion', p.x)
             } else if (p.kind === 'frost') {
@@ -5657,7 +6436,8 @@ export class GraveyardGame {
               this.addRing(p.x, p.y, p.aoe * 0.9, 0x9cd8e8, 0.24, 2.5)
               for (const t of this.enemiesNear(p.x, p.y, p.aoe)) this.damageEnemy(t, p.dmg, 'aoe')
             } else {
-              this.explodeAt(p.x, p.y, p.aoe, p.dmg, 0xe08a4c, p.kind === 'shell', null, p.cluster || 0)
+              this.explodeAt(p.x, p.y, p.aoe, p.dmg, p.megaShell ? 0xffd278 : 0xe08a4c, p.kind === 'shell' || p.megaShell, p.megaShell ? 320 : null, p.cluster || 0)
+              if (p.megaShell) this.addRing(p.x, p.y, p.aoe * 1.35, 0xffe8a0, 0.42, 5.5)
               this.playAt('explosion', p.x)
             }
             p.dead = true
@@ -5673,14 +6453,18 @@ export class GraveyardGame {
             if (p.kind === 'harpoon' && p.stunDur) e.stunUntil = Math.max(e.stunUntil, this.time + p.stunDur)
           }
           if (p.dot) {
-            e.dotDps = Math.max(e.dotDps, p.dot)
-            e.dotUntil = Math.max(e.dotUntil, this.time + (p.dotDur || 3))
-            e.dotKind = (p.kind === 'acid' || p.kind === 'venom') ? 'acid' : 'fire'
+            const dk = (p.kind === 'acid' || p.kind === 'venom') ? 'acid' : 'fire'
+            this.applyElementalDot(e, p.dot, p.dotDur || 3, dk)
           }
-          if (this.time - this.lastImpactFx > 0.06 || p.kind === 'sniper' || p.kind === 'harpoon' || p.kind === 'cryo') {
+          if (this.time - this.lastImpactFx > 0.06 || p.kind === 'sniper' || p.kind === 'harpoon' || p.kind === 'cryo' || p.railLance) {
             this.lastImpactFx = this.time
-            this.playFxSheet('fx_impact', e.x, e.y, { size: (p.kind === 'sniper' || p.kind === 'harpoon') ? 78 : 52, angle: Math.atan2(p.vy, p.vx), depth: 10.5 })
-            this.burst(e.x, e.y, p.kind === 'cryo' || p.kind === 'frost' ? 0xcfeef8 : 0xffe2a0, 4, 150)
+            const mtBoost = 1 + (p.mergeTier || 0) * 0.22
+            const impCol = p.kind === 'cryo' || p.kind === 'frost' ? 0xcfeef8
+              : (p.kind === 'venom' || p.kind === 'acid') ? 0x9ce264
+              : p.kind === 'harpoon' ? 0x8ce8dc
+              : 0xffe2a0
+            this.playFxSheet('fx_impact', e.x, e.y, { size: ((p.kind === 'sniper' || p.kind === 'harpoon' || p.railLance) ? 78 : 52) * mtBoost, angle: Math.atan2(p.vy, p.vx), depth: 10.5 })
+            this.burst(e.x, e.y, impCol, 4 + (p.mergeTier || 0) * 2, 150)
           }
           this.damageEnemy(e, p.dmg, p.kind)
           // Modest micro-cleave in tight packs (capped at 4 neighbors) so durable
@@ -5719,9 +6503,7 @@ export class GraveyardGame {
     this.playFxSheet('fx_acid', x, y, { size: 155, depth: 10.5 })
     this.addDecal(x, y, 76, 0x7da442, 0.34, 4.5)
     for (const e of this.enemiesNear(x, y, 78)) {
-      e.dotDps = Math.max(e.dotDps, p.dot || p.dmg)
-      e.dotUntil = Math.max(e.dotUntil, this.time + (p.dotDur || 3))
-      e.dotKind = 'acid'
+      this.applyElementalDot(e, p.dot || p.dmg, p.dotDur || 3, 'acid')
       this.applySlow(e, 0.25, 2)
       this.damageEnemy(e, p.dmg * 0.5, 'dot')
     }
@@ -5964,23 +6746,33 @@ export class GraveyardGame {
 
   spawnMuzzleFlash(t, mx, my, isBig = false) {
     if (!this.scene) return
-    if (this.scene.textures.exists('muzzle_cone')) {
-      const cone = this.acquireFxImage('muzzle_cone', mx, my, 10.8)
-        .setOrigin(0.1, 0.5).setRotation(t.angle)
-        .setDisplaySize(isBig ? 128 : 84, isBig ? 72 : 46)
-      this.effects.push({ sprite: cone, life: 0.085, maxLife: 0.085, fadeOnly: true, baseAlpha: 0.95, pooled: true })
+    const mTier = clamp(Math.floor(Number(t.mergeTier) || 0), 0, MAX_MERGE_TIER)
+    const tierMul = 1 + mTier * 0.24
+    const wKind = t.weapon?.kind || 'stream'
+    const flashTints = {
+      shell: 0xffc66e, mortar: 0xffb85c, magma: 0xff7e38, cone: 0xff943c,
+      stream: 0xfff0c4, gatling: 0xf5d472, sniper: 0xfff8d8, scatter: 0xf2ba68,
+      cryo: 0xb8f0ff, frost: 0xb8f0ff, hydro: 0x9ce2f2, torpedo: 0x9ce2f2,
+      harpoon: 0xb8ece4, venom: 0xa4e868, acid: 0xa4e868,
     }
-    if (this.scene.textures.exists('torch_pool') && this.effects.length < 180) {
-      const size = isBig ? 150 : 120
-      const glow = this.scene.add.image(mx, my, 'torch_pool').setDepth(1.9).setDisplaySize(size, size).setAlpha(0.32)
+    const fTint = flashTints[wKind] || 0xffe4a8
+    if (this.scene.textures.exists('muzzle_cone') && this.effects.length < Math.round(180 * this.fxBudget())) {
+      const cone = this.acquireFxImage('muzzle_cone', mx, my, 10.8)
+        .setOrigin(0.1, 0.5).setRotation(t.angle).setTint(fTint)
+        .setDisplaySize((isBig ? 128 : 84) * tierMul, (isBig ? 72 : 46) * tierMul)
+      this.effects.push({ sprite: cone, life: 0.09, maxLife: 0.09, fadeOnly: true, baseAlpha: 0.96, pooled: true })
+    }
+    if (this.scene.textures.exists('torch_pool') && this.effects.length < Math.round(160 * this.fxBudget())) {
+      const size = (isBig ? 150 : 120) * tierMul
+      const glow = this.scene.add.image(mx, my, 'torch_pool').setDepth(1.9).setTint(fTint).setDisplaySize(size, size).setAlpha(0.32)
       this.effects.push({ sprite: glow, life: 0.1, maxLife: 0.1, fadeOnly: true, baseAlpha: 0.32 })
     }
-    // Snappy barrel squash-stretch on fire
+    // Snappy barrel squash-stretch on fire (stronger when merged)
     if (t.sprite?.active) {
       const base = this.turretBaseScale(t)
       this.scene.tweens.killTweensOf(t.sprite)
-      t.sprite.setScale(base * 0.88, base * 1.14)
-      this.scene.tweens.add({ targets: t.sprite, scaleX: base, scaleY: base, duration: 110, ease: 'Quad.Out' })
+      t.sprite.setScale(base * (0.88 - mTier * 0.02), base * (1.14 + mTier * 0.03))
+      this.scene.tweens.add({ targets: t.sprite, scaleX: base, scaleY: base, duration: 115, ease: 'Quad.Out' })
     }
   }
 
@@ -6527,9 +7319,7 @@ export class GraveyardGame {
       if (pool.tickTimer <= 0 && !this.demoMode && this.state === 'battle') {
         pool.tickTimer = 0.25
         for (const e of this.enemiesNear(pool.x, pool.y, pool.radius)) {
-          e.dotDps = Math.max(e.dotDps, pool.dot || 12)
-          e.dotUntil = Math.max(e.dotUntil, this.time + (pool.dotDur || 3))
-          e.dotKind = 'fire'
+          this.applyElementalDot(e, pool.dot || 12, pool.dotDur || 3, 'fire')
           this.damageEnemy(e, (pool.dot || 12) * 0.25, 'dot')
         }
       }
@@ -6660,28 +7450,96 @@ export class GraveyardGame {
     for (const t of this.turrets) {
       const lv = this.weaponLevel(t.weapon.id)
       t.level = lv
+      const mTier = clamp(Math.floor(Number(t.mergeTier) || 0), 0, MAX_MERGE_TIER)
+      const mt = mergeTierInfo(mTier)
       const tier = Math.floor(lv / 5) // 0..5 mastery milestones (Lv5/10/15/20/25)
-      if (tier >= 1) {
-        const ringCol = tierCols[Math.min(tierCols.length - 1, tier)]
-        const rInner = mesa ? 21 : 29
-        // Subtle flat aura glow disc at milestones (never neon)
-        g.fillStyle(ringCol, tier >= 4 ? 0.16 : tier >= 2 ? 0.12 : 0.08)
-        g.fillCircle(t.x, t.y, rInner + (tier >= 3 ? 5 : 2))
-        g.lineStyle(2.4, 0x1b140d, 0.85)
-        g.strokeCircle(t.x, t.y, rInner + 2)
-        g.lineStyle(2.2, ringCol, 0.94)
-        g.strokeCircle(t.x, t.y, rInner)
-        if (tier >= 3) {
+      const rBase = (mesa ? 21 : 29) * mt.scaleMul
+
+      if (tier >= 1 || mTier >= 1) {
+        const ringCol = mTier >= 1 ? (mt.ringColor || 0xf2c84b) : tierCols[Math.min(tierCols.length - 1, tier)]
+        g.fillStyle(ringCol, mTier >= 3 ? 0.18 : (tier >= 4 || mTier >= 2) ? 0.13 : 0.08)
+        g.fillCircle(t.x, t.y, rBase + (tier >= 3 || mTier >= 2 ? 4 : 2))
+        g.lineStyle(2.4, 0x1b140d, 0.88)
+        g.strokeCircle(t.x, t.y, rBase + 2)
+        g.lineStyle(2.3, ringCol, 0.96)
+        g.strokeCircle(t.x, t.y, rBase)
+        if (tier >= 3 || mTier >= 2) {
           g.lineStyle(1.6, ringCol, 0.65)
-          g.strokeCircle(t.x, t.y, rInner + 5)
+          g.strokeCircle(t.x, t.y, rBase + 5)
         }
       }
-      if (lv <= 1) continue
-      // Compact 1..5 pips: shows Mastery milestones unlocked (or 1 pip while Lv2-4)
+
+      // Charge glow before heavy shots
+      if ((t.chargeFrac || 0) > 0.05 && this.state === 'battle') {
+        const cf = t.chargeFrac
+        const ang = t.angle || 0
+        const mode = t.weapon.aimMode || 'fixed'
+        const cx = (mode === 'aura' || mode === 'spin') ? t.x : t.x + Math.cos(ang) * (24 + mTier * 4)
+        const cy = (mode === 'aura' || mode === 'spin') ? t.y : t.y + Math.sin(ang) * (24 + mTier * 4)
+        const cCol = t.weapon.kind === 'cryo' ? 0x9eeeff : t.weapon.kind === 'magma' ? 0xff8c3c : 0xffe48c
+        g.fillStyle(cCol, 0.35 + cf * 0.45)
+        g.fillCircle(cx, cy, (4 + cf * 7) * (1 + mTier * 0.2))
+        g.lineStyle(2, 0xffffff, 0.4 + cf * 0.5)
+        g.strokeCircle(cx, cy, (14 - cf * 8) * (1 + mTier * 0.2))
+      }
+
+      // Mid-level Unique Attack (Lv13+) small cooldown indicator arc + pre-fire telegraph
+      if (lv >= UNIQUE_ATTACK_LEVEL) {
+        const u = weaponUniqueAttack(t.weapon)
+        const uCol = hexToInt(u.color, 0xf2c84b)
+        const arcR = rBase + 7.5
+        if (this.state === 'battle') {
+          const cd = Math.max(0, t.uniqueCd ?? 0)
+          const prog = clamp(1 - cd / Math.max(1, u.cooldown), 0, 1)
+          g.lineStyle(3, 0x120e0a, 0.85)
+          g.beginPath(); g.arc(t.x, t.y, arcR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog, false); g.strokePath()
+          g.lineStyle(2.2, prog >= 0.98 ? 0xfff8d0 : uCol, 0.95)
+          g.beginPath(); g.arc(t.x, t.y, arcR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog, false); g.strokePath()
+          if ((t.uniqueTelegraph || 0) > 0) {
+            const tf = t.uniqueTelegraph
+            g.lineStyle(3.5, uCol, 0.55 + tf * 0.45)
+            g.strokeCircle(t.x, t.y, arcR + 4 + Math.sin(this.time * 24) * 2.5)
+          }
+        } else {
+          // Build phase subtle unlocked pip on top-left
+          g.fillStyle(0x120e0a, 1); g.fillCircle(t.x - rBase * 0.72, t.y - rBase * 0.72, 5.2)
+          g.fillStyle(uCol, 1); g.fillCircle(t.x - rBase * 0.72, t.y - rBase * 0.72, 3.2)
+        }
+      }
+
+      // Crisp non-rotating Merge Tier Roman numeral badge (I / II / III) at top-right!
+      if (mTier >= 1) {
+        const bx = t.x + rBase * 0.76
+        const by = t.y - rBase * 0.76
+        const bw = mTier === 3 ? 22 : mTier === 2 ? 18 : 14
+        const bh = 13
+        const bgCol = mTier === 3 ? 0xf2c84b : mTier === 2 ? 0x6ab8d8 : 0xc99742
+        g.fillStyle(0x120e0a, 1)
+        g.fillRoundedRect(bx - bw / 2 - 1.5, by - bh / 2 - 1.5, bw + 3, bh + 3, 4)
+        g.fillStyle(bgCol, 1)
+        g.fillRoundedRect(bx - bw / 2, by - bh / 2, bw, bh, 3)
+        // Vector Roman strokes (I / II / III) in crisp dark ink
+        g.lineStyle(2, 0x120e0a, 1)
+        const spacing = 4.2
+        const sx0 = bx - ((mTier - 1) * spacing) / 2
+        for (let i = 0; i < mTier; i++) {
+          const ix = sx0 + i * spacing
+          g.beginPath(); g.moveTo(ix, by - 3.6); g.lineTo(ix, by + 3.6); g.strokePath()
+        }
+        // Top & bottom serifs
+        g.lineStyle(1.4, 0x120e0a, 1)
+        g.beginPath()
+        g.moveTo(sx0 - 2.4, by - 3.6); g.lineTo(sx0 + (mTier - 1) * spacing + 2.4, by - 3.6)
+        g.moveTo(sx0 - 2.4, by + 3.6); g.lineTo(sx0 + (mTier - 1) * spacing + 2.4, by + 3.6)
+        g.strokePath()
+      }
+
+      if (lv <= 1 && mTier <= 0) continue
+      // Compact 1..5 pips below turret
       const pips = Math.max(1, tier)
       const gap = mesa ? 6.5 : 8
       const startX = t.x - ((pips - 1) * gap) / 2
-      const py = t.y + (mesa ? 19 : 25)
+      const py = t.y + rBase - 1
       const col = tierCols[Math.min(tierCols.length - 1, tier)]
       for (let i = 0; i < pips; i++) {
         g.fillStyle(0x241a10, 1)
@@ -6881,6 +7739,11 @@ export class GraveyardGame {
       }
     }
     if (this.state === 'battle') {
+      this._cdShaveResetTimer = (this._cdShaveResetTimer || 0) + dt
+      if (this._cdShaveResetTimer >= 1) {
+        this._cdShaveResetTimer = 0
+        this._cdShavedThisSec = 0
+      }
       if (this.recentLeakTimer > 0) {
         this.recentLeakTimer -= dt
         if (this.recentLeakTimer <= 0) { this.recentLeakTimer = 0; this.recentLeakCount = 0 }
@@ -6986,6 +7849,21 @@ export class GraveyardGame {
       layoutName: this.baseMap?.layoutName || '',
       planEvent: this.plan?.event || null,
       leaks: this.leaks || 0,
+      combos: { ...(this.comboStats || { shatter: 0, toxic: 0 }) },
+      uniqueAttacksFired: this.uniqueAttacksFired || 0,
+      abilityCharge: Math.round((this.abilityCharge || 0) * 100),
+      mergeHintShown: !!this._hintSeen?.merge,
+      turretDetails: (this.turrets || []).map(t => ({
+        id: t.weapon.id,
+        level: this.weaponLevel(t.weapon.id),
+        mergeTier: t.mergeTier || 0,
+        pattern: mergePatternFor(t.weapon, t.mergeTier || 0),
+        texKey: t.sprite?.texture?.key || '',
+        scale: Math.round((t.sprite?.scaleX || 1) * 100) / 100,
+        uniqueUnlocked: this.weaponLevel(t.weapon.id) >= UNIQUE_ATTACK_LEVEL,
+        x: Math.round(t.x),
+        y: Math.round(t.y),
+      })),
       sampleEnemy: this.enemies[0] ? { edgeId: this.enemies[0].edgeId, s: Math.round(this.enemies[0].s || 0), travelled: Math.round(this.enemies[0].travelled || 0), x: Math.round(this.enemies[0].x), y: Math.round(this.enemies[0].y) } : null,
     }
   }

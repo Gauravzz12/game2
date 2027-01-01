@@ -1133,7 +1133,7 @@ export function realmUnlockStatus(map, save = {}) {
 // ---------------------------------------------------------------------------
 
 export const WEAPONS = [
-  // Raid 1 Starters (unlockWave: 0)
+  // Raid 1 Starter (unlockWave: 0) — Ballista ONLY at fresh start
   {
     id: 'ballista', name: 'Ballista', shortName: 'Ballista', kind: 'stream', aimMode: 'fixed',
     biome: 'graveyard', biomeNative: false, cost: 25, maxPlaced: 4, unlockWave: 0,
@@ -1143,9 +1143,10 @@ export const WEAPONS = [
     unlock: null, color: '#2f7fe0',
     desc: 'Cheap, fast fixed-lane bolts that punch through two goblins. The backbone of every line.',
   },
+  // Clear Raid 1 (unlockWave: 1)
   {
     id: 'cannon', name: 'Siege Cannon', shortName: 'Cannon', kind: 'shell', aimMode: 'fixed',
-    biome: 'graveyard', biomeNative: false, cost: 60, maxPlaced: 3, unlockWave: 0,
+    biome: 'graveyard', biomeNative: false, cost: 60, maxPlaced: 3, unlockWave: 1,
     range: 370, damage: 27, rate: 0.55, arc: 62, sweep: 0, projSpeed: 660,
     aoe: 90, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1345,11 +1346,40 @@ export const WEAPONS = [
     unlock: { map: 'hollow-bell' }, color: '#e8c95a',
     desc: 'Stationary bell that stuns all nearby foes and cracks both ghost and shield alike.',
   },
+
+  // Specialised Shop/Bundle Sidegrade Weapons (3) — balanced sidegrades, distinct look & pattern
+  {
+    id: 'crystal_ballista', name: 'Crystal Ballista', shortName: 'Crystal', kind: 'stream', aimMode: 'fixed',
+    biome: 'tundra', biomeNative: false, cost: 40, maxPlaced: 3, unlockWave: 0,
+    range: 350, damage: 7.2, rate: 3.1, arc: 56, sweep: 0, projSpeed: 1080,
+    aoe: 0, slow: 0.25, slowDur: 1.5, dot: 0, dotDur: 0, chain: 0, pierce: 3,
+    pellets: 0, knockback: 0, stunDur: 0, shopOnly: true,
+    unlock: { shop: true }, color: '#5ec8e5',
+    desc: 'Frost-tipped crystal bolts that pierce three foes and chill the river. Balanced sidegrade.',
+  },
+  {
+    id: 'golden_cannon', name: 'Golden Cannon', shortName: 'Gold Can', kind: 'shell', aimMode: 'fixed',
+    biome: 'desert', biomeNative: false, cost: 70, maxPlaced: 2, unlockWave: 1,
+    range: 375, damage: 25, rate: 0.54, arc: 62, sweep: 0, projSpeed: 680,
+    aoe: 106, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
+    pellets: 0, knockback: 0, stunDur: 0, goldBonus: 0.15, shopOnly: true,
+    unlock: { shop: true }, color: '#e8c448',
+    desc: 'Gilded siege cannon with wider blast radius and +15% coin bounty on hits.',
+  },
+  {
+    id: 'obsidian_tesla', name: 'Obsidian Coil', shortName: 'Obsidian', kind: 'zap', aimMode: 'aura',
+    biome: 'volcano', biomeNative: false, cost: 90, maxPlaced: 2, unlockWave: 2,
+    range: 310, damage: 8.6, rate: 2.05, arc: 360, sweep: 0, projSpeed: 0,
+    aoe: 0, slow: 0, slowDur: 0, dot: 5.5, dotDur: 2.6, chain: 6, pierce: 0,
+    pellets: 0, knockback: 0, stunDur: 0, shopOnly: true,
+    unlock: { shop: true }, color: '#d47452',
+    desc: 'Volcanic lightning spire chaining 6 arcs that ignite burning embers.',
+  },
 ];
 
 // ---------------------------------------------------------------------------
 // WAVE-GATE & PERMANENT UNLOCK HELPERS
-// Permanent Meta/Map unlocks remain prerequisites; wave gates (unlockWave)
+// Permanent Meta/Map/Shop unlocks remain prerequisites; wave gates (unlockWave)
 // unlock weapons as raids are cleared during a run.
 // ---------------------------------------------------------------------------
 
@@ -1357,6 +1387,10 @@ export function weaponMetaUnlocked(weapon, save = {}, map = null) {
   const w = resolveWeapon(weapon);
   if (!w) return { unlocked: false, reason: 'Meta unlock' };
   if (!w.unlock) return { unlocked: true, reason: null };
+  if (w.unlock.shop) {
+    const owned = Array.isArray(save?.ownedShopWeapons) && save.ownedShopWeapons.includes(w.id);
+    return { unlocked: owned, reason: owned ? null : 'Shop Bundle' };
+  }
   const m = map ? resolveMap(map) : null;
   if (w.biomeNative && w.biome && m && w.biome === m.biome) {
     return { unlocked: true, reason: null };
@@ -1382,12 +1416,12 @@ export function weaponGateStatus(weapon, { clearedRaids = 0, save = {}, map = nu
   const owned = ownedWeapons
     ? (ownedWeapons instanceof Set ? ownedWeapons.has(w.id) : ownedWeapons.includes(w.id))
     : false;
-  const autoUnlock = !w.unlock;
+  const autoUnlock = !w.unlock || !!w.unlock.shop;
   const accessible = meta.unlocked && waveUnlocked;
   let lockLabel = '';
   let lockReasons = [];
   if (!meta.unlocked && !waveUnlocked) {
-    const metaTag = meta.reason === 'Map unlock' ? 'Map' : 'Meta';
+    const metaTag = meta.reason === 'Shop Bundle' ? 'Shop' : (meta.reason === 'Map unlock' ? 'Map' : 'Meta');
     lockLabel = `${metaTag} · Raid ${waveRequired}`;
     lockReasons = [meta.reason, `Clear Raid ${waveRequired}`];
   } else if (!meta.unlocked) {
@@ -1463,6 +1497,9 @@ export const WEAPON_ROLES = {
   quake: ['STUN', 'Shockwave: stun + knockback in every direction.'],
   nova: ['BLAST', '360° shockwave covering multiple branches.'],
   holy: ['STUN', 'Bell stuns everything nearby. Buys your line time.'],
+  crystal_ballista: ['CHILL+PIERCE', 'Crystal bolts pierce 3 goblins and chill the river.'],
+  golden_cannon: ['BLAST+GOLD', 'Wide gilded blast with +15% coin bounty on hits.'],
+  obsidian_tesla: ['CHAIN+BURN', '6-chain volcanic arcs that ignite burning embers.'],
 };
 export function weaponRole(w) {
   const r = WEAPON_ROLES[w?.id] || ['DAMAGE', w?.desc || ''];
@@ -1600,7 +1637,7 @@ export const ENEMIES = [
   },
   {
     id: 'reef_skitter', name: 'Reef Goblin', hp: 15, speed: 122, reward: 0.55,
-    damage: 1, scale: 0.94, fromWave: 1, behavior: 'runner', armor: 0,
+    damage: 1, scale: 0.94, fromWave: 2, behavior: 'runner', armor: 0,
     desc: 'Scuttling armored reef crab that darts past slow cannons.',
   },
   {
@@ -1622,12 +1659,12 @@ export const ENEMIES = [
   // Volcano (4)
   {
     id: 'ash_imp', name: 'Ash Goblin', hp: 14, speed: 126, reward: 0.5,
-    damage: 1, scale: 0.88, fromWave: 1, behavior: 'runner', armor: 0,
+    damage: 1, scale: 0.88, fromWave: 2, behavior: 'runner', armor: 0,
     desc: 'Sprint-born ember fiends that pour out of fissures and shattered golems.',
   },
   {
     id: 'magma_golem', name: 'Magma Goblin', hp: 130, speed: 48, reward: 2,
-    damage: 4, scale: 1.25, fromWave: 1, behavior: 'splitter', armor: 2,
+    damage: 4, scale: 1.25, fromWave: 3, behavior: 'splitter', armor: 2,
     splitInto: 'ash_imp', splitCount: 3,
     desc: 'Cracked basalt colossus that shatters into three Ash Imps when destroyed.',
   },
@@ -1645,7 +1682,7 @@ export const ENEMIES = [
   // Tundra (3)
   {
     id: 'frost_walker', name: 'Frost Goblin', hp: 50, speed: 58, reward: 0.95,
-    damage: 2, scale: 1.06, fromWave: 1, behavior: 'armored', armor: 3, slowResist: 0.55,
+    damage: 2, scale: 1.06, fromWave: 3, behavior: 'armored', armor: 3, slowResist: 0.55,
     desc: 'Icicle-clad Nordic warrior shrugging off half of every slow effect.',
   },
   {
@@ -1662,7 +1699,7 @@ export const ENEMIES = [
   // Jungle (2)
   {
     id: 'goblin_raider', name: 'Goblin Raider', hp: 16, speed: 118, reward: 0.5,
-    damage: 1, scale: 0.92, fromWave: 1, behavior: 'runner', armor: 0,
+    damage: 1, scale: 0.92, fromWave: 2, behavior: 'runner', armor: 0,
     desc: 'Swift masked raider sprinting between mossy ruins in chattering mobs.',
   },
   {
@@ -1674,7 +1711,7 @@ export const ENEMIES = [
   // Desert (2)
   {
     id: 'scarab_swarm', name: 'Scarab Goblin', hp: 15, speed: 120, reward: 0.45,
-    damage: 1, scale: 0.86, fromWave: 1, behavior: 'runner', armor: 0,
+    damage: 1, scale: 0.86, fromWave: 2, behavior: 'runner', armor: 0,
     desc: 'Bronze dune beetles flooding sandstone canyons in tight waves.',
   },
   {
@@ -1942,26 +1979,52 @@ function resolveMap(map) {
 
 /**
  * Plan one raid (scales indefinitely — no campaign wave cap).
- * Raid 1: ~5,000 coming (5,000-6,000 across tiers), sustained stream so the river
- * stays densely packed; durable enemies; steep raid-over-raid escalation.
+ * Gentle Start:
+ *  - Raid 1: basic goblins ONLY, weaker & smaller count, clearable with 3 basic Lv1 Ballistas.
+ *  - Raid 2: introduces fast Runners + big HP/count jump — heavy leaks/defeat unless player adds
+ *    the newly unlocked 4th spot (Cannon!) or upgrades weapons.
+ *  - Raid 3+: gradual enemy introduction (Armored R3, Bombers/Brutes R4, Shield+Boss R5, etc.)
+ *    and full 4,200–130,000 dense goblin river escalation.
  */
 export function wavePlan(map, raid) {
   const m = resolveMap(map);
   const tier = DIFF_TIER[m.difficulty] ?? 0;
   const r = Math.max(1, Math.floor(raid) || 1);
 
-  const total = Math.min(130000, Math.round(5200 * Math.pow(1.16, r - 1) * (1 + tier * 0.04)));
-  // Sustained spawn window (~22s raid 1, growing gradually) so the river packs solid
-  // above 50% alive cap while pacing cleanly through lull/surge/elite/final phases.
-  const spawnWindow = 22 + Math.min(12, (r - 1) * 1.3);
+  let total;
+  let spawnWindow;
+  let hpMul;
+  let rewardMul;
+  let speedMul;
+  let armorBonus;
+  let eliteChance;
+
+  if (r === 1) {
+    total = Math.round(920 * (1 + tier * 0.06));
+    spawnWindow = 24;
+    hpMul = 0.26 * (1 + tier * 0.12);
+    rewardMul = 0.20;
+    speedMul = 0.98 + tier * 0.03;
+    armorBonus = 0;
+    eliteChance = 0;
+  } else if (r === 2) {
+    total = Math.round(2150 * (1 + tier * 0.05));
+    spawnWindow = 24;
+    hpMul = 0.78 * (1 + tier * 0.18);
+    rewardMul = 0.072;
+    speedMul = 1.20 + tier * 0.03;
+    armorBonus = 0;
+    eliteChance = 0.03;
+  } else {
+    total = Math.min(130000, Math.round(4200 * Math.pow(1.18, r - 3) * (1 + tier * 0.04)));
+    spawnWindow = 24 + Math.min(12, (r - 1) * 1.2);
+    hpMul = (2.15 * Math.pow(2.05, Math.min(4, r - 3)) * Math.pow(1.58, Math.max(0, r - 7))) * (1 + tier * 0.22);
+    rewardMul = 0.032 * Math.pow(0.99, r - 3);
+    speedMul = Math.min(2.25, 1.36 + (r - 3) * 0.05 + tier * 0.025);
+    armorBonus = Math.floor((r - 2) / 2) + Math.floor(tier / 2);
+    eliteChance = Math.min(0.36, 0.06 + (r - 2) * 0.032 + tier * 0.018);
+  }
   const interval = spawnWindow / total;
-  const hpMul = (r === 1
-    ? 1
-    : 2.75 * Math.pow(2.38, Math.min(4, r - 2)) * Math.pow(1.62, Math.max(0, r - 6))) * (1 + tier * 0.22);
-  const rewardMul = 0.026 * Math.pow(0.99, r - 1);
-  const speedMul = Math.min(2.25, 1.452 + (r - 1) * 0.048 + tier * 0.025);
-  const armorBonus = Math.floor(Math.max(0, r - 1) / 2) + Math.floor(tier / 2);
-  const eliteChance = r < 2 ? 0.02 : Math.min(0.36, 0.065 + (r - 2) * 0.032 + tier * 0.018);
 
   const boss = r % 5 === 0 ? Math.min(4, Math.floor(r / 5)) : 0;
   const bossHpMul = hpMul * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45) * 1.12;
@@ -1971,24 +2034,30 @@ export function wavePlan(map, raid) {
   const miniHpMul = bossHpMul * 0.28;
 
   const mixTable = BIOME_MIX[m.biome] || BIOME_MIX.graveyard;
-  const effectiveWave = r + tier * 2;
   const mix = [];
-  let weightSum = 0;
-  for (const e of ENEMIES) {
-    const share = mixTable[e.id];
-    if (!share || effectiveWave < e.fromWave) continue;
-    const ramp = Math.min(1, (effectiveWave - e.fromWave + 2) / 3.5);
-    const weight = share * ramp;
-    mix.push({ enemy: e.id, weight });
-    weightSum += weight;
-  }
-  if (weightSum > 0) {
-    for (const entry of mix) entry.weight /= weightSum;
+  if (r === 1) {
+    // Raid 1 is ALWAYS basic normal goblins only so players learn placement cleanly
+    const basicId = m.biome === 'undersea' ? 'drowned' : 'skeleton';
+    mix.push({ enemy: basicId, weight: 1 });
   } else {
-    mix.push({ enemy: 'skeleton', weight: 1 });
+    const effectiveWave = r + (r >= 3 ? tier : 0);
+    let weightSum = 0;
+    for (const e of ENEMIES) {
+      const share = mixTable[e.id];
+      if (!share || effectiveWave < e.fromWave) continue;
+      const ramp = Math.min(1, (effectiveWave - e.fromWave + 1.5) / 3.0);
+      const weight = share * ramp;
+      mix.push({ enemy: e.id, weight });
+      weightSum += weight;
+    }
+    if (weightSum > 0) {
+      for (const entry of mix) entry.weight /= weightSum;
+    } else {
+      mix.push({ enemy: 'skeleton', weight: 1 });
+    }
   }
 
-  const event = boss ? 'boss' : (r % 4 === 3 ? 'elite-surge' : (r % 3 === 2 ? 'golden-rush' : null));
+  const event = boss ? 'boss' : (r >= 3 && r % 4 === 3 ? 'elite-surge' : (r % 3 === 2 ? 'golden-rush' : null));
   return { total, interval, mix, hpMul, bossHpMul, rewardMul, speedMul, armorBonus, eliteChance, boss, bossId, miniBoss, miniHpMul, event };
 }
 
@@ -2068,6 +2137,9 @@ export const MERGE_PATTERNS = {
   quake:       ['Ground Slam',      'Heavy Shockwave',  'Twin Tremor Slam',  'Cataclysm Quake'],
   nova:        ['Soul Pulse',       'Wide Nova Wave',   'Double Astral Ring','Supernova Pulse'],
   holy:        ['Chapel Toll',      'Wide Smite Ring',  'Twin Bell Toll',    'Judgment Sanctum'],
+  crystal_ballista: ['Crystal Bolt', '3-Crystal Fan',    '5-Crystal Pierce',  'Glacier Rail'],
+  golden_cannon:    ['Gilded Shell', '3-Gold Salvo',     'Gilded Cluster',    'Royal Mega Shell'],
+  obsidian_tesla:   ['Ember Arc',    'Ember Chain+ (+2)','Forked Wildfire',   'Volcanic Storm'],
 };
 
 export function mergeTierInfo(tier = 0) {
@@ -2140,6 +2212,9 @@ export const WEAPON_UNIQUE_ATTACKS = {
   quake:       { id: 'tectonic_rupture',name: 'Tectonic Rupture', cooldown: 18, color: '#d89b60', shortDesc: 'Tectonic Rupture every 18s', desc: 'Triggers a double seismic shockwave & stun.' },
   nova:        { id: 'astral_collapse', name: 'Astral Collapse',  cooldown: 18, color: '#b894f2', shortDesc: 'Astral Collapse every 18s',  desc: 'Unleashes dual 360° slowing blast waves.' },
   holy:        { id: 'sanctum_toll',    name: 'Sanctum Toll',     cooldown: 18, color: '#f5dc78', shortDesc: 'Sanctum Toll every 18s',     desc: 'Tolls a wide golden shockwave stunning foes.' },
+  crystal_ballista: { id: 'prism_volley', name: 'Prism Volley',   cooldown: 14, color: '#7ee6ff', shortDesc: 'Prism Volley every 14s',     desc: 'Fires a 9-crystal frost fan that slows & pierces.' },
+  golden_cannon:    { id: 'gilded_barrage', name: 'Gilded Barrage', cooldown: 18, color: '#f5d25c', shortDesc: 'Gilded Barrage every 18s', desc: 'Rains 5 golden shells with bonus coin drops.' },
+  obsidian_tesla:   { id: 'magma_storm', name: 'Magma Storm',     cooldown: 15, color: '#f0864c', shortDesc: 'Magma Storm every 15s',      desc: 'Chains scorching lightning through 14 foes.' },
 };
 
 export function weaponUniqueAttack(weapon) {
@@ -2184,9 +2259,9 @@ export const ABILITY_KILL_CHARGE = {
   overchargeShaveSec: 4.0,
 };
 
-const CHILL_WEAPON_IDS = new Set(['frost', 'cryo_lance', 'hydro_jet']);
-const SHATTER_BLAST_IDS = new Set(['cannon', 'mortar', 'torpedo', 'flak', 'quake', 'nova']);
-const BURN_WEAPON_IDS = new Set(['flamer', 'magma']);
+const CHILL_WEAPON_IDS = new Set(['frost', 'cryo_lance', 'hydro_jet', 'crystal_ballista']);
+const SHATTER_BLAST_IDS = new Set(['cannon', 'mortar', 'torpedo', 'flak', 'quake', 'nova', 'golden_cannon']);
+const BURN_WEAPON_IDS = new Set(['flamer', 'magma', 'obsidian_tesla']);
 const VENOM_WEAPON_IDS = new Set(['blowdart', 'acid', 'coral_spire']);
 
 export function weaponComboTag(weapon) {
@@ -2458,9 +2533,9 @@ export const ELITE_MODS = [
 // ---------------------------------------------------------------------------
 
 export const RUN_CONFIG = {
-  startWeapons: ['ballista', 'cannon'],
+  startWeapons: ['ballista'],
   startAbilities: ['missile'],
-  startSpots: 5,
+  startSpots: 3,
   maxSpotsCap: 24,
   startRerolls: 1,
   skipCoinsBase: 45,
@@ -2560,6 +2635,9 @@ export const WEAPON_EVOLUTIONS = {
   quake:       { name: 'Faultline Slam', desc: 'Lv5: longer stun & heavier knockback.' },
   nova:        { name: 'Astral Pulse',   desc: 'Lv5: wider shockwave & deeper slow.' },
   holy:        { name: 'Cathedral Toll', desc: 'Lv5: longer stun across nearby lanes.' },
+  crystal_ballista: { name: 'Frost Prism', desc: 'Lv5: fires 3 chilling crystal bolts in a fan.' },
+  golden_cannon:    { name: 'Royal Cluster', desc: 'Lv5: shells burst into 4 gilded mini-blasts.' },
+  obsidian_tesla:   { name: 'Cinder Crown', desc: 'Lv5: +2 burning chain jumps across packs.' },
 };
 
 export const WEAPON_EVOLUTIONS_T2 = {
@@ -2586,6 +2664,9 @@ export const WEAPON_EVOLUTIONS_T2 = {
   quake:       { name: 'Cataclysm',       desc: 'Lv10: huge stun & shockwave radius.' },
   nova:        { name: 'Supernova',       desc: 'Lv10: huge 360° blast wave.' },
   holy:        { name: 'Judgment Bell',   desc: 'Lv10: massive stun & smite aura.' },
+  crystal_ballista: { name: 'Glacier Fan', desc: 'Lv10: 5-bolt frost crystal fan + heavy pierce.' },
+  golden_cannon:    { name: 'Treasure Siege', desc: 'Lv10: 6 gilded clusters & +10% blast.' },
+  obsidian_tesla:   { name: 'Caldera Arc', desc: 'Lv10: +3 extra chains & intense burn.' },
 };
 
 // ---------------------------------------------------------------------------
@@ -3322,4 +3403,112 @@ export function generateDraftChoices(ctx = {}) {
       : rolled;
     return applyRarityToCard(e.card, finalRarity, raid, remainingSpots, ctx);
   });
+}
+
+// ---------------------------------------------------------------------------
+// SHOP & GEMS (Simulated Demo Store — NO real payments, NO external checkout)
+// ---------------------------------------------------------------------------
+
+export const SHOP_COIN_PACKS = [
+  { id: 'coins_small',  name: 'Coin Pouch',     coins: 150,  gemCost: 15, desc: '+150 run coins (applied now or at next run start).' },
+  { id: 'coins_medium', name: 'War Chest',      coins: 400,  gemCost: 35, desc: '+400 run coins for rapid weapon upgrades.' },
+  { id: 'coins_large',  name: 'Royal Treasury', coins: 1000, gemCost: 75, desc: '+1,000 run coins to supercharge your arsenal.' },
+];
+
+export const SHOP_GEM_PACKS = [
+  { id: 'gems_handful', name: 'Handful of Gems', gems: 50,  priceLabel: '$0.99 DEMO', tag: 'STARTER',   desc: 'Simulated demo pack. Grants +50 Gems immediately.' },
+  { id: 'gems_pouch',   name: 'Pouch of Gems',   gems: 160, priceLabel: '$2.99 DEMO', tag: 'POPULAR',   desc: 'Simulated demo pack. Grants +160 Gems immediately.' },
+  { id: 'gems_chest',   name: 'Vault of Gems',   gems: 420, priceLabel: '$6.99 DEMO', tag: 'BEST VALUE', desc: 'Simulated demo pack. Grants +420 Gems immediately.' },
+];
+
+export const SHOP_WEAPON_BUNDLES = [
+  {
+    id: 'bundle_crystal_ballista',
+    name: 'Crystal Ballista',
+    weaponIds: ['crystal_ballista'],
+    gemCost: 40,
+    bundlePriceLabel: '$1.99 DEMO',
+    bundleBonusGems: 20,
+    tag: 'SIDEGRADE',
+    desc: 'Frost-tipped crystal bolts (Pierce 3 + 25% Slow). Usable from Raid 1.',
+  },
+  {
+    id: 'bundle_golden_cannon',
+    name: 'Golden Cannon',
+    weaponIds: ['golden_cannon'],
+    gemCost: 60,
+    bundlePriceLabel: '$2.99 DEMO',
+    bundleBonusGems: 30,
+    tag: 'SIDEGRADE',
+    desc: 'Wider blast cannon (AOE 106) with +15% coin bounty. Unlocks after Raid 1.',
+  },
+  {
+    id: 'bundle_obsidian_tesla',
+    name: 'Obsidian Coil',
+    weaponIds: ['obsidian_tesla'],
+    gemCost: 75,
+    bundlePriceLabel: '$3.49 DEMO',
+    bundleBonusGems: 40,
+    tag: 'SIDEGRADE',
+    desc: 'Volcanic lightning spire (Chain 6 + Burn DoT). Unlocks after Raid 2.',
+  },
+  {
+    id: 'bundle_arsenal_all',
+    name: 'Relic Arsenal Pack',
+    weaponIds: ['crystal_ballista', 'golden_cannon', 'obsidian_tesla'],
+    gemCost: 140,
+    bundlePriceLabel: '$4.99 DEMO',
+    bundleBonusGems: 100,
+    tag: 'ALL 3 + GEMS',
+    desc: 'Unlocks all 3 specialised sidegrade weapons (+100 bonus Gems on demo bundle).',
+  },
+];
+
+// ---------------------------------------------------------------------------
+// ACHIEVEMENTS — 12 persistent milestones rewarding Gems & Fangs
+// ---------------------------------------------------------------------------
+
+export const ACHIEVEMENTS = [
+  { id: 'first_blood',   name: 'First Blood',   desc: 'Slay 100 goblins across all runs.',      target: 100,   metric: 'kills',       gems: 10, fangs: 0 },
+  { id: 'horde_slayer',  name: 'Horde Slayer',  desc: 'Slay 2,500 goblins across all runs.',    target: 2500,  metric: 'kills',       gems: 20, fangs: 30 },
+  { id: 'river_reaper',  name: 'River Reaper',  desc: 'Slay 15,000 goblins across all runs.',   target: 15000, metric: 'kills',       gems: 35, fangs: 60 },
+  { id: 'raid_1_clear',  name: 'First Stand',   desc: 'Clear Raid 1 on any map.',               target: 1,     metric: 'maxRaid',     gems: 15, fangs: 10 },
+  { id: 'raid_5_clear',  name: 'Hold the Line', desc: 'Reach Raid 5 on any map.',               target: 5,     metric: 'maxRaid',     gems: 25, fangs: 40 },
+  { id: 'raid_10_clear', name: 'Mesa Veteran',  desc: 'Reach Raid 10 on any map.',              target: 10,    metric: 'maxRaid',     gems: 50, fangs: 80 },
+  { id: 'first_merge',   name: 'Forge Fusion',  desc: 'Merge two turrets into a higher tier.',  target: 1,     metric: 'merges',      gems: 15, fangs: 15 },
+  { id: 'master_smith',  name: 'Master Smith',  desc: 'Buy 25 weapon upgrades with coins.',     target: 25,    metric: 'upgrades',    gems: 20, fangs: 25 },
+  { id: 'boss_bane',     name: 'Boss Bane',     desc: 'Defeat 3 bosses or mini-bosses.',        target: 3,     metric: 'bossesKilled',gems: 25, fangs: 40 },
+  { id: 'realm_walker',  name: 'Realm Walker',  desc: 'Play on 3 different maps.',              target: 3,     metric: 'mapsPlayed',  gems: 20, fangs: 20 },
+  { id: 'escape_artist', name: 'Escape Artist', desc: 'Reach the Keep in Horde Escape.',        target: 1,     metric: 'escapeWins',  gems: 25, fangs: 25 },
+  { id: 'escape_runner', name: 'Dodge Master',  desc: 'Score 500+ in a Horde Escape run.',      target: 500,   metric: 'escapeBest',  gems: 20, fangs: 30 },
+];
+
+export function achievementValue(ach, save = {}) {
+  const stats = save?.stats || {};
+  const aStats = save?.achStats || {};
+  switch (ach?.metric) {
+    case 'kills': return Math.max(0, Math.floor(Number(stats.kills) || 0));
+    case 'maxRaid': {
+      const fromBest = maxBestRaid(save);
+      const fromAch = Math.max(0, Math.floor(Number(aStats.maxRaid) || 0));
+      return Math.max(fromBest, fromAch);
+    }
+    case 'merges': return Math.max(0, Math.floor(Number(aStats.merges) || 0));
+    case 'upgrades': return Math.max(0, Math.floor(Number(aStats.upgrades) || 0));
+    case 'bossesKilled': return Math.max(0, Math.floor(Number(aStats.bossesKilled) || 0));
+    case 'mapsPlayed': return Array.isArray(aStats.mapsPlayed) ? aStats.mapsPlayed.length : 0;
+    case 'escapeWins': return Math.max(0, Math.floor(Number(aStats.escapeWins) || 0));
+    case 'escapeBest': return Math.max(0, Math.floor(Number(aStats.escapeBestScore) || 0));
+    default: return 0;
+  }
+}
+
+export function achievementStatus(ach, save = {}) {
+  const current = achievementValue(ach, save);
+  const target = Math.max(1, Number(ach?.target) || 1);
+  const rec = save?.achievements?.[ach.id] || null;
+  const completed = current >= target || !!rec?.unlockedAt;
+  const claimed = !!rec?.claimed;
+  const pct = Math.min(100, Math.round((Math.min(current, target) / target) * 100));
+  return { current, target, completed, claimed, claimable: completed && !claimed, pct };
 }

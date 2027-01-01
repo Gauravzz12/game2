@@ -5,7 +5,7 @@
 import { getWeaponIconDataUrl } from '../art/textures.js';
 import {
   isRealmUnlocked, realmUnlockStatus, ENEMY_GUIDE, ELITE_MODS, WEAPONS, weaponRole,
-  goblinStyleFor, nextMetaUnlock, MAX_WEAPON_LEVEL, streakTierFor,
+  goblinStyleFor, nextMetaUnlock, MAX_WEAPON_LEVEL, streakTierFor, achievementStatus,
 } from '../data/gameData.js';
 
 const BUILD_STATES = new Set(['build', 'building', 'prep', 'prepare', 'idle', 'placement', 'ready']);
@@ -65,6 +65,9 @@ const WEAPON_SHORT = {
   quake: 'Quake',
   nova: 'Nova',
   holy: 'Bell',
+  crystal_ballista: 'Crystal',
+  golden_cannon: 'Gold Can',
+  obsidian_tesla: 'Obsidian',
 };
 const WEAPON_BY_NAME = {
   'Pit Hole': { id: 'burrow-pit', kind: 'pit', color: '#7d6242' },
@@ -100,6 +103,9 @@ const WEAPON_BY_NAME = {
   'Seismic Slammer': { id: 'quake', kind: 'quake', color: '#a87d52' },
   'Soul Nova': { id: 'nova', kind: 'nova', color: '#b39a7d' },
   'Chapel Bell': { id: 'holy', kind: 'holy', color: '#c8b280' },
+  'Crystal Ballista': { id: 'crystal_ballista', kind: 'stream', color: '#5ec8e5' },
+  'Golden Cannon': { id: 'golden_cannon', kind: 'shell', color: '#e8c448' },
+  'Obsidian Coil': { id: 'obsidian_tesla', kind: 'zap', color: '#d47452' },
 };
 const WEAPON_BY_ID = Object.values(WEAPON_BY_NAME).reduce((acc, w) => {
   if (w.id && !acc[w.id]) acc[w.id] = w;
@@ -191,6 +197,30 @@ function coinSvg(size = 16) {
     <circle cx="12" cy="12" r="9.5" fill="#eab94e" stroke="#120e0a" stroke-width="2.4"/>
     <circle cx="12" cy="12" r="5.5" fill="#c98e26" stroke="#855a12" stroke-width="1.4"/>
     <path d="M10 9.5h4M12 8v8" stroke="#fff3c4" stroke-width="1.8" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function gemSvg(size = 15) {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">
+    <polygon points="7,3.5 17,3.5 21.5,9.5 12,21 2.5,9.5" fill="#5ec8e5" stroke="#120e0a" stroke-width="2.2" stroke-linejoin="round"/>
+    <polygon points="7,3.5 17,3.5 15,9.5 9,9.5" fill="#9ce6f8"/>
+    <polygon points="9,9.5 15,9.5 12,21" fill="#3a9db8"/>
+    <path d="M2.5 9.5h19" stroke="#120e0a" stroke-width="1.4"/>
+  </svg>`;
+}
+
+function trophySvg(size = 16) {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">
+    <path d="M6 4h12v5a6 6 0 0 1-12 0V4z" fill="#eab94e" stroke="#120e0a" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M6 6H3.5a2 2 0 0 0 0 4H6M18 6h2.5a2 2 0 0 1 0 4H18" fill="none" stroke="#eab94e" stroke-width="2"/>
+    <path d="M12 15v4M8.5 19.5h7" stroke="#c98e26" stroke-width="2.6" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function runnerSvg(size = 16) {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">
+    <circle cx="14.5" cy="5.5" r="2.8" fill="#f2cf6c" stroke="#120e0a" stroke-width="1.8"/>
+    <path d="M5 18l5-4 3 1.5 2.5-5-4-1.5-3.5 2.5M14 13l4.5 5" fill="none" stroke="#f5eedc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`;
 }
 
@@ -818,6 +848,7 @@ export class UI {
           </div>
           <div class="gd-sub-right">
             <span class="gd-sub-chip gd-threat-chip" data-ref="threatChip" hidden></span>
+            <button type="button" class="gd-sub-chip gd-clear-layout-btn" data-act="clear-layout" data-ref="clearLayoutBtn" hidden aria-label="Clear saved turret layout">Clear layout</button>
             <button type="button" class="gd-sub-chip gd-supply-btn" data-act="supply-ad" data-ref="supplyBtn" hidden aria-label="Watch ad for bonus coins">
               <span class="gd-ad-badge">AD</span><span class="gd-supply-amt" data-ref="supplyAmt">+110c</span>
             </button>
@@ -873,7 +904,27 @@ export class UI {
           </div>
         </div>
       </div>
+      <div class="gd-escape-hud" data-ref="escapeHud" hidden>
+        <div class="gd-escape-top">
+          <div class="gd-escape-hearts" data-ref="escapeHearts"></div>
+          <div class="gd-escape-prog-wrap">
+            <div class="gd-escape-prog-bar"><div class="gd-escape-prog-fill" data-ref="escapeProgFill"></div></div>
+            <span class="gd-escape-prog-lbl" data-ref="escapeProgLbl">0% TO KEEP</span>
+          </div>
+          <span class="gd-escape-score" data-ref="escapeScore">0</span>
+          <button type="button" class="gd-btn gd-btn-small gd-escape-exit-btn" data-act="escape-exit">EXIT</button>
+        </div>
+        <div class="gd-escape-sub">
+          <span class="gd-sub-chip">NEAR MISS: <b data-ref="escapeNear">0</b></span>
+          <span class="gd-sub-chip gd-escape-tip">Drag anywhere to steer · Dodge red zones · Reach Keep</span>
+        </div>
+      </div>
+      <div class="gd-undo-bar" data-ref="undoBar" hidden>
+        <span data-ref="undoMsg">Removed turret</span>
+        <button type="button" class="gd-undo-btn" data-act="undo-remove">UNDO</button>
+      </div>
       <div class="gd-screen" data-ref="screen" hidden></div>
+      <div class="gd-confirm-layer" data-ref="confirmLayer" hidden></div>
       <div class="gd-pause" data-ref="pause" hidden></div>
       <div class="gd-toast" data-ref="toast" role="status" aria-live="polite"></div>`;
 
@@ -881,6 +932,12 @@ export class UI {
     this.el = {
       hud: rootEl.querySelector('.gd-hud'),
       screen: q('screen'), pause: q('pause'), toast: q('toast'),
+      confirmLayer: q('confirmLayer'),
+      undoBar: q('undoBar'), undoMsg: q('undoMsg'),
+      clearLayoutBtn: q('clearLayoutBtn'),
+      escapeHud: q('escapeHud'), escapeHearts: q('escapeHearts'),
+      escapeProgFill: q('escapeProgFill'), escapeProgLbl: q('escapeProgLbl'),
+      escapeScore: q('escapeScore'), escapeNear: q('escapeNear'),
       coins: q('coins'), kills: q('kills'), metaLine: q('metaLine'), metaEarned: q('metaEarned'),
       spotsChip: q('spotsChip'), spotsVal: q('spotsVal'), relicBar: q('relicBar'),
       supplyBtn: q('supplyBtn'), supplyAmt: q('supplyAmt'), threatChip: q('threatChip'),
@@ -996,6 +1053,7 @@ export class UI {
     this.el.screen.innerHTML = html;
     this.el.screen.hidden = false;
     this.el.screen.scrollTop = 0;
+    this.cb.onModalChange?.(true);
   }
 
   _clearBanner() {
@@ -1008,6 +1066,10 @@ export class UI {
 
   _skullsChip(save) {
     return `<span class="gd-chip gd-chip-skulls">${skullSvg(15, '#eab94e')}<span>${fmt(save?.meta)}</span><span class="gd-chip-label">FANGS</span></span>`;
+  }
+
+  _gemsChip(save) {
+    return `<span class="gd-chip gd-chip-gems">${gemSvg(14)}<span>${fmt(save?.gems)}</span><span class="gd-chip-label">GEMS</span></span>`;
   }
 
   _backBtn() {
@@ -1111,6 +1173,54 @@ export class UI {
       case 'turret-remove': cb.onRemoveTurret?.(); break;
       case 'turret-move': cb.onMoveTurret?.(); break;
       case 'turret-merge': cb.onMergeTurret?.(); break;
+      case 'clear-layout': cb.onClearLayout?.(); break;
+      case 'undo-remove': cb.onUndoRemove?.(); break;
+      case 'shop-open':
+        this._returnTo = !this.el.pause.hidden ? 'pause' : (this._screen === 'meta' ? 'meta' : 'title');
+        this.el.pause.hidden = true;
+        cb.onShopOpen?.();
+        break;
+      case 'shop-buy-coins': cb.onShopBuyCoins?.(id); break;
+      case 'shop-buy-gems-prompt':
+        this._showDemoConfirm({
+          title: btn.dataset.name || 'Demo Gem Pack',
+          detail: btn.dataset.detail || 'Simulated demo purchase — no real money will be charged.',
+          price: btn.dataset.price || 'DEMO',
+          confirmAct: 'shop-buy-gems-confirm',
+          confirmId: id,
+        });
+        break;
+      case 'shop-buy-gems-confirm':
+        this.hideDemoConfirm();
+        cb.onShopBuyGems?.(id);
+        break;
+      case 'shop-buy-bundle-gems': cb.onShopBuyBundle?.(id, 'gems'); break;
+      case 'shop-buy-bundle-demo-prompt':
+        this._showDemoConfirm({
+          title: btn.dataset.name || 'Demo Weapon Bundle',
+          detail: btn.dataset.detail || 'Simulated demo bundle — no real money will be charged.',
+          price: btn.dataset.price || 'DEMO',
+          confirmAct: 'shop-buy-bundle-demo-confirm',
+          confirmId: id,
+        });
+        break;
+      case 'shop-buy-bundle-demo-confirm':
+        this.hideDemoConfirm();
+        cb.onShopBuyBundle?.(id, 'demo');
+        break;
+      case 'demo-confirm-cancel':
+        this.hideDemoConfirm();
+        break;
+      case 'achievements-open':
+        this._returnTo = !this.el.pause.hidden ? 'pause' : 'title';
+        this.el.pause.hidden = true;
+        cb.onAchievementsOpen?.();
+        break;
+      case 'ach-claim': cb.onClaimAchievement?.(id); break;
+      case 'ach-claim-all': cb.onClaimAllAchievements?.(); break;
+      case 'escape-start': cb.onEscapeStart?.(id || 'boot-hill'); break;
+      case 'escape-exit': cb.onEscapeExit?.(); break;
+      case 'escape-restart': cb.onEscapeRestart?.(); break;
       case 'upgrades-open': cb.onOpenUpgrades?.(); break;
       case 'upgrades-close': this.hideScreens(); break;
       case 'buy-upgrade': cb.onBuyUpgrade?.(btn.dataset.kind, id, btn.dataset.stat); break;
@@ -1143,12 +1253,19 @@ export class UI {
 
   _back() {
     const from = this._screen;
-    this.cb.onBack?.();
-    if (this._screen !== from || this.el.screen.hidden) return;
-    if ((from === 'settings' || from === 'howto') && this._returnTo === 'pause') {
+    this.hideDemoConfirm();
+    if ((from === 'settings' || from === 'howto' || from === 'shop' || from === 'achievements') && this._returnTo === 'pause') {
       this.hideScreens();
       this.showPause();
-    } else if (from === 'meta' || from === 'maps' || from === 'settings' || from === 'howto') {
+      return;
+    }
+    if (from === 'shop' && this._returnTo === 'meta') {
+      this.cb.onMetaOpen?.();
+      return;
+    }
+    this.cb.onBack?.();
+    if (this._screen !== from || this.el.screen.hidden) return;
+    if (from === 'meta' || from === 'maps' || from === 'settings' || from === 'howto' || from === 'shop' || from === 'achievements') {
       this.showTitle(this._save, { activeRun: this._activeRun });
     }
   }
@@ -1175,6 +1292,7 @@ export class UI {
     const hasAffordable = opts?.hasAffordableMeta !== undefined
       ? !!opts.hasAffordableMeta
       : (Number(this._save.meta) || 0) >= 35;
+    const unclaimedAch = Math.max(0, Number(opts?.unclaimedAchievements) || 0);
 
     let resumeHtml = '';
     if (activeRun) {
@@ -1211,7 +1329,8 @@ export class UI {
       <div class="gd-title-topbar">
         <div class="gd-title-stats">
           ${this._skullsChip(this._save)}
-          ${maxBest > 0 ? `<span class="gd-chip gd-chip-best">${crownSvg(15, '#eab94e')}<span>R${fmt(maxBest)}</span><span class="gd-chip-label">BEST RAID</span></span>` : ''}
+          ${this._gemsChip(this._save)}
+          ${maxBest > 0 ? `<span class="gd-chip gd-chip-best">${crownSvg(15, '#eab94e')}<span>R${fmt(maxBest)}</span><span class="gd-chip-label">BEST</span></span>` : ''}
         </div>
         <div class="gd-title-utils">
           <button type="button" class="gd-util-btn" data-act="howto" aria-label="How to Play" title="How to Play">?</button>
@@ -1228,10 +1347,24 @@ export class UI {
       ${resumeHtml}
       <div class="gd-title-dock">
         <button type="button" class="gd-btn gd-btn-primary gd-title-play" data-act="play">${playSvg(22, '#f5eedc')} PLAY</button>
-        <button type="button" class="gd-btn gd-btn-gold gd-title-meta" data-act="meta-open">
-          ${skullSvg(19, '#1f1c1a')} UPGRADES
-          ${hasAffordable ? '<span class="gd-alert-dot" aria-label="Upgrades available">!</span>' : ''}
-        </button>
+        <div class="gd-title-subrow">
+          <button type="button" class="gd-btn gd-btn-gold gd-title-meta" data-act="meta-open">
+            ${skullSvg(17, '#1f1c1a')} META SHOP
+            ${hasAffordable ? '<span class="gd-alert-dot" aria-label="Upgrades available">!</span>' : ''}
+          </button>
+          <button type="button" class="gd-btn gd-btn-gem gd-title-shop" data-act="shop-open">
+            ${gemSvg(16)} SHOP
+          </button>
+        </div>
+        <div class="gd-title-subrow">
+          <button type="button" class="gd-btn gd-btn-escape gd-title-escape" data-act="escape-start" data-id="boot-hill">
+            ${runnerSvg(16)} HORDE ESCAPE
+          </button>
+          <button type="button" class="gd-btn gd-btn-ach gd-title-ach" data-act="achievements-open">
+            ${trophySvg(15)} ACHIEVEMENTS
+            ${unclaimedAch > 0 ? `<span class="gd-alert-dot" aria-label="${unclaimedAch} rewards ready">${unclaimedAch}</span>` : ''}
+          </button>
+        </div>
       </div>`);
   }
 
@@ -1357,6 +1490,7 @@ export class UI {
           <h2 class="gd-screen-title">Meta Shop</h2>
         </div>
         <div class="gd-spacer"></div>
+        <button type="button" class="gd-chip gd-chip-gems gd-chip-btn" data-act="shop-open" title="Open Gem Shop">${gemSvg(14)}<span>${fmt(this._save?.gems)}</span></button>
         ${this._skullsChip(this._save)}
       </div>
       ${nextHtml}
@@ -1479,6 +1613,11 @@ export class UI {
       const statText = maxed
         ? `DMG <b>${fmtNum(w.dmgNow)}</b> · ${fmtNum(w.rateNow)}/s · MAXED`
         : `DMG <b>${fmtNum(w.dmgNow)}</b> → <b class="gd-upg-next">${fmtNum(w.dmgNext)}</b> · ${fmtNum(w.rateNow)}→${fmtNum(w.rateNext)}/s`;
+      const nextMilestoneLv = w.nextMastery?.level || maxLv;
+      const prevMilestoneLv = Math.max(0, nextMilestoneLv - 5);
+      const msProgPct = maxed
+        ? 100
+        : Math.max(6, Math.min(100, Math.round(((lv - prevMilestoneLv) / Math.max(1, nextMilestoneLv - prevMilestoneLv)) * 100)));
       const milestoneLine = w.nextMastery
         ? `Next Lv${w.nextMastery.level}: <b>${esc(w.nextMastery.name)}</b>`
         : '★ Grandmaster Mastery Unlocked';
@@ -1492,7 +1631,7 @@ export class UI {
       const x10Label = b10.levels > 0 && b10.levels < 10 ? `×${b10.levels}` : '×10';
       const maxLabel = bMax.affordable && bMax.levels > 0 ? `MAX (+${bMax.levels})` : 'MAX';
       return `
-        <div class="gd-upg-row" data-weapon-id="${esc(w.id)}">
+        <div class="gd-upg-row ${b1.affordable && !maxed ? 'gd-upg-row-afford' : ''}" data-weapon-id="${esc(w.id)}">
           <div class="gd-upg-row-top">
             <span class="gd-upg-ico">${weaponIconHtml(w, w.kind || 'stream', w.color)}</span>
             <div class="gd-upg-meta">
@@ -1504,6 +1643,10 @@ export class UI {
                 ${w.placedCount > 0 ? `<span class="gd-upg-placed">×${w.placedCount}</span>` : ''}
               </div>
               <div class="gd-upg-stat">${statText}</div>
+              <div class="gd-upg-prog-row">
+                <div class="gd-upg-prog"><div class="gd-upg-prog-fill" style="width:${msProgPct}%"></div></div>
+                <span class="gd-upg-prog-lbl">${maxed ? 'MAX' : `→ Lv${nextMilestoneLv}`}</span>
+              </div>
               ${uniqueLine}
               <div class="gd-upg-ms">${milestoneLine}</div>
               ${comboLine}
@@ -1587,10 +1730,231 @@ export class UI {
       </div>`);
   }
 
+  showShop(save = {}, data = {}) {
+    this._save = save || {};
+    const gems = Math.floor(Number(this._save.gems) || 0);
+    const ownedSet = new Set(this._save.ownedShopWeapons || []);
+    const bundles = Array.isArray(data.bundles) ? data.bundles : [];
+    const coinPacks = Array.isArray(data.coinPacks) ? data.coinPacks : [];
+    const gemPacks = Array.isArray(data.gemPacks) ? data.gemPacks : [];
+    const pendingCoins = Math.floor(Number(this._save.bonusRunCoins) || 0);
+
+    const bundleHtml = bundles.map((b) => {
+      const allOwned = b.weaponIds.every((id) => ownedSet.has(id));
+      const icons = b.weaponIds.map((wid) => {
+        const w = WEAPONS.find((x) => x.id === wid) || WEAPON_BY_ID[wid];
+        return `<span class="gd-shop-wico">${weaponIconHtml(w || wid)}</span>`;
+      }).join('');
+      const affordGems = gems >= b.gemCost;
+      return `
+        <article class="gd-shop-card gd-shop-bundle ${allOwned ? 'gd-shop-owned' : ''}" data-bundle-id="${esc(b.id)}">
+          <div class="gd-shop-card-head">
+            <div class="gd-shop-icons">${icons}</div>
+            <div class="gd-shop-info">
+              <div class="gd-shop-title-row">
+                <span class="gd-shop-name">${esc(b.name)}</span>
+                <span class="gd-shop-tag">${esc(b.tag || 'BUNDLE')}</span>
+              </div>
+              <p class="gd-shop-desc">${esc(b.desc)}</p>
+            </div>
+          </div>
+          ${allOwned
+            ? '<div class="gd-shop-owned-pill">✓ OWNED — Equip in runs subject to spots</div>'
+            : `<div class="gd-shop-actions">
+                <button type="button" class="gd-shop-btn gd-shop-btn-gem" data-act="shop-buy-bundle-gems" data-id="${esc(b.id)}" ${affordGems ? '' : 'disabled'}>
+                  ${gemSvg(13)} ${fmt(b.gemCost)} GEMS
+                </button>
+                <button type="button" class="gd-shop-btn gd-shop-btn-demo" data-act="shop-buy-bundle-demo-prompt" data-id="${esc(b.id)}"
+                  data-name="${esc(b.name)}" data-price="${esc(b.bundlePriceLabel)}"
+                  data-detail="Simulated demo purchase — no real money charged. Unlocks ${esc(b.name)} + ${fmt(b.bundleBonusGems || 0)} Gems.">
+                  ${esc(b.bundlePriceLabel)} <span>+${fmt(b.bundleBonusGems || 0)} Gems</span>
+                </button>
+              </div>`}
+        </article>`;
+    }).join('');
+
+    const coinHtml = coinPacks.map((c) => {
+      const afford = gems >= c.gemCost;
+      return `
+        <article class="gd-shop-mini" data-coin-pack="${esc(c.id)}">
+          <div class="gd-shop-mini-ico">${coinSvg(26)}</div>
+          <div class="gd-shop-mini-name">${esc(c.name)}</div>
+          <div class="gd-shop-mini-val">+${fmt(c.coins)} Coins</div>
+          <button type="button" class="gd-shop-btn gd-shop-btn-gem" data-act="shop-buy-coins" data-id="${esc(c.id)}" ${afford ? '' : 'disabled'}>
+            ${gemSvg(12)} ${fmt(c.gemCost)}
+          </button>
+        </article>`;
+    }).join('');
+
+    const gemHtml = gemPacks.map((g) => `
+      <article class="gd-shop-mini gd-shop-gem-card" data-gem-pack="${esc(g.id)}">
+        <span class="gd-shop-mini-tag">${esc(g.tag || 'DEMO')}</span>
+        <div class="gd-shop-mini-ico">${gemSvg(26)}</div>
+        <div class="gd-shop-mini-name">${esc(g.name)}</div>
+        <div class="gd-shop-mini-val">+${fmt(g.gems)} Gems</div>
+        <button type="button" class="gd-shop-btn gd-shop-btn-demo" data-act="shop-buy-gems-prompt" data-id="${esc(g.id)}"
+          data-name="${esc(g.name)}" data-price="${esc(g.priceLabel)}"
+          data-detail="Simulated demo purchase — no real money will be charged. Grants +${fmt(g.gems)} Gems immediately.">
+          ${esc(g.priceLabel)}
+        </button>
+      </article>`).join('');
+
+    this._showScreen('shop', 'gd-shop-screen', `
+      <div class="gd-screen-head">
+        ${this._backBtn()}
+        <div class="gd-head-text">
+          <h2 class="gd-screen-title">Shop</h2>
+        </div>
+        <div class="gd-spacer"></div>
+        ${this._gemsChip(this._save)}
+        ${this._skullsChip(this._save)}
+      </div>
+      <div class="gd-shop-notice">
+        Simulated Demo Store — No real payments or external checkout. Earn Gems via Achievements, Boss kills, Daily First Clear &amp; Horde Escape.
+        ${pendingCoins > 0 ? `<br><b>Banked Bonus Run Coins: +${fmt(pendingCoins)}c</b> (added at next run start)` : ''}
+      </div>
+      <div class="gd-shop-scroll">
+        <h3 class="gd-shop-sec">Specialised Weapon Bundles</h3>
+        <div class="gd-shop-bundles">${bundleHtml}</div>
+        <h3 class="gd-shop-sec">Coin Packs (Buy with Gems)</h3>
+        <div class="gd-shop-mini-grid">${coinHtml}</div>
+        <h3 class="gd-shop-sec">Gem Packs (Simulated Demo Purchase)</h3>
+        <div class="gd-shop-mini-grid">${gemHtml}</div>
+      </div>`);
+  }
+
+  _showDemoConfirm({ title, detail, price, confirmAct, confirmId }) {
+    if (!this.el.confirmLayer) return;
+    this.el.confirmLayer.innerHTML = `
+      <div class="gd-panel gd-confirm-modal">
+        <div class="gd-confirm-kicker">SIMULATED DEMO PURCHASE</div>
+        <h3 class="gd-confirm-title">${esc(title)}</h3>
+        <p class="gd-confirm-desc">${esc(detail)}</p>
+        <div class="gd-confirm-price">${esc(price)} · $0.00 Real Charge</div>
+        <div class="gd-confirm-actions">
+          <button type="button" class="gd-btn gd-btn-small" data-act="demo-confirm-cancel">Cancel</button>
+          <button type="button" class="gd-btn gd-btn-primary gd-btn-small" data-act="${esc(confirmAct)}" data-id="${esc(confirmId)}">Confirm Demo Buy</button>
+        </div>
+      </div>`;
+    this.el.confirmLayer.hidden = false;
+  }
+
+  hideDemoConfirm() {
+    if (this.el.confirmLayer) {
+      this.el.confirmLayer.hidden = true;
+      this.el.confirmLayer.innerHTML = '';
+    }
+  }
+
+  showAchievements(save = {}, achievements = []) {
+    this._save = save || {};
+    const list = Array.isArray(achievements) ? achievements : [];
+    const items = list.map((ach) => ({ ach, st: achievementStatus(ach, this._save) }));
+    const claimableCount = items.filter((x) => x.st.claimable).length;
+    const completedCount = items.filter((x) => x.st.completed).length;
+
+    const cards = items.map(({ ach, st }) => {
+      const rewardBits = [];
+      if (ach.gems) rewardBits.push(`<span class="gd-ach-rew gd-ach-gem">${gemSvg(12)}+${fmt(ach.gems)}</span>`);
+      if (ach.fangs) rewardBits.push(`<span class="gd-ach-rew gd-ach-fang">${skullSvg(12, '#eab94e')}+${fmt(ach.fangs)}</span>`);
+      const btnHtml = st.claimable
+        ? `<button type="button" class="gd-ach-claim-btn" data-act="ach-claim" data-id="${esc(ach.id)}">CLAIM</button>`
+        : st.claimed
+          ? '<span class="gd-ach-done">CLAIMED ✓</span>'
+          : `<span class="gd-ach-pct">${st.pct}%</span>`;
+      return `
+        <article class="gd-ach-card ${st.claimable ? 'gd-ach-ready' : st.claimed ? 'gd-ach-claimed' : ''}" data-ach-id="${esc(ach.id)}">
+          <div class="gd-ach-main">
+            <div class="gd-ach-top">
+              <span class="gd-ach-name">${esc(ach.name)}</span>
+              <div class="gd-ach-rewards">${rewardBits.join('')}</div>
+            </div>
+            <div class="gd-ach-desc">${esc(ach.desc)}</div>
+            <div class="gd-ach-prog-row">
+              <div class="gd-ach-prog"><div class="gd-ach-prog-fill" style="width:${st.pct}%"></div></div>
+              <span class="gd-ach-count">${fmt(Math.min(st.current, st.target))}/${fmt(st.target)}</span>
+            </div>
+          </div>
+          <div class="gd-ach-side">${btnHtml}</div>
+        </article>`;
+    }).join('');
+
+    this._showScreen('achievements', 'gd-ach-screen', `
+      <div class="gd-screen-head">
+        ${this._backBtn()}
+        <div class="gd-head-text">
+          <h2 class="gd-screen-title">Achievements (${completedCount}/${list.length})</h2>
+        </div>
+        <div class="gd-spacer"></div>
+        ${claimableCount > 0 ? `<button type="button" class="gd-btn gd-btn-gold gd-btn-small" data-act="ach-claim-all">CLAIM ALL (${claimableCount})</button>` : ''}
+        ${this._gemsChip(this._save)}
+      </div>
+      <div class="gd-ach-list">${cards}</div>`);
+  }
+
+  showEscapeHUD(snap = {}) {
+    this.el.hud.hidden = true;
+    this.el.pause.hidden = true;
+    this.hideScreens();
+    if (this.el.escapeHud) this.el.escapeHud.hidden = false;
+    this.updateEscapeHUD(snap);
+  }
+
+  updateEscapeHUD(snap = {}) {
+    if (!this.el.escapeHud) return;
+    const hp = Math.max(0, Number(snap.hp) || 0);
+    const maxHp = Math.max(1, Number(snap.maxHp) || 3);
+    if (this.el.escapeHearts) {
+      let hearts = '';
+      for (let i = 0; i < maxHp; i++) {
+        hearts += `<span class="gd-esc-heart ${i < hp ? 'gd-esc-heart-on' : 'gd-esc-heart-off'}">${heartSvg(15)}</span>`;
+      }
+      this.el.escapeHearts.innerHTML = hearts;
+    }
+    const pct = Math.max(0, Math.min(100, Math.round(Number(snap.progressPct) || 0)));
+    if (this.el.escapeProgFill) this.el.escapeProgFill.style.width = `${pct}%`;
+    this._setText(this.el.escapeProgLbl, `${pct}% TO KEEP`);
+    this._setText(this.el.escapeScore, fmt(snap.score));
+    this._setText(this.el.escapeNear, fmt(snap.nearMisses));
+  }
+
+  hideEscapeHUD() {
+    if (this.el.escapeHud) this.el.escapeHud.hidden = true;
+  }
+
+  showEscapeResult(snap = {}) {
+    const won = !!snap.won;
+    const rew = snap.rewards || {};
+    this._showScreen('escape-result', 'gd-screen-dim', `
+      <div class="gd-panel gd-report gd-escape-result">
+        <div class="gd-report-crest ${won ? 'gd-crest-win' : 'gd-crest-lose'}">
+          <h2 class="gd-report-title">${won ? 'ESCAPED TO KEEP!' : 'SQUASHED!'}</h2>
+          <p class="gd-report-sub">Horde Escape Minigame</p>
+        </div>
+        <div class="gd-report-grid">
+          <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(snap.score)}</div><div class="gd-report-stat-label">Score</div></div>
+          <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(snap.progressPct)}%</div><div class="gd-report-stat-label">Distance</div></div>
+          <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(snap.nearMisses)}</div><div class="gd-report-stat-label">Near Misses</div></div>
+          <div class="gd-report-stat"><div class="gd-report-stat-value">${fmtNum(snap.survivalSec)}s</div><div class="gd-report-stat-label">Survived</div></div>
+        </div>
+        <div class="gd-escape-rewards">
+          <span class="gd-chip gd-chip-gems">${gemSvg(14)}+${fmt(rew.gems)} Gems</span>
+          <span class="gd-chip gd-chip-skulls">${skullSvg(14, '#eab94e')}+${fmt(rew.fangs)} Fangs</span>
+          <span class="gd-chip">${coinSvg(14)}+${fmt(rew.bonusCoins)} Next-Run Coins</span>
+        </div>
+        <div class="gd-report-actions-main">
+          <button type="button" class="gd-btn gd-btn-primary" data-act="escape-restart">↻ PLAY AGAIN</button>
+          <button type="button" class="gd-btn gd-btn-small" data-act="escape-exit">MENU</button>
+        </div>
+      </div>`);
+  }
+
   hideScreens() {
     this.el.screen.hidden = true;
     this.el.pause.hidden = true;
+    this.hideDemoConfirm();
     this._screen = null;
+    this.cb.onModalChange?.(false);
   }
 
   showPause() {
@@ -1622,6 +1986,10 @@ export class UI {
         ${mechHtml}
         <div class="gd-pause-menu">
           <button type="button" class="gd-btn gd-btn-primary" data-act="resume">${playSvg(15, '#f5eedc')} RESUME</button>
+          <div class="gd-pause-row2">
+            <button type="button" class="gd-btn gd-btn-small" data-act="shop-open">${gemSvg(13)} Shop</button>
+            <button type="button" class="gd-btn gd-btn-small" data-act="achievements-open">${trophySvg(13)} Trophies</button>
+          </div>
           <div class="gd-pause-row2">
             <button type="button" class="gd-btn gd-btn-small" data-act="howto">How to Play</button>
             <button type="button" class="gd-btn gd-btn-small" data-act="settings-open">Settings</button>
@@ -1685,6 +2053,7 @@ export class UI {
           <div class="gd-report-high"><span class="gd-high-val">${fmt(r.biggestBlastKills || 0)}</span><span class="gd-high-lbl">Biggest Blast</span></div>
           <div class="gd-report-high"><span class="gd-high-val">${esc(r.closestCall || '—')}</span><span class="gd-high-lbl">Closest Call</span></div>
         </div>
+        ${r.defeatSuggestion ? `<p class="gd-report-suggest">${esc(r.defeatSuggestion)}</p>` : ''}
         ${r.leakSource ? `<p class="gd-report-leak">${esc(r.leakSource)}</p>` : ''}
         ${r.buildRecap ? `<p class="gd-report-build">${esc(r.buildRecap)}</p>` : ''}
         ${r.canDoubleFangs ? `
@@ -2089,6 +2458,11 @@ export class UI {
       this.el.threatChip.hidden = !showThreat;
       if (showThreat) this._setText(this.el.threatChip, threat);
     }
+    if (this.el.clearLayoutBtn) {
+      const inBuild = BUILD_STATES.has(st);
+      const hasTurrets = (Number(this._hudState.usedSpots) || 0) > 0;
+      this.el.clearLayoutBtn.hidden = !(inBuild && hasTurrets);
+    }
     if (s.biome != null) {
       const nextBiome = String(s.biome || '').toLowerCase() || null;
       if (nextBiome !== this._mapBiome) {
@@ -2259,10 +2633,11 @@ export class UI {
     const vw = window.innerWidth || 390;
     const vh = window.innerHeight || 844;
     const x = Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, clientX));
-    // Above ghost by default; below if ghost is near the top.
-    let y = clientY - 64;
-    if (y < h + 56) y = clientY + 64;
-    y = Math.max(h / 2 + 52, Math.min(vh - h / 2 - 52, y));
+    // When turret/ghost is in the bottom ~44%, lift well above so turret & dial stay exposed.
+    const isBottom = clientY >= vh * 0.56;
+    let y = isBottom ? clientY - 104 : clientY - 68;
+    if (y < h + 68) y = clientY + 72;
+    y = Math.max(h / 2 + 64, Math.min(vh - h / 2 - 58, y));
     bar.style.left = `${Math.round(x)}px`;
     bar.style.top = `${Math.round(y)}px`;
     bar.style.right = 'auto';
@@ -2371,6 +2746,11 @@ export class UI {
     this.cb.onAbility?.(id);
   }
 
+  setTurretPanelAnchor(anchorTop) {
+    if (!this.el.turretPanel) return;
+    this.el.turretPanel.classList.toggle('gd-turret-panel-top', !!anchorTop);
+  }
+
   showTurretPanel(turret = {}) {
     this._turret = turret || {};
     const t = this._turret;
@@ -2400,7 +2780,16 @@ export class UI {
       ? `★ ${t.uniqueLabel}`
       : (t.inBuild && lv >= 5 && mergeTier < 3)
         ? 'Drag onto same weapon to merge (max 3)'
-        : (t.comboTag || `Upgrade Lv 1–${maxLv} in UPGRADE${hideAim ? '' : ' · Drag dial to rotate'}`);
+        : (t.comboTag || `Upgrade Lv 1–${maxLv} in UPGRADE${hideAim ? '' : ' · Drag dial or tap AIM'}`);
+    const aimRowHtml = (!hideAim && t.inBuild)
+      ? `<div class="gd-turret-aimrow">
+          <span class="gd-turret-aimlbl">AIM</span>
+          <button type="button" class="gd-t-aimbtn" data-act="turret-rotate" data-id="-1" aria-label="Rotate aim left">◀</button>
+          <button type="button" class="gd-t-aimbtn" data-act="turret-rotate" data-id="1" aria-label="Rotate aim right">▶</button>
+          <button type="button" class="gd-t-aimbtn" data-act="turret-flip" aria-label="Flip aim 180">⇄</button>
+          <button type="button" class="gd-t-aimbtn" data-act="turret-snap" aria-label="Snap aim to channel">◎</button>
+        </div>`
+      : '';
 
     this.el.turretPanel.innerHTML = `
       <div class="gd-turret-head">
@@ -2423,6 +2812,7 @@ export class UI {
         <span><b>${fmtNum(t.rate)}/s</b> RATE</span>
         ${t.evoNext ? `<span class="gd-evo-tag">${esc(t.evoNext)}</span>` : ''}
       </div>
+      ${aimRowHtml}
       <div class="gd-turret-drafthint">${esc(hintLine)}</div>
       <div class="gd-turret-actions">
         ${t.inBuild ? `<button type="button" class="gd-turret-merge ${t.canMerge ? 'gd-merge-ready' : ''}" data-act="turret-merge">MERGE<span class="gd-turret-btn-sub">${esc(t.mergeSub || 'LV5')}</span></button>` : ''}
@@ -2434,6 +2824,7 @@ export class UI {
           REMOVE<span class="gd-turret-btn-sub">FREE</span>
         </button>
       </div>`;
+    this.el.turretPanel.classList.toggle('gd-turret-panel-top', !!t.anchorTop);
     this.el.turretPanel.hidden = false;
     this.el.hud.classList.add('gd-panel-open');
   }
@@ -2442,8 +2833,22 @@ export class UI {
 
   hideTurretPanel() {
     this.el.turretPanel.hidden = true;
+    this.el.turretPanel.classList.remove('gd-turret-panel-top');
     this.el.hud.classList.remove('gd-panel-open');
     this._turret = null;
+  }
+
+  showUndoToast(msg, durationMs = 5500) {
+    if (!this.el.undoBar) return;
+    this._setText(this.el.undoMsg, msg || 'Removed turret');
+    this.el.undoBar.hidden = false;
+    clearTimeout(this._undoTimer);
+    this._undoTimer = setTimeout(() => this.hideUndoToast(), Math.max(2000, durationMs));
+  }
+
+  hideUndoToast() {
+    clearTimeout(this._undoTimer);
+    if (this.el.undoBar) this.el.undoBar.hidden = true;
   }
 
   toast(msg) {

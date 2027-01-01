@@ -1,20 +1,37 @@
 // Persistent progression: meta currency, unlocks, settings, and mid-run checkpoints.
 export const STAR_TO_SKULL_RATE = 25
 
-const KEY = 'horde-defense-save-v3'
+const KEY = 'horde-defense-save-v4'
 const RUN_KEY = 'horde-defense-run-v3'
-const LEGACY_KEYS = ['horde-defense-save-v2', 'graveyard-defense-save-v1']
+const LEGACY_KEYS = ['horde-defense-save-v3', 'horde-defense-save-v2', 'graveyard-defense-save-v1']
 
 export function defaultSave() {
   return {
-    version: 3,
-    meta: 0, // skulls, earned win or lose
+    version: 4,
+    meta: 0, // skulls/fangs, earned win or lose
+    gems: 0, // gems currency (achievements, bosses, daily first clear, escape, simulated shop)
+    bonusRunCoins: 0, // coin packs purchased in shop applied to next run
     metaLevels: {},
     unlockedMaps: [],
     stars: {},
     bestWave: {},
     weaponsUnlocked: [],
-    settings: { music: 0.5, sfx: 0.8, quality: 'high', vibration: true },
+    ownedShopWeapons: [],
+    mapLayouts: {}, // { [mapId]: [{ weaponId, x, y, angle, mergeTier }] } in landscape coords
+    achievements: {}, // { [achId]: { unlockedAt, claimed } }
+    achStats: {
+      merges: 0,
+      upgrades: 0,
+      bossesKilled: 0,
+      mapsPlayed: [],
+      escapeWins: 0,
+      escapeBestScore: 0,
+      shopBuys: 0,
+      maxRaid: 0,
+    },
+    dailyFirstClearDate: null,
+    tutorialStep: 0,
+    settings: { music: 0.5, sfx: 0.8, quality: 'high', vibration: true, adrenalineFx: true, speed: 1 },
     stats: { runs: 0, victories: 0, kills: 0, waves: 0, skullsSpent: 0 },
     migrationNotice: null,
   }
@@ -24,14 +41,30 @@ function mergeSave(parsed) {
   const base = defaultSave()
   if (!parsed || typeof parsed !== 'object') return base
   const rawStats = parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {}
+  const rawAchStats = parsed.achStats && typeof parsed.achStats === 'object' ? parsed.achStats : {}
   const notice = parsed.migrationNotice && typeof parsed.migrationNotice === 'object'
     ? { ...parsed.migrationNotice }
     : null
+  const rawLayouts = parsed.mapLayouts && typeof parsed.mapLayouts === 'object' ? parsed.mapLayouts : {}
+  const mapLayouts = {}
+  for (const [mid, arr] of Object.entries(rawLayouts)) {
+    if (Array.isArray(arr)) {
+      mapLayouts[mid] = arr.filter(x => x && typeof x === 'object' && x.weaponId).map(x => ({
+        weaponId: String(x.weaponId),
+        x: Number(x.x) || 0,
+        y: Number(x.y) || 0,
+        angle: Number(x.angle) || 0,
+        mergeTier: Math.max(0, Math.min(3, Math.floor(Number(x.mergeTier) || 0))),
+      }))
+    }
+  }
   return {
     ...base,
     ...parsed,
-    version: 3,
+    version: 4,
     meta: typeof parsed.meta === 'number' && Number.isFinite(parsed.meta) ? parsed.meta : base.meta,
+    gems: typeof parsed.gems === 'number' && Number.isFinite(parsed.gems) && parsed.gems >= 0 ? Math.floor(parsed.gems) : base.gems,
+    bonusRunCoins: typeof parsed.bonusRunCoins === 'number' && Number.isFinite(parsed.bonusRunCoins) && parsed.bonusRunCoins >= 0 ? Math.floor(parsed.bonusRunCoins) : 0,
     settings: { ...base.settings, ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}) },
     stats: {
       ...base.stats,
@@ -45,6 +78,16 @@ function mergeSave(parsed) {
     bestWave: parsed.bestWave && typeof parsed.bestWave === 'object' ? { ...parsed.bestWave } : {},
     unlockedMaps: Array.isArray(parsed.unlockedMaps) ? [...parsed.unlockedMaps] : [],
     weaponsUnlocked: Array.isArray(parsed.weaponsUnlocked) ? [...parsed.weaponsUnlocked] : [],
+    ownedShopWeapons: Array.isArray(parsed.ownedShopWeapons) ? [...new Set(parsed.ownedShopWeapons.filter(Boolean))] : [],
+    mapLayouts,
+    achievements: parsed.achievements && typeof parsed.achievements === 'object' ? { ...parsed.achievements } : {},
+    achStats: {
+      ...base.achStats,
+      ...rawAchStats,
+      mapsPlayed: Array.isArray(rawAchStats.mapsPlayed) ? [...new Set(rawAchStats.mapsPlayed.filter(Boolean))] : [],
+    },
+    dailyFirstClearDate: typeof parsed.dailyFirstClearDate === 'string' ? parsed.dailyFirstClearDate : null,
+    tutorialStep: typeof parsed.tutorialStep === 'number' && Number.isFinite(parsed.tutorialStep) ? Math.max(0, Math.floor(parsed.tutorialStep)) : 0,
     migrationNotice: notice,
   }
 }
@@ -93,7 +136,7 @@ function migrateLegacySave(parsed, metaUpgrades) {
     }
     migrated.stats.skullsSpent = spent
   }
-  migrated.version = 3
+  migrated.version = 4
   return migrated
 }
 
@@ -113,7 +156,9 @@ export function loadSave(metaUpgrades = null) {
       const legacyRaw = localStorage.getItem(legacyKey)
       if (!legacyRaw) continue
       const parsed = JSON.parse(legacyRaw)
-      const migrated = migrateLegacySave(parsed, metaUpgrades)
+      const migrated = (Number(parsed?.version) || 0) < 3
+        ? migrateLegacySave(parsed, metaUpgrades)
+        : mergeSave(parsed)
       storeSave(migrated)
       return migrated
     }

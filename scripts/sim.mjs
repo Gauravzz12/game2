@@ -161,7 +161,7 @@ function computeStatsSim(weapon, lv, fx, mod, mapBiome, mergeTier = 0) {
   return s;
 }
 
-function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed = 1, maxRaid = 14 }) {
+function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImproveAfterR1 = false, seed = 1, maxRaid = 14 }) {
   const rng = mulberry32(seed);
   const baseMap = MAPS.find((m) => m.id === mapId) || MAPS[0];
   const g = buildMapGraph(baseMap);
@@ -264,11 +264,15 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
   let raid1PeakAlive = 0;
   let raid1HighTicks = 0;
   let raid1TotalTicks = 0;
+  let raid1EndHp = maxHealth;
+  let raid2EndHp = 0;
+  let raid2Leaks = 0;
   let deathRaid = maxRaid + 1;
 
   for (let raid = 1; raid <= maxRaid; raid++) {
+    const freezeBuild = noImproveAfterR1;
     // Between raids: repair Keep if below 70% HP, then buy coin weapon upgrades (Lv1..25)
-    if (!idle) {
+    if (!idle && !freezeBuild) {
       if (raid > 1 && health < maxHealth * 0.72) {
         const repairCost = Math.max(10, Math.round(35 * (1 - Math.min(0.5, fx.upgradeDiscountPct || 0))));
         while (health < maxHealth * 0.9 && coins >= repairCost) {
@@ -307,12 +311,16 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
         totalCoinUpgrades++;
       }
     }
-    fillTurrets();
-    // Bot merges Lv5+ duplicates to free slots, then refills freed slots!
-    mergeTurretsSim();
-    fillTurrets();
-    mergeTurretsSim();
-    fillTurrets();
+    if (!freezeBuild || raid === 1) {
+      fillTurrets();
+      // Bot merges Lv5+ duplicates to free slots, then refills freed slots!
+      if (!freezeBuild) {
+        mergeTurretsSim();
+        fillTurrets();
+        mergeTurretsSim();
+        fillTurrets();
+      }
+    }
 
     const plan = wavePlan(baseMap, raid);
     const maxAlive = RUN_CONFIG.maxAliveEnemies;
@@ -524,6 +532,7 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
             const baseLeak = e.isBoss ? 25 : e.isMini ? 10 : Math.max(0, Math.round(e.def.damage || 1));
             const leakDmg = baseLeak * (e.elite ? 2 : 1);
             health -= leakDmg;
+            if (raid === 2) raid2Leaks += leakDmg;
             break;
           }
           const next = pool[Math.floor(rng() * pool.length)];
@@ -697,11 +706,14 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
     }
 
     // Raid cleared!
+    if (raid === 1) raid1EndHp = Math.max(0, health);
+    if (raid === 2) raid2EndHp = Math.max(0, health);
     const clearCoins = Math.round((ECONOMY.waveClearBase + raid * ECONOMY.waveClearPerWave) * (1 + (fx.coinPct || 0)));
     const interest = Math.round(coins * (ECONOMY.baseInterest + (fx.interestPct || 0)));
     coins += clearCoins + interest;
     metaEarned += Math.round((ECONOMY.waveFangsBase + raid * ECONOMY.waveFangsPerWave) * (1 + (fx.metaPct || 0)));
     if (fx.waveHeal) health = Math.min(maxHealth, health + Math.round(fx.waveHeal));
+    if (noImproveAfterR1) continue;
     maxSpots = Math.min(RUN_CONFIG.maxSpotsCap, maxSpots + 1);
 
     // Wave-gated core weapons unlock when their gate clears
@@ -759,6 +771,10 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
   return {
     deathRaid,
     clearedR1: deathRaid > 1,
+    clearedR2: deathRaid > 2,
+    raid1EndHp,
+    raid2EndHp,
+    raid2Leaks,
     raid1PeakAlive,
     raid1HighFrac: raid1TotalTicks > 0 ? raid1HighTicks / raid1TotalTicks : 0,
     totalKills,
@@ -773,7 +789,8 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
 
 const PROFILES = [
   { name: 'Idle (0 turrets)', idle: true, metaLevels: {} },
-  { name: 'Fresh meta (0 unlocks)', idle: false, metaLevels: {} },
+  { name: 'Fresh 3xLv1 NO-upgrade', idle: false, noImproveAfterR1: true, metaLevels: {} },
+  { name: 'Fresh meta (with upg)', idle: false, metaLevels: {} },
   {
     name: 'Mid meta',
     idle: false,
@@ -799,24 +816,31 @@ const PROFILES = [
 ];
 
 console.log(`=== Graveyard Defense Headless Sim (${SEEDS} seeds/profile, map: boot-hill) ===`);
-console.log(`Raid 1 coming: ${wavePlan(MAPS[0], 1).total} | Alive cap: ${RUN_CONFIG.maxAliveEnemies} | Goblin HP: ${ENEMIES[0].hp} vs Ballista Lv1 DMG: ${WEAPONS[0].damage}`);
+console.log(`Start: ${RUN_CONFIG.startWeapons.join(',')} (${RUN_CONFIG.startSpots} spots) | R1 total=${wavePlan(MAPS[0], 1).total} hpMul=${wavePlan(MAPS[0], 1).hpMul.toFixed(2)} | R2 total=${wavePlan(MAPS[0], 2).total} hpMul=${wavePlan(MAPS[0], 2).hpMul.toFixed(2)}`);
 
 for (const prof of PROFILES) {
   const runs = [];
   for (let s = 1; s <= SEEDS; s++) {
-    runs.push(simulateRun({ mapId: 'boot-hill', metaLevels: prof.metaLevels, idle: prof.idle, seed: s * 97 + 13 }));
+    runs.push(simulateRun({
+      mapId: 'boot-hill',
+      metaLevels: prof.metaLevels,
+      idle: prof.idle,
+      noImproveAfterR1: !!prof.noImproveAfterR1,
+      seed: s * 97 + 13,
+    }));
   }
   const avgDeath = runs.reduce((a, r) => a + r.deathRaid, 0) / runs.length;
   const minDeath = Math.min(...runs.map((r) => r.deathRaid));
   const maxDeath = Math.max(...runs.map((r) => r.deathRaid));
   const r1Clear = Math.round((runs.filter((r) => r.clearedR1).length / runs.length) * 100);
+  const r2Clear = Math.round((runs.filter((r) => r.clearedR2).length / runs.length) * 100);
+  const avgR2Leaks = Math.round(runs.reduce((a, r) => a + r.raid2Leaks, 0) / runs.length);
   const avgPeak = Math.round(runs.reduce((a, r) => a + r.raid1PeakAlive, 0) / runs.length);
-  const avgHighFrac = Math.round((runs.reduce((a, r) => a + r.raid1HighFrac, 0) / runs.length) * 100);
   const avgFangs = Math.round(runs.reduce((a, r) => a + r.metaEarned, 0) / runs.length);
   const avgUpgs = (runs.reduce((a, r) => a + r.totalCoinUpgrades, 0) / runs.length).toFixed(1);
   const avgMerges = (runs.reduce((a, r) => a + r.totalMerges, 0) / runs.length).toFixed(1);
   const avgMaxLv = (runs.reduce((a, r) => a + r.maxLvReached, 0) / runs.length).toFixed(1);
   console.log(
-    `${prof.name.padEnd(24)} | deathRaid avg=${avgDeath.toFixed(2)} [${minDeath}..${maxDeath}] | R1 clear=${String(r1Clear).padStart(3)}% | R1 peakAlive=${String(avgPeak).padStart(4)} | alive>50%cap=${String(avgHighFrac).padStart(2)}% | upgs=${avgUpgs} merges=${avgMerges} maxLv=${avgMaxLv} | avgFangs=${avgFangs}`
+    `${prof.name.padEnd(24)} | deathRaid=${avgDeath.toFixed(2)} [${minDeath}..${maxDeath}] | R1=${String(r1Clear).padStart(3)}% R2=${String(r2Clear).padStart(3)}% (R2leak=${String(avgR2Leaks).padStart(3)}) | R1peak=${String(avgPeak).padStart(4)} | upgs=${avgUpgs} merges=${avgMerges} maxLv=${avgMaxLv} | fangs=${avgFangs}`
   );
 }

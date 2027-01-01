@@ -18,6 +18,8 @@ import {
   isRealmUnlocked, threatPreview, bossStyleFor,
   WEAPON_EVOLUTIONS, WEAPON_EVOLUTIONS_T2, RELIC_SYNERGIES,
   envConfigFor, raidPhaseAt, computeBuildLean, nextMetaUnlock,
+  SHOP_COIN_PACKS, SHOP_GEM_PACKS, SHOP_WEAPON_BUNDLES,
+  ACHIEVEMENTS, achievementStatus,
 } from '../data/gameData.js'
 import { createTextures, drawMapTexture, makeKeepTexture, getMapEnvAnchors, ensureTurretTierTexture } from '../art/textures.js'
 import { FX_SHEETS } from '../art/fxManifest.js'
@@ -28,6 +30,7 @@ import {
   loadActiveRun, saveActiveRun, clearActiveRun,
 } from './save.js'
 import { showRewardedAd } from './ads.js'
+import { HordeEscapeMode } from './escape.js'
 
 export const WORLD_W = WORLD_L.w
 export const WORLD_H = WORLD_L.h
@@ -113,7 +116,10 @@ export class GraveyardGame {
     this.paused = false
     this.muted = (this.save.settings.music === 0 && this.save.settings.sfx === 0)
     this.savedVol = { music: this.save.settings.music || 0.5, sfx: this.save.settings.sfx || 0.8 }
-    this.speed = 1
+    this.speed = clamp(Number(this.save.settings?.speed) || 1, 1, 3)
+    this.lastRemovedTurret = null
+    this._autoPausedByModal = false
+    this.escape = new HordeEscapeMode(this)
     this.isPortrait = false
     this.worldW = WORLD_L.w
     this.worldH = WORLD_L.h
@@ -244,13 +250,20 @@ export class GraveyardGame {
       onSelectWeapon: (id) => this.selectWeapon(id),
       onStartWave: () => this.startWave(),
       onAbility: (id) => this.armAbility(id),
-      onSpeed: (n) => { this.speed = clamp(Number(n) || 1, 1, 3); this.sound.play('click') },
+      onSpeed: (n) => {
+        this.speed = clamp(Number(n) || 1, 1, 3)
+        this.save.settings.speed = this.speed
+        storeSave(this.save)
+        this.sound.play('click')
+      },
       onPause: () => { this.paused = true; this.sound.stopHorde?.(); this.ui.showPause() },
-      onResume: () => { this.paused = false; this.ui.hidePause() },
-      onRestart: () => { this.paused = false; this.ui.hidePause(); clearActiveRun(); this.startRun(this.baseMap.id) },
+      onResume: () => { this.paused = false; this._autoPausedByModal = false; this.ui.hidePause() },
+      onRestart: () => { this.paused = false; this._autoPausedByModal = false; this.ui.hidePause(); clearActiveRun(); this.startRun(this.baseMap.id) },
       onQuit: () => {
         if (this.state === 'build') this.persistActiveRun()
+        if (this.state === 'escape') this.escape.cleanup()
         this.paused = false
+        this._autoPausedByModal = false
         this.ui.hidePause()
         this.showTitle()
       },
@@ -260,6 +273,8 @@ export class GraveyardGame {
       onRemoveTurret: () => this.removeTurret(),
       onMoveTurret: () => this.startMoveTurret(),
       onMergeTurret: () => this.startMergeSelect(),
+      onClearLayout: () => this.clearLayout(),
+      onUndoRemove: () => this.undoLastRemove(),
       onOpenUpgrades: () => this.openUpgrades(),
       onBuyUpgrade: (kind, id, stat) => this.buyRunUpgrade(kind, id, stat),
       onBuyWeaponUpgrade: (weaponId, mode) => this.buyWeaponUpgrade(weaponId, mode),
@@ -277,6 +292,28 @@ export class GraveyardGame {
       onSkipPerk: () => this.skipDraft(),
       onReviveAd: () => this.watchAdRevive(),
       onReviveDecline: () => this.declineRevive(),
+      onShopOpen: () => this.openShop(),
+      onShopBuyCoins: (id) => this.buyCoinPack(id),
+      onShopBuyGems: (id) => this.buyGemPackSimulated(id),
+      onShopBuyBundle: (id, method) => this.buyWeaponBundle(id, method),
+      onAchievementsOpen: () => this.openAchievements(),
+      onClaimAchievement: (id) => this.claimAchievement(id),
+      onClaimAllAchievements: () => this.claimAllAchievements(),
+      onEscapeStart: (mapId) => this.startEscape(mapId),
+      onEscapeExit: () => this.exitEscape(),
+      onEscapeRestart: () => this.startEscape(this.escape?.mapId || 'boot-hill'),
+      onModalChange: (open) => {
+        if (this.state === 'battle') {
+          if (open && !this.paused) {
+            this._autoPausedByModal = true
+            this.paused = true
+            this.sound.stopHorde?.()
+          } else if (!open && this._autoPausedByModal) {
+            this._autoPausedByModal = false
+            this.paused = false
+          }
+        }
+      },
     })
 
     this.runWeapons = []
@@ -1215,14 +1252,17 @@ export class GraveyardGame {
   }
 
   showTitle() {
+    if (this.escape?.active) this.escape.cleanup()
+    this.ui.hideEscapeHUD?.()
     this.state = 'menu'
     this.paused = false
-    this.speed = 1
+    this._autoPausedByModal = false
     this.ui.setMinimapOpen?.(false)
     this.ui.hideScreens()
     this.startTitleDemo()
     this.ui.showTitle(this.save, {
       hasAffordableMeta: this.canAffordAnyMeta(),
+      unclaimedAchievements: this.unclaimedAchievementsCount(),
       activeRun: loadActiveRun(),
     })
     this.sound.startMusic('menu')
@@ -1687,6 +1727,8 @@ export class GraveyardGame {
     if (this.wave > 0 && this.wave % BETWEEN_WAVE_EVENT_INTERVAL === 0 && this._eventShownForWave !== this.wave) {
       this._eventShownForWave = this.wave
       this.openBetweenWaveEvent()
+    } else {
+      this.updateGuidedHint()
     }
   }
 
@@ -2050,12 +2092,20 @@ export class GraveyardGame {
   }
 
   startRun(mapId) {
+    if (this.escape?.active) this.escape.cleanup()
+    this.ui.hideEscapeHUD?.()
     const baseMap = MAPS.find(m => m.id === mapId) || MAPS[0]
     this.mode = 'run'
     this.runRelics = []
     this.runCurses = []
     this.recomputeFx()
     this.runWeapons = [...RUN_CONFIG.startWeapons]
+    for (const wid of this.save.ownedShopWeapons || []) {
+      const sw = WEAPONS.find(w => w.id === wid)
+      if (sw && (sw.unlockWave || 0) <= 0 && !this.runWeapons.includes(wid)) {
+        this.runWeapons.push(wid)
+      }
+    }
     const startLv = clamp(1 + (this.fx.startWeapons || 0), 1, MAX_WEAPON_LEVEL)
     this.weaponLevels = {}
     for (const wid of this.runWeapons) this.weaponLevels[wid] = startLv
@@ -2084,6 +2134,8 @@ export class GraveyardGame {
     this.pendingUnlockToast = null
     this._eventShownForWave = 0
     this.lastReport = null
+    this.lastRemovedTurret = null
+    this._autoPausedByModal = false
     this.comboStats = { shatter: 0, toxic: 0 }
     this.uniqueAttacksFired = 0
     this.abilityCharge = 0
@@ -2096,7 +2148,7 @@ export class GraveyardGame {
     this.rebuildSplines()
     this.state = 'build'
     this.paused = false
-    this.speed = 1
+    this.speed = clamp(Number(this.save.settings?.speed) || 1, 1, 3)
     this.wave = 0
     this.waveTotal = 0
     this.streak = 0
@@ -2115,7 +2167,9 @@ export class GraveyardGame {
     this.nextKillMilestoneIdx = 0
     this.nextKillMilestone = KILL_MILESTONES[0]
     this.lowHpWarned = false
-    this.coins = Math.round(this.map.startCoins + this.fx.startCoins)
+    const bonusCoins = Math.max(0, Math.floor(Number(this.save.bonusRunCoins) || 0))
+    if (bonusCoins > 0) this.save.bonusRunCoins = 0
+    this.coins = Math.round(this.map.startCoins + this.fx.startCoins + bonusCoins)
     this.maxHealth = Math.round(this.map.health + this.fx.health)
     this.health = this.maxHealth
     this.kills = 0
@@ -2130,20 +2184,24 @@ export class GraveyardGame {
     this.abilityCd = {}
     for (const a of ABILITIES) this.abilityCd[a.id] = 0
     this.save.stats.runs++
+    this.save.achStats = this.save.achStats || {}
+    this.save.achStats.mapsPlayed = Array.isArray(this.save.achStats.mapsPlayed) ? this.save.achStats.mapsPlayed : []
+    if (!this.save.achStats.mapsPlayed.includes(baseMap.id)) {
+      this.save.achStats.mapsPlayed.push(baseMap.id)
+    }
     storeSave(this.save)
+    this.checkAchievements()
 
     this.ui.hideScreens()
     this.ui.hideRewardDraft?.()
     this.setupMechanic()
     this.ui.showHUD()
+    this.restoreMapLayout()
     this.refreshHotbar()
     this.refreshAbilities()
     this.leakBy = {}; this.leaks = 0; this._hinted = {}
-    const isFirstRun = (this.save.stats.runs || 0) <= 1
-    const firstUnlock = nextWaveUnlockHint(0, this.save, this.baseMap)
-    this.ui.queueHint?.('start', isFirstRun
-      ? `Tap a weapon, place FREE on mesas · ${firstUnlock?.text || 'Hold the Keep!'}`
-      : `Place FREE on mesas · UPGRADE weapons Lv1–25 · ${firstUnlock?.text || 'Hold the Keep!'}`, 5500)
+    if (bonusCoins > 0) this.ui.toast(`+${bonusCoins} bonus shop coins added!`)
+    this.updateGuidedHint()
     this.pushHUD()
 
     // Frame camera AFTER HUD & dock are fully rendered so entire map fits cleanly
@@ -2160,6 +2218,7 @@ export class GraveyardGame {
     this.sound.startMusic('menu')
     this.drawMinimap()
     this.drawCoverageOverlay()
+    this.drawTurretMeta()
     this.persistActiveRun()
   }
 
@@ -2184,6 +2243,12 @@ export class GraveyardGame {
     this.spawnLeft = this.plan.total
     this.spawnTimer = 0
     this.state = 'battle'
+    this.lastRemovedTurret = null
+    this.ui.hideUndoToast?.()
+    if ((this.save.tutorialStep || 0) < 3) {
+      this.save.tutorialStep = 3
+      storeSave(this.save)
+    }
     this.closeBuildOverlays(null)
     this.coverageGfx?.clear()
     this.ui.setHint('')
@@ -2266,16 +2331,26 @@ export class GraveyardGame {
     this.save.stats.waves++
     const best = this.save.bestWave[this.baseMap.id] || 0
     if (this.wave > best) this.save.bestWave[this.baseMap.id] = this.wave
+    this.save.achStats = this.save.achStats || {}
+    if (this.wave > (this.save.achStats.maxRaid || 0)) this.save.achStats.maxRaid = this.wave
+    const todayStr = new Date().toISOString().slice(0, 10)
+    let dailyGemBonus = 0
+    if (this.save.dailyFirstClearDate !== todayStr) {
+      this.save.dailyFirstClearDate = todayStr
+      dailyGemBonus = 10
+      this.save.gems = (this.save.gems || 0) + dailyGemBonus
+    }
     storeSave(this.save)
+    this.checkAchievements()
     this.sound.play('waveClear')
     this.sound.stopHorde?.()
     // Wave-gated weapons: unlock weapons whose gate cleared at this raid!
-    // Core wave-tier weapons (!w.unlock) auto-join runWeapons immediately;
+    // Core wave-tier weapons (!w.unlock) and owned shop weapons (w.unlock?.shop) auto-join runWeapons immediately;
     // meta/map-unlocked weapons enter the draft pool as NEW WEAPON cards.
     const gateUnlocked = weaponsUnlockingAtWave(this.wave, this.save, this.baseMap)
     const unlockedNames = []
     for (const w of gateUnlocked) {
-      if (!w.unlock && !this.runWeapons.includes(w.id)) {
+      if ((!w.unlock || w.unlock?.shop) && !this.runWeapons.includes(w.id)) {
         this.runWeapons.push(w.id)
         this.weaponLevels[w.id] = this.weaponLevels[w.id] || 1
       }
@@ -2283,7 +2358,7 @@ export class GraveyardGame {
     }
     this.pendingUnlockToast = unlockedNames.length
       ? `New weapon unlocked: ${unlockedNames.join(', ')}`
-      : null
+      : (dailyGemBonus > 0 ? `+${dailyGemBonus} Gems (Daily First Clear!)` : null)
 
     // Incremental roguelike: EVERY cleared raid grants +1 weapon spot
     // automatically (on top of the 1-of-3 draft), up to the cap.
@@ -2341,8 +2416,33 @@ export class GraveyardGame {
     this.save.meta += consolation
     this.save.stats.kills += this.kills
     storeSave(this.save)
+    this.checkAchievements()
     this.sound.play(isNewBest && this.wave > 1 ? 'victory' : 'defeat')
     this.sound.startMusic('menu')
+    const nextMeta = nextMetaUnlock(this.save, META_UPGRADES)
+    const topLeak = Object.entries(this.leakBy || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null
+    const defeatSuggestion = (() => {
+      if (this.wave <= 1) {
+        return this.turrets.length < this.maxSpots
+          ? `Suggestion: Place all ${this.maxSpots} Ballistas near channel bends and aim them along the road.`
+          : 'Suggestion: Aim all 3 Ballistas straight down the central merge channel for maximum pierce.'
+      }
+      if (this.wave === 2 && this.turrets.length < this.maxSpots) {
+        return 'Suggestion: Raid 1 unlocks Cannon + a 4th spot — place your new Cannon at a choke and upgrade Ballista!'
+      }
+      if (this.coins >= 30) {
+        return `Suggestion: You had ${Math.floor(this.coins)} unspent coins — tap UPGRADE between raids to level up your weapons!`
+      }
+      if (nextMeta?.affordable) {
+        return `Suggestion: Visit Meta Shop to unlock ${nextMeta.upgrade.name} (${nextMeta.cost} Fangs) for permanent power.`
+      }
+      if (topLeak === 'runner') return 'Suggestion: Runners slipped through — upgrade Ballista rate or unlock Frost Spire (Raid 2) to slow them.'
+      if (topLeak === 'armored' || topLeak === 'shield') return 'Suggestion: Armored foes soaked bolts — upgrade Siege Cannon or use Burn/Venom weapons.'
+      if (topLeak === 'brute' || topLeak === 'boss') return 'Suggestion: Heavy targets breached — focus Cannon + high-level Ballista & time Grave Missile on them.'
+      return nextMeta
+        ? `Suggestion: Save ${nextMeta.remaining} more Fangs for ${nextMeta.upgrade.name} in Meta Shop.`
+        : 'Suggestion: Upgrade core weapons to Lv5 to unlock Drag-Merge tiers and Mastery powers.'
+    })()
     this.lastReport = {
       victory: false,
       raid: this.wave,
@@ -2353,7 +2453,8 @@ export class GraveyardGame {
       coinsEarned: this.coinsEarned,
       metaEarned: this.metaEarned,
       totalFangs: Math.floor(this.save.meta),
-      nextUnlock: nextMetaUnlock(this.save, META_UPGRADES),
+      nextUnlock: nextMeta,
+      defeatSuggestion,
       mapName: this.map.name,
       layoutName: this.baseMap.layoutName || '',
       leaks: this.leaks || 0,
@@ -2569,7 +2670,7 @@ export class GraveyardGame {
     this.rebuildSplines()
     this.state = 'build'
     this.paused = false
-    this.speed = 1
+    this.speed = clamp(Number(this.save.settings?.speed) || 1, 1, 3)
     this.mechanicTimer = this.map.mechanic?.interval || 12
     this.abilityCd = {}
     for (const a of ABILITIES) this.abilityCd[a.id] = 0
@@ -2700,6 +2801,10 @@ export class GraveyardGame {
     scene.input.on('pointerdown', (p) => {
       if (fromUi(p)) return
       this.unlockAudio()
+      if (this.state === 'escape') {
+        this.escape.onPointerDown(p)
+        return
+      }
       this.pointers.set(p.id, { x: p.x, y: p.y })
       if (this.pointers.size === 2) {
         const [a, b] = [...this.pointers.values()]
@@ -2743,6 +2848,10 @@ export class GraveyardGame {
       this.drag = { sx: p.x, sy: p.y, camX: scene.cameras.main.scrollX, camY: scene.cameras.main.scrollY, moved: false, button: p.button }
     })
     scene.input.on('pointermove', (p) => {
+      if (this.state === 'escape') {
+        this.escape.onPointerMove(p)
+        return
+      }
       if (this.minimapDragging && p.isDown) {
         this.jumpToMinimap(p.x, p.y)
         return
@@ -2815,6 +2924,10 @@ export class GraveyardGame {
       this.updateGhost(p)
     })
     scene.input.on('pointerup', (p) => {
+      if (this.state === 'escape') {
+        this.escape.onPointerUp(p)
+        return
+      }
       if (this.minimapDragging) { this.minimapDragging = false; return }
       this.pointers.delete(p.id)
       if (this.pointers.size < 2) this.pinch = null
@@ -2822,7 +2935,7 @@ export class GraveyardGame {
         const endedTurretDrag = this.aimDragging?.kind === 'turret' && this.aimDragging.moved
         this.aimDragging = null
         this.drag = null
-        if (endedTurretDrag) this.persistActiveRun()
+        if (endedTurretDrag) { this.saveMapLayout(); this.persistActiveRun() }
         return
       }
       if (this.mergeDrag) {
@@ -2850,7 +2963,11 @@ export class GraveyardGame {
         const wasDrag = this.aimDragging.moved
         const kind = this.aimDragging.kind
         this.aimDragging = null
-        if (wasDrag && kind === 'turret') this.persistActiveRun()
+        if (wasDrag && kind === 'turret') {
+          this.saveMapLayout()
+          this.persistActiveRun()
+          this._markGuidedAimDone()
+        }
         if (!wasDrag && kind === 'pending') this.handleTap(p)
         return
       }
@@ -2878,6 +2995,10 @@ export class GraveyardGame {
       }
     })
     scene.input.keyboard.on('keydown', (ev) => {
+      if (this.state === 'escape') {
+        this.escape.onKey(ev.key, true)
+        return
+      }
       if (this.state === 'menu' || this.state === 'report') return
       const k = ev.key.toLowerCase()
       if (k >= '1' && k <= '8') {
@@ -2906,6 +3027,9 @@ export class GraveyardGame {
       else if (k === 'f') this.flipAim()
       else if (k === 'r' && this.state === 'build') this.snapAimToLane()
     })
+    scene.input.keyboard.on('keyup', (ev) => {
+      if (this.state === 'escape') this.escape.onKey(ev.key, false)
+    })
     scene.input.mouse?.disableContextMenu()
   }
 
@@ -2929,6 +3053,15 @@ export class GraveyardGame {
       ? (this.worldH + bottomMargin - topMargin) / 2
       : clamp(cam.midPoint.y, minY, maxY)
     cam.centerOn(cx, cy)
+    this.syncTurretPanelAnchor()
+  }
+
+  syncTurretPanelAnchor() {
+    if (!this.selectedTurret || !this.ui?.setTurretPanelAnchor) return
+    const sp = this.worldToClient(this.selectedTurret.x, this.selectedTurret.y)
+    const vh = typeof window !== 'undefined' ? (window.innerHeight || 844) : 844
+    const anchorTop = !!(sp && sp.y >= vh * 0.54)
+    this.ui.setTurretPanelAnchor(anchorTop)
   }
 
   handleTap(p) {
@@ -2966,6 +3099,7 @@ export class GraveyardGame {
         this.sound.play('snap')
         this.selectTurret(t)
         this.drawCoverageOverlay()
+        this.saveMapLayout()
         this.persistActiveRun()
       } else {
         this.sound.play('invalid')
@@ -3253,6 +3387,10 @@ export class GraveyardGame {
     this.shake(110, 0.0024)
 
     this.ui.toast(`Merged ${target.weapon.shortName || target.weapon.name} ${tierInfo.roman} — ${pat}!`)
+    this.save.achStats = this.save.achStats || {}
+    this.save.achStats.merges = (this.save.achStats.merges || 0) + 1
+    this.saveMapLayout()
+    this.checkAchievements()
     this.drawCoverageOverlay()
     this.drawTurretMeta()
     this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
@@ -3431,6 +3569,8 @@ export class GraveyardGame {
     this.drawCoverageOverlay()
     this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
     this.pushHUD()
+    this.saveMapLayout()
+    this.updateGuidedHint()
     this.maybeQueueMergeHint()
     this.persistActiveRun()
     return true
@@ -3634,7 +3774,7 @@ export class GraveyardGame {
   }
 
   aimHandleRadius(range) {
-    return clamp((range || 300) * 0.56, 86, 138)
+    return clamp((range || 300) * 0.42, 68, 112)
   }
 
   aimHandlePos(x, y, ang, range) {
@@ -3839,12 +3979,17 @@ export class GraveyardGame {
         : sameTargets.length > 0
           ? `→ ${mergeTierInfo(Math.min(MAX_MERGE_TIER, mTier + 1)).roman}`
           : 'NEED 2×'
+    const sp = this.worldToClient(turret.x, turret.y)
+    const vh = typeof window !== 'undefined' ? (window.innerHeight || 844) : 844
+    const anchorTop = !!(sp && sp.y >= vh * 0.54)
     this.ui.showTurretPanel({
       id: turret.weapon.id,
       name: turret.weapon.name,
       kind: turret.weapon.kind,
       color: turret.weapon.color,
       aimMode: turret.weapon.aimMode || 'fixed',
+      anchorTop,
+      screenPos: sp,
       level: lv,
       maxLevel: MAX_WEAPON_LEVEL,
       mergeTier: mTier,
@@ -4010,6 +4155,11 @@ export class GraveyardGame {
     }
     this.coins = Math.max(0, this.coins - plan.totalCost)
     this.weaponLevels[weaponId] = plan.targetLevel
+    this.save.achStats = this.save.achStats || {}
+    this.save.achStats.upgrades = (this.save.achStats.upgrades || 0) + plan.levels
+    if ((this.save.tutorialStep || 0) === 3) this.save.tutorialStep = 4
+    storeSave(this.save)
+    this.checkAchievements()
     const milestoneHit = this.applyWeaponLevelChange(weaponId, curLv, plan.targetLevel)
     this.sound.play(milestoneHit ? 'legendary' : 'upgrade')
     if (milestoneHit) {
@@ -4057,6 +4207,16 @@ export class GraveyardGame {
     // and per-type count immediately. Placement was free, so no refund.
     const t = this.selectedTurret
     if (!t || this.state !== 'build') return
+    this.lastRemovedTurret = {
+      weaponId: t.weapon.id,
+      x: t.x,
+      y: t.y,
+      baseAngle: t.baseAngle || 0,
+      mergeTier: t.mergeTier || 0,
+      placedWave: t.placedWave || 0,
+      expiresAt: Date.now() + 6500,
+    }
+    const removedName = t.weapon.shortName || t.weapon.name
     this.floatText(t.x, t.y - 14, 'REMOVED', '#e8c15a')
     this.burst(t.x, t.y, 0xe8c15a, 8, 70)
     t.sprite.destroy()
@@ -4068,7 +4228,405 @@ export class GraveyardGame {
     this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
     this.pushHUD()
     this.drawTurretMeta()
+    this.saveMapLayout()
     this.persistActiveRun()
+    this.ui.showUndoToast?.(`Removed ${removedName}`, 5500)
+  }
+
+  undoLastRemove() {
+    const rec = this.lastRemovedTurret
+    if (!rec || this.state !== 'build') return false
+    if (Date.now() > rec.expiresAt) {
+      this.lastRemovedTurret = null
+      this.ui.hideUndoToast?.()
+      return false
+    }
+    const w = WEAPONS.find(x => x.id === rec.weaponId)
+    if (!w || !this.runWeapons.includes(w.id)) return false
+    if (this.turrets.length >= this.maxSpots) {
+      this.ui.toast('No open weapon spots to undo')
+      return false
+    }
+    if (!this.placementValidAt(rec.x, rec.y)) {
+      this.ui.toast('Spot is now occupied')
+      return false
+    }
+    const mTier = this.weaponLevel(w.id) >= MERGE_MIN_LEVEL
+      ? clamp(rec.mergeTier || 0, 0, MAX_MERGE_TIER)
+      : 0
+    const mode = w.aimMode || 'fixed'
+    const baseAngle = (mode === 'aura' || mode === 'spin') ? 0 : (rec.baseAngle || 0)
+    const texKey = ensureTurretTierTexture(this.scene, w, mTier)
+    const sprite = this.scene.add.image(rec.x, rec.y, texKey).setDepth(6).setRotation(baseAngle)
+    this.turretLayer.add(sprite)
+    const turret = {
+      weapon: w, level: this.weaponLevel(w.id), mergeTier: mTier, spec: null,
+      x: rec.x, y: rec.y, sprite, baseAngle, angle: baseAngle,
+      phase: Math.random() * Math.PI * 2, cooldown: 0.1,
+      uniqueCd: null, uniqueTelegraph: 0,
+      invested: 0, placedWave: rec.placedWave || this.wave, stats: null, recoil: 0,
+    }
+    turret.stats = this.computeStats(turret)
+    sprite.setScale(this.turretBaseScale(turret))
+    this.applyTurretMilestoneTint(turret)
+    this.turrets.push(turret)
+    this.lastRemovedTurret = null
+    this.ui.hideUndoToast?.()
+    this.sound.play('snap')
+    this.floatText(rec.x, rec.y - 16, 'RESTORED', '#8fe87a')
+    this.drawCoverageOverlay()
+    this.drawTurretMeta()
+    this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
+    this.pushHUD()
+    this.saveMapLayout()
+    this.persistActiveRun()
+    return true
+  }
+
+  // ---------- Per-Map Saved Layout Preserve & Restore ----------
+
+  saveMapLayout() {
+    if (this.demoMode || !this.baseMap) return
+    const list = (this.turrets || []).map(t => {
+      const mode = t.weapon.aimMode || 'fixed'
+      const lx = this.isPortrait ? Math.round(t.y) : Math.round(t.x)
+      const ly = this.isPortrait ? Math.round(t.x) : Math.round(t.y)
+      const lang = (mode === 'aura' || mode === 'spin')
+        ? 0
+        : (this.isPortrait ? Math.atan2(Math.cos(t.baseAngle), Math.sin(t.baseAngle)) : t.baseAngle)
+      return {
+        weaponId: t.weapon.id,
+        x: lx,
+        y: ly,
+        angle: Math.round(lang * 1000) / 1000,
+        mergeTier: clamp(Math.floor(Number(t.mergeTier) || 0), 0, MAX_MERGE_TIER),
+      }
+    })
+    this.save.mapLayouts = this.save.mapLayouts || {}
+    this.save.mapLayouts[this.baseMap.id] = list
+    storeSave(this.save)
+  }
+
+  restoreMapLayout() {
+    if (!this.baseMap || !this.scene) return { restored: 0, trimmed: 0 }
+    const saved = this.save?.mapLayouts?.[this.baseMap.id]
+    if (!Array.isArray(saved) || !saved.length) return { restored: 0, trimmed: 0 }
+    let restored = 0
+    let trimmed = 0
+    for (const entry of saved) {
+      if (this.turrets.length >= this.maxSpots) { trimmed++; continue }
+      const w = WEAPONS.find(x => x.id === entry.weaponId)
+      if (!w || !this.runWeapons.includes(w.id)) { trimmed++; continue }
+      if ((this.weaponCounts()[w.id] || 0) >= this.weaponCap(w)) { trimmed++; continue }
+      let px = clamp(this.isPortrait ? Math.round(entry.y) : Math.round(entry.x), 36, this.worldW - 36)
+      let py = clamp(this.isPortrait ? Math.round(entry.x) : Math.round(entry.y), 36, this.worldH - 36)
+      if (!this.placementValidAt(px, py)) {
+        let found = false
+        for (let r = 12; r <= 48 && !found; r += 12) {
+          for (let a = 0; a < 8; a++) {
+            const ang = (a / 8) * Math.PI * 2
+            const nx = clamp(Math.round(px + Math.cos(ang) * r), 36, this.worldW - 36)
+            const ny = clamp(Math.round(py + Math.sin(ang) * r), 36, this.worldH - 36)
+            if (this.placementValidAt(nx, ny)) { px = nx; py = ny; found = true; break }
+          }
+        }
+        if (!found) { trimmed++; continue }
+      }
+      const mode = w.aimMode || 'fixed'
+      const rawAng = Number(entry.angle) || 0
+      const baseAngle = (mode === 'aura' || mode === 'spin')
+        ? 0
+        : (this.isPortrait ? Math.atan2(Math.cos(rawAng), Math.sin(rawAng)) : rawAng)
+      const lv = this.weaponLevel(w.id)
+      let mTier = clamp(Math.floor(Number(entry.mergeTier) || 0), 0, MAX_MERGE_TIER)
+      if (mTier > 0 && lv < MERGE_MIN_LEVEL) {
+        mTier = 0
+        trimmed++
+      }
+      const texKey = ensureTurretTierTexture(this.scene, w, mTier)
+      const sprite = this.scene.add.image(px, py, texKey).setDepth(6).setRotation(baseAngle)
+      this.turretLayer.add(sprite)
+      const turret = {
+        weapon: w, level: lv, mergeTier: mTier, spec: null,
+        x: px, y: py, sprite, baseAngle, angle: baseAngle,
+        phase: Math.random() * Math.PI * 2, cooldown: Math.random() * 0.2,
+        uniqueCd: null, uniqueTelegraph: 0,
+        invested: 0, placedWave: 0, stats: null, recoil: 0,
+      }
+      turret.stats = this.computeStats(turret)
+      sprite.setScale(this.turretBaseScale(turret))
+      this.applyTurretMilestoneTint(turret)
+      this.turrets.push(turret)
+      restored++
+    }
+    if (restored > 0 || trimmed > 0) {
+      this.ui.toast(
+        trimmed > 0
+          ? `Restored ${restored} turret${restored === 1 ? '' : 's'} (${trimmed} trimmed by spots/locks)`
+          : `Restored saved layout (${restored} turret${restored === 1 ? '' : 's'})`
+      )
+    }
+    return { restored, trimmed }
+  }
+
+  clearLayout() {
+    if (this.state !== 'build') return
+    if (!this.turrets.length) {
+      this.ui.toast('Layout already clear')
+      return
+    }
+    for (const t of this.turrets) t.sprite?.destroy?.()
+    this.turrets = []
+    this.movingTurret = null
+    this.selectedTurret = null
+    this.lastRemovedTurret = null
+    this.ui.hideTurretPanel()
+    this.ui.hideUndoToast?.()
+    this.ghostGfx?.clear()
+    this.saveMapLayout()
+    this.drawCoverageOverlay()
+    this.drawTurretMeta()
+    this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
+    this.pushHUD()
+    this.persistActiveRun()
+    this.sound.play('sell')
+    this.ui.toast('Layout cleared')
+  }
+
+  // ---------- First-Run Guided Hints (one at a time) ----------
+
+  _markGuidedAimDone() {
+    if ((this.save.tutorialStep || 0) === 1) {
+      this.save.tutorialStep = 2
+      storeSave(this.save)
+      this.updateGuidedHint()
+    }
+  }
+
+  updateGuidedHint() {
+    if (this.state !== 'build' || this.demoMode || this.awaitingDraft || this.awaitingEvent) return
+    const step = Math.max(0, Math.floor(Number(this.save.tutorialStep) || 0))
+    if (step >= 4) return
+    if (step === 0) {
+      if (this.turrets.length >= Math.min(3, this.maxSpots)) {
+        this.save.tutorialStep = 1
+        storeSave(this.save)
+      } else {
+        this.ui.setHint(`1/4 Tap Ballista below, then tap a mesa top (${this.turrets.length}/${Math.min(3, this.maxSpots)})`)
+        return
+      }
+    }
+    const curStep = Math.max(0, Math.floor(Number(this.save.tutorialStep) || 0))
+    if (curStep === 1 && this.wave === 0) {
+      this.ui.setHint('2/4 Tap any turret to adjust its aim toward the dark channel')
+    } else if (curStep === 2 && this.wave === 0) {
+      this.ui.setHint('3/4 Tap RAID 1 when ready to unleash the horde!')
+    } else if (curStep === 3 && this.wave >= 1) {
+      this.ui.setHint('4/4 Tap UPGRADE to level Ballista, or place your new Cannon!')
+    }
+  }
+
+  // ---------- Shop, Gems & Simulated Bundles ----------
+
+  openShop() {
+    this.ui.showShop?.(this.save, {
+      coinPacks: SHOP_COIN_PACKS,
+      gemPacks: SHOP_GEM_PACKS,
+      bundles: SHOP_WEAPON_BUNDLES,
+      inRun: this.state === 'build' || this.state === 'battle',
+    })
+  }
+
+  buyCoinPack(packId) {
+    const pack = SHOP_COIN_PACKS.find(p => p.id === packId)
+    if (!pack) return false
+    if ((this.save.gems || 0) < pack.gemCost) {
+      this.sound.play('invalid')
+      this.ui.toast(`Need ${pack.gemCost} Gems`)
+      return false
+    }
+    this.save.gems -= pack.gemCost
+    if (this.state === 'build' || this.state === 'battle') {
+      this.coins += pack.coins
+      this.pushHUD()
+      this.persistActiveRun()
+    } else {
+      this.save.bonusRunCoins = (this.save.bonusRunCoins || 0) + pack.coins
+    }
+    this.save.achStats = this.save.achStats || {}
+    this.save.achStats.shopBuys = (this.save.achStats.shopBuys || 0) + 1
+    storeSave(this.save)
+    this.sound.play('coin')
+    this.ui.toast(`Purchased +${pack.coins} Run Coins!`)
+    this.openShop()
+    return true
+  }
+
+  buyGemPackSimulated(packId) {
+    const pack = SHOP_GEM_PACKS.find(p => p.id === packId)
+    if (!pack) return false
+    this.save.gems = (this.save.gems || 0) + pack.gems
+    this.save.achStats = this.save.achStats || {}
+    this.save.achStats.shopBuys = (this.save.achStats.shopBuys || 0) + 1
+    storeSave(this.save)
+    this.sound.play('legendary')
+    this.ui.toast(`Demo Purchase: +${pack.gems} Gems granted!`)
+    this.openShop()
+    return true
+  }
+
+  buyWeaponBundle(bundleId, method = 'gems') {
+    const bundle = SHOP_WEAPON_BUNDLES.find(b => b.id === bundleId)
+    if (!bundle) return false
+    const owned = new Set(this.save.ownedShopWeapons || [])
+    const unowned = bundle.weaponIds.filter(wid => !owned.has(wid))
+    if (!unowned.length) {
+      this.ui.toast('Already owned!')
+      return false
+    }
+    if (method === 'gems') {
+      if ((this.save.gems || 0) < bundle.gemCost) {
+        this.sound.play('invalid')
+        this.ui.toast(`Need ${bundle.gemCost} Gems`)
+        return false
+      }
+      this.save.gems -= bundle.gemCost
+    } else {
+      this.save.gems = (this.save.gems || 0) + (bundle.bundleBonusGems || 0)
+    }
+    for (const wid of bundle.weaponIds) owned.add(wid)
+    this.save.ownedShopWeapons = [...owned]
+    this.save.achStats = this.save.achStats || {}
+    this.save.achStats.shopBuys = (this.save.achStats.shopBuys || 0) + 1
+    if (this.state === 'build') {
+      for (const wid of bundle.weaponIds) {
+        const w = WEAPONS.find(x => x.id === wid)
+        if (w && (w.unlockWave || 0) <= (this.wave || 0) && !this.runWeapons.includes(wid)) {
+          this.runWeapons.push(wid)
+          this.weaponLevels[wid] = this.weaponLevels[wid] || 1
+        }
+      }
+      this.refreshHotbar()
+      this.persistActiveRun()
+    }
+    storeSave(this.save)
+    this.sound.play('legendary')
+    this.ui.toast(
+      method === 'gems'
+        ? `Unlocked ${bundle.name}!`
+        : `Demo Bundle: Unlocked ${bundle.name} + ${bundle.bundleBonusGems || 0} Gems!`
+    )
+    this.openShop()
+    return true
+  }
+
+  // ---------- Achievements ----------
+
+  unclaimedAchievementsCount() {
+    let n = 0
+    for (const ach of ACHIEVEMENTS) {
+      if (achievementStatus(ach, this.save).claimable) n++
+    }
+    return n
+  }
+
+  checkAchievements() {
+    this.save.achievements = this.save.achievements || {}
+    let changed = false
+    let newlyUnlocked = null
+    for (const ach of ACHIEVEMENTS) {
+      const st = achievementStatus(ach, this.save)
+      if (st.completed && !this.save.achievements[ach.id]?.unlockedAt) {
+        this.save.achievements[ach.id] = {
+          ...(this.save.achievements[ach.id] || {}),
+          unlockedAt: Date.now(),
+          claimed: false,
+        }
+        changed = true
+        newlyUnlocked = ach
+      }
+    }
+    if (changed) {
+      storeSave(this.save)
+      if (newlyUnlocked && !this.demoMode) {
+        this.ui.toast(`★ Achievement Ready: ${newlyUnlocked.name}!`)
+      }
+    }
+    return changed
+  }
+
+  openAchievements() {
+    this.checkAchievements()
+    this.ui.showAchievements?.(this.save, ACHIEVEMENTS)
+  }
+
+  claimAchievement(achId) {
+    const ach = ACHIEVEMENTS.find(a => a.id === achId)
+    if (!ach) return false
+    const st = achievementStatus(ach, this.save)
+    if (!st.claimable) return false
+    this.save.achievements = this.save.achievements || {}
+    this.save.achievements[ach.id] = {
+      unlockedAt: this.save.achievements[ach.id]?.unlockedAt || Date.now(),
+      claimed: true,
+    }
+    this.save.gems = (this.save.gems || 0) + (ach.gems || 0)
+    this.save.meta = (this.save.meta || 0) + (ach.fangs || 0)
+    storeSave(this.save)
+    this.sound.play('upgrade')
+    const bits = []
+    if (ach.gems) bits.push(`+${ach.gems} Gems`)
+    if (ach.fangs) bits.push(`+${ach.fangs} Fangs`)
+    this.ui.toast(`Claimed ${ach.name}: ${bits.join(' · ')}`)
+    this.ui.showAchievements?.(this.save, ACHIEVEMENTS)
+    return true
+  }
+
+  claimAllAchievements() {
+    let gems = 0
+    let fangs = 0
+    let count = 0
+    this.save.achievements = this.save.achievements || {}
+    for (const ach of ACHIEVEMENTS) {
+      const st = achievementStatus(ach, this.save)
+      if (!st.claimable) continue
+      this.save.achievements[ach.id] = {
+        unlockedAt: this.save.achievements[ach.id]?.unlockedAt || Date.now(),
+        claimed: true,
+      }
+      gems += ach.gems || 0
+      fangs += ach.fangs || 0
+      count++
+    }
+    if (!count) return 0
+    this.save.gems = (this.save.gems || 0) + gems
+    this.save.meta = (this.save.meta || 0) + fangs
+    storeSave(this.save)
+    this.sound.play('legendary')
+    this.ui.toast(`Claimed ${count}: +${gems} Gems${fangs ? ` · +${fangs} Fangs` : ''}`)
+    this.ui.showAchievements?.(this.save, ACHIEVEMENTS)
+    return count
+  }
+
+  // ---------- Horde Escape Minigame ----------
+
+  startEscape(mapId = 'boot-hill') {
+    this.unlockAudio()
+    this.escape.start(mapId || 'boot-hill')
+  }
+
+  exitEscape() {
+    this.escape.cleanup()
+    this.ui.hideEscapeHUD?.()
+    this.showTitle()
+  }
+
+  steerEscape(dx, dy) {
+    this.escape.setSteer(dx, dy)
+  }
+
+  damageEscapePlayer(dmg = 1, force = true) {
+    return this.escape.hitPlayer(dmg, force)
   }
 
   rotateAim(dir) {
@@ -4092,6 +4650,8 @@ export class GraveyardGame {
         this.drawTurretRangeOverlay(this.ghostGfx, this.selectedTurret, 1)
       }
       this.drawCoverageOverlay()
+      this.saveMapLayout()
+      this._markGuidedAimDone()
       this.persistActiveRun()
     } else if (this.selectedWeapon) {
       const w = WEAPONS.find(x => x.id === this.selectedWeapon)
@@ -4126,6 +4686,8 @@ export class GraveyardGame {
         this.drawTurretRangeOverlay(this.ghostGfx, this.selectedTurret, 1)
       }
       this.drawCoverageOverlay()
+      this.saveMapLayout()
+      this._markGuidedAimDone()
       this.persistActiveRun()
       return
     }
@@ -4187,6 +4749,8 @@ export class GraveyardGame {
         this.drawTurretRangeOverlay(this.ghostGfx, this.selectedTurret, 1)
       }
       this.drawCoverageOverlay()
+      this.saveMapLayout()
+      this._markGuidedAimDone()
       this.persistActiveRun()
     }
     this.sound.play('snap')
@@ -5362,11 +5926,16 @@ export class GraveyardGame {
       this.addRing(e.x, e.y, 190, 0xffe27c, 0.55, 7)
       this.shake(300, 0.0075)
       this.playAt('killGolden', e.x, { volume: 1.15 })
-      this.floatText(e.x, e.y - 36, `+${bossBonus}c · +${fangBounty} Fangs!`, '#ffe27c')
+      this.floatText(e.x, e.y - 36, `+${bossBonus}c · +${fangBounty} Fangs · +${e.isMiniBoss ? 2 : 5} Gems!`, '#ffe27c')
       this.coins += bossBonus
       this.coinsEarned += bossBonus
       this.metaEarned += fangBounty
       this.save.meta += fangBounty
+      this.save.gems = (this.save.gems || 0) + (e.isMiniBoss ? 2 : 5)
+      this.save.achStats = this.save.achStats || {}
+      this.save.achStats.bossesKilled = (this.save.achStats.bossesKilled || 0) + 1
+      storeSave(this.save)
+      this.checkAchievements()
     }
     if (e.nameLabel) { e.nameLabel.destroy(); e.nameLabel = null }
     this.releaseEnemySprite(e.sprite)
@@ -5846,6 +6415,10 @@ export class GraveyardGame {
         } else {
           this.spawnProjectile(t, mx, my, fireAng, dmg, { pierceAdd: mTier })
         }
+        if (w.goldBonus && !this.demoMode) {
+          this.coins += 0.35
+          this.coinsEarned += 0.35
+        }
         if (w.kind === 'sniper') {
           this.spawnMuzzleFlash(t, mx, my, true)
           this.addLine(mx, my, mx + Math.cos(fireAng) * s.range, my + Math.sin(fireAng) * s.range, 0xfff0c8, 4 + mTier * 1.4, 0.16)
@@ -5891,6 +6464,10 @@ export class GraveyardGame {
         return true
       }
       case 'shell': case 'mortar': case 'magma': {
+        if (w.goldBonus && !this.demoMode) {
+          this.coins += 0.85
+          this.coinsEarned += 0.85
+        }
         if (w.kind === 'shell') {
           if (mTier === 1) {
             // Merge I Cannon: 3-shell spread salvo!
@@ -6040,6 +6617,7 @@ export class GraveyardGame {
             this.zapFx(from.x, from.y, target.x, target.y)
             if (totalHits < 5) this.playFxSheet('fx_zap', target.x, target.y, { size: 58 + mTier * 8, tint: 0xd4ecff, depth: 11 })
             if (s.slow) this.applySlow(target, s.slow, s.slowDur || 0.6)
+            if (s.dot) this.applyElementalDot(target, s.dot * buff, s.dotDur || 2.5, 'fire')
             if ((s.empowered || mTier >= 2) && (s.stunDur || mTier >= 2)) {
               this.applyTurretStun(target, s.stunDur || 0.32, 2.4)
             }
@@ -7691,6 +8269,10 @@ export class GraveyardGame {
   // ---------- main loop ----------
   onUpdate(rawDt) {
     if (!this.scene) return
+    if (this.state === 'escape') {
+      if (!this.paused) this.escape.update(Math.min(rawDt, 0.05))
+      return
+    }
     if (this.state === 'menu') {
       const cam = this.scene.cameras.main
       const dc = this.defaultCenter()
@@ -7853,6 +8435,14 @@ export class GraveyardGame {
       uniqueAttacksFired: this.uniqueAttacksFired || 0,
       abilityCharge: Math.round((this.abilityCharge || 0) * 100),
       mergeHintShown: !!this._hintSeen?.merge,
+      gems: Math.floor(Number(this.save?.gems) || 0),
+      ownedShopWeapons: [...(this.save?.ownedShopWeapons || [])],
+      savedLayoutCount: (this.save?.mapLayouts?.[this.baseMap?.id] || []).length,
+      unclaimedAchievements: this.unclaimedAchievementsCount(),
+      tutorialStep: this.save?.tutorialStep || 0,
+      speed: this.speed,
+      canUndoRemove: !!(this.lastRemovedTurret && Date.now() <= this.lastRemovedTurret.expiresAt),
+      escape: this.escape?.snapshot?.() || null,
       turretDetails: (this.turrets || []).map(t => ({
         id: t.weapon.id,
         level: this.weaponLevel(t.weapon.id),

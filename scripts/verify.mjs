@@ -60,70 +60,159 @@ await page.evaluate(() => window.__game.startRun(window.__game.map.id))
 await waitFor('build phase', st => st.state === 'build')
 await page.waitForTimeout(500)
 
-// 1. Verify wave-gated hotbar on Raid 1 + screenshot locked-weapon.png
+// 1. Verify Gentle Start (ballista-only, 3 spots, cannon gated at Clear Raid 1) + wave-gated hotbar
 const gateAudit = await page.evaluate(() => {
   const g = window.__game
   const btnOf = (id) => document.querySelector(`.gd-weapon[data-id="${id}"]`)
+  const balBtn = btnOf('ballista')
+  const canBtn = btnOf('cannon')
   const frostBtn = btnOf('frost')
   const gatBtn = btnOf('gatling')
   const teslaBtn = btnOf('tesla')
-  const balBtn = btnOf('ballista')
+  g.selectWeapon('cannon')
+  const armedCannon = g.selectedWeapon
   g.selectWeapon('frost')
   const armedFrost = g.selectedWeapon
   // Scroll hotbar slightly so locked weapons are clearly visible in locked-weapon.png
   const hb = document.querySelector('.gd-hotbar')
-  if (hb) hb.scrollLeft = 90
+  if (hb) hb.scrollLeft = 40
   return {
+    startSpots: g.maxSpots,
+    runWeapons: [...g.runWeapons],
     balLocked: balBtn?.dataset.locked,
+    canLocked: canBtn?.dataset.locked,
+    canText: canBtn?.textContent?.trim() || '',
     frostLocked: frostBtn?.dataset.locked,
     frostText: frostBtn?.textContent?.trim() || '',
     gatLocked: gatBtn?.dataset.locked,
     gatText: gatBtn?.textContent?.trim() || '',
     teslaLocked: teslaBtn?.dataset.locked,
     teslaText: teslaBtn?.textContent?.trim() || '',
+    armedCannon,
     armedFrost,
     nextUnlock: g.snapshot().nextWaveUnlock,
     maxWeaponLevel: g.snapshot().maxWeaponLevel,
   }
 })
-console.log('wave-gate audit (R1):', JSON.stringify(gateAudit))
+console.log('gentle-start & wave-gate audit (R1):', JSON.stringify(gateAudit))
 if (gateAudit.maxWeaponLevel !== 25) throw new Error('expected maxWeaponLevel=25')
+if (gateAudit.startSpots !== 3) throw new Error('expected startSpots=3, got ' + gateAudit.startSpots)
+if (gateAudit.runWeapons.length !== 1 || gateAudit.runWeapons[0] !== 'ballista') {
+  throw new Error('expected ballista-only fresh start, got ' + JSON.stringify(gateAudit.runWeapons))
+}
 if (gateAudit.balLocked !== '0') throw new Error('ballista should be unlocked at R1')
+if (gateAudit.canLocked !== '1' || !gateAudit.canText.includes('Clear Raid 1')) throw new Error('cannon lock text wrong: ' + JSON.stringify(gateAudit))
 if (gateAudit.frostLocked !== '1' || !gateAudit.frostText.includes('Clear Raid 2')) throw new Error('frost lock text wrong: ' + JSON.stringify(gateAudit))
 if (gateAudit.gatLocked !== '1' || !gateAudit.gatText.includes('Clear Raid 2')) throw new Error('repeater lock text wrong: ' + JSON.stringify(gateAudit))
 if (gateAudit.teslaLocked !== '1' || !gateAudit.teslaText.includes('Meta') || !gateAudit.teslaText.includes('Raid 3')) throw new Error('tesla lock text wrong: ' + JSON.stringify(gateAudit))
-if (gateAudit.armedFrost !== null) throw new Error('locked weapon should not arm')
+if (gateAudit.armedCannon !== null || gateAudit.armedFrost !== null) throw new Error('locked weapon should not arm')
 await page.waitForTimeout(250)
 await shot('locked-weapon.png')
 
 // Reset hotbar scroll
 await page.evaluate(() => { const hb = document.querySelector('.gd-hotbar'); if (hb) hb.scrollLeft = 0 })
 
-// 2. Place turrets + invalid path rejection
-const placed = await page.evaluate(() => {
+// 2. Place 3 ballistas (including one in bottom 35%) + invalid path rejection + BOTTOM TURRET MENU FLIP + LAYOUT SAVE/RESTORE + UNDO REMOVE
+const placedAndUx = await page.evaluate(() => {
   const g = window.__game
   const route = g.map.routes[0]
   const mid = route[Math.floor(route.length / 2)]
   const results = {}
-  g.selectWeapon(g.hotbarWeapons[0].id)
+  g.selectWeapon('ballista')
   results.invalidOnPath = g.tryPlace(mid[0], mid[1])
-  let placedCount = 0
-  for (let y = 320; y < g.worldH - 320 && placedCount < 5; y += 72) {
-    for (let x = 80; x < g.worldW - 80 && placedCount < 5; x += 72) {
+
+  // Place 1 ballista in bottom 35% of the map to test bottom panel flip!
+  let bottomTurret = null
+  for (let y = Math.round(g.worldH * 0.72); y < g.worldH - 130 && !bottomTurret; y += 36) {
+    for (let x = 90; x < g.worldW - 90 && !bottomTurret; x += 48) {
       if (g.placementValid(x, y)) {
-        const w = g.hotbarWeapons[placedCount % 2]
-        g.selectedWeapon = w.id
-        if (g.tryPlace(x, y)) placedCount++
+        g.selectedWeapon = 'ballista'
+        if (g.tryPlace(x, y)) bottomTurret = g.turrets[g.turrets.length - 1]
       }
     }
   }
-  results.placed = placedCount
+  // Place 2 more ballistas in upper-mid mesas (filling all 3 starter spots)
+  for (let y = 360; y < g.worldH * 0.55 && g.turrets.length < 3; y += 64) {
+    for (let x = 90; x < g.worldW - 90 && g.turrets.length < 3; x += 64) {
+      if (g.placementValid(x, y)) {
+        g.selectedWeapon = 'ballista'
+        g.tryPlace(x, y)
+      }
+    }
+  }
+  results.placed = g.turrets.length
+  g.selectWeapon(null, true)
+
+  // Test bottom turret panel flip + non-overlap against turret screen coordinates
+  g.selectTurret(bottomTurret)
+  const panelEl = document.querySelector('.gd-turret-panel')
+  const pRect = panelEl?.getBoundingClientRect()
+  const tScreen = g.worldToClient(bottomTurret.x, bottomTurret.y)
+  results.bottomFlippedTop = panelEl?.classList.contains('gd-turret-panel-top') || false
+  results.bottomTurretY = Math.round(tScreen?.y || 0)
+  results.panelBottomY = Math.round(pRect?.bottom || 0)
+  results.panelTopY = Math.round(pRect?.top || 0)
+  results.bottomNotCovered = !!(pRect && tScreen && (pRect.bottom < tScreen.y - 20 || pRect.top > tScreen.y + 20))
+
+  // Rotate bottom turret via panel aim control
+  const angBefore = bottomTurret.baseAngle
+  g.rotateAim(1)
+  results.bottomRotated = Math.abs(bottomTurret.baseAngle - angBefore) > 0.05
+
+  // Test Undo Last Remove
+  const countBeforeRemove = g.turrets.length
+  g.removeTurret()
+  const countAfterRemove = g.turrets.length
+  const canUndo = g.snapshot().canUndoRemove
+  const undoOk = g.undoLastRemove()
+  results.undoFlow = { countBeforeRemove, countAfterRemove, canUndo, undoOk, countAfterUndo: g.turrets.length }
+
+  // Test Speed setting remembered across fresh run + Layout Save/Restore!
+  g.speed = 2
+  g.save.settings.speed = 2
+  const savedBeforeRestart = (g.save.mapLayouts?.[g.baseMap.id] || []).length
+  const savedAngles = g.turrets.map(t => Math.round(t.baseAngle * 100) / 100)
+  g.startRun(g.baseMap.id)
+  const restoredCount = g.turrets.length
+  const restoredSpeed = g.speed
+  const restoredAngles = g.turrets.map(t => Math.round(t.baseAngle * 100) / 100)
+  results.layoutRestore = { savedBeforeRestart, restoredCount, restoredSpeed, angleMatch: savedAngles.some(a => restoredAngles.includes(a)) }
+
+  // Test Clear Layout button
+  g.clearLayout()
+  results.afterClearCount = g.turrets.length
+  results.afterClearSaved = g.snapshot().savedLayoutCount
+
+  // Re-place 2 ballistas + unlock cannon briefly for UI & merge tests below
+  g.maxSpots = 6
+  if (!g.runWeapons.includes('cannon')) { g.runWeapons.push('cannon'); g.weaponLevels.cannon = 1 }
+  let pc = 0
+  for (let y = 320; y < g.worldH - 320 && pc < 4; y += 72) {
+    for (let x = 80; x < g.worldW - 80 && pc < 4; x += 72) {
+      if (g.placementValid(x, y)) {
+        g.selectedWeapon = pc % 2 === 0 ? 'ballista' : 'cannon'
+        if (g.tryPlace(x, y)) pc++
+      }
+    }
+  }
   g.selectWeapon(null, true)
   return results
 })
-console.log('placement:', JSON.stringify(placed))
-if (placed.invalidOnPath !== false) throw new Error('path placement was not rejected')
-if (placed.placed < 4) throw new Error('too few turrets placed: ' + placed.placed)
+console.log('placement, bottom-panel, undo & layout audit:', JSON.stringify(placedAndUx))
+if (placedAndUx.invalidOnPath !== false) throw new Error('path placement was not rejected')
+if (placedAndUx.placed !== 3) throw new Error('expected 3 starter ballistas placed, got ' + placedAndUx.placed)
+if (!placedAndUx.bottomFlippedTop || !placedAndUx.bottomNotCovered || !placedAndUx.bottomRotated) {
+  throw new Error('Bottom turret panel flip failed: ' + JSON.stringify(placedAndUx))
+}
+if (!placedAndUx.undoFlow.canUndo || !placedAndUx.undoFlow.undoOk || placedAndUx.undoFlow.countAfterUndo !== 3) {
+  throw new Error('Undo last remove failed: ' + JSON.stringify(placedAndUx.undoFlow))
+}
+if (placedAndUx.layoutRestore.restoredCount !== 3 || placedAndUx.layoutRestore.restoredSpeed !== 2) {
+  throw new Error('Layout restore or speed persistence failed: ' + JSON.stringify(placedAndUx.layoutRestore))
+}
+if (placedAndUx.afterClearCount !== 0 || placedAndUx.afterClearSaved !== 0) {
+  throw new Error('Clear layout failed: ' + JSON.stringify(placedAndUx))
+}
 
 // 3. 390x844 Build UI Layout & Contextual Panel Audit (no overlaps, build UI <= 35% height)
 const uiAuditBuild = await page.evaluate(() => {
@@ -425,6 +514,8 @@ await page.evaluate(() => {
   if (cans.length >= 2) g.mergeTurrets(cans[1], cans[0])
   for (const pop of g.popups) pop.text?.destroy?.()
   g.popups = []
+  // Stage Raid 4 so dense late-wave river (4,000+ coming) streams cleanly (R1 is intentionally gentle ~920 count)
+  g.wave = 3
   g.startWave()
   g.speed = 2
 })
@@ -497,9 +588,10 @@ if (!comboFinal.combos || comboFinal.combos.shatter < 1 || comboFinal.combos.tox
   throw new Error('Elemental combos failed to trigger: ' + JSON.stringify(comboFinal.combos))
 }
 
-// 7. Quick regression check: Raid 1 clear -> Draft -> Raid 2 unlock -> Raid 3 event
+// 7. Quick regression check: Raid 1 clear -> Cannon unlock + Draft -> Raid 2 unlock -> Shop/Gems -> Achievements -> Horde Escape
 await page.evaluate(() => {
   const g = window.__game
+  g.clearLayout()
   g.startRun(g.map.id)
   g.startWave()
   g.spawnLeft = 0
@@ -510,11 +602,16 @@ const draftCheck = await page.evaluate(() => {
   const g = window.__game
   const cards = g.currentDraft || []
   const upg = cards.find(c => c.category === 'weapon_upgrade')
+  const cannonUnlocked = g.runWeapons.includes('cannon')
+  const spotsAfterR1 = g.maxSpots
   if (upg) g.pickDraftCard(upg.id)
   else g.skipDraft()
-  return { hadUpgradeCard: !!upg }
+  return { hadUpgradeCard: !!upg, cannonUnlocked, spotsAfterR1 }
 })
+console.log('R1 clear check:', JSON.stringify(draftCheck))
 if (!draftCheck.hadUpgradeCard) throw new Error('Raid 1 draft missing FREE weapon upgrade card')
+if (!draftCheck.cannonUnlocked) throw new Error('Clearing Raid 1 did not unlock Siege Cannon!')
+if (draftCheck.spotsAfterR1 < 4) throw new Error('Clearing Raid 1 did not grant +1 spot!')
 
 await page.evaluate(() => {
   const g = window.__game
@@ -531,6 +628,79 @@ const r2Unlock = await page.evaluate(() => {
 if (!r2Unlock.runWeapons.includes('frost') || !r2Unlock.runWeapons.includes('gatling')) {
   throw new Error('Raid 2 wave-gate unlock failed: ' + JSON.stringify(r2Unlock))
 }
+
+// 8. Shop + Gems + Simulated Bundle Purchase Audit
+const shopAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.openShop()
+  const notice = document.querySelector('.gd-shop-notice')?.textContent || ''
+  const gemsBefore = g.snapshot().gems
+  const simBuyOk = g.buyGemPackSimulated('gems_handful') // +50 gems
+  const gemsAfterSim = g.snapshot().gems
+  const coinBuyOk = g.buyCoinPack('coins_small') // -15 gems, +150 coins
+  const gemsAfterCoin = g.snapshot().gems
+  const bundleBuyOk = g.buyWeaponBundle('bundle_crystal_ballista', 'gems') // -40 gems
+  const owned = g.snapshot().ownedShopWeapons
+  const equippedInRun = g.runWeapons.includes('crystal_ballista')
+  g.ui.hideScreens()
+  return {
+    hasDemoNotice: notice.includes('Simulated Demo'),
+    gemsBefore, simBuyOk, gemsAfterSim, coinBuyOk, gemsAfterCoin, bundleBuyOk, owned, equippedInRun,
+  }
+})
+console.log('shop & gems audit:', JSON.stringify(shopAudit))
+if (!shopAudit.hasDemoNotice || !shopAudit.simBuyOk || shopAudit.gemsAfterSim !== shopAudit.gemsBefore + 50) {
+  throw new Error('Simulated gem pack buy failed: ' + JSON.stringify(shopAudit))
+}
+if (!shopAudit.coinBuyOk || !shopAudit.bundleBuyOk || !shopAudit.owned.includes('crystal_ballista') || !shopAudit.equippedInRun) {
+  throw new Error('Shop coin/bundle buy failed: ' + JSON.stringify(shopAudit))
+}
+
+// 9. Achievements Progress & Claim Audit
+const achAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.openAchievements()
+  const cardCount = document.querySelectorAll('.gd-ach-card').length
+  const gemsBefore = g.snapshot().gems
+  const claimed = g.claimAchievement('raid_1_clear')
+  const gemsAfter = g.snapshot().gems
+  const claimedAgain = g.claimAchievement('raid_1_clear')
+  g.ui.hideScreens()
+  return { cardCount, gemsBefore, claimed, gemsAfter, claimedAgain }
+})
+console.log('achievements audit:', JSON.stringify(achAudit))
+if (achAudit.cardCount < 10 || !achAudit.claimed || achAudit.gemsAfter <= achAudit.gemsBefore || achAudit.claimedAgain !== false) {
+  throw new Error('Achievements check failed: ' + JSON.stringify(achAudit))
+}
+
+// 10. Horde Escape Minigame Audit (start -> move -> damage -> end -> exit)
+const escStart = await page.evaluate(() => {
+  const g = window.__game
+  g.startEscape('boot-hill')
+  g.steerEscape(0, 1)
+  return g.snapshot().escape
+})
+await page.waitForTimeout(750)
+const escEnd = await page.evaluate(() => {
+  const g = window.__game
+  const moved = g.snapshot().escape
+  const hit1 = g.damageEscapePlayer(1, true)
+  const afterHit1 = g.snapshot().escape
+  const hit2 = g.damageEscapePlayer(2, true)
+  const afterEnd = g.snapshot().escape
+  const resultModalVisible = !document.querySelector('.gd-screen')?.hidden && !!document.querySelector('.gd-escape-result')
+  g.exitEscape()
+  const backState = g.snapshot().state
+  return { moved, hit1, afterHit1, hit2, afterEnd, resultModalVisible, backState }
+})
+console.log('horde escape audit:', JSON.stringify({ escStart, escEnd }))
+if (!escStart?.active || escStart.hp !== 3) throw new Error('Escape start failed: ' + JSON.stringify(escStart))
+if (escEnd.moved.y === escStart.y && escEnd.moved.x === escStart.x) throw new Error('Escape player did not move!')
+if (!escEnd.hit1 || escEnd.afterHit1.hp !== 2) throw new Error('Escape damage failed: ' + JSON.stringify(escEnd))
+if (!escEnd.hit2 || !escEnd.afterEnd.ended || escEnd.afterEnd.hp !== 0 || !escEnd.resultModalVisible) {
+  throw new Error('Escape end/result failed: ' + JSON.stringify(escEnd))
+}
+if (escEnd.backState !== 'menu') throw new Error('Escape exit did not return to menu: ' + escEnd.backState)
 
 console.log('page errors:', errors.length ? errors : 'none')
 await browser.close()

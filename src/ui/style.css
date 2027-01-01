@@ -2807,10 +2807,362 @@
 .gd-charge-lbl {
   font-size: 9px; font-weight: 900; letter-spacing: .06em; color: #bce6f2; white-space: nowrap;
 }
+/* ---------- Bottom Turret Panel Flip + Inline Aim Row ---------- */
+.gd-turret-panel.gd-turret-panel-top {
+  top: calc(54px + var(--safe-t));
+  bottom: auto;
+}
 @media (orientation: portrait) {
-  .gd-turret-panel { max-height: 24dvh; }
+  .gd-turret-panel { max-height: 25dvh; }
+  .gd-turret-panel.gd-turret-panel-top {
+    top: calc(68px + var(--safe-t));
+    bottom: auto;
+  }
   .gd-turret-actions .gd-turret-merge,
   .gd-turret-actions .gd-turret-upglink,
   .gd-turret-actions .gd-turret-sell,
   .gd-turret-actions .gd-turret-remove { min-height: 36px; font-size: 10px; padding: 3px 3px; }
 }
+.gd-turret-aimrow {
+  display: flex; align-items: center; gap: 5px;
+  margin: 0 0 5px;
+}
+.gd-turret-aimlbl {
+  font-size: 9.5px; font-weight: 900; letter-spacing: .1em; color: var(--gold);
+  margin-right: 2px;
+}
+.gd-t-aimbtn {
+  flex: 1; height: 28px; padding: 0;
+  border: 2px solid var(--ink); border-radius: 7px;
+  background: #2b3d4a; color: var(--cream);
+  font-size: 12px; font-weight: 900; cursor: pointer;
+  box-shadow: 0 2px 0 var(--ink);
+}
+.gd-t-aimbtn:hover { background: #385062; }
+.gd-t-aimbtn:active { transform: translateY(1px); }
+
+/* ---------- Clear Layout Chip + Undo Remove Bar ---------- */
+.gd-clear-layout-btn {
+  appearance: none; cursor: pointer; pointer-events: auto;
+  background: #4e2b24 !important; border-color: #8f4739 !important; color: #ffe0d6 !important;
+  font-weight: 900;
+}
+.gd-clear-layout-btn:hover { background: #66382f !important; }
+.gd-undo-bar {
+  position: fixed;
+  left: 50%; transform: translateX(-50%);
+  top: calc(78px + var(--safe-t));
+  z-index: 25;
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 10px;
+  background: #24303a; border: 2px solid #eab94e;
+  color: var(--cream); font-size: 12px; font-weight: 800;
+  box-shadow: 0 4px 0 rgba(10, 14, 18, 0.85);
+  pointer-events: auto;
+}
+.gd-undo-bar[hidden] { display: none !important; }
+.gd-undo-btn {
+  padding: 4px 10px; min-height: 28px;
+  border: 2px solid var(--ink); border-radius: 7px;
+  background: #eab94e; color: #161008;
+  font-size: 11px; font-weight: 900; cursor: pointer;
+}
+
+/* ---------- Title Screen Expanded Dock (Play, Meta, Shop, Escape, Achievements) ---------- */
+.gd-title-dock {
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 344px;
+}
+.gd-title-subrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+.gd-title-subrow .gd-btn {
+  min-height: 46px;
+  font-size: 12.5px;
+  padding: 6px 8px;
+  gap: 5px;
+}
+.gd-btn-gem {
+  background: #2b6778; color: var(--cream);
+  border-color: var(--ink);
+}
+.gd-btn-gem:hover { background: #367d92; }
+.gd-btn-escape {
+  background: #5c3b28; color: var(--cream);
+  border-color: var(--ink);
+}
+.gd-btn-escape:hover { background: #734a33; }
+.gd-btn-ach {
+  position: relative;
+  background: #3d4852; color: var(--cream);
+  border-color: var(--ink);
+}
+.gd-btn-ach:hover { background: #4d5b68; }
+.gd-chip-gems { border-color: #4696ad; color: #b8eefc; }
+.gd-chip-btn { cursor: pointer; appearance: none; background: #1c2c38; }
+.gd-chip-btn:hover { background: #263c4c; }
+
+/* ---------- Upgrades & Meta Shop Polish (progress bars, readable cards, 44px touch targets) ---------- */
+.gd-upg-row {
+  background: #1b2833;
+  border: 2px solid #425565;
+  border-radius: 11px;
+  padding: 10px 10px;
+  box-shadow: 0 3px 0 rgba(10, 14, 18, 0.72);
+}
+.gd-upg-row.gd-upg-row-afford { border-color: #6b889c; }
+.gd-upg-prog-row {
+  display: flex; align-items: center; gap: 6px; margin-top: 4px;
+}
+.gd-upg-prog {
+  flex: 1; height: 6px; border-radius: 4px;
+  background: #111a22; border: 1px solid #0a1016; overflow: hidden;
+}
+.gd-upg-prog-fill {
+  height: 100%; background: #eab94e;
+}
+.gd-upg-prog-lbl {
+  font-size: 9.5px; font-weight: 900; color: #d6c5a0; white-space: nowrap;
+}
+.gd-upg-buy {
+  min-height: 44px;
+  font-size: 12px;
+}
+.gd-meta-card {
+  border-width: 2.5px;
+  border-radius: 12px;
+  box-shadow: 0 4px 0 rgba(10, 14, 18, 0.75);
+}
+.gd-meta-buy { min-height: 44px; font-size: 12px; }
+.gd-report-suggest {
+  margin: 6px 0 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #23333d;
+  border: 1.5px solid #4b6e80;
+  color: #cbe8f2;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: left;
+  line-height: 1.35;
+}
+
+/* ---------- Shop Screen (Bundles, Coins, Simulated Gem Packs) ---------- */
+.gd-shop-screen {
+  background: #1b2228;
+  display: flex;
+  flex-direction: column;
+  padding: calc(10px + var(--safe-t)) 12px calc(14px + var(--safe-b));
+}
+.gd-shop-notice {
+  margin: 6px 0 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #222e38;
+  border: 2px solid #425a6c;
+  color: #cde3ee;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.gd-shop-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 16px;
+}
+.gd-shop-sec {
+  margin: 12px 0 7px;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.gd-shop-bundles {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.gd-shop-card {
+  background: #222e39;
+  border: 2.5px solid #485b6c;
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 3px 0 rgba(10, 14, 18, 0.78);
+}
+.gd-shop-card.gd-shop-owned { border-color: #4f8c58; background: #1e2d24; }
+.gd-shop-card-head { display: flex; align-items: center; gap: 10px; }
+.gd-shop-icons { display: flex; gap: 4px; flex: none; }
+.gd-shop-wico {
+  width: 40px; height: 40px; padding: 3px;
+  border-radius: 9px; background: #121a22; border: 2px solid #465866;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.gd-shop-wico img, .gd-shop-wico svg { width: 100%; height: 100%; object-fit: contain; }
+.gd-shop-info { flex: 1; min-width: 0; }
+.gd-shop-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.gd-shop-name { font-size: 14px; font-weight: 900; color: var(--cream); }
+.gd-shop-tag {
+  font-size: 9px; font-weight: 900; letter-spacing: .08em;
+  padding: 2px 6px; border-radius: 4px;
+  background: #3b5366; color: #d8f0ff;
+}
+.gd-shop-desc { margin: 3px 0 0; font-size: 11.5px; color: #d2c7b4; line-height: 1.3; }
+.gd-shop-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.gd-shop-btn {
+  min-height: 44px; padding: 6px 8px;
+  border: 2px solid var(--ink); border-radius: 9px;
+  font-size: 11.5px; font-weight: 900; cursor: pointer;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  box-shadow: 0 3px 0 var(--ink);
+}
+.gd-shop-btn-gem { background: #2d6f82; color: var(--cream); flex-direction: row; gap: 4px; }
+.gd-shop-btn-gem:hover:not(:disabled) { background: #38879e; }
+.gd-shop-btn-gem:disabled { opacity: .45; cursor: default; background: #2b3842; }
+.gd-shop-btn-demo { background: #8f6422; color: #fff8e2; }
+.gd-shop-btn-demo span { font-size: 9.5px; color: #ffe49c; }
+.gd-shop-btn-demo:hover { background: #a87628; }
+.gd-shop-owned-pill {
+  padding: 7px 10px; border-radius: 8px;
+  background: #274a2e; border: 1.5px solid #59a365;
+  color: #cdf5d3; font-size: 11.5px; font-weight: 900; text-align: center;
+}
+.gd-shop-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.gd-shop-mini {
+  position: relative;
+  background: #222e39;
+  border: 2px solid #485b6c;
+  border-radius: 11px;
+  padding: 10px 6px 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  text-align: center;
+}
+.gd-shop-mini-tag {
+  font-size: 8px; font-weight: 900; letter-spacing: .07em;
+  padding: 1px 5px; border-radius: 4px; background: #6b5222; color: #ffe8a8;
+}
+.gd-shop-mini-name { font-size: 11px; font-weight: 900; color: var(--cream); line-height: 1.15; }
+.gd-shop-mini-val { font-size: 11.5px; font-weight: 900; color: var(--gold); }
+.gd-shop-mini .gd-shop-btn { width: 100%; min-height: 38px; font-size: 10.5px; padding: 4px; }
+
+/* Simulated Purchase Confirmation Overlay */
+.gd-confirm-layer {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgba(8, 12, 16, 0.78);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+  pointer-events: auto;
+}
+.gd-confirm-layer[hidden] { display: none !important; }
+.gd-confirm-modal { width: min(350px, 94vw); text-align: center; padding: 16px; }
+.gd-confirm-kicker { font-size: 10px; font-weight: 900; letter-spacing: .12em; color: #7cd4eb; }
+.gd-confirm-title { margin: 5px 0 6px; font-size: 17px; font-weight: 900; color: var(--cream); }
+.gd-confirm-desc { margin: 0 0 10px; font-size: 12.5px; color: #d5cab6; line-height: 1.4; }
+.gd-confirm-price {
+  margin-bottom: 12px; padding: 6px 10px; border-radius: 8px;
+  background: #18232d; border: 1.5px solid #eab94e;
+  color: #f4d678; font-size: 12.5px; font-weight: 900;
+}
+.gd-confirm-actions { display: flex; gap: 8px; justify-content: center; }
+.gd-confirm-actions .gd-btn { flex: 1; min-height: 44px; }
+
+/* ---------- Achievements Screen ---------- */
+.gd-ach-screen {
+  background: #1b2228;
+  display: flex; flex-direction: column;
+  padding: calc(10px + var(--safe-t)) 12px calc(14px + var(--safe-b));
+}
+.gd-ach-list {
+  flex: 1; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 6px 0 16px;
+}
+.gd-ach-card {
+  background: #222e39;
+  border: 2px solid #445666;
+  border-radius: 11px;
+  padding: 10px 11px;
+  display: flex; align-items: center; gap: 10px;
+}
+.gd-ach-card.gd-ach-ready { border-color: #eab94e; background: #2c2a1e; }
+.gd-ach-card.gd-ach-claimed { border-color: #3f6e49; opacity: .82; }
+.gd-ach-main { flex: 1; min-width: 0; }
+.gd-ach-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.gd-ach-name { font-size: 13.5px; font-weight: 900; color: var(--cream); }
+.gd-ach-rewards { display: flex; gap: 5px; }
+.gd-ach-rew {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 1px 6px; border-radius: 5px;
+  background: #152029; border: 1px solid #3c4f5e;
+  font-size: 10.5px; font-weight: 900; color: var(--cream);
+}
+.gd-ach-desc { font-size: 11.5px; color: #cfc4b0; margin: 3px 0 6px; }
+.gd-ach-prog-row { display: flex; align-items: center; gap: 7px; }
+.gd-ach-prog {
+  flex: 1; height: 7px; border-radius: 4px;
+  background: #111920; border: 1px solid #0a1016; overflow: hidden;
+}
+.gd-ach-prog-fill { height: 100%; background: #5ec8e5; }
+.gd-ach-ready .gd-ach-prog-fill { background: #eab94e; }
+.gd-ach-claimed .gd-ach-prog-fill { background: #59a864; }
+.gd-ach-count { font-size: 10.5px; font-weight: 900; color: var(--muted); white-space: nowrap; }
+.gd-ach-side { flex: none; }
+.gd-ach-claim-btn {
+  min-width: 72px; min-height: 44px; padding: 6px 10px;
+  border: 2px solid var(--ink); border-radius: 9px;
+  background: #eab94e; color: #161008;
+  font-size: 12px; font-weight: 900; cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink);
+}
+.gd-ach-claim-btn:hover { background: #f5ca64; }
+.gd-ach-done { font-size: 11px; font-weight: 900; color: #8fe07a; }
+.gd-ach-pct { font-size: 11.5px; font-weight: 900; color: var(--muted); }
+
+/* ---------- Horde Escape Minigame HUD & Result ---------- */
+.gd-escape-hud {
+  position: fixed; inset: 0; pointer-events: none; z-index: 15;
+}
+.gd-escape-hud[hidden] { display: none !important; }
+.gd-escape-top {
+  display: flex; align-items: center; gap: 8px;
+  padding: calc(8px + var(--safe-t)) 10px 7px;
+  background: rgba(15, 22, 29, 0.90);
+  border-bottom: 2px solid #3c4d5b;
+  pointer-events: auto;
+}
+.gd-escape-hearts { display: flex; align-items: center; gap: 3px; }
+.gd-esc-heart-off { opacity: 0.25; filter: grayscale(1); }
+.gd-escape-prog-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gd-escape-prog-bar {
+  width: 100%; height: 9px; border-radius: 5px;
+  background: #101922; border: 1.5px solid #0a1016; overflow: hidden;
+}
+.gd-escape-prog-fill { height: 100%; width: 0%; background: #7ee06a; transition: width 100ms linear; }
+.gd-escape-prog-lbl { font-size: 9.5px; font-weight: 900; color: #d6e8d4; letter-spacing: .06em; }
+.gd-escape-score {
+  padding: 3px 8px; border-radius: 7px;
+  background: #182530; border: 1.5px solid #eab94e;
+  color: #f4d678; font-size: 12.5px; font-weight: 900;
+}
+.gd-escape-exit-btn { min-height: 32px !important; padding: 4px 10px !important; font-size: 11px !important; }
+.gd-escape-sub {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 5px 10px;
+}
+.gd-escape-tip { font-size: 9.5px !important; color: #d5e6ed !important; }
+.gd-escape-rewards {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+  margin: 8px 0 12px;
+}
+.gd-crest-win { background: #264833; border-color: #6ec97a; }

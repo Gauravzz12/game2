@@ -3584,7 +3584,7 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   pmCtx.globalCompositeOperation = 'source-over';
 
   // -- Plateau Top: bright inner flat tone + subtle biome surface texture + crisp rim band & top highlight
-  const innerMask = mesaErodeMask(platMask, Math.round(14 * SS), SW, SH);
+  const innerMask = mesaErodeMask(platMask, Math.round(11 * SS), SW, SH);
   const platTop = mkCanvas(SW, SH);
   const ptCtx = platTop.getContext('2d');
   ptCtx.fillStyle = pal.topInner || shade(pal.wall, 0.14);
@@ -3642,7 +3642,7 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   ptCtx.globalCompositeOperation = 'source-over';
 
   // -- Layer 2: Soft stepped drop shadow into channel (zero gradients)
-  const CLIFF_H = Math.round(58 * SS);
+  const CLIFF_H = Math.round(44 * SS);
   const castShadow = mesaTintMask(platMask, '#040910', SW, SH);
   const shAlpha = strata.shadowAlpha ?? 0.32;
   ctx.save();
@@ -3804,15 +3804,15 @@ function drawMesaMapTexture(scene, map, opts = {}) {
     return false;
   };
   const clearMesaProp = (x, y, minGap, minClearance) => {
-    if (x < 46 || y < 46 || x > worldW - 46 || y > worldH - 46) return false;
+    if (x < 40 || y < 40 || x > worldW - 40 || y > worldH - 40) return false;
     if (allSplines.length && distToSplineSamples(allSplines, x, y).signedClearance < minClearance) return false;
     for (const isl of islands) {
       const [ix, iy] = Array.isArray(isl) ? isl : [isl.x, isl.y];
-      if (ix != null && Math.hypot(x - ix, y - iy) < 54) return false;
+      if (ix != null && Math.hypot(x - ix, y - iy) < 50) return false;
     }
-    if (Math.hypot(x - keepPos[0], y - keepPos[1]) < 124) return false;
+    if (Math.hypot(x - keepPos[0], y - keepPos[1]) < 110) return false;
     for (const g of anchors.gates) {
-      if (Math.hypot(x - g.x, y - g.y) < 112) return false;
+      if (Math.hypot(x - g.x, y - g.y) < 96) return false;
     }
     if (nearTerraceRim(x, y)) return false;
     for (const [px, py] of placedProps) {

@@ -6,10 +6,11 @@ import {
   MAPS, WEAPONS, ENEMIES, ABILITIES, META_UPGRADES,
   WORLD_L, WORLD_P, orientMap,
   CHANNEL_BASE_W, buildSplineRoute, distToSplineSamples,
-  wavePlan, turretStats, upgradeCost, overclockCost, ECONOMY,
-  ELITE_MODS, RUN_CONFIG, RELICS, generateDraftChoices,
-  isRealmUnlocked, threatPreview, bossStyleFor, WEAPON_EVOLUTIONS, RELIC_SYNERGIES,
-  envConfigFor, raidPhaseAt,
+  wavePlan, turretStats, ECONOMY, MAX_WEAPON_LEVEL,
+  ELITE_MODS, RUN_CONFIG, RELICS, CURSED_CARDS, generateDraftChoices,
+  isRealmUnlocked, threatPreview, bossStyleFor,
+  WEAPON_EVOLUTIONS, WEAPON_EVOLUTIONS_T2, RELIC_SYNERGIES,
+  envConfigFor, raidPhaseAt, computeBuildLean, nextMetaUnlock,
 } from '../data/gameData.js'
 import { createTextures, drawMapTexture, makeKeepTexture, getMapEnvAnchors } from '../art/textures.js'
 import { FX_SHEETS } from '../art/fxManifest.js'
@@ -25,14 +26,20 @@ export const WORLD_W = WORLD_L.w
 export const WORLD_H = WORLD_L.h
 
 const DEMO_TURRET_IDS = ['ballista', 'cannon', 'gatling', 'frost', 'tesla']
-const ENEMY_POOL_CAP = 3600
-const PROJ_POOL_CAP = 240
+const ENEMY_POOL_CAP = 5200
+const PROJ_POOL_CAP = 280
 const CORPSE_POOL_CAP = 180
 const FX_POOL_CAP = 160
 const ENV_AMBIENT_POOL_CAP = 32
+const GRID_CELL = 96
+const GRID_COLS = 22
+const GRID_ROWS = 22
 const KILL_MILESTONES = [100, 250, 500, 1000, 2500, 5000, 10000]
-const RIVER_LANES = [-0.88,-0.76,-0.64,-0.52,-0.40,-0.28,-0.16,-0.05,0.05,0.16,0.28,0.40,0.52,0.64,0.76,0.88]
-const CLIFF_H_WORLD = 58 // must match textures.js cliff extrusion
+const RIVER_LANES = [
+  -0.94, -0.86, -0.78, -0.70, -0.62, -0.54, -0.46, -0.38, -0.30, -0.22, -0.14, -0.05,
+   0.05,  0.14,  0.22,  0.30,  0.38,  0.46,  0.54,  0.62,  0.70,  0.78,  0.86,  0.94,
+]
+const CLIFF_H_WORLD = 44 // must match textures.js cliff extrusion
 const RING10_COS = Array.from({ length: 10 }, (_, i) => Math.cos((i / 10) * Math.PI * 2))
 const RING10_SIN = Array.from({ length: 10 }, (_, i) => Math.sin((i / 10) * Math.PI * 2))
 const ELITE_RING_HEX = new Map()
@@ -59,6 +66,7 @@ const ZERO_FX = {
   armorPen: 0, aoePct: 0, dotPct: 0, abilityDmgPct: 0, waveHeal: 0,
   upgradeDiscountPct: 0, streakBonusPct: 0,
   startSpots: 0, startWeapons: 0, draftRerolls: 0,
+  blastDmgPct: 0, eliteHpPct: 0, enemySpeedPct: 0, extraLeakDmg: 0,
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -211,7 +219,7 @@ export class GraveyardGame {
         const m = this.map?.mechanic && !['burrow', 'whirlpool', 'briar'].includes(this.map.mechanic.type)
           ? this.map.mechanic
           : null
-        this.ui.toast(m ? `${m.name}: ${m.desc}` : `${this.map.name}: Placement is FREE anywhere on a mesa top. Coins buy upgrades between raids.`)
+        this.ui.toast(m ? `${m.name}: ${m.desc}` : `${this.map.name}: Placement is FREE. Weapons upgrade via draft after each raid. Coins repair & fortify the Keep only.`)
       },
       onHowTo: () => this.ui.showHowTo(),
       onBack: () => this.showTitle(),
@@ -228,8 +236,8 @@ export class GraveyardGame {
         this.ui.hidePause()
         this.showTitle()
       },
-      onUpgradeTurret: () => this.upgradeTurret(),
-      onOverclockTurret: (spec) => this.overclockTurret(spec),
+      onUpgradeTurret: () => {},
+      onOverclockTurret: () => {},
       onSellTurret: () => this.removeTurret(),
       onRemoveTurret: () => this.removeTurret(),
       onMoveTurret: () => this.startMoveTurret(),
@@ -250,13 +258,14 @@ export class GraveyardGame {
     })
 
     this.runWeapons = []
+    this.weaponLevels = {}
     this.runAbilities = []
     this.maxSpots = RUN_CONFIG.startSpots
     this.runRelics = []
+    this.runCurses = []
     this.runTypeCapBonus = {}
     this.weaponMods = {}
     this.abilityMods = {}
-    this.runUpgrades = {}
     this.keepUpgrades = 0
     this.draftRerollsLeft = RUN_CONFIG.startRerolls
     this.seenSpotCard = false
@@ -272,6 +281,10 @@ export class GraveyardGame {
     this.doubledFangs = false
     this.awaitingRevive = false
     this.awaitingDraft = false
+    // Zero-allocation spatial hash grid for 5,000+ alive enemies
+    this._grid = Array.from({ length: GRID_COLS * GRID_ROWS }, () => [])
+    this._gridActiveCells = []
+    this._gridDirty = true
 
     const game = this
     this.phaser = new Phaser.Game({
@@ -545,9 +558,9 @@ export class GraveyardGame {
     return best
   }
 
-  isFloorPoint(x, y, margin = 7) {
+  isFloorPoint(x, y, margin = 6) {
     if (this.clearanceAt(x, y) > -margin) return false // on mesa top / edge
-    for (const d of [16, 32, 48, CLIFF_H_WORLD]) {
+    for (const d of [14, 28, CLIFF_H_WORLD]) {
       if (this.clearanceAt(x, y - d) > 3) return false // cliff wall band
     }
     return true
@@ -559,7 +572,7 @@ export class GraveyardGame {
       for (const sm of e.spline) {
         const hw = sm.halfW || CHANNEL_BASE_W / 2
         const nx = sm.nx || 0, ny = sm.ny || 0
-        const ok = (lat) => this.isFloorPoint(sm.x + nx * lat, sm.y + ny * lat, 6)
+        const ok = (lat) => this.isFloorPoint(sm.x + nx * lat, sm.y + ny * lat, 5)
         let lo = 0, hi = 0
         if (ok(0)) {
           let a = 0, b = hw
@@ -568,7 +581,14 @@ export class GraveyardGame {
           a = 0; b = -hw
           for (let i = 0; i < 7; i++) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m }
           lo = a
-        } else { lo = -hw * 0.4; hi = hw * 0.4 }
+        } else {
+          let fMin = Infinity, fMax = -Infinity
+          for (let l = -hw; l <= hw; l += 4) {
+            if (ok(l)) { if (l < fMin) fMin = l; if (l > fMax) fMax = l }
+          }
+          if (fMin <= fMax) { lo = fMin; hi = fMax }
+          else { lo = -hw * 0.35; hi = hw * 0.35 }
+        }
         sm.latMin = lo
         sm.latMax = hi
       }
@@ -610,9 +630,9 @@ export class GraveyardGame {
     let tx = a.tx + (b.tx - a.tx) * f, ty = a.ty + (b.ty - a.ty) * f
     const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl
     const nx = -ty, ny = tx
-    const latLo = (a.latMin ?? -50) + ((b.latMin ?? -50) - (a.latMin ?? -50)) * f + 8
-    const latHi = (a.latMax ?? 50) + ((b.latMax ?? 50) - (a.latMax ?? 50)) * f - 8
-    const laneLat = Math.min(latLo, latHi) + ((clamp(laneFrac, -0.92, 0.92) + 0.92) / 1.84) * Math.abs(latHi - latLo)
+    const latLo = (a.latMin ?? -44) + ((b.latMin ?? -44) - (a.latMin ?? -44)) * f + 5
+    const latHi = (a.latMax ?? 44) + ((b.latMax ?? 44) - (a.latMax ?? 44)) * f - 5
+    const laneLat = Math.min(latLo, latHi) + ((clamp(laneFrac, -0.94, 0.94) + 0.94) / 1.88) * Math.abs(latHi - latLo)
     const targetLat = clamp(laneLat + kbLat, Math.min(latLo, latHi), Math.max(latLo, latHi))
     const lat = latOverride == null ? targetLat
       : clamp(latOverride, Math.min(latLo, latHi), Math.max(latLo, latHi))
@@ -730,13 +750,17 @@ export class GraveyardGame {
     return this._spotsCache
   }
 
+  weaponLevel(weaponId) {
+    if (!weaponId) return 1
+    return clamp(Math.floor(this.weaponLevels?.[weaponId]) || 1, 1, MAX_WEAPON_LEVEL)
+  }
+
   turretBaseScale(t) {
-    const lvl = t?.level || 1
-    const spec = t?.spec ? 1 : 0
+    const lvl = this.weaponLevel(t?.weapon?.id) || t?.level || 1
     if (this.baseMap?.mesaMode) {
-      return 0.58 + 0.025 * (lvl - 1) + 0.025 * spec // 144px supersampled weapon sprite
+      return 0.56 + 0.015 * (lvl - 1) // 144px supersampled weapon sprite, scales smoothly Lv1..10
     }
-    return 1 + (lvl - 1) * 0.07 + 0.08 * spec
+    return 1 + (lvl - 1) * 0.035
   }
 
   hudInsetsCss() {
@@ -926,13 +950,12 @@ export class GraveyardGame {
     return id === 'burrow-pit' || id === 'whirlpool-trap' || id === 'briar-trap' || id === this.trapConfigForMechanic()?.id
   }
 
-  getUpgradeCost(weapon, level) {
-    if (level >= 5) return Infinity
-    return Math.max(1, Math.round(upgradeCost(weapon, level) * (1 - (this.fx.upgradeDiscountPct || 0))))
+  keepRepairCost() {
+    return Math.max(10, Math.round(35 * (1 - Math.min(0.5, this.fx.upgradeDiscountPct || 0))))
   }
 
-  getOverclockCost(weapon) {
-    return Math.max(1, Math.round(overclockCost(weapon) * (1 - (this.fx.upgradeDiscountPct || 0))))
+  keepFortifyCost(lvl = this.keepUpgrades || 0) {
+    return Math.max(15, Math.round(60 * Math.pow(1.45, lvl) * (1 - Math.min(0.5, this.fx.upgradeDiscountPct || 0))))
   }
 
   applySlow(e, slowFrac, dur) {
@@ -1413,6 +1436,12 @@ export class GraveyardGame {
         if (k in fx) fx[k] += v
       }
     }
+    for (const curse of this.runCurses || []) {
+      if (!curse?.fx) continue
+      for (const [k, v] of Object.entries(curse.fx)) {
+        if (k in fx) fx[k] += v
+      }
+    }
     // Relic combo synergies
     const owned = new Set((this.runRelics || []).map(r => r.id))
     const activeSyn = []
@@ -1431,6 +1460,7 @@ export class GraveyardGame {
     this.activeSynergies = activeSyn
     this.fx = fx
     for (const t of this.turrets || []) {
+      t.level = this.weaponLevel(t.weapon.id)
       t.stats = this.computeStats(t)
     }
   }
@@ -1446,11 +1476,10 @@ export class GraveyardGame {
     const parts = [`RAID ${t.raid}: ${fmtK(t.total)} coming`]
     if (t.eventText) parts.push(t.eventText)
     if (types) parts.push(types)
-    if (t.goblin?.label) parts.push(t.goblin.label)
-    if (t.miniBoss) parts.push(`Mini-boss ${t.miniBoss.name} (${t.miniBoss.ability}) in the swarm`)
-    if (t.bossInfo) parts.push(`BOSS ${t.bossInfo.name} (${t.bossInfo.ability}) in the swarm`)
     if (t.armorBonus > 0) parts.push(`+${t.armorBonus} armor`)
-    if (t.eliteChance > 0) parts.push(`${Math.round(t.eliteChance * 100)}% elites`)
+    if (t.eliteChance > 0 && t.eliteNames?.length) {
+      parts.push(`Elites (${Math.round(t.eliteChance * 100)}%): ${t.eliteNames.slice(0, 4).join('/')}`)
+    }
     if (t.counterHint) parts.push(`Counter: ${t.counterHint}`)
     return parts.join(' — ')
   }
@@ -1530,18 +1559,25 @@ export class GraveyardGame {
 
   openRewardDraft(isReroll = false) {
     this.dismissToast()
+    const counts = this.weaponCounts()
+    const unlockedWeaponIds = WEAPONS.filter(w => this.weaponUnlocked(w)).map(w => w.id)
     const choices = generateDraftChoices({
       raid: this.wave,
       map: this.baseMap,
       ownedWeapons: this.runWeapons,
+      unlockedWeaponIds,
+      weaponLevels: this.weaponLevels,
       ownedAbilities: this.runAbilities,
       ownedRelics: this.runRelics.map(r => r.id),
+      ownedCurses: (this.runCurses || []).map(c => c.id),
       maxSpots: this.maxSpots,
       maxSpotsCap: RUN_CONFIG.maxSpotsCap,
       seenSpotCard: this.seenSpotCard,
       typeCapBonus: this.runTypeCapBonus,
       prevCardIds: isReroll ? this.prevDraftIds : [],
-      turretCounts: this.weaponCounts(),
+      turretCounts: counts,
+      fx: this.fx,
+      weaponMods: this.weaponMods,
     })
     if (!choices || !choices.length) {
       this.closeRewardDraft()
@@ -1558,6 +1594,7 @@ export class GraveyardGame {
     this.selectWeapon(null, true)
     this.selectTurret(null)
     const skipCoins = RUN_CONFIG.skipCoinsBase + this.wave * RUN_CONFIG.skipCoinsPerRaid
+    const buildLean = computeBuildLean(this.runWeapons, this.weaponLevels, counts, this.runRelics)
     this.ui.showRewardDraft?.({
       raid: this.wave,
       choices,
@@ -1565,6 +1602,7 @@ export class GraveyardGame {
       skipCoins,
       spotGranted: !!this.spotGrantedThisClear,
       maxSpots: this.maxSpots,
+      buildLean,
     })
     this.persistActiveRun()
   }
@@ -1595,40 +1633,66 @@ export class GraveyardGame {
       if (!this.runWeapons.includes(p.weaponId)) {
         this.runWeapons.push(p.weaponId)
       }
+      const startLv = clamp(Number(p.startLevel) || 1, 1, MAX_WEAPON_LEVEL)
+      this.weaponLevels[p.weaponId] = Math.max(this.weaponLevels[p.weaponId] || 1, startLv)
       if (p.mod) applyModForWeapon(p.weaponId, p.mod)
       if (p.coins) { this.coins += p.coins; this.coinsEarned += p.coins }
       const w = WEAPONS.find(x => x.id === p.weaponId)
-      this.ui.toast(`Unlocked ${w?.name || p.weaponId}!`)
+      this.ui.toast(`Unlocked ${w?.name || p.weaponId} (Lv ${this.weaponLevels[p.weaponId]}/${MAX_WEAPON_LEVEL})!`)
     } else if (card.category === 'add_spot') {
       const amt = p.amount || 1
       this.maxSpots = Math.min(RUN_CONFIG.maxSpotsCap, this.maxSpots + amt)
       if (p.coins) { this.coins += p.coins; this.coinsEarned += p.coins }
       this.ui.toast(`Spots expanded to ${this.maxSpots}!`)
     } else if (card.category === 'weapon_upgrade' && p.weaponId) {
+      const wid = p.weaponId
+      const prevLv = this.weaponLevel(wid)
+      const gain = Math.max(1, Number(p.levelGain) || 1)
+      const nextLv = Math.min(MAX_WEAPON_LEVEL, prevLv + gain)
+      this.weaponLevels[wid] = nextLv
       if (p.addCap) {
-        this.runTypeCapBonus[p.weaponId] = (this.runTypeCapBonus[p.weaponId] || 0) + p.addCap
+        this.runTypeCapBonus[wid] = (this.runTypeCapBonus[wid] || 0) + p.addCap
       }
-      if (p.mod) applyModForWeapon(p.weaponId, p.mod)
+      if (p.mod) applyModForWeapon(wid, p.mod)
+      if (p.coins) { this.coins += p.coins; this.coinsEarned += p.coins }
       for (const t of this.turrets) {
-        if (t.weapon.id !== p.weaponId) continue
-        if (p.levelUpAll && t.level < 5) {
-          const inc = typeof p.levelUpAll === 'number' ? p.levelUpAll : 1
-          t.level = Math.min(5, t.level + inc)
-          const ts = this.turretBaseScale(t)
-          this.scene?.tweens?.killTweensOf?.(t.sprite)
-          t.sprite?.setScale?.(ts * 1.25)
-          this.scene?.tweens?.add?.({ targets: t.sprite, scaleX: ts, scaleY: ts, duration: 200, ease: 'Back.Out' })
-          this.addRing(t.x, t.y, 44, 0xf0d488, 0.35, 4)
-        }
+        if (t.weapon.id !== wid) continue
+        t.level = nextLv
         t.stats = this.computeStats(t)
+        const ts = this.turretBaseScale(t)
+        this.scene?.tweens?.killTweensOf?.(t.sprite)
+        t.sprite?.setScale?.(ts * 1.25)
+        this.scene?.tweens?.add?.({ targets: t.sprite, scaleX: ts, scaleY: ts, duration: 200, ease: 'Back.Out' })
+        this.addRing(t.x, t.y, 44, nextLv >= 6 ? 0xff9a3c : nextLv >= 3 ? 0xf0d488 : 0x8fd8e8, 0.38, 4)
       }
       this.drawTurretMeta()
-      this.ui.toast(card.title || 'Weapon upgraded!')
+      const w = WEAPONS.find(x => x.id === wid)
+      const evoMsg = (prevLv < 3 && nextLv >= 3 && WEAPON_EVOLUTIONS[wid])
+        ? ` · ★ ${WEAPON_EVOLUTIONS[wid].name}!`
+        : (prevLv < 6 && nextLv >= 6 && WEAPON_EVOLUTIONS_T2[wid])
+          ? ` · ★★ ${WEAPON_EVOLUTIONS_T2[wid].name}!`
+          : ''
+      this.ui.toast(`${w?.name || wid} Lv ${prevLv} → Lv ${nextLv}${evoMsg}`)
     } else if (card.category === 'relic') {
       const relicId = p.relicId || card.id
       const relic = RELICS.find(r => r.id === relicId)
       if (relic) this.grantRelic(relic)
       if (p.coins) { this.coins += p.coins; this.coinsEarned += p.coins }
+    } else if (card.category === 'cursed') {
+      const curse = CURSED_CARDS.find(c => c.id === p.curseId)
+      if (curse && !(this.runCurses || []).some(x => x.id === curse.id)) {
+        this.runCurses = this.runCurses || []
+        this.runCurses.push(curse)
+        this.recomputeFx()
+        if (curse.fx?.maxHpDelta) {
+          this.maxHealth = Math.max(25, this.maxHealth + curse.fx.maxHpDelta)
+          this.health = Math.min(this.maxHealth, this.health)
+        }
+        if (curse.fx?.startSpots) {
+          this.maxSpots = Math.min(RUN_CONFIG.maxSpotsCap, this.maxSpots + curse.fx.startSpots)
+        }
+        this.ui.toast(`CURSED: ${curse.name} (${curse.upside} / ${curse.downside})`)
+      }
     } else if (card.category === 'ability' && p.abilityId) {
       if (p.unlock) {
         if (!this.runAbilities.includes(p.abilityId)) this.runAbilities.push(p.abilityId)
@@ -1685,8 +1749,9 @@ export class GraveyardGame {
 
   showRelicToast(id) {
     const r = this.runRelics.find(x => x.id === id) || RELICS.find(x => x.id === id)
-    if (!r) return
-    this.ui.toast(`${r.name}: ${r.desc}`)
+    if (r) { this.ui.toast(`${r.name}: ${r.desc}`); return }
+    const c = (this.runCurses || []).find(x => x.id === id) || CURSED_CARDS.find(x => x.id === id)
+    if (c) this.ui.toast(`CURSED · ${c.name}: ${c.desc}`)
   }
 
   async watchAdSupplyCrate() {
@@ -1773,6 +1838,7 @@ export class GraveyardGame {
     const baseMap = MAPS.find(m => m.id === mapId) || MAPS[0]
     this.mode = 'run'
     this.runRelics = []
+    this.runCurses = []
     this.recomputeFx()
     this.runWeapons = [...RUN_CONFIG.startWeapons]
     const extraW = this.fx.startWeapons || 0
@@ -1787,12 +1853,14 @@ export class GraveyardGame {
         }
       }
     }
+    this.weaponLevels = {}
+    for (const wid of this.runWeapons) this.weaponLevels[wid] = 1
     this.runAbilities = [...RUN_CONFIG.startAbilities]
     this.maxSpots = Math.min(RUN_CONFIG.maxSpotsCap, RUN_CONFIG.startSpots + (this.fx.startSpots || 0))
     this.runTypeCapBonus = {}
     this.weaponMods = {}
     this.abilityMods = {}
-    this.runUpgrades = {}
+    this.keepUpgrades = 0
     this.draftRerollsLeft = RUN_CONFIG.startRerolls + (this.fx.draftRerolls || 0)
     this.seenSpotCard = false
     this.currentDraft = null
@@ -1855,7 +1923,10 @@ export class GraveyardGame {
     this.refreshHotbar()
     this.refreshAbilities()
     this.leakBy = {}; this.leaks = 0; this._hinted = {}
-    this.ui.setHint('Placement FREE on any mesa top · Coins = upgrades only (UPGRADES button)')
+    const isFirstRun = (this.save.stats.runs || 0) <= 1
+    this.ui.setHint(isFirstRun
+      ? 'You will lose early. Earn Fangs, unlock weapons, go deeper.'
+      : 'Placement FREE · Weapons upgrade via draft after each raid · Coins = Keep only')
     this.pushHUD()
 
     // Frame camera AFTER HUD & dock are fully rendered so entire map fits cleanly
@@ -1898,11 +1969,10 @@ export class GraveyardGame {
     this.sound.play('horn')
     if (this.plan.boss) this.sound.play('boss')
     this.sound.startMusic(this.plan.boss ? 'boss' : 'battle')
-    const sub = this.plan.boss ? 'BOSS RAID · HOLD THE LINE!'
-      : this.plan.event === 'elite-surge' ? 'ELITE SURGE — ONE BRANCH GETS HEAVY'
-      : this.plan.event === 'golden-rush' ? 'GOLDEN RUSH — CATCH THE GOLD GOBLINS'
+    const sub = this.plan.event === 'elite-surge' ? 'ELITE SURGE — HEAVY BRANCH + BONUS ELITE FANGS'
+      : this.plan.event === 'golden-rush' ? 'GOLDEN SURGE — CATCH GOLD GOBLINS FOR BIG COINS'
       : (this.plan.eliteChance > 0 ? `+${this.plan.armorBonus} ARMOR · ${Math.round(this.plan.eliteChance * 100)}% ELITES` : 'HOLD THE MESA!')
-    this.ui.showBanner?.(`RAID ${this.wave}`, sub, this.plan.boss ? 'boss' : 'wave')
+    this.ui.showBanner?.(`RAID ${this.wave}`, sub, 'wave')
     // NO pre-fill: enemies ONLY enter from spawn gates at map edges and
     // visibly flow in / through forks. Solid river comes from spawn rate.
     this.branchCounts = {}
@@ -2032,6 +2102,8 @@ export class GraveyardGame {
       kills: this.kills,
       coinsEarned: this.coinsEarned,
       metaEarned: this.metaEarned,
+      totalFangs: Math.floor(this.save.meta),
+      nextUnlock: nextMetaUnlock(this.save, META_UPGRADES),
       mapName: this.map.name,
       layoutName: this.baseMap.layoutName || '',
       leaks: this.leaks || 0,
@@ -2048,10 +2120,19 @@ export class GraveyardGame {
       })(),
       buildRecap: (() => {
         const counts = {}
-        for (const t of this.turrets || []) counts[t.weapon.shortName || t.weapon.name] = (counts[t.weapon.shortName || t.weapon.name] || 0) + 1
+        for (const t of this.turrets || []) {
+          const name = t.weapon.shortName || t.weapon.name
+          const lv = this.weaponLevel(t.weapon.id)
+          const key = `${name} Lv${lv}`
+          counts[key] = (counts[key] || 0) + 1
+        }
         const guns = Object.entries(counts).map(([n, c]) => `${n}×${c}`).join(' · ') || 'No turrets placed'
         const relics = (this.runRelics || []).map(r => r.name).join(' · ')
-        return relics ? `${guns} — Relics: ${relics}` : guns
+        const curses = (this.runCurses || []).map(c => c.name).join(' · ')
+        const parts = [guns]
+        if (relics) parts.push(`Relics: ${relics}`)
+        if (curses) parts.push(`Curses: ${curses}`)
+        return parts.join(' — ')
       })(),
       mode: 'run',
       hasAffordableMeta: this.canAffordAnyMeta(),
@@ -2091,14 +2172,13 @@ export class GraveyardGame {
         x: lx,
         y: ly,
         angle: lang,
-        level: t.level,
-        spec: t.spec || null,
-        invested: t.invested,
+        level: this.weaponLevel(t.weapon.id),
+        invested: 0,
         placedWave: t.placedWave,
       }
     })
     return {
-      v: 1,
+      v: 2,
       savedAt: Date.now(),
       mapId: this.baseMap.id,
       mapName: this.baseMap.name,
@@ -2115,11 +2195,12 @@ export class GraveyardGame {
       closestCallRaid: this.closestCallRaid || 0,
       maxSpots: this.maxSpots,
       runWeapons: [...this.runWeapons],
+      weaponLevels: { ...(this.weaponLevels || {}) },
       runAbilities: [...this.runAbilities],
       runRelics: (this.runRelics || []).map(r => r.id),
+      runCurses: (this.runCurses || []).map(c => c.id),
       runTypeCapBonus: { ...this.runTypeCapBonus },
       weaponMods: JSON.parse(JSON.stringify(this.weaponMods || {})),
-      runUpgrades: JSON.parse(JSON.stringify(this.runUpgrades || {})),
       keepUpgrades: this.keepUpgrades || 0,
       abilityMods: JSON.parse(JSON.stringify(this.abilityMods || {})),
       draftRerollsLeft: this.draftRerollsLeft,
@@ -2149,13 +2230,35 @@ export class GraveyardGame {
     }
     this.mode = 'run'
     this.runRelics = (saved.runRelics || []).map(id => RELICS.find(r => r.id === id)).filter(Boolean)
-    this.recomputeFx()
+    this.runCurses = (saved.runCurses || []).map(id => CURSED_CARDS.find(c => c.id === id)).filter(Boolean)
     this.runWeapons = Array.isArray(saved.runWeapons) && saved.runWeapons.length ? [...saved.runWeapons] : [...RUN_CONFIG.startWeapons]
+    // Migrate weapon levels safely: v2 uses saved.weaponLevels; legacy v1 approximates from turret levels + runUpgrades.
+    const migratedLevels = {}
+    for (const wid of this.runWeapons) migratedLevels[wid] = 1
+    if (saved.weaponLevels && typeof saved.weaponLevels === 'object') {
+      for (const [wid, lv] of Object.entries(saved.weaponLevels)) {
+        migratedLevels[wid] = clamp(Math.floor(Number(lv)) || 1, 1, MAX_WEAPON_LEVEL)
+      }
+    } else {
+      for (const st of Array.isArray(saved.turrets) ? saved.turrets : []) {
+        if (!st?.weaponId) continue
+        const oldLv = Math.max(1, Math.floor(Number(st.level) || 1)) + (st.spec ? 1 : 0)
+        migratedLevels[st.weaponId] = Math.max(migratedLevels[st.weaponId] || 1, oldLv)
+      }
+      if (saved.runUpgrades && typeof saved.runUpgrades === 'object') {
+        for (const [wid, ru] of Object.entries(saved.runUpgrades)) {
+          if (!ru || typeof ru !== 'object') continue
+          const bonus = Math.floor(((Number(ru.dmg) || 0) + (Number(ru.rate) || 0) + (Number(ru.range) || 0)) / 3)
+          migratedLevels[wid] = clamp((migratedLevels[wid] || 1) + bonus, 1, MAX_WEAPON_LEVEL)
+        }
+      }
+    }
+    this.weaponLevels = migratedLevels
+    this.recomputeFx()
     this.runAbilities = Array.isArray(saved.runAbilities) ? [...saved.runAbilities] : [...RUN_CONFIG.startAbilities]
     this.maxSpots = clamp(Number(saved.maxSpots) || RUN_CONFIG.startSpots, 1, RUN_CONFIG.maxSpotsCap)
     this.runTypeCapBonus = saved.runTypeCapBonus && typeof saved.runTypeCapBonus === 'object' ? { ...saved.runTypeCapBonus } : {}
     this.weaponMods = saved.weaponMods ? JSON.parse(JSON.stringify(saved.weaponMods)) : {}
-    this.runUpgrades = saved.runUpgrades ? JSON.parse(JSON.stringify(saved.runUpgrades)) : {}
     this.keepUpgrades = Math.max(0, Number(saved.keepUpgrades) || 0)
     this.abilityMods = saved.abilityMods ? JSON.parse(JSON.stringify(saved.abilityMods)) : {}
     this.draftRerollsLeft = Math.max(0, Number(saved.draftRerollsLeft) || 0)
@@ -2223,8 +2326,8 @@ export class GraveyardGame {
       this.turretLayer.add(sprite)
       const turret = {
         weapon: w,
-        level: clamp(Number(st.level) || 1, 1, 5),
-        spec: st.spec === 'power' || st.spec === 'rapid' ? st.spec : null,
+        level: this.weaponLevel(w.id),
+        spec: null,
         x: px,
         y: py,
         sprite,
@@ -2232,7 +2335,7 @@ export class GraveyardGame {
         angle: baseAngle,
         phase: Math.random() * Math.PI * 2,
         cooldown: Math.random() * 0.2,
-        invested: Number(st.invested) || w.cost,
+        invested: 0,
         placedWave: Number.isFinite(Number(st.placedWave)) ? Number(st.placedWave) : this.wave,
         stats: null,
         recoil: 0,
@@ -2710,13 +2813,13 @@ export class GraveyardGame {
   }
 
   placementValidAt(x, y, ignoreTurret = null) {
-    if (x < 34 || y < 34 || x > this.worldW - 34 || y > this.worldH - 34) return false
-    if (this.mesaClearanceAt(x, y) < 26) return false // channel floor / cliff wall / rim
+    if (x < 30 || y < 30 || x > this.worldW - 30 || y > this.worldH - 30) return false
+    if (this.mesaClearanceAt(x, y) < 22) return false // channel floor / cliff wall / rim
     const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
-    if (Math.hypot(x - keep[0], y - keep[1]) < 96) return false
+    if (Math.hypot(x - keep[0], y - keep[1]) < 92) return false
     for (const t of this.turrets) {
       if (t === ignoreTurret) continue
-      if (dist2(x, y, t.x, t.y) < 66 ** 2) return false
+      if (dist2(x, y, t.x, t.y) < 58 ** 2) return false
     }
     return true
   }
@@ -2769,7 +2872,7 @@ export class GraveyardGame {
     const sprite = this.scene.add.image(x, y, `turret_${w.id}`).setDepth(6).setRotation(baseAngle)
     this.turretLayer.add(sprite)
     const turret = {
-      weapon: w, level: 1, spec: null, x, y, sprite, baseAngle, angle: baseAngle,
+      weapon: w, level: this.weaponLevel(w.id), spec: null, x, y, sprite, baseAngle, angle: baseAngle,
       phase: Math.random() * Math.PI * 2, cooldown: Math.random() * 0.2,
       invested: 0, placedWave: this.wave, stats: null, recoil: 0,
     }
@@ -2792,7 +2895,9 @@ export class GraveyardGame {
   }
 
   computeStats(turret) {
-    const s = { ...turretStats(turret.weapon, turret.level, turret.spec || null) }
+    const lv = this.weaponLevel(turret.weapon.id)
+    turret.level = lv
+    const s = { ...turretStats(turret.weapon, lv) }
     const mod = this.weaponMods?.[turret.weapon.id]
     if (mod) {
       if (mod.dmgMul) s.damage *= mod.dmgMul
@@ -2801,11 +2906,11 @@ export class GraveyardGame {
       if (mod.chain) s.chain = (s.chain || 0) + mod.chain
       if (mod.slow) s.slow = Math.min(0.85, (s.slow || 0) + mod.slow)
     }
-    const ru = this.runUpgrades?.[turret.weapon.id] || {}
-    s.damage *= 1 + 0.25 * (ru.dmg || 0)
-    s.range *= 1 + 0.08 * (ru.range || 0)
-    s.rate *= 1 + 0.12 * (ru.rate || 0)
     s.damage *= 1 + (this.fx.damagePct || 0)
+    // Cursed pact: Blood Ordnance boosts blast weapons
+    if ((this.fx.blastDmgPct || 0) > 0 && (s.aoe > 0 || turret.weapon.kind === 'shell' || turret.weapon.kind === 'mortar' || turret.weapon.kind === 'magma' || turret.weapon.kind === 'torpedo')) {
+      s.damage *= 1 + this.fx.blastDmgPct
+    }
     if (turret.weapon.biome && turret.weapon.biome === this.baseMap?.biome) {
       s.damage *= 1.15 + (this.fx.biomeBonusPct || 0)
     }
@@ -2813,16 +2918,34 @@ export class GraveyardGame {
     s.range *= 1 + (this.fx.rangePct || 0)
     if (s.aoe > 0) s.aoe *= 1 + (this.fx.aoePct || 0)
     if (s.dot > 0) s.dot *= 1 + (this.fx.dotPct || 0)
-    // Lv3 weapon evolutions
-    s.evolved = turret.level >= 3 && !!WEAPON_EVOLUTIONS[turret.weapon.id]
+    // Lv3 Evolution I and Lv6 Empowerment II
+    s.evolved = lv >= 3 && !!WEAPON_EVOLUTIONS[turret.weapon.id]
+    s.empowered = lv >= 6 && !!WEAPON_EVOLUTIONS_T2[turret.weapon.id]
+    const id = turret.weapon.id
     if (s.evolved) {
-      const id = turret.weapon.id
       if (id === 'ballista') s.pierce = (s.pierce || 0) + 2
       if (id === 'cannon' || id === 'mortar') s.cluster = 4
-      if (id === 'frost') { s.slow = Math.min(0.8, (s.slow || 0) + 0.18); s.damage *= 1.6 }
-      if (id === 'harpoon') { s.pierce = (s.pierce || 0) + 3; s.knockback = (s.knockback || 70) * 1.7 }
+      if (id === 'magma') s.cluster = 3
+      if (id === 'frost') { s.slow = Math.min(0.82, (s.slow || 0) + 0.14); s.damage *= 1.4 }
+      if (id === 'harpoon') { s.pierce = (s.pierce || 0) + 3; s.knockback = (s.knockback || 70) * 1.55 }
       if (id === 'tesla') s.chain = (s.chain || 0) + 2
-      if (id === 'flamer') { s.arcMul = 1.45; s.dotDur = (s.dotDur || 3) * 1.6 }
+      if (id === 'flamer') { s.arcMul = 1.4; s.dotDur = (s.dotDur || 3) * 1.45 }
+      if (id === 'scatter') s.pellets = (s.pellets || 5) + 2
+      if (id === 'rail') s.pierce = (s.pierce || 0) + 4
+      if (id === 'flak' || id === 'torpedo' || id === 'acid' || id === 'nova') s.aoe = (s.aoe || 60) * 1.22
+      if (id === 'cryo_lance') { s.pierce = (s.pierce || 0) + 2; s.stunDur = (s.stunDur || 0.85) * 1.4 }
+      if (id === 'quake' || id === 'holy') s.stunDur = (s.stunDur || 0.8) * 1.35
+    }
+    if (s.empowered) {
+      if (id === 'ballista') s.pierce = (s.pierce || 0) + 2
+      if (id === 'cannon' || id === 'mortar' || id === 'magma') s.cluster = 6
+      if (id === 'torpedo') s.cluster = 4
+      if (id === 'frost') s.stunDur = 0.55
+      if (id === 'harpoon') s.stunDur = 0.75
+      if (id === 'tesla') { s.chain = (s.chain || 0) + 3; s.stunDur = 0.45 }
+      if (id === 'flamer') { s.arcMul = 1.7; s.dot *= 1.35 }
+      if (id === 'scatter') s.pellets = (s.pellets || 7) + 2
+      if (id === 'quake' || id === 'nova' || id === 'holy' || id === 'shredder') s.range *= 1.18
     }
     return s
   }
@@ -3157,89 +3280,31 @@ export class GraveyardGame {
       this.drawTurretRangeOverlay(this.ghostGfx, turret, 1)
     }
     const s = turret.stats
-    const canOverclock = turret.level >= 5 && !turret.spec
-    const sellInfo = this.turretSellInfo(turret)
+    const lv = this.weaponLevel(turret.weapon.id)
+    turret.level = lv
     this.ui.showTurretPanel({
       id: turret.weapon.id,
       name: turret.weapon.name,
       kind: turret.weapon.kind,
       color: turret.weapon.color,
       aimMode: turret.weapon.aimMode || 'fixed',
-      level: turret.level,
-      spec: turret.spec || null,
-      canOverclock,
-      overclockCost: canOverclock ? this.getOverclockCost(turret.weapon) : null,
+      level: lv,
+      maxLevel: MAX_WEAPON_LEVEL,
       biomeBonus: !!(turret.weapon.biome && turret.weapon.biome === this.baseMap?.biome),
       damage: Math.round(s.damage * 10) / 10,
       range: Math.round(s.range),
       rate: Math.round(s.rate * 100) / 100,
-      upgradeCost: turret.level >= 5 ? null : this.getUpgradeCost(turret.weapon, turret.level),
-      sellValue: sellInfo.value,
-      sellFull: sellInfo.isFullRefund,
-      maxed: turret.level >= 5,
-      coins: this.coins,
-      evolution: turret.level >= 3 ? (WEAPON_EVOLUTIONS[turret.weapon.id]?.name || null) : null,
-      evoNext: turret.level < 3 ? (WEAPON_EVOLUTIONS[turret.weapon.id]?.name || null) : null,
+      evolution: lv >= 3 ? (WEAPON_EVOLUTIONS[turret.weapon.id]?.name || null) : null,
+      evo2: lv >= 6 ? (WEAPON_EVOLUTIONS_T2[turret.weapon.id]?.name || null) : null,
+      evoNext: lv < 3
+        ? `Lv3: ${WEAPON_EVOLUTIONS[turret.weapon.id]?.name || 'Evolution'}`
+        : (lv < 6 ? `Lv6: ${WEAPON_EVOLUTIONS_T2[turret.weapon.id]?.name || 'Empowerment'}` : null),
     })
     this.sound.play('click')
   }
 
-  turretSellInfo(turret) {
-    if (this.state === 'build' && turret.placedWave === this.wave) {
-      return { value: Math.round(turret.invested), isFullRefund: true }
-    }
-    const pct = Math.min(1, ECONOMY.baseSellPct + (this.fx.sellPct || 0))
-    return { value: Math.round(turret.invested * pct), isFullRefund: pct >= 1 }
-  }
-
-  upgradeTurret() {
-    const t = this.selectedTurret
-    if (!t || t.level >= 5 || this.state !== 'build') return
-    const cost = this.getUpgradeCost(t.weapon, t.level)
-    if (this.coins < cost) { this.sound.play('invalid'); this.ui.toast('Not enough coins'); return }
-    this.coins -= cost
-    t.invested += cost
-    t.level++
-    t.stats = this.computeStats(t)
-    const targetScale = this.turretBaseScale(t)
-    t.sprite.setScale(targetScale * 1.25)
-    this.scene.tweens.add({ targets: t.sprite, scaleX: targetScale, scaleY: targetScale, duration: 180, ease: 'Back.Out' })
-    this.playAt('upgrade', t.x)
-    this.burst(t.x, t.y, 0xf0d488, 14, 95)
-    this.addRing(t.x, t.y, this.baseMap?.mesaMode ? 32 : 44, 0xf0d488, 0.35, 4)
-    this.floatText(t.x, t.y - 26, `Lv ${t.level}!`, '#f3d97c')
-    this.selectTurret(t)
-    this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
-    this.pushHUD()
-    this.drawTurretMeta()
-    this.persistActiveRun()
-  }
-
-  overclockTurret(spec) {
-    const t = this.selectedTurret
-    if (!t || t.level < 5 || t.spec || this.state !== 'build') return
-    if (spec !== 'power' && spec !== 'rapid') return
-    const cost = this.getOverclockCost(t.weapon)
-    if (this.coins < cost) { this.sound.play('invalid'); this.ui.toast('Not enough coins'); return }
-    this.coins -= cost
-    t.invested += cost
-    t.spec = spec
-    t.stats = this.computeStats(t)
-    const targetScale = this.turretBaseScale(t)
-    this.scene.tweens.killTweensOf(t.sprite)
-    t.sprite.setScale(targetScale * 1.28)
-    this.scene.tweens.add({ targets: t.sprite, scaleX: targetScale, scaleY: targetScale, duration: 220, ease: 'Back.Out' })
-    this.playAt('overclock', t.x)
-    const col = spec === 'power' ? 0xe07840 : 0x7ecae0
-    this.burst(t.x, t.y, 0xf7e17c, 18, 120)
-    this.addRing(t.x, t.y, this.baseMap?.mesaMode ? 42 : 58, col, 0.45, 5)
-    this.addRing(t.x, t.y, this.baseMap?.mesaMode ? 32 : 44, 0xf7e17c, 0.38, 3.5)
-    this.floatText(t.x, t.y - 30, spec === 'power' ? 'POWER!' : 'RAPID!', spec === 'power' ? '#ff9f5a' : '#9be8f8')
-    this.selectTurret(t)
-    this.ui.updateHotbar(Math.floor(this.coins), this.selectedWeapon, this.weaponCounts(), this.weaponCapsMap())
-    this.pushHUD()
-    this.drawTurretMeta()
-    this.persistActiveRun()
+  turretSellInfo() {
+    return { value: 0, isFullRefund: true }
   }
 
   startMoveTurret() {
@@ -3252,34 +3317,18 @@ export class GraveyardGame {
     this.sound.play('click')
   }
 
-  // --- Upgrades OUTSIDE gameplay: coins spent between raids only ---
-  upgradeCostFor(level) { return Math.round(45 * Math.pow(1.5, level)) }
-
+  // --- Keep Defense menu (coins = Keep repair & fortify ONLY) ---
   upgradePanelData() {
-    const weapons = (this.runWeapons || []).map(id => {
-      const w = WEAPONS.find(x => x.id === id)
-      const ru = this.runUpgrades?.[id] || {}
-      const row = (stat, label, per) => ({
-        stat, label, per, level: ru[stat] || 0,
-        cost: (ru[stat] || 0) >= 8 ? null : this.upgradeCostFor(ru[stat] || 0),
-      })
-      return {
-        id, name: w?.name || id, placed: this.weaponCounts()[id] || 0,
-        rows: [row('dmg', 'Damage', '+25%'), row('range', 'Range', '+8%'), row('rate', 'Fire rate', '+12%')],
-      }
-    })
-    const abilities = (this.runAbilities || []).map(id => {
-      const a = ABILITIES.find(x => x.id === id)
-      const mod = this.abilityMods?.[id] || {}
-      const lvl = Math.round((mod.dmgPct || 0) / 0.25)
-      return { id, name: a?.name || id, level: lvl, cost: lvl >= 8 ? null : this.upgradeCostFor(lvl) }
-    })
+    const repairCost = this.health >= this.maxHealth ? null : this.keepRepairCost()
+    const keepLevel = this.keepUpgrades || 0
+    const keepCost = keepLevel >= 12 ? null : this.keepFortifyCost(keepLevel)
     return {
-      coins: Math.floor(this.coins), health: this.health, maxHealth: this.maxHealth,
-      repairCost: this.health >= this.maxHealth ? null : 35,
-      keepLevel: this.keepUpgrades || 0,
-      keepCost: (this.keepUpgrades || 0) >= 10 ? null : Math.round(60 * Math.pow(1.5, this.keepUpgrades || 0)),
-      weapons, abilities,
+      coins: Math.floor(this.coins),
+      health: this.health,
+      maxHealth: this.maxHealth,
+      repairCost,
+      keepLevel,
+      keepCost,
     }
   }
 
@@ -3289,39 +3338,23 @@ export class GraveyardGame {
     this.sound.play('click')
   }
 
-  buyRunUpgrade(kind, id, stat) {
+  buyRunUpgrade(kind) {
     if (this.state !== 'build') return
     if (kind === 'repair') {
-      const cost = 35
+      const cost = this.keepRepairCost()
       if (this.health >= this.maxHealth || this.coins < cost) { this.sound.play('invalid'); return }
       this.coins -= cost
       this.health = Math.min(this.maxHealth, this.health + 20)
     } else if (kind === 'keep') {
-      // +10 max Keep HP (and heal 10), between raids only.
       const lvl = this.keepUpgrades || 0
-      const cost = Math.round(60 * Math.pow(1.5, lvl))
-      if (lvl >= 10 || this.coins < cost) { this.sound.play('invalid'); return }
+      const cost = this.keepFortifyCost(lvl)
+      if (lvl >= 12 || this.coins < cost) { this.sound.play('invalid'); return }
       this.coins -= cost
       this.keepUpgrades = lvl + 1
       this.maxHealth += 10
       this.health = Math.min(this.maxHealth, this.health + 10)
-    } else if (kind === 'ability') {
-      const cur = this.abilityMods?.[id] || { cdPct: 0, dmgPct: 0 }
-      const lvl = Math.round((cur.dmgPct || 0) / 0.25)
-      const cost = this.upgradeCostFor(lvl)
-      if (lvl >= 8 || this.coins < cost) { this.sound.play('invalid'); return }
-      this.coins -= cost
-      this.abilityMods[id] = { cdPct: (cur.cdPct || 0) + 0.08, dmgPct: (cur.dmgPct || 0) + 0.25 }
     } else {
-      this.runUpgrades = this.runUpgrades || {}
-      const ru = this.runUpgrades[id] || {}
-      const lvl = ru[stat] || 0
-      const cost = this.upgradeCostFor(lvl)
-      if (lvl >= 8 || this.coins < cost) { this.sound.play('invalid'); return }
-      this.coins -= cost
-      ru[stat] = lvl + 1
-      this.runUpgrades[id] = ru
-      for (const t of this.turrets) if (t.weapon.id === id) t.stats = this.computeStats(t)
+      return
     }
     this.sound.play('upgrade')
     this.ui.showUpgrades?.(this.upgradePanelData())
@@ -3715,10 +3748,10 @@ export class GraveyardGame {
     if (edgeId) this.spawnCounts[edgeId] = (this.spawnCounts[edgeId] || 0) + 1
     this.riverLaneIdx = (this.riverLaneIdx || 0) + 1
     const baseLane = RIVER_LANES[this.riverLaneIdx % RIVER_LANES.length]
-    const laneFrac = clamp(baseLane + (Math.random() - 0.5) * 0.07, -0.92, 0.92)
+    const laneFrac = clamp(baseLane + (Math.random() - 0.5) * 0.05, -0.94, 0.94)
     // Gate mouth: arc-length 0 is offscreen at the gate; small stagger so
     // packs pour in as a stream, never materialise mid-map.
-    const spawnS = Math.random() * 22
+    const spawnS = Math.random() * 20
     const startPos = edge ? this.sampleEdge(edge, spawnS, laneFrac) : null
     const sx = startPos ? startPos.x : route[0][0]
     const sy = startPos ? startPos.y : route[0][1]
@@ -3743,8 +3776,11 @@ export class GraveyardGame {
         if (!elite) elite = avail[0]
       }
     }
-    // Patch texture is 2x supersampled; scale gives ~16 world-unit body.
-    const baseScale = (def.scale || 1) * 0.85 * (elite ? elite.scaleMul : 1)
+    // Smaller dense horde patches (~36% smaller than old 0.85 -> ~4-5px on phone),
+    // while elites, brutes, splitters, and bosses stay visibly larger.
+    const isHeavy = def.behavior === 'brute' || def.behavior === 'splitter' || def.behavior === 'boss'
+    const scaleFactor = elite ? 0.78 : isHeavy ? 0.76 : 0.54
+    const baseScale = (def.scale || 1) * scaleFactor * (elite ? elite.scaleMul : 1)
     sprite.setScale(baseScale)
     sprite.setFrame(Math.floor(Math.random() * 4))
     const hordeHex = this.map?.palette?.horde || '#f5f1e2'
@@ -3753,8 +3789,6 @@ export class GraveyardGame {
     if (def.id === 'golden_skeleton') patchTint = 0xf5c542
     else if (variantTint) patchTint = variantTint
     else if (useMapPatch && this.scene.textures.exists(mapPatchKey)) {
-      // Body color + marking baked into per-map texture; grayscale shade
-      // tint gives granular per-patch variation without washing the mark.
       const f = Math.random() < 0.08 ? 255 : Math.round(255 * (0.78 + Math.random() * 0.22))
       patchTint = (f << 16) | (f << 8) | f
     } else {
@@ -3766,24 +3800,28 @@ export class GraveyardGame {
       patchTint = (r << 16) | (g << 8) | b
     }
     sprite.setTint(patchTint)
-    const hp = Math.max(0.2, def.hp * hpMul * (elite ? elite.hpMul : 1))
+    const eliteHpBoost = elite ? (1 + (this.fx?.eliteHpPct || 0)) : 1
+    const hp = Math.max(0.2, def.hp * hpMul * (elite ? elite.hpMul : 1) * eliteHpBoost)
     const armor = (def.armor || 0) + (this.demoMode ? 0 : (this.plan?.armorBonus || 0)) + (elite ? elite.armorAdd : 0)
+    const curseSpeedMul = 1 + (this.demoMode ? 0 : (this.fx?.enemySpeedPct || 0))
     const e = {
       def, sprite, hp, maxHp: hp, armor, elite, rewardMul: elite ? elite.rewardMul : 1,
       stackCount: 1,
       route, routeIdx: 0, edgeId, spline, wp: 1, laneFrac, s: spawnS, kbS: 0, kbLat: 0, tx: startPos?.tx || 0, ty: startPos?.ty || 1, nx: startPos?.nx || 1, ny: startPos?.ny || 0, travelled: 0, stuckT: 0,
       x: sx, y: sy,
       ox: 0, oy: 0,
-      speed: def.speed * speedMul * (elite ? elite.speedMul : 1) * (0.95 + Math.random() * 0.10),
+      speed: def.speed * speedMul * curseSpeedMul * (elite ? elite.speedMul : 1) * (0.95 + Math.random() * 0.10),
       kbx: 0, kby: 0, jostlePhase: Math.random() * Math.PI * 2,
       slowMul: 1, slowUntil: 0, stunUntil: 0, turnUntil: 0,
       dotDps: 0, dotUntil: 0, dotKind: null, abilityTimer: 2 + Math.random() * 2,
+      eliteTimer: 2.5 + Math.random() * 3.5, shieldUntil: 0,
       dead: false, golden: false,
       flashing: false, flashUntil: 0,
       _animPaused: false, _flipX: false, _tintKey: 'patch', _patchTint: patchTint,
     }
     if (def.behavior === 'ghost') sprite.setAlpha(0.68)
     this.enemies.push(e)
+    this._gridDirty = true
     return e
   }
 
@@ -3809,26 +3847,21 @@ export class GraveyardGame {
     return ENEMIES[0]
   }
 
-  // Mini-boss / boss decoration: named per map, big distinctive patch,
-  // integer leak (mini 10 / boss 25), one special ability.
+  // Big goblins: same horde creature, unnamed, no banner/label — just
+  // bigger in proportion to power and a different color. Integer leak
+  // by size (mini 10 / boss 25), one special ability.
   decorateBoss(e, kind) {
     const style = bossStyleFor(this.baseMap || this.map)[kind]
     e.isBoss = kind === 'boss'
     e.isMiniBoss = kind === 'mini'
-    e.displayName = style.name
     e.bossAbility = style.ability
     e.leakOverride = kind === 'boss' ? 25 : 10
     e.abilityTimer = 4 + Math.random() * 2
     e._patchTint = style.tint
     e.sprite.setTint(style.tint)
     e._tintKey = 'patch'
-    e.sprite.setScale(kind === 'boss' ? 2.7 : 1.8)
-    if (this.scene?.add?.text) {
-      e.nameLabel = this.scene.add.text(e.x, e.y - 58, style.name.toUpperCase(), {
-        fontFamily: 'sans-serif', fontSize: kind === 'boss' ? '21px' : '17px', fontStyle: 'bold',
-        color: '#ffe9b0', stroke: '#1a1208', strokeThickness: 4,
-      }).setOrigin(0.5, 1).setDepth(14)
-    }
+    const power = 1 + Math.min(0.9, Math.max(0, (this.wave || 1) - 3) * 0.06)
+    e.sprite.setScale((kind === 'boss' ? 2.7 : 1.8) * power)
     this.addRing(e.x, e.y, kind === 'boss' ? 90 : 62, style.tint, 0.5, 5)
     return e
   }
@@ -3869,7 +3902,7 @@ export class GraveyardGame {
         this.pushHUD()
       }
       // Spawn dense mini-squads across ALL routes simultaneously for wall-to-wall horde rivers!
-      const pack = Math.min(this.spawnLeft, 64, maxAlive - this.enemies.length)
+      const pack = Math.min(this.spawnLeft, 120, maxAlive - this.enemies.length)
       if (pack <= 0) break
       const effInterval = this.plan.interval / Math.max(0.35, phase.rateMul || 1)
       this.spawnTimer += effInterval * pack
@@ -3892,19 +3925,6 @@ export class GraveyardGame {
         // Boss embedded in elite spike (66%+); mini-boss in surge (36%+).
         const isBoss = crosses(0.66, 0.30, bossCount)
         const isMini = !isBoss && crosses(0.36, 0.48, miniCount)
-        // Warning telegraph shortly before they arrive.
-        if (bossCount > 0 && frac >= 0.58 && !this._bossWarned) {
-          this._bossWarned = true
-          const st = bossStyleFor(this.baseMap || this.map).boss
-          this.ui.showBanner?.(`${st.name.toUpperCase()} APPROACHES`, 'IT COMES WITH THE SWARM — HOLD THE LINE', 'boss')
-          this.sound.play('warning')
-        }
-        if (miniCount > 0 && frac >= 0.30 && !this._miniWarned) {
-          this._miniWarned = true
-          const st = bossStyleFor(this.baseMap || this.map).mini
-          this.ui.showBanner?.(`${st.name.toUpperCase()} APPROACHES`, 'MINI-BOSS IN THE SWARM', 'boss')
-          this.sound.play('warning')
-        }
         const bossId = this.plan.bossId || this.baseMap?.bossId || 'grave_king'
         const def = (isBoss || isMini)
           ? (ENEMIES.find(e => e.id === bossId) || ENEMIES.find(e => e.behavior === 'boss') || this.pickEnemyDef(phase.bias))
@@ -3912,9 +3932,9 @@ export class GraveyardGame {
         const hpMul = isBoss ? (this.plan.bossHpMul || this.plan.hpMul)
           : isMini ? (this.plan.miniHpMul || this.plan.hpMul * 0.3)
           : this.plan.hpMul
-        if (this.plan.event === 'golden-rush' && spawnedSoFar > 0 && spawnedSoFar % 850 === 0) {
+        if (this.plan.event === 'golden-rush' && spawnedSoFar > 0 && spawnedSoFar % 1100 === 0) {
           const golden = ENEMIES.find(e2 => e2.id === 'golden_skeleton')
-          if (golden) { const g = this.spawnEnemy(golden, 1, this.plan.speedMul); g.golden = true; g.sprite.setTint(0xf5d674); g._tintKey = 'gold' }
+          if (golden) { const g = this.spawnEnemy(golden, 1, this.plan.speedMul); g.golden = true; g.sprite.setScale(1.1); g.sprite.setTint(0xf5d674); g._tintKey = 'gold' }
         }
         const e = this.spawnEnemy(def, hpMul, this.plan.speedMul)
         if (isBoss || isMini) {
@@ -3923,9 +3943,6 @@ export class GraveyardGame {
           // Escort swarm from the same gate, before AND after in the
           // stream, so the boss is always inside the river — never alone.
           this.spawnEscort(e.edgeId, isBoss ? 220 : 120)
-          this.ui.showBanner?.(`${e.displayName.toUpperCase()}!`,
-            isBoss ? 'ALL FIRE ON THE BOSS' : 'MINI-BOSS — BURN IT DOWN', 'boss')
-          this.sound.play('warning')
         }
       }
     }
@@ -4054,6 +4071,18 @@ export class GraveyardGame {
         if (e.dead) continue
       }
       if (e.def.behavior === 'ghost' && mul < 0.55) mul = 0.55
+      // Elite modifier ongoing abilities: Regenerating & Shielded
+      if (e.elite && !this.demoMode) {
+        if (e.elite.id === 'regen' && e.hp < e.maxHp) {
+          e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.035 * dt)
+        } else if (e.elite.id === 'shielded') {
+          e.eliteTimer = (e.eliteTimer ?? 3) - dt
+          if (e.eliteTimer <= 0) {
+            e.eliteTimer = 6.2
+            e.shieldUntil = Math.max(e.shieldUntil || 0, this.time + 2.2)
+          }
+        }
+      }
       // Boss/mini-boss special abilities (per map): summon / charge /
       // shield / regen. Summoned goblins join at the boss's gate and flow
       // in — nothing materialises mid-map.
@@ -4194,7 +4223,14 @@ export class GraveyardGame {
         }
       }
     }
-    this.enemies = this.enemies.filter(e => !e.dead)
+    // In-place compaction (zero array allocation in 5,000-enemy hot loop)
+    let write = 0
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i]
+      if (!e.dead) this.enemies[write++] = e
+    }
+    this.enemies.length = write
+    this.rebuildEnemyGrid()
   }
 
   spawnAllySkeleton(fromEnemy) {
@@ -4320,7 +4356,10 @@ export class GraveyardGame {
     // more (runner 1, armored/shield/shaman 2, bomber 3, brute 5, boss
     // 25+), elites double, Blood Ledger +1. Golden goblin stays harmless.
     const baseLeak = Math.max(0, Math.round(e.leakOverride ?? e.def.damage ?? 1))
-    const leakDmg = baseLeak * (e.elite ? 2 : 1) + (baseLeak > 0 && this.hasRelic('blood_ledger') ? 1 : 0)
+    const extraLeak = baseLeak > 0
+      ? ((this.hasRelic('blood_ledger') ? 1 : 0) + (this.fx.extraLeakDmg || 0))
+      : 0
+    const leakDmg = baseLeak * (e.elite ? 2 : 1) + extraLeak
     const prevHp = this.health
     this.health -= leakDmg
     this.leakBy = this.leakBy || {}
@@ -4368,7 +4407,7 @@ export class GraveyardGame {
   damageEnemy(e, amount, source) {
     if (e.dead) return
     let dmg = amount * (e.moonlit ? 1 + (this.map.mechanic?.enemyDamageTakenPct || 25) / 100 : 1)
-    if (this.time < (e.shieldUntil || 0)) dmg *= 0.2
+    if (this.time < (e.shieldUntil || 0)) dmg *= (e.elite?.id === 'shielded' && !e.isBoss ? 0.35 : 0.2)
     if (e.def.behavior === 'ghost' && (source === 'stream' || source === 'shell' || source === 'sniper' || source === 'gatling' || source === 'scatter')) dmg *= 0.4
     if (e.def.behavior === 'shield' && (source === 'stream' || source === 'sniper' || source === 'gatling')) dmg *= 0.45
     if (this.hasRelic('frost_shatter') && (this.time < e.slowUntil || this.time < e.stunUntil)) {
@@ -4497,7 +4536,8 @@ export class GraveyardGame {
       this.explodeAt(e.x, e.y, 105, 14, 0xe08a4c)
       this.playAt('explosion', e.x)
     }
-    if (!this.demoMode && e.def.behavior === 'splitter' && this.enemies.length < 3000) {
+    const maxAliveCap = RUN_CONFIG.maxAliveEnemies || 5000
+    if (!this.demoMode && e.def.behavior === 'splitter' && this.enemies.length < maxAliveCap - 10) {
       const splitId = e.def.splitInto || 'ash_imp'
       const splitDef = ENEMIES.find(x => x.id === splitId)
       if (splitDef && splitDef.id !== e.def.id) {
@@ -4508,7 +4548,7 @@ export class GraveyardGame {
           child.s = Math.max(0, (e.s || 0) + Math.cos(ang) * 10)
           child.spline = e.spline
           child.edgeId = e.edgeId
-          child.laneFrac = clamp((e.laneFrac || 0) + (Math.random() - 0.5) * 0.3, -0.92, 0.92)
+          child.laneFrac = clamp((e.laneFrac || 0) + (Math.random() - 0.5) * 0.3, -0.94, 0.94)
           this.placeOnArc(child)
           child._prevX = child.x; child._prevY = child.y
           child.sprite.setPosition(child.x, child.y)
@@ -4518,8 +4558,40 @@ export class GraveyardGame {
         this.playAt('split', e.x)
       }
     }
+    // Splitting elite variant bursts into 3 goblins on death
+    if (!this.demoMode && e.elite?.id === 'splitting' && this.enemies.length < maxAliveCap - 10) {
+      const grunt = ENEMIES.find(x => x.id === 'skeleton') || ENEMIES[0]
+      for (let i = 0; i < 3; i++) {
+        const child = this.spawnEnemy(grunt, (this.plan?.hpMul || 1) * 0.7, this.plan?.speedMul || 1, e.edgeId)
+        child.elite = null
+        child.s = Math.max(0, (e.s || 0) + (i - 1) * 10)
+        child.spline = e.spline
+        child.edgeId = e.edgeId
+        child.laneFrac = clamp((e.laneFrac || 0) + (i - 1) * 0.2, -0.94, 0.94)
+        this.placeOnArc(child)
+        child._prevX = child.x; child._prevY = child.y
+        child.sprite.setPosition(child.x, child.y)
+      }
+      this.addRing(e.x, e.y, 34, 0xe86f38, 0.24, 2.5)
+    }
+    // Elite Surge event: elite kills trickle bonus Fangs!
+    if (!this.demoMode && e.elite && this.plan?.event === 'elite-surge') {
+      const surgeFangs = (ECONOMY.eliteSurgeFangsPerKill || 0.25) * (1 + (this.fx.metaPct || 0))
+      this._eliteFangsFrac = (this._eliteFangsFrac || 0) + surgeFangs
+      if (this._eliteFangsFrac >= 1) {
+        const whole = Math.floor(this._eliteFangsFrac)
+        this._eliteFangsFrac -= whole
+        this.metaEarned += whole
+        this.save.meta += whole
+      }
+    }
     if (!this.demoMode && e.def.behavior === 'boss') {
-      const bossBonus = Math.round(ECONOMY.bossBonus * (e.isMiniBoss ? 0.4 : 1) * (1 + this.fx.coinPct))
+      const bossBonus = Math.round(ECONOMY.bossBonus * (e.isMiniBoss ? 0.45 : 1) * (1 + this.fx.coinPct))
+      const fangBounty = Math.round(
+        (e.isMiniBoss ? (ECONOMY.miniBossFangsBonus || 6) : (ECONOMY.bossFangsBonus || 18))
+        * (1 + (this.fx.metaPct || 0))
+        * (this.baseMap?.skullBonus || 1)
+      )
       this.explodeAt(e.x, e.y, 200, 30, 0xf0d488, true, 320)
       this.playFxSheet('fx_coin', e.x, e.y, { size: 110, depth: 12 })
       this.addDecal(e.x, e.y, 90, 0x2a1d10, 0.45, 14)
@@ -4528,29 +4600,76 @@ export class GraveyardGame {
       this.addRing(e.x, e.y, 190, 0xffe27c, 0.55, 7)
       this.shake(300, 0.0075)
       this.playAt('killGolden', e.x, { volume: 1.15 })
-      this.floatText(e.x, e.y - 36, `+${bossBonus}c ${e.isMiniBoss ? 'MINI-BOSS DOWN!' : 'BOSS DOWN!'}`, '#ffe27c')
+      this.floatText(e.x, e.y - 36, `+${bossBonus}c · +${fangBounty} Fangs!`, '#ffe27c')
       this.coins += bossBonus
       this.coinsEarned += bossBonus
+      this.metaEarned += fangBounty
+      this.save.meta += fangBounty
     }
     if (e.nameLabel) { e.nameLabel.destroy(); e.nameLabel = null }
     this.releaseEnemySprite(e.sprite)
   }
 
+  rebuildEnemyGrid() {
+    const active = this._gridActiveCells
+    for (let i = 0; i < active.length; i++) active[i].length = 0
+    active.length = 0
+    const grid = this._grid
+    const maxC = GRID_COLS - 1
+    const maxR = GRID_ROWS - 1
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i]
+      if (e.dead) continue
+      const cx = clamp((e.x / GRID_CELL) | 0, 0, maxC)
+      const cy = clamp((e.y / GRID_CELL) | 0, 0, maxR)
+      const cell = grid[cy * GRID_COLS + cx]
+      if (cell.length === 0) active.push(cell)
+      cell.push(e)
+    }
+    this._gridDirty = false
+  }
+
   enemiesNear(x, y, radius) {
+    if (this._gridDirty) this.rebuildEnemyGrid()
     const out = []
     const r2 = radius * radius
-    for (const e of this.enemies) {
-      if (!e.dead && dist2(e.x, e.y, x, y) < r2) out.push(e)
+    const minX = clamp(((x - radius) / GRID_CELL) | 0, 0, GRID_COLS - 1)
+    const maxX = clamp(((x + radius) / GRID_CELL) | 0, 0, GRID_COLS - 1)
+    const minY = clamp(((y - radius) / GRID_CELL) | 0, 0, GRID_ROWS - 1)
+    const maxY = clamp(((y + radius) / GRID_CELL) | 0, 0, GRID_ROWS - 1)
+    const grid = this._grid
+    for (let cy = minY; cy <= maxY; cy++) {
+      const row = cy * GRID_COLS
+      for (let cx = minX; cx <= maxX; cx++) {
+        const cell = grid[row + cx]
+        for (let i = 0; i < cell.length; i++) {
+          const e = cell[i]
+          if (!e.dead && dist2(e.x, e.y, x, y) < r2) out.push(e)
+        }
+      }
     }
     return out
   }
 
   nearestEnemy(x, y, range) {
+    if (this._gridDirty) this.rebuildEnemyGrid()
     let best = null, bestD = range * range
-    for (const e of this.enemies) {
-      if (e.dead) continue
-      const d = dist2(e.x, e.y, x, y)
-      if (d < bestD) { bestD = d; best = e }
+    const minX = clamp(((x - range) / GRID_CELL) | 0, 0, GRID_COLS - 1)
+    const maxX = clamp(((x + range) / GRID_CELL) | 0, 0, GRID_COLS - 1)
+    const minY = clamp(((y - range) / GRID_CELL) | 0, 0, GRID_ROWS - 1)
+    const maxY = clamp(((y + range) / GRID_CELL) | 0, 0, GRID_ROWS - 1)
+    const grid = this._grid
+    for (let cy = minY; cy <= maxY; cy++) {
+      const row = cy * GRID_COLS
+      for (let cx = minX; cx <= maxX; cx++) {
+        const cell = grid[row + cx]
+        for (let i = 0; i < cell.length; i++) {
+          const e = cell[i]
+          if (e.dead) continue
+          const d = dist2(e.x, e.y, x, y)
+          if (d < bestD) { bestD = d; best = e }
+        }
+      }
     }
     return best
   }
@@ -4690,13 +4809,25 @@ export class GraveyardGame {
     const mx = t.x + Math.cos(fireAng) * 26, my = t.y + Math.sin(fireAng) * 26
     switch (w.kind) {
       case 'stream': case 'sniper': case 'acid': case 'gatling': case 'harpoon': case 'venom': case 'cryo': {
-        if (s.evolved && w.id === 'ballista') {
+        if (s.empowered && w.id === 'ballista') {
+          for (const off of [-0.16, -0.08, 0, 0.08, 0.16]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.72)
+          this.addLine(mx, my, mx + Math.cos(fireAng) * s.range * 0.75, my + Math.sin(fireAng) * s.range * 0.75, 0xffe4a8, 3.5, 0.1)
+        } else if (s.evolved && w.id === 'ballista') {
           for (const off of [-0.09, 0, 0.09]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.78)
           this.addLine(mx, my, mx + Math.cos(fireAng) * s.range * 0.7, my + Math.sin(fireAng) * s.range * 0.7, 0xcfe4ff, 3, 0.1)
+        } else if (s.empowered && w.id === 'gatling') {
+          const nx = -Math.sin(fireAng) * 10, ny = Math.cos(fireAng) * 10
+          this.spawnProjectile(t, mx + nx, my + ny, fireAng, dmg * 0.65)
+          this.spawnProjectile(t, mx, my, fireAng, dmg * 0.65)
+          this.spawnProjectile(t, mx - nx, my - ny, fireAng, dmg * 0.65)
         } else if (s.evolved && w.id === 'gatling') {
           const nx = -Math.sin(fireAng) * 9, ny = Math.cos(fireAng) * 9
           this.spawnProjectile(t, mx + nx, my + ny, fireAng, dmg * 0.72)
           this.spawnProjectile(t, mx - nx, my - ny, fireAng, dmg * 0.72)
+        } else if (s.empowered && w.id === 'blowdart') {
+          for (const off of [-0.11, 0, 0.11]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.75)
+        } else if (s.evolved && w.id === 'blowdart') {
+          for (const off of [-0.07, 0.07]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.8)
         } else {
           this.spawnProjectile(t, mx, my, fireAng, dmg)
         }
@@ -4781,6 +4912,7 @@ export class GraveyardGame {
         this.addRing(t.x, t.y, s.range, 0x9cd8e8, 0.42, 4)
         for (const e of targets) {
           this.applySlow(e, s.slow || 0.45, s.slowDur || 2.2)
+          if (s.empowered && s.stunDur) e.stunUntil = Math.max(e.stunUntil, this.time + s.stunDur)
           this.damageEnemy(e, dmg, 'aoe')
         }
         this.playAt('frost', t.x)
@@ -4849,6 +4981,7 @@ export class GraveyardGame {
           this.zapFx(from.x, from.y, target.x, target.y)
           if (hit < 3) this.playFxSheet('fx_zap', target.x, target.y, { size: 58, tint: 0xd4ecff, depth: 11 })
           if (s.slow) this.applySlow(target, s.slow, s.slowDur || 0.6)
+          if (s.empowered && s.stunDur) target.stunUntil = Math.max(target.stunUntil, this.time + s.stunDur)
           this.damageEnemy(target, dmg * Math.pow(0.75, hit), 'zap')
           from = target
           pool = this.enemiesNear(from.x, from.y, 150)
@@ -5215,6 +5348,7 @@ export class GraveyardGame {
           }
           if (p.kind === 'harpoon' || p.kind === 'scatter') {
             this.pushEnemyBack(e, p.knockback || (p.kind === 'harpoon' ? 70 : 110))
+            if (p.kind === 'harpoon' && p.stunDur) e.stunUntil = Math.max(e.stunUntil, this.time + p.stunDur)
           }
           if (p.dot) {
             e.dotDps = Math.max(e.dotDps, p.dot)
@@ -5227,17 +5361,21 @@ export class GraveyardGame {
             this.burst(e.x, e.y, p.kind === 'cryo' || p.kind === 'frost' ? 0xcfeef8 : 0xffe2a0, 4, 150)
           }
           this.damageEnemy(e, p.dmg, p.kind)
-          // Patch-horde mass kill: a hit chews through the packed cluster
-          // around the target, not one speck at a time (refs: swathes die).
-          for (const t of this.enemiesNear(e.x, e.y, 22)) {
-            if (t !== e && !t.dead) this.damageEnemy(t, p.dmg * 0.3, 'aoe')
+          // Modest micro-cleave in tight packs (capped at 4 neighbors) so durable
+          // goblins survive multiple ballista hits and AoE weapons truly carve holes.
+          let cleaved = 0
+          for (const t of this.enemiesNear(e.x, e.y, 14)) {
+            if (t !== e && !t.dead) {
+              this.damageEnemy(t, p.dmg * 0.2, 'aoe')
+              if (++cleaved >= 4) break
+            }
           }
           if (p.pierce > 0) { p.pierce-- } else { p.dead = true; break }
         }
         if (p.life <= 0 || Math.hypot(p.x - (p.ox ?? p.x), p.y - (p.oy ?? p.y)) > (p.range || 1e9)) {
           if (p.aoe > 0 && p.kind === 'shell') this.explodeAt(p.x, p.y, p.aoe, p.dmg, 0xe08a4c, true, null, p.cluster || 0)
           if (p.aoe > 0 && p.kind === 'torpedo') {
-            this.explodeAt(p.x, p.y, p.aoe, p.dmg, 0x8ccad8, true)
+            this.explodeAt(p.x, p.y, p.aoe, p.dmg, 0x8ccad8, true, null, p.cluster || 0)
             this.spawnPuff(p.x, p.y, 0.45, 1.35, 0.34, 0xf2f8fa, 0.92)
             this.playAt('explosion', p.x)
           }
@@ -5248,7 +5386,11 @@ export class GraveyardGame {
       p.sprite.setPosition(p.x, p.y)
       if (p.dead) this.releaseProjSprite(p.sprite)
     }
-    this.projectiles = this.projectiles.filter(p => !p.dead)
+    let pw = 0
+    for (let i = 0; i < this.projectiles.length; i++) {
+      if (!this.projectiles[i].dead) this.projectiles[pw++] = this.projectiles[i]
+    }
+    this.projectiles.length = pw
   }
 
   acidPuddle(x, y, p) {
@@ -5600,10 +5742,10 @@ export class GraveyardGame {
   }
 
   fxBudget() {
-    // Graceful scale-down when the river is huge / effects already dense.
-    if (this.save.settings.quality === 'low') return 0.45
-    if (this.effects.length > 260) return 0.25
-    if (this.effects.length > 170 || this.enemies.length > 2600) return 0.55
+    // Graceful scale-down when the river approaches 5,000 alive or effects pile up.
+    if (this.save.settings.quality === 'low') return 0.4
+    if (this.effects.length > 240 || this.enemies.length > 3800) return 0.25
+    if (this.effects.length > 150 || this.enemies.length > 2400) return 0.55
     return 1
   }
 
@@ -6123,14 +6265,43 @@ export class GraveyardGame {
     if (!this.hpGfx) return
     const g = this.hpGfx
     g.clear()
+    let eliteTells = 0
     for (const e of this.enemies) {
       if (e.dead) continue
       const b = e.def.behavior
       const isBossKind = e.isBoss || e.isMiniBoss
+      // Tiny visual tells for the 5 named elite variants (capped to protect 5k FPS)
+      if (e.elite && !isBossKind && eliteTells < 160) {
+        eliteTells++
+        const rc = getEliteRingHex(e.elite)
+        const eid = e.elite.id
+        if (eid === 'swift') {
+          g.lineStyle(2, rc, 0.9)
+          g.strokeCircle(e.x, e.y, 11)
+          g.fillStyle(rc, 0.95)
+          g.fillTriangle(e.x - 4, e.y - 12, e.x + 4, e.y - 12, e.x, e.y - 18)
+        } else if (eid === 'armored') {
+          g.lineStyle(2.4, rc, 0.92)
+          g.strokeCircle(e.x, e.y, 12.5)
+        } else if (eid === 'regen') {
+          const rPulse = 11.5 + Math.sin(this.time * 6 + (e.jostlePhase || 0)) * 1.8
+          g.lineStyle(2.2, rc, 0.92)
+          g.strokeCircle(e.x, e.y, rPulse)
+        } else if (eid === 'splitting') {
+          g.lineStyle(2, rc, 0.9)
+          g.strokeCircle(e.x, e.y, 12)
+          g.fillStyle(rc, 0.95)
+          g.fillCircle(e.x - 9, e.y - 8, 2.4)
+          g.fillCircle(e.x + 9, e.y - 8, 2.4)
+        } else if (eid === 'shielded') {
+          const activeShield = this.time < (e.shieldUntil || 0)
+          g.lineStyle(activeShield ? 3 : 1.8, rc, activeShield ? 0.98 : 0.7)
+          g.strokeCircle(e.x, e.y, activeShield ? 15 : 12)
+        }
+      }
       if (!isBossKind && !e.elite && e.hp >= e.maxHp) continue
       if (b !== 'boss' && !e.golden) continue
       if (isBossKind) {
-        if (e.nameLabel) e.nameLabel.setPosition(e.x, e.y - (e.isBoss ? 62 : 50))
         // Aura ring + crown marker so the boss reads inside the river.
         const pulse = 1 + Math.sin(this.time * 4) * 0.08
         g.lineStyle(3, e.isBoss ? 0xf2b81e : 0xe8e0c8, 0.9)
@@ -6164,40 +6335,29 @@ export class GraveyardGame {
     g.clear()
     const mesa = !!this.baseMap?.mesaMode
     for (const t of this.turrets) {
-      if (t.spec) {
-        const ringCol = t.spec === 'power' ? 0xe07840 : 0x6cd0e8
-        const rOuter = mesa ? 25 : 33
-        const rInner = mesa ? 23 : 31
-        g.lineStyle(3, 0x1b140d, 0.9)
-        g.strokeCircle(t.x, t.y, rOuter)
-        g.lineStyle(2.2, ringCol, 0.95)
+      const lv = this.weaponLevel(t.weapon.id)
+      t.level = lv
+      if (lv >= 3) {
+        const ringCol = lv >= 6 ? 0xff9a3c : 0xe8c15a
+        const rInner = mesa ? 21 : 29
+        g.lineStyle(2.4, 0x1b140d, 0.85)
+        g.strokeCircle(t.x, t.y, rInner + 2)
+        g.lineStyle(2, ringCol, 0.92)
         g.strokeCircle(t.x, t.y, rInner)
-        const gy = t.y - rInner
-        g.fillStyle(0x1b140d, 1)
-        g.fillPoints([
-          { x: t.x, y: gy - 7.5 },
-          { x: t.x + 6.5, y: gy },
-          { x: t.x, y: gy + 7.5 },
-          { x: t.x - 6.5, y: gy },
-        ], true)
-        g.fillStyle(ringCol, 1)
-        g.fillPoints([
-          { x: t.x, y: gy - 5.2 },
-          { x: t.x + 4.4, y: gy },
-          { x: t.x, y: gy + 5.2 },
-          { x: t.x - 4.4, y: gy },
-        ], true)
       }
-      if (t.level <= 1) continue
-      const pips = t.level - 1
-      const gap = mesa ? 7 : 8
+      if (lv <= 1) continue
+      // Compact tier pips: up to 5 pips (gold for Lv2-5, bright ember for Lv6-10)
+      const tier2 = lv >= 6
+      const pips = tier2 ? (lv - 5) : (lv - 1)
+      const gap = mesa ? 6.5 : 8
       const startX = t.x - ((pips - 1) * gap) / 2
-      const py = t.y + (mesa ? 20 : 25)
+      const py = t.y + (mesa ? 19 : 25)
+      const col = lv >= 10 ? 0xffd966 : tier2 ? 0xff9a3c : 0xd9a441
       for (let i = 0; i < pips; i++) {
         g.fillStyle(0x241a10, 1)
-        g.fillCircle(startX + i * gap, py, 3.8)
-        g.fillStyle(t.spec ? (t.spec === 'power' ? 0xff9f5a : 0x9be8f8) : t.level >= 5 ? 0xf7e17c : 0xd9a441, 1)
-        g.fillCircle(startX + i * gap, py, 2.3)
+        g.fillCircle(startX + i * gap, py, 3.6)
+        g.fillStyle(col, 1)
+        g.fillCircle(startX + i * gap, py, 2.2)
       }
     }
   }
@@ -6219,7 +6379,10 @@ export class GraveyardGame {
       wavesTotal: '∞',
       usedSpots: this.turrets.length,
       maxSpots: this.maxSpots,
-      relics: (this.runRelics || []).map(r => ({ id: r.id, name: r.name, icon: r.icon, desc: r.desc })),
+      relics: [
+        ...(this.runRelics || []).map(r => ({ id: r.id, name: r.name, icon: r.icon, desc: r.desc })),
+        ...(this.runCurses || []).map(c => ({ id: c.id, name: c.name, icon: c.icon, desc: `CURSED: ${c.desc}`, cursed: true })),
+      ],
       coming: this.spawnLeft,
       alive: this.enemies.length,
       remaining: this.spawnLeft + this.enemies.length,
@@ -6462,8 +6625,11 @@ export class GraveyardGame {
       demoMode: this.demoMode,
       streak: this.streak,
       runWeapons: [...this.runWeapons],
+      weaponLevels: { ...(this.weaponLevels || {}) },
       runRelics: this.runRelics.map(r => r.id),
+      runCurses: (this.runCurses || []).map(c => c.id),
       runAbilities: [...this.runAbilities],
+      maxAliveCap: RUN_CONFIG.maxAliveEnemies,
       draftOpen: !!this.awaitingDraft,
       draftChoices: this.currentDraft ? this.currentDraft.map(c => ({ id: c.id, category: c.category, title: c.title })) : [],
       rerollsLeft: this.draftRerollsLeft,

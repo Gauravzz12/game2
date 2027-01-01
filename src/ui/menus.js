@@ -3,7 +3,10 @@
 // No CSS gradients, no neon, no emojis as game art — real sprite data URLs with crisp inline SVG fallbacks.
 
 import { getWeaponIconDataUrl } from '../art/textures.js';
-import { isRealmUnlocked, realmUnlockStatus, ENEMY_GUIDE, WEAPONS, weaponRole, goblinStyleFor, bossStyleFor } from '../data/gameData.js';
+import {
+  isRealmUnlocked, realmUnlockStatus, ENEMY_GUIDE, ELITE_MODS, WEAPONS, weaponRole,
+  goblinStyleFor, bossStyleFor, nextMetaUnlock, MAX_WEAPON_LEVEL,
+} from '../data/gameData.js';
 
 const BUILD_STATES = new Set(['build', 'building', 'prep', 'prepare', 'idle', 'placement', 'ready']);
 const BIOME_FILTERS = ['all', 'graveyard', 'undersea', 'volcano', 'tundra', 'jungle', 'desert'];
@@ -310,10 +313,11 @@ const ABILITY_KIND_BY_ID = {
 const DRAFT_CAT_META = {
   new_weapon: { label: 'NEW WEAPON', color: '#57a85d' },
   add_spot: { label: 'WEAPON SPOT', color: '#e8b84b' },
-  weapon_upgrade: { label: 'UPGRADE', color: '#4f94b8' },
+  weapon_upgrade: { label: 'WEAPON UPGRADE', color: '#4f94b8' },
   relic: { label: 'RELIC', color: '#b8764a' },
   ability: { label: 'SKILL', color: '#7d6bb3' },
-  economy: { label: 'SUPPLY', color: '#c9a24b' },
+  economy: { label: 'KEEP', color: '#c9a24b' },
+  cursed: { label: 'CURSED', color: '#a8344c' },
 };
 
 function relicSvg(idOrIcon = '', size = 18) {
@@ -847,7 +851,7 @@ export class UI {
               <div class="gd-hotbar" data-ref="hotbar" role="toolbar" aria-label="Turrets and traps"></div>
               <button type="button" class="gd-hotbar-more" data-act="hotbar-more" data-ref="hotbarMore" aria-label="Show more turrets" hidden>›</button>
             </div>
-            <button type="button" class="gd-upgrades-btn" data-act="upgrades-open" aria-label="Upgrades — spend coins between raids">▲<span>UPGRADES</span></button>
+            <button type="button" class="gd-upgrades-btn" data-act="upgrades-open" aria-label="Keep defense — coins repair and fortify Keep only">♜<span>KEEP</span></button>
             <button type="button" class="gd-start-wave" data-act="start-wave" data-ref="startWave">
               <span class="gd-fight-main">${playSvg(14, '#f5eedc')} <span data-ref="startWaveSub">RAID 1</span></span>
             </button>
@@ -1276,11 +1280,9 @@ export class UI {
     for (const e of map.graph?.edges || []) outCount[e.from] = (outCount[e.from] || 0) + 1;
     const forkCount = Object.values(outCount).filter((n) => n > 1).length;
     const gob = goblinStyleFor(map);
-    const bosses = bossStyleFor(map);
     const identityLine = `<div class="gd-map-identity">${esc(map.layoutName || 'Mesa Map')} · ${gateCount} gate${gateCount === 1 ? '' : 's'} · ${forkCount} fork${forkCount === 1 ? '' : 's'}</div>`
       + (showMech && map.mechanic.desc ? `<div class="gd-map-mech-desc">${esc(map.mechanic.name)}: ${esc(map.mechanic.desc)}</div>` : '')
       + `<div class="gd-map-mech-desc"><span class="gd-guide-dot" style="background:${esc(gob.body)};border:2px solid ${esc(gob.mark)}"></span> ${esc(gob.label)}</div>`
-      + `<div class="gd-map-mech-desc">Mini-boss: ${esc(bosses.mini.name)} (${esc(bosses.mini.ability)}) · Boss: ${esc(bosses.boss.name)} (${esc(bosses.boss.ability)}) — always in the swarm</div>`;
     const diffRaw = map.difficulty ? String(map.difficulty).trim() : '';
     const diffCls = diffRaw.toLowerCase().replace(/[^a-z]/g, '');
     const diffBadge = diffRaw ? `<span class="gd-map-diff gd-diff-${esc(diffCls)}">${esc(diffRaw.toUpperCase())}</span>` : '';
@@ -1323,17 +1325,29 @@ export class UI {
     const tabsHtml = META_TABS.map((t) =>
       `<button type="button" class="gd-meta-tab ${this._metaTab === t.id ? 'gd-tab-on' : ''}" data-act="meta-tab" data-id="${t.id}">${t.label}</button>`
     ).join('');
+    const next = nextMetaUnlock(this._save, this._metaUpgrades);
+    const nextHtml = next ? `
+      <div class="gd-meta-next ${next.affordable ? 'gd-meta-next-ready' : ''}">
+        <div class="gd-meta-next-main">
+          <div class="gd-meta-next-kicker">${next.affordable ? 'READY TO UNLOCK' : 'NEXT UNLOCK'}</div>
+          <div class="gd-meta-next-title">${esc(next.upgrade.name)} <span>${fmt(next.current)}/${fmt(next.cost)} Fangs</span></div>
+          <div class="gd-meta-next-desc">${esc(next.upgrade.desc || perLevelText(next.upgrade.perLevel))}</div>
+          <div class="gd-meta-next-bar"><div class="gd-meta-next-fill" style="width:${next.pct}%"></div></div>
+        </div>
+        ${next.affordable ? `<button type="button" class="gd-btn gd-btn-gold gd-btn-small" data-act="meta-buy" data-id="${esc(next.upgrade.id)}">BUY ${fmt(next.cost)}</button>` : ''}
+      </div>` : '';
     const cards = filtered.map((u) => this._metaCard(u)).join('');
 
     this._showScreen('meta', 'gd-meta-screen', `
       <div class="gd-screen-head">
         ${this._backBtn()}
         <div class="gd-head-text">
-          <h2 class="gd-screen-title">Upgrades</h2>
+          <h2 class="gd-screen-title">Meta Shop</h2>
         </div>
         <div class="gd-spacer"></div>
         ${this._skullsChip(this._save)}
       </div>
+      ${nextHtml}
       <div class="gd-meta-tabs" role="tablist" aria-label="Upgrade categories">${tabsHtml}</div>
       <div class="gd-meta-grid">${cards || '<p class="gd-screen-sub">No upgrades in this category.</p>'}</div>`);
   }
@@ -1440,30 +1454,10 @@ export class UI {
 
   showUpgrades(data = {}) {
     const coins = fmt(data.coins);
-    const weaponRows = (data.weapons || []).map((w) => `
-      <div class="gd-upg-weapon">
-        <div class="gd-upg-name">${esc(w.name)} <span>×${fmt(w.placed)} placed</span></div>
-        <div class="gd-upg-rows">${w.rows.map((r) => {
-          const perLv = { dmg: 25, range: 8, rate: 12 }[r.stat] || 0;
-          const cur = perLv * (r.level || 0);
-          const nxt = perLv * ((r.level || 0) + 1);
-          return `
-          <button type="button" class="gd-upg-btn" data-act="buy-upgrade" data-kind="weapon" data-id="${esc(w.id)}" data-stat="${esc(r.stat)}"
-            ${r.cost == null || r.cost > data.coins ? 'disabled' : ''}>
-            ${esc(r.label)} +${cur}% → +${nxt}%<span>Lv ${fmt(r.level)}${r.cost == null ? ' · MAX' : ` · ${coinSvg(10)}${fmt(r.cost)}`}</span>
-          </button>`;
-        }).join('')}
-        </div>
-      </div>`).join('');
-    const abilityRows = (data.abilities || []).map((a) => `
-      <button type="button" class="gd-upg-btn gd-upg-wide" data-act="buy-upgrade" data-kind="ability" data-id="${esc(a.id)}" data-stat="power"
-        ${a.cost == null || a.cost > data.coins ? 'disabled' : ''}>
-        ${esc(a.name)} power +25% · cooldown −8%<span>Lv ${fmt(a.level)}${a.cost == null ? ' · MAX' : ` · ${coinSvg(10)}${fmt(a.cost)}`}</span>
-      </button>`).join('');
     this._showScreen('upgrades', 'gd-screen-dim', `
-      <div class="gd-panel gd-howto-panel">
-        <h2 class="gd-screen-title gd-panel-title">Upgrades</h2>
-        <p class="gd-upg-note">Placement is <b>FREE</b> on any mesa top. Coins buy upgrades only — here, between raids. Balance: ${coinSvg(12)} <b>${coins}</b></p>
+      <div class="gd-panel gd-panel-narrow">
+        <h2 class="gd-screen-title gd-panel-title">Keep Defense</h2>
+        <p class="gd-upg-note">Coins repair &amp; fortify the Keep only. Weapons upgrade via <b>draft</b> after each raid. Balance: ${coinSvg(12)} <b>${coins}</b></p>
         <button type="button" class="gd-upg-btn gd-upg-wide" data-act="buy-upgrade" data-kind="repair" data-id="keep" data-stat="repair"
           ${data.repairCost == null || data.repairCost > data.coins ? 'disabled' : ''}>
           Repair Keep ${fmtHp(data.health)} → ${fmtHp(Math.min(data.maxHealth, data.health + 20))} HP<span>${data.repairCost == null ? 'FULL' : `${coinSvg(10)}${fmt(data.repairCost)}`}</span>
@@ -1472,8 +1466,6 @@ export class UI {
           ${data.keepCost == null || data.keepCost > data.coins ? 'disabled' : ''}>
           Fortify Keep ${fmtHp(data.maxHealth)} → ${fmtHp(data.maxHealth + 10)} Max HP (Lv ${fmt(data.keepLevel || 0)})<span>${data.keepCost == null ? 'MAX' : `${coinSvg(10)}${fmt(data.keepCost)}`}</span>
         </button>
-        ${weaponRows}
-        ${abilityRows}
         <div class="gd-panel-actions">
           <button type="button" class="gd-btn gd-btn-primary gd-btn-small" data-act="upgrades-close">DONE</button>
         </div>
@@ -1482,13 +1474,12 @@ export class UI {
 
   showHowTo() {
     const loop = [
-      ['1 · BUILD — PLACEMENT FREE', 'Tap a weapon, tap ANY mesa top to place it. No spot points, no coin cost. Limit is weapon spots (start 5, +1 every cleared raid) and types you own. Weapons stay all run; MOVE repositions free, REMOVE frees the spot — both between raids. Keep starts at 100 HP; each leaked goblin deals 1 damage (brutes 5, boss 25). Fixed guns aim down one corridor — drag to rotate.'],
-      ['2 · RAID', 'Thousands of goblins pour from the gates as a river. It forks around mesas — one gun cannot cover every branch.'],
-      ['3 · DRAFT + UPGRADES', 'Clear a raid: +1 weapon spot automatically, plus draft 1 of 3 free — new weapon type, weapon upgrade, relic or ability. Growth comes from these picks; base weapons start weak. Coins buy UPGRADES only, outside battle: per-weapon damage/range/rate, ability power, keep repair + fortify (UPGRADES button between raids).'],
-      ['4 · ESCALATE', 'Every raid gets considerably harder: more goblins, more HP, speed, armor and elites. A named mini-boss joins the swarm from raid 3, a named boss every 5 raids — never alone, always inside the river (mini-boss leak 10 HP, boss 25). Each map has its own goblin colors, mini-boss, boss and special attack; specials telegraph with shrinking rings before they fire. Events: elite surge, golden rush. Phone vibrates lightly when the Keep is hit (Settings to turn off).'],
-      ['5 · FALL', 'The Keep will fall. Depth reached is your score. Fangs bank either way.'],
-      ['6 · META', 'Spend Fangs on permanent upgrades + new maps, then run again stronger.'],
+      ['YOU WILL LOSE EARLY', 'You will lose early. Earn Fangs on every run (even losses), unlock new weapons and spots in the Meta Shop, and push deeper each time.'],
+      ['UPGRADE LOOP (3 SIMPLE RULES)', '1) Placement is FREE on any mesa top. Every weapon type starts at Lv 1 (max Lv 10) and stays all run (MOVE / REMOVE are free between raids). 2) Clear a raid to get +1 weapon spot automatically and draft 1 of 3 cards — upgrading a weapon type levels up every copy now and later, unlocking Evolutions at Lv 3 & Lv 6. 3) Coins only repair or fortify the Keep (KEEP button between raids).'],
+      ['THE HORDE & ROGUELIKE TWISTS', 'Thousands of durable goblins pour from map gates through braided channels — normal goblins take multiple bolts. Watch for 5 Elite variants, occasional CURSED draft pacts (big power + clear downside), Golden/Elite Surges, and occasionally a much bigger, different-colored goblin inside the swarm — the bigger it is, the more damage it does if it leaks. Keep starts at 100 HP; leaked goblins deal integer damage (1 normal, 5 brute, 10 big, 25 biggest).'],
     ].map(([h, b]) => `<section><h3>${h}</h3><p>${b}</p></section>`).join('');
+    const elites = ELITE_MODS.map((m) =>
+      `<div class="gd-guide-row"><span class="gd-guide-dot" style="background:${m.ringColor}"></span><b>${esc(m.name)}</b><span>${esc(m.desc)} (${esc(m.tell)})</span></div>`).join('');
     const enemies = ENEMY_GUIDE.map((g) =>
       `<div class="gd-guide-row"><span class="gd-guide-dot" style="background:${g.color}"></span><b>${esc(g.name)}</b><span>${esc(g.desc)}</span></div>`).join('');
     const roles = [...new Map(WEAPONS.map((w) => [weaponRole(w).tag, weaponRole(w).explain])).entries()]
@@ -1497,6 +1488,8 @@ export class UI {
       <div class="gd-panel gd-howto-panel">
         <h2 class="gd-screen-title gd-panel-title">How to Play</h2>
         <div class="gd-howto">${loop}</div>
+        <h3 class="gd-guide-head">Elite variants</h3>
+        <div class="gd-guide">${elites}</div>
         <h3 class="gd-guide-head">Know the river</h3>
         <div class="gd-guide">${enemies}</div>
         <h3 class="gd-guide-head">Weapon jobs</h3>
@@ -1567,9 +1560,21 @@ export class UI {
     const raid = Number(r.raid ?? r.waves) || 1;
     const bestRaid = Math.max(raid, Number(r.bestRaid ?? r.raid ?? r.waves) || raid);
     const isNewBest = !!r.isNewBest;
+    const totalFangs = Number.isFinite(Number(r.totalFangs)) ? Number(r.totalFangs) : Number(this._save?.meta) || 0;
+    const next = r.nextUnlock || null;
     const metaHighlight = r.hasAffordableMeta !== undefined
       ? !!r.hasAffordableMeta
-      : (Number(r.metaEarned) || 0) >= 35;
+      : !!(next?.affordable);
+
+    const nextHtml = next ? `
+      <div class="gd-report-next ${next.affordable ? 'gd-meta-next-ready' : ''}">
+        <div class="gd-report-next-row">
+          <span>${next.affordable ? '★ READY TO UNLOCK:' : 'NEXT UNLOCK:'} <b>${esc(next.upgrade.name)}</b></span>
+          <span>${fmt(next.current)}/${fmt(next.cost)} Fangs</span>
+        </div>
+        <div class="gd-report-next-desc">${esc(next.upgrade.desc || '')}</div>
+        <div class="gd-meta-next-bar"><div class="gd-meta-next-fill" style="width:${next.pct}%"></div></div>
+      </div>` : '';
 
     this.el.pause.hidden = true;
     this.hideTurretPanel();
@@ -1586,8 +1591,9 @@ export class UI {
           <div class="gd-report-stat"><div class="gd-report-stat-value">R${fmt(raid)}</div><div class="gd-report-stat-label">Raid</div></div>
           <div class="gd-report-stat ${isNewBest ? 'gd-stat-best' : ''}"><div class="gd-report-stat-value">R${fmt(bestRaid)}</div><div class="gd-report-stat-label">Best</div></div>
           <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(r.kills)}</div><div class="gd-report-stat-label">Kills</div></div>
-          <div class="gd-report-stat gd-stat-skulls"><div class="gd-report-stat-value">${skullSvg(16, '#eab94e')} +${fmt(r.metaEarned)}</div><div class="gd-report-stat-label">Fangs</div></div>
+          <div class="gd-report-stat gd-stat-skulls"><div class="gd-report-stat-value">${skullSvg(16, '#eab94e')} +${fmt(r.metaEarned)}</div><div class="gd-report-stat-label">${fmt(totalFangs)} Total</div></div>
         </div>
+        ${nextHtml}
         <div class="gd-report-highs">
           <div class="gd-report-high"><span class="gd-high-val">${fmt(r.bestStreak || 0)}×</span><span class="gd-high-lbl">Best Streak</span></div>
           <div class="gd-report-high"><span class="gd-high-val">${fmt(r.biggestBlastKills || 0)}</span><span class="gd-high-lbl">Biggest Blast</span></div>
@@ -1602,7 +1608,7 @@ export class UI {
           <div class="gd-ad-claimed">✓ 2× FANGS CLAIMED</div>` : ''}
         <div class="gd-report-actions-main">
           <button type="button" class="gd-btn gd-btn-gold gd-report-meta" data-act="meta-open">
-            ${skullSvg(17, '#1f1c1a')} UPGRADES
+            ${skullSvg(17, '#1f1c1a')} META SHOP
             ${metaHighlight ? '<span class="gd-alert-dot" aria-label="Upgrades available">!</span>' : ''}
           </button>
           <button type="button" class="gd-btn gd-btn-primary" data-act="restart">↻ RUN AGAIN</button>
@@ -1619,6 +1625,7 @@ export class UI {
     const choices = Array.isArray(opts.choices) ? opts.choices : [];
     const rerollsLeft = Math.max(0, Math.floor(Number(opts.rerollsLeft) || 0));
     const skipCoins = Math.max(0, Math.round(Number(opts.skipCoins) || 0));
+    const buildLean = opts.buildLean ? String(opts.buildLean) : '';
     this.hideTurretPanel();
     this.clearToast();
     this._hudState.nextRaid = raid + 1;
@@ -1644,7 +1651,7 @@ export class UI {
               <span class="gd-draft-title">${esc(title)}</span>
               ${subtitle ? `<span class="gd-draft-subtitle">${esc(subtitle)}</span>` : ''}
               <span class="gd-draft-desc">${esc(c.desc || '')}</span>
-              ${c.synergy ? `<span class="gd-draft-synergy">${esc(c.synergy)}</span>` : ''}
+              ${c.synergy ? `<span class="gd-draft-synergy ${cat === 'cursed' ? 'gd-draft-curse-note' : ''}">${esc(c.synergy)}</span>` : ''}
             </div>
           </div>
         </button>`;
@@ -1654,7 +1661,7 @@ export class UI {
       <div class="gd-panel gd-draft-modal">
         <div class="gd-draft-head">
           <h2 class="gd-draft-heading">RAID ${fmt(raid)} CLEARED</h2>
-          <p class="gd-draft-sub">${opts.spotGranted ? `+1 WEAPON SPOT (now ${fmt(opts.maxSpots)}) · ` : ''}Choose 1 Reward</p>
+          <p class="gd-draft-sub">${opts.spotGranted ? `+1 WEAPON SPOT (now ${fmt(opts.maxSpots)}) · ` : ''}Choose 1 Reward${buildLean ? ` · <span class="gd-build-lean">BUILD: ${esc(buildLean)}</span>` : ''}</p>
         </div>
         <div class="gd-draft-grid">${cards}</div>
         <div class="gd-draft-foot">
@@ -1840,7 +1847,7 @@ export class UI {
       if (sig !== this._relicSig) {
         this._relicSig = sig;
         this.el.relicBar.innerHTML = s.relics.map((r) => `
-          <button type="button" class="gd-relic-badge" data-act="relic-info" data-id="${esc(r.id)}"
+          <button type="button" class="gd-relic-badge ${r.cursed ? 'gd-relic-cursed' : ''}" data-act="relic-info" data-id="${esc(r.id)}"
             title="${esc([r.name, r.desc].filter(Boolean).join(' — '))}" aria-label="${esc(r.name || r.id)}">
             ${relicSvg(r.id || r.icon, 15)}
           </button>`).join('');
@@ -2206,9 +2213,8 @@ export class UI {
   showTurretPanel(turret = {}) {
     this._turret = turret || {};
     const t = this._turret;
-    if (t.coins != null) this._coins = Number(t.coins) || 0;
-    const maxed = !!t.maxed || t.upgradeCost == null;
-    const lv = Math.max(1, Math.min(5, Math.round(Number(t.level) || 1)));
+    const maxLv = Math.max(1, Math.round(Number(t.maxLevel) || MAX_WEAPON_LEVEL));
+    const lv = Math.max(1, Math.min(maxLv, Math.round(Number(t.level) || 1)));
     const wMatch = this._weapons.find((w) => (t.id && w.id === t.id) || w.name === t.name)
       || WEAPON_BY_NAME[t.name]
       || {};
@@ -2219,68 +2225,21 @@ export class UI {
     const aimMode = isTrap ? 'trap' : String(t.aimMode || wMatch.aimMode || 'fixed').toLowerCase();
     const aimBadge = AIM_LABELS[aimMode] || 'FIXED';
     const hideAim = isTrap || (aimMode !== 'fixed' && aimMode !== 'sweep');
-    const spec = t.spec ? String(t.spec).toLowerCase() : null;
-    const canOverclock = !isTrap && !spec && (t.canOverclock !== undefined ? !!t.canOverclock : lv >= 5);
-    const ocCost = Number(t.overclockCost) || 0;
-    const pips = Array.from({ length: 5 }, (_, i) =>
-      `<span class="gd-tpip ${i < lv ? 'gd-tpip-on' : ''}"></span>`
+    const pips = Array.from({ length: maxLv }, (_, i) =>
+      `<span class="gd-tpip ${i < lv ? (i >= 5 ? 'gd-tpip-t2' : 'gd-tpip-on') : ''}"></span>`
     ).join('');
-
-    let actionsHtml = '';
-    if (spec) {
-      actionsHtml = `
-      <div class="gd-turret-actions">
-        <div class="gd-oc-badge gd-oc-${esc(spec)}">${starSvg(true, 12)} OVERCLOCKED · ${esc(spec.toUpperCase())}</div>
-        <button type="button" class="gd-turret-sell" data-act="turret-move">
-          MOVE<span class="gd-turret-btn-sub">FREE</span>
-        </button>
-        <button type="button" class="gd-turret-remove" data-act="turret-remove">
-          REMOVE<span class="gd-turret-btn-sub">FREE</span>
-        </button>
-      </div>`;
-    } else if (canOverclock) {
-      actionsHtml = `
-      <div class="gd-overclock-row">
-        <button type="button" class="gd-oc-btn gd-oc-power" data-act="turret-overclock" data-id="power" ${ocCost > this._coins ? 'disabled' : ''}>
-          POWER<span class="gd-turret-btn-sub">${coinSvg(11)}${fmt(ocCost)}</span>
-        </button>
-        <button type="button" class="gd-oc-btn gd-oc-rapid" data-act="turret-overclock" data-id="rapid" ${ocCost > this._coins ? 'disabled' : ''}>
-          RAPID<span class="gd-turret-btn-sub">${coinSvg(11)}${fmt(ocCost)}</span>
-        </button>
-      </div>
-      <div class="gd-turret-actions">
-        <button type="button" class="gd-turret-sell gd-turret-sell-full" data-act="turret-move">
-          MOVE · FREE
-        </button>
-        <button type="button" class="gd-turret-remove gd-turret-sell-full" data-act="turret-remove">
-          REMOVE · FREE
-        </button>
-      </div>`;
-    } else {
-      actionsHtml = `
-      <div class="gd-turret-actions">
-        <button type="button" class="gd-turret-upgrade" data-act="turret-upgrade" data-ref="turretUpgrade">
-          ${maxed ? `${starSvg(true, 13)} MAX` : `▲ UPGRADE<span class="gd-turret-btn-sub">${coinSvg(12)}${fmt(t.upgradeCost)}</span>`}
-        </button>
-        <button type="button" class="gd-turret-sell" data-act="turret-move">
-          MOVE<span class="gd-turret-btn-sub">FREE</span>
-        </button>
-        <button type="button" class="gd-turret-remove" data-act="turret-remove">
-          REMOVE<span class="gd-turret-btn-sub">FREE</span>
-        </button>
-      </div>`;
-    }
 
     this.el.turretPanel.innerHTML = `
       <div class="gd-turret-head">
         <span class="gd-turret-ico">${weaponIconHtml({ ...wMatch, ...t, id, kind, color }, kind, color)}</span>
         <div class="gd-turret-info">
           <span class="gd-turret-name">${esc(t.name || 'Turret')}</span>
-          <span class="gd-turret-level">Lv ${lv}/5 <span class="gd-tpips">${pips}</span></span>
+          <span class="gd-turret-level">Lv ${lv}/${maxLv} <span class="gd-tpips">${pips}</span></span>
           <span class="gd-turret-badges">
             <span class="gd-aim-badge gd-aim-${esc(aimMode)}">${esc(aimBadge)}</span>
             ${t.biomeBonus ? '<span class="gd-biome-bonus">+BIOME</span>' : ''}
             ${t.evolution ? `<span class="gd-aim-badge gd-evo-tag">★ ${esc(t.evolution)}</span>` : ''}
+            ${t.evo2 ? `<span class="gd-aim-badge gd-evo-tag gd-evo2-tag">★★ ${esc(t.evo2)}</span>` : ''}
           </span>
         </div>
         <button type="button" class="gd-turret-close" data-act="turret-close" aria-label="Close turret panel">✕</button>
@@ -2289,27 +2248,22 @@ export class UI {
         <span><b>${fmtNum(t.damage)}</b> DMG</span>
         <span><b>${fmtNum(t.range)}</b> RNG</span>
         <span><b>${fmtNum(t.rate)}/s</b> RATE</span>
-        ${t.evoNext ? `<span class="gd-evo-tag">Lv3: ${esc(t.evoNext)}</span>` : ''}
+        ${t.evoNext ? `<span class="gd-evo-tag">${esc(t.evoNext)}</span>` : ''}
       </div>
-      ${hideAim ? '' : '<div class="gd-turret-aimhint">⟲ Drag the aim handle on the map to rotate</div>'}
-      ${actionsHtml}`;
+      <div class="gd-turret-drafthint">Upgrade via draft after each raid${hideAim ? '' : ' · Drag handle to rotate'}</div>
+      <div class="gd-turret-actions">
+        <button type="button" class="gd-turret-sell" data-act="turret-move">
+          MOVE<span class="gd-turret-btn-sub">FREE</span>
+        </button>
+        <button type="button" class="gd-turret-remove" data-act="turret-remove">
+          REMOVE<span class="gd-turret-btn-sub">FREE</span>
+        </button>
+      </div>`;
     this.el.turretPanel.hidden = false;
     this.el.hud.classList.add('gd-panel-open');
-    this._refreshTurretAfford();
   }
 
-  _refreshTurretAfford() {
-    if (!this._turret) return;
-    const btn = this.el.turretPanel.querySelector('[data-ref="turretUpgrade"]');
-    if (btn) {
-      const maxed = !!this._turret.maxed || this._turret.upgradeCost == null;
-      btn.disabled = maxed || Number(this._turret.upgradeCost) > this._coins;
-    }
-    const ocCost = Number(this._turret.overclockCost) || 0;
-    for (const ocBtn of this.el.turretPanel.querySelectorAll('[data-act="turret-overclock"]')) {
-      ocBtn.disabled = ocCost > this._coins;
-    }
-  }
+  _refreshTurretAfford() {}
 
   hideTurretPanel() {
     this.el.turretPanel.hidden = true;

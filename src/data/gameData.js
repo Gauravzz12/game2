@@ -112,20 +112,20 @@ export function orientMap(map, portrait) {
 // SPLINE & VARIABLE-WIDTH CHANNEL HELPERS (Mesa maps)
 // ---------------------------------------------------------------------------
 
-export const CHANNEL_BASE_W = 122;
+export const CHANNEL_BASE_W = 104;
 
 export function channelHalfWidthAt(routeIdx, t, baseW = CHANNEL_BASE_W, widenZones = null, x = 0, y = 0, isCarve = false) {
   let factor = isCarve
     ? Math.max(
-      0.90,
-      Math.min(1.15, 1 + 0.08 * Math.sin(t * Math.PI * 1.4 + routeIdx * 1.7 + 0.4)),
+      0.88,
+      Math.min(1.12, 1 + 0.07 * Math.sin(t * Math.PI * 1.4 + routeIdx * 1.7 + 0.4)),
     )
     : Math.max(
       0.88,
       Math.min(
-        1.18,
-        1 + 0.12 * Math.sin(t * Math.PI * 2.2 + routeIdx * 1.9 + 0.5)
-          + 0.05 * Math.cos(t * Math.PI * 3.8 + routeIdx * 1.1),
+        1.14,
+        1 + 0.10 * Math.sin(t * Math.PI * 2.2 + routeIdx * 1.9 + 0.5)
+          + 0.04 * Math.cos(t * Math.PI * 3.8 + routeIdx * 1.1),
       ),
     );
   if (Array.isArray(widenZones)) {
@@ -299,13 +299,13 @@ export const BIOME_ENV_CONFIG = {
     strata: { b1: 0.10, b2: -0.02, b3: -0.22, foot: -0.38, rimHighlight: '#bce484', rimAlpha: 0.50, shadowAlpha: 0.30 },
     surface: { pattern: 'grass_slabs', density: 1.0, toneA: '#6fa646', toneB: '#a4d972', slab: '#9ea294', alpha: 0.28 },
     props: [
-      { type: 'dead_tree',   count: 4, minGap: 220, scale: 0.60, clearance: 52 },
-      { type: 'gravestone',  count: 7, minGap: 140, scale: 0.58, clearance: 44 },
-      { type: 'ruin_pillar', count: 3, minGap: 230, scale: 0.64, clearance: 50 },
-      { type: 'lantern',     count: 4, minGap: 230, scale: 0.72, clearance: 48 },
-      { type: 'banner',      count: 2, minGap: 300, scale: 0.72, clearance: 52 },
-      { type: 'rock',        count: 6, minGap: 145, scale: 0.62, clearance: 40 },
-      { type: 'bones',       count: 4, minGap: 170, scale: 0.65, clearance: 42 },
+      { type: 'dead_tree',   count: 3, minGap: 190, scale: 0.52, clearance: 38 },
+      { type: 'gravestone',  count: 6, minGap: 125, scale: 0.50, clearance: 34 },
+      { type: 'ruin_pillar', count: 3, minGap: 195, scale: 0.55, clearance: 38 },
+      { type: 'lantern',     count: 4, minGap: 195, scale: 0.62, clearance: 36 },
+      { type: 'banner',      count: 2, minGap: 250, scale: 0.62, clearance: 38 },
+      { type: 'rock',        count: 5, minGap: 125, scale: 0.54, clearance: 32 },
+      { type: 'bones',       count: 4, minGap: 145, scale: 0.56, clearance: 34 },
     ],
     gate: { style: 'crypt', stone: '#767a70', stoneHi: '#9ca094', trim: '#54584e', glow: '#d8e4b8', dust: '#a8b098' },
     keepDecor: { apron: '#7f8476', apronRim: '#54594e', fence: '#524436', brazier: '#484a48', flame: '#f0a842', banner: '#a83c2c', bannerTrim: '#e2bc5a' },
@@ -315,12 +315,12 @@ export const BIOME_ENV_CONFIG = {
     strata: { b1: 0.08, b2: -0.04, b3: -0.22, foot: -0.38, rimHighlight: '#ffd478', rimAlpha: 0.54, shadowAlpha: 0.34 },
     surface: { pattern: 'sand_ripples', density: 1.0, toneA: '#d47c28', toneB: '#ffd068', slab: '#d6a45c', alpha: 0.28 },
     props: [
-      { type: 'cactus',      count: 10, minGap: 135, scale: 0.72, clearance: 44 },
-      { type: 'rock',        count: 7,  minGap: 145, scale: 0.64, clearance: 40 },
-      { type: 'ruin_pillar', count: 4,  minGap: 210, scale: 0.66, clearance: 50 },
-      { type: 'torch',       count: 4,  minGap: 240, scale: 0.72, clearance: 48 },
-      { type: 'banner',      count: 2,  minGap: 300, scale: 0.72, clearance: 52 },
-      { type: 'bones',       count: 5,  minGap: 165, scale: 0.64, clearance: 42 },
+      { type: 'cactus',      count: 8,  minGap: 120, scale: 0.62, clearance: 34 },
+      { type: 'rock',        count: 6,  minGap: 125, scale: 0.55, clearance: 32 },
+      { type: 'ruin_pillar', count: 3,  minGap: 185, scale: 0.56, clearance: 38 },
+      { type: 'torch',       count: 4,  minGap: 200, scale: 0.62, clearance: 36 },
+      { type: 'banner',      count: 2,  minGap: 250, scale: 0.62, clearance: 38 },
+      { type: 'bones',       count: 4,  minGap: 145, scale: 0.55, clearance: 34 },
     ],
     gate: { style: 'sandstone', stone: '#b0844a', stoneHi: '#d4a86a', trim: '#7a562a', glow: '#f4c86a', dust: '#d8aa64' },
     keepDecor: { apron: '#b8945c', apronRim: '#7e6036', fence: '#6e4e2a', brazier: '#5a4430', flame: '#f2a43c', banner: '#c45828', bannerTrim: '#f2d478' },
@@ -330,12 +330,12 @@ export const BIOME_ENV_CONFIG = {
     strata: { b1: 0.12, b2: -0.02, b3: -0.22, foot: -0.38, rimHighlight: '#8be6d4', rimAlpha: 0.48, shadowAlpha: 0.34 },
     surface: { pattern: 'coral_sand', density: 1.0, toneA: '#1f8a78', toneB: '#6ce0c8', slab: '#48988c', alpha: 0.28 },
     props: [
-      { type: 'coral',       count: 8, minGap: 150, scale: 0.66, clearance: 44 },
-      { type: 'shell',       count: 5, minGap: 165, scale: 0.56, clearance: 42 },
-      { type: 'ruin_pillar', count: 3, minGap: 230, scale: 0.64, clearance: 50 },
-      { type: 'lantern',     count: 4, minGap: 230, scale: 0.72, clearance: 48 },
-      { type: 'crystal',     count: 4, minGap: 190, scale: 0.56, clearance: 44 },
-      { type: 'rock',        count: 6, minGap: 145, scale: 0.60, clearance: 40 },
+      { type: 'coral',       count: 7, minGap: 130, scale: 0.56, clearance: 34 },
+      { type: 'shell',       count: 4, minGap: 145, scale: 0.48, clearance: 34 },
+      { type: 'ruin_pillar', count: 3, minGap: 195, scale: 0.55, clearance: 38 },
+      { type: 'lantern',     count: 4, minGap: 195, scale: 0.62, clearance: 36 },
+      { type: 'crystal',     count: 4, minGap: 165, scale: 0.48, clearance: 34 },
+      { type: 'rock',        count: 5, minGap: 125, scale: 0.52, clearance: 32 },
     ],
     gate: { style: 'reef', stone: '#3b646a', stoneHi: '#5a8a90', trim: '#224248', glow: '#84e0d8', dust: '#74c2bc' },
     keepDecor: { apron: '#4c7678', apronRim: '#284a4e', fence: '#524030', brazier: '#3c5458', flame: '#7ee6dc', banner: '#d86c64', bannerTrim: '#f0e2be' },
@@ -345,13 +345,13 @@ export const BIOME_ENV_CONFIG = {
     strata: { b1: 0.10, b2: -0.04, b3: -0.24, foot: -0.40, rimHighlight: '#ffe278', rimAlpha: 0.52, shadowAlpha: 0.36 },
     surface: { pattern: 'ash_cracks', density: 1.0, toneA: '#b87616', toneB: '#4a3624', slab: '#6e5226', alpha: 0.28 },
     props: [
-      { type: 'obsidian',    count: 6, minGap: 175, scale: 0.62, clearance: 46 },
-      { type: 'torch',       count: 5, minGap: 210, scale: 0.74, clearance: 48 },
-      { type: 'ruin_pillar', count: 3, minGap: 230, scale: 0.64, clearance: 50 },
-      { type: 'rock',        count: 6, minGap: 145, scale: 0.64, clearance: 40 },
-      { type: 'crystal',     count: 4, minGap: 195, scale: 0.56, clearance: 44 },
-      { type: 'bones',       count: 4, minGap: 175, scale: 0.62, clearance: 42 },
-      { type: 'banner',      count: 2, minGap: 290, scale: 0.72, clearance: 52 },
+      { type: 'obsidian',    count: 5, minGap: 150, scale: 0.54, clearance: 36 },
+      { type: 'torch',       count: 4, minGap: 185, scale: 0.64, clearance: 36 },
+      { type: 'ruin_pillar', count: 3, minGap: 195, scale: 0.55, clearance: 38 },
+      { type: 'rock',        count: 5, minGap: 125, scale: 0.55, clearance: 32 },
+      { type: 'crystal',     count: 4, minGap: 170, scale: 0.48, clearance: 34 },
+      { type: 'bones',       count: 4, minGap: 150, scale: 0.54, clearance: 34 },
+      { type: 'banner',      count: 2, minGap: 245, scale: 0.62, clearance: 38 },
     ],
     gate: { style: 'basalt', stone: '#3c3234', stoneHi: '#5a4c4e', trim: '#221a1c', glow: '#f4a23c', dust: '#a87848' },
     keepDecor: { apron: '#58483c', apronRim: '#342822', fence: '#3c302c', brazier: '#2c2424', flame: '#f29a34', banner: '#b83c24', bannerTrim: '#f2cc4b' },
@@ -361,12 +361,12 @@ export const BIOME_ENV_CONFIG = {
     strata: { b1: 0.10, b2: -0.02, b3: -0.20, foot: -0.36, rimHighlight: '#f6fcff', rimAlpha: 0.62, shadowAlpha: 0.30 },
     surface: { pattern: 'snow_drifts', density: 1.0, toneA: '#9ebccb', toneB: '#f4fafc', slab: '#8ea8b8', alpha: 0.32 },
     props: [
-      { type: 'snow_pine',   count: 7, minGap: 165, scale: 0.64, clearance: 46 },
-      { type: 'crystal',     count: 6, minGap: 160, scale: 0.58, clearance: 42 },
-      { type: 'ruin_pillar', count: 3, minGap: 230, scale: 0.64, clearance: 50 },
-      { type: 'torch',       count: 4, minGap: 230, scale: 0.72, clearance: 48 },
-      { type: 'rock',        count: 6, minGap: 145, scale: 0.60, clearance: 40 },
-      { type: 'banner',      count: 2, minGap: 290, scale: 0.72, clearance: 52 },
+      { type: 'snow_pine',   count: 6, minGap: 145, scale: 0.55, clearance: 36 },
+      { type: 'crystal',     count: 5, minGap: 140, scale: 0.50, clearance: 34 },
+      { type: 'ruin_pillar', count: 3, minGap: 195, scale: 0.55, clearance: 38 },
+      { type: 'torch',       count: 4, minGap: 195, scale: 0.62, clearance: 36 },
+      { type: 'rock',        count: 5, minGap: 125, scale: 0.52, clearance: 32 },
+      { type: 'banner',      count: 2, minGap: 245, scale: 0.62, clearance: 38 },
     ],
     gate: { style: 'glacier', stone: '#647e8e', stoneHi: '#96b4c6', trim: '#3e5462', glow: '#b4e8f4', dust: '#d4ebf4' },
     keepDecor: { apron: '#849ca8', apronRim: '#4f6878', fence: '#564638', brazier: '#42525c', flame: '#f0b652', banner: '#3e6f56', bannerTrim: '#e6f2f6' },
@@ -376,13 +376,13 @@ export const BIOME_ENV_CONFIG = {
     strata: { b1: 0.08, b2: -0.04, b3: -0.22, foot: -0.38, rimHighlight: '#ff9ece', rimAlpha: 0.48, shadowAlpha: 0.34 },
     surface: { pattern: 'moss_slabs', density: 1.0, toneA: '#c63b7e', toneB: '#ff8cc2', slab: '#b65484', alpha: 0.26 },
     props: [
-      { type: 'palm',        count: 6, minGap: 185, scale: 0.64, clearance: 48 },
-      { type: 'ruin_pillar', count: 4, minGap: 210, scale: 0.66, clearance: 50 },
-      { type: 'hibiscus',    count: 6, minGap: 150, scale: 0.62, clearance: 42 },
-      { type: 'torch',       count: 4, minGap: 230, scale: 0.72, clearance: 48 },
-      { type: 'crystal',     count: 3, minGap: 210, scale: 0.54, clearance: 44 },
-      { type: 'rock',        count: 5, minGap: 150, scale: 0.60, clearance: 40 },
-      { type: 'banner',      count: 2, minGap: 290, scale: 0.72, clearance: 52 },
+      { type: 'palm',        count: 5, minGap: 160, scale: 0.55, clearance: 38 },
+      { type: 'ruin_pillar', count: 3, minGap: 185, scale: 0.56, clearance: 38 },
+      { type: 'hibiscus',    count: 5, minGap: 130, scale: 0.54, clearance: 34 },
+      { type: 'torch',       count: 4, minGap: 195, scale: 0.62, clearance: 36 },
+      { type: 'crystal',     count: 3, minGap: 180, scale: 0.48, clearance: 34 },
+      { type: 'rock',        count: 4, minGap: 130, scale: 0.52, clearance: 32 },
+      { type: 'banner',      count: 2, minGap: 245, scale: 0.62, clearance: 38 },
     ],
     gate: { style: 'temple', stone: '#685862', stoneHi: '#927c88', trim: '#42363e', glow: '#f4c868', dust: '#c898b2' },
     keepDecor: { apron: '#78626e', apronRim: '#4a3842', fence: '#5c422c', brazier: '#4c3e44', flame: '#f2b84c', banner: '#4a8e38', bannerTrim: '#f2d478' },
@@ -394,12 +394,12 @@ export const MAP_ENV_OVERRIDES = {
   'flooded-crypts': {
     surface: { pattern: 'moss_slabs', density: 1.0, toneA: '#5c8c48', toneB: '#8ec46a', slab: '#7e8a84', alpha: 0.30 },
     props: [
-      { type: 'ruin_pillar', count: 5, minGap: 185, scale: 0.66, clearance: 48 },
-      { type: 'gravestone',  count: 6, minGap: 145, scale: 0.58, clearance: 44 },
-      { type: 'lantern',     count: 5, minGap: 210, scale: 0.72, clearance: 48 },
-      { type: 'bones',       count: 6, minGap: 150, scale: 0.66, clearance: 42 },
-      { type: 'dead_tree',   count: 2, minGap: 260, scale: 0.56, clearance: 52 },
-      { type: 'rock',        count: 5, minGap: 150, scale: 0.62, clearance: 40 },
+      { type: 'ruin_pillar', count: 4, minGap: 160, scale: 0.56, clearance: 38 },
+      { type: 'gravestone',  count: 5, minGap: 125, scale: 0.50, clearance: 34 },
+      { type: 'lantern',     count: 4, minGap: 185, scale: 0.62, clearance: 36 },
+      { type: 'bones',       count: 5, minGap: 130, scale: 0.56, clearance: 34 },
+      { type: 'dead_tree',   count: 2, minGap: 220, scale: 0.50, clearance: 38 },
+      { type: 'rock',        count: 4, minGap: 130, scale: 0.54, clearance: 32 },
     ],
     gate: { style: 'crypt', stone: '#627274', stoneHi: '#869a9c', trim: '#3e4c4e', glow: '#9ad8e4', dust: '#8ca8ae' },
     keepDecor: { apron: '#6c7c7e', apronRim: '#425052', fence: '#444a4c', brazier: '#3a4648', flame: '#92dce6', banner: '#366884', bannerTrim: '#d8e6e8' },
@@ -407,12 +407,12 @@ export const MAP_ENV_OVERRIDES = {
   },
   'sunken-galleon': {
     props: [
-      { type: 'hull_rib',    count: 5, minGap: 195, scale: 0.64, clearance: 48 },
-      { type: 'coral',       count: 7, minGap: 150, scale: 0.64, clearance: 44 },
-      { type: 'lantern',     count: 5, minGap: 215, scale: 0.74, clearance: 48 },
-      { type: 'banner',      count: 3, minGap: 240, scale: 0.72, clearance: 52 },
-      { type: 'shell',       count: 4, minGap: 170, scale: 0.56, clearance: 42 },
-      { type: 'rock',        count: 5, minGap: 150, scale: 0.60, clearance: 40 },
+      { type: 'hull_rib',    count: 4, minGap: 170, scale: 0.55, clearance: 38 },
+      { type: 'coral',       count: 6, minGap: 130, scale: 0.55, clearance: 34 },
+      { type: 'lantern',     count: 4, minGap: 185, scale: 0.62, clearance: 36 },
+      { type: 'banner',      count: 3, minGap: 210, scale: 0.62, clearance: 38 },
+      { type: 'shell',       count: 4, minGap: 145, scale: 0.48, clearance: 34 },
+      { type: 'rock',        count: 4, minGap: 130, scale: 0.52, clearance: 32 },
     ],
     gate: { style: 'reef', stone: '#5e4c3a', stoneHi: '#846c52', trim: '#382c20', glow: '#f0bc68', dust: '#88b4b0' },
     keepDecor: { apron: '#6c5a46', apronRim: '#443628', fence: '#5c422c', brazier: '#4e3c2c', flame: '#f0b652', banner: '#b84232', bannerTrim: '#f0d898' },
@@ -420,12 +420,12 @@ export const MAP_ENV_OVERRIDES = {
   },
   'hollow-bell': {
     props: [
-      { type: 'ruin_pillar', count: 5, minGap: 185, scale: 0.66, clearance: 48 },
-      { type: 'gravestone',  count: 6, minGap: 145, scale: 0.60, clearance: 44 },
-      { type: 'lantern',     count: 5, minGap: 210, scale: 0.72, clearance: 48 },
-      { type: 'banner',      count: 3, minGap: 245, scale: 0.72, clearance: 52 },
-      { type: 'dead_tree',   count: 3, minGap: 240, scale: 0.58, clearance: 52 },
-      { type: 'rock',        count: 5, minGap: 150, scale: 0.60, clearance: 40 },
+      { type: 'ruin_pillar', count: 4, minGap: 160, scale: 0.56, clearance: 38 },
+      { type: 'gravestone',  count: 5, minGap: 125, scale: 0.50, clearance: 34 },
+      { type: 'lantern',     count: 4, minGap: 185, scale: 0.62, clearance: 36 },
+      { type: 'banner',      count: 3, minGap: 210, scale: 0.62, clearance: 38 },
+      { type: 'dead_tree',   count: 2, minGap: 215, scale: 0.50, clearance: 38 },
+      { type: 'rock',        count: 4, minGap: 130, scale: 0.52, clearance: 32 },
     ],
     gate: { style: 'crypt', stone: '#76707c', stoneHi: '#9c96a4', trim: '#4e4854', glow: '#d2b4f4', dust: '#a89cb4' },
     keepDecor: { apron: '#7c7884', apronRim: '#4e4a56', fence: '#4a424e', brazier: '#443e4a', flame: '#d8b4f4', banner: '#6c42a8', bannerTrim: '#f0d278' },
@@ -433,12 +433,12 @@ export const MAP_ENV_OVERRIDES = {
   },
   'sunken-king': {
     props: [
-      { type: 'obsidian',    count: 8, minGap: 160, scale: 0.66, clearance: 46 },
-      { type: 'ruin_pillar', count: 4, minGap: 210, scale: 0.66, clearance: 50 },
-      { type: 'torch',       count: 6, minGap: 195, scale: 0.76, clearance: 48 },
-      { type: 'banner',      count: 4, minGap: 230, scale: 0.74, clearance: 52 },
-      { type: 'bones',       count: 5, minGap: 165, scale: 0.66, clearance: 42 },
-      { type: 'crystal',     count: 5, minGap: 180, scale: 0.58, clearance: 44 },
+      { type: 'obsidian',    count: 6, minGap: 145, scale: 0.56, clearance: 36 },
+      { type: 'ruin_pillar', count: 3, minGap: 185, scale: 0.56, clearance: 38 },
+      { type: 'torch',       count: 5, minGap: 175, scale: 0.64, clearance: 36 },
+      { type: 'banner',      count: 3, minGap: 205, scale: 0.62, clearance: 38 },
+      { type: 'bones',       count: 4, minGap: 145, scale: 0.55, clearance: 34 },
+      { type: 'crystal',     count: 4, minGap: 160, scale: 0.50, clearance: 34 },
     ],
     gate: { style: 'basalt', stone: '#32282a', stoneHi: '#524244', trim: '#1a1214', glow: '#f26a3c', dust: '#985c48' },
     keepDecor: { apron: '#4e3c36', apronRim: '#2a1e1a', fence: '#342624', brazier: '#261c1c', flame: '#f26e38', banner: '#9c2620', bannerTrim: '#f2cc4b' },
@@ -488,24 +488,25 @@ export function goblinStyleFor(map) {
 }
 
 // ---------------------------------------------------------------------------
-// MAP_BOSSES — named mini-boss (raid 3+, recurring stronger) and boss
-// (every 5 raids) per map. Both ALWAYS arrive embedded in an escort swarm.
+// MAP_BOSSES — unnamed big goblins: same horde creature, bigger in
+// proportion to power + different color per map. No names, no banners.
+// Both ALWAYS arrive embedded in an escort swarm.
 // ability: summon (calls escort goblins to its gate), charge (speed burst),
 // shield (periodic damage shield), regen (heals over time).
 // tint = big distinctive patch color; leak: mini 10, boss 25 (integer).
 // ---------------------------------------------------------------------------
 
 export const MAP_BOSSES = {
-  'boot-hill':         { mini: { name: 'Old Gravedigger', ability: 'summon', tint: 0x8a9a5b }, boss: { name: 'The Goblin King', ability: 'summon', tint: 0xf2b81e } },
-  'abyssal-reef':      { mini: { name: 'Reef Warden', ability: 'shield', tint: 0x1b8fa8 }, boss: { name: 'The Leviathan', ability: 'charge', tint: 0x2e6f8e } },
-  'ember-caldera':     { mini: { name: 'Cinder Brute', ability: 'charge', tint: 0xd94f1e }, boss: { name: 'Molten Titan', ability: 'regen', tint: 0xff5a3c } },
-  'flooded-crypts':    { mini: { name: 'Drowned Cantor', ability: 'regen', tint: 0x5b8a72 }, boss: { name: 'The Sunken King', ability: 'summon', tint: 0x3a7ca5 } },
-  'sunken-galleon':    { mini: { name: 'Bosun Rotbeard', ability: 'summon', tint: 0xc94f38 }, boss: { name: 'Admiral Dreadtide', ability: 'charge', tint: 0x8e2f22 } },
-  'frostbite-glacier': { mini: { name: 'Rimefang', ability: 'charge', tint: 0x9fd4e8 }, boss: { name: 'The Frost Lord', ability: 'shield', tint: 0xd6f0ff } },
-  'overgrown-ziggurat':{ mini: { name: 'Vine Priest', ability: 'regen', tint: 0x2e7d32 }, boss: { name: 'The Jade Idol', ability: 'shield', tint: 0x1fae6b } },
-  'scorched-dunes':    { mini: { name: 'Dune Raider Chief', ability: 'charge', tint: 0xd97b29 }, boss: { name: 'The Dune Pharaoh', ability: 'summon', tint: 0xe8b13c } },
-  'hollow-bell':       { mini: { name: 'Bell Ringer', ability: 'shield', tint: 0x6d3bbf }, boss: { name: 'The Hollow Saint', ability: 'regen', tint: 0x9a6bff } },
-  'sunken-king':       { mini: { name: 'Obsidian Herald', ability: 'summon', tint: 0x4a2020 }, boss: { name: 'The Obsidian King', ability: 'shield', tint: 0x1a0d0d } },
+  'boot-hill':         { mini: { ability: 'summon', tint: 0x8a9a5b }, boss: { ability: 'summon', tint: 0xf2b81e } },
+  'abyssal-reef':      { mini: { ability: 'shield', tint: 0x1b8fa8 }, boss: { ability: 'charge', tint: 0x2e6f8e } },
+  'ember-caldera':     { mini: { ability: 'charge', tint: 0xd94f1e }, boss: { ability: 'regen', tint: 0xff5a3c } },
+  'flooded-crypts':    { mini: { ability: 'regen', tint: 0x5b8a72 }, boss: { ability: 'summon', tint: 0x3a7ca5 } },
+  'sunken-galleon':    { mini: { ability: 'summon', tint: 0xc94f38 }, boss: { ability: 'charge', tint: 0x8e2f22 } },
+  'frostbite-glacier': { mini: { ability: 'charge', tint: 0x9fd4e8 }, boss: { ability: 'shield', tint: 0xd6f0ff } },
+  'overgrown-ziggurat':{ mini: { ability: 'regen', tint: 0x2e7d32 }, boss: { ability: 'shield', tint: 0x1fae6b } },
+  'scorched-dunes':    { mini: { ability: 'charge', tint: 0xd97b29 }, boss: { ability: 'summon', tint: 0xe8b13c } },
+  'hollow-bell':       { mini: { ability: 'shield', tint: 0x6d3bbf }, boss: { ability: 'regen', tint: 0x9a6bff } },
+  'sunken-king':       { mini: { ability: 'summon', tint: 0x4a2020 }, boss: { ability: 'shield', tint: 0x1a0d0d } },
 };
 
 export function bossStyleFor(map) {
@@ -528,195 +529,271 @@ export function bossStyleFor(map) {
 
 // Edge tuple: [id, from, to, portraitPts, weight?]
 const MAP_LAYOUTS = [
-  { // 0 Boot Hill — Twin-Gate Braid: twin top gates -> upper flood basin -> dramatic mid island split -> Bell basin -> lower crypt split -> last-stand funnel
-    identity: 'Twin-Gate Braid', channelW: 122, keep: [540, 1810],
+  { // 0 Boot Hill — Twin-Gate Braid: twin top gates -> upper twin splits -> 3-way graveyard island braid -> Bell flood basin -> lower 3-way crypt braid -> last-stand funnel
+    identity: 'Twin-Gate Braid', channelW: 104, keep: [540, 1820],
     spawns: ['gateA', 'gateB'],
     edges: [
-      ['gateA', 'gateA', 'merge', [[165, -80], [165, 190], [320, 290], [540, 325]]],
-      ['gateB', 'gateB', 'merge', [[915, -80], [915, 190], [760, 290], [540, 325]]],
-      ['merge-fork', 'merge', 'fork', [[540, 325], [495, 455], [540, 580]]],
-      ['fork-left', 'fork', 'mid', [[540, 580], [270, 650], [155, 810], [210, 995], [380, 1065], [540, 1080]]],
-      ['fork-right', 'fork', 'mid', [[540, 580], [810, 650], [925, 810], [870, 995], [700, 1065], [540, 1080]]],
-      ['mid-fork2', 'mid', 'fork2', [[540, 1080], [585, 1185], [540, 1285]]],
-      ['fork2-left', 'fork2', 'low', [[540, 1285], [275, 1345], [220, 1485], [360, 1605], [540, 1635]]],
-      ['fork2-right', 'fork2', 'low', [[540, 1285], [805, 1345], [860, 1485], [720, 1605], [540, 1635]]],
-      ['low-keep', 'low', 'keep', [[540, 1635], [540, 1730], [540, 1810]]],
+      ['gateA', 'gateA', 'ua', [[160, -80], [160, 145], [220, 260]]],
+      ['gateB', 'gateB', 'ub', [[920, -80], [920, 145], [860, 260]]],
+      ['ua-um', 'ua', 'um', [[220, 260], [370, 320], [540, 360]]],
+      ['ub-um', 'ub', 'um', [[860, 260], [710, 320], [540, 360]]],
+      ['ua-l1', 'ua', 'l1', [[220, 260], [125, 455], [140, 660]]],
+      ['ub-r1', 'ub', 'r1', [[860, 260], [955, 455], [940, 660]]],
+      ['um-l1', 'um', 'l1', [[540, 360], [340, 480], [140, 660]]],
+      ['um-c1', 'um', 'c1', [[540, 360], [510, 515], [540, 650]]],
+      ['um-r1', 'um', 'r1', [[540, 360], [740, 480], [940, 660]]],
+      ['l1-ml', 'l1', 'ml', [[140, 660], [160, 815], [320, 895]]],
+      ['c1-ml', 'c1', 'ml', [[540, 650], [435, 790], [320, 895]]],
+      ['c1-mr', 'c1', 'mr', [[540, 650], [645, 790], [760, 895]]],
+      ['r1-mr', 'r1', 'mr', [[940, 660], [920, 815], [760, 895]]],
+      ['ml-bell', 'ml', 'bell', [[320, 895], [420, 985], [540, 1040]]],
+      ['mr-bell', 'mr', 'bell', [[760, 895], [660, 985], [540, 1040]]],
+      ['bell-l2', 'bell', 'l2', [[540, 1040], [310, 1110], [150, 1280]]],
+      ['bell-c2', 'bell', 'c2', [[540, 1040], [570, 1165], [540, 1295]]],
+      ['bell-r2', 'bell', 'r2', [[540, 1040], [770, 1110], [930, 1280]]],
+      ['l2-bl', 'l2', 'bl', [[150, 1280], [190, 1455], [350, 1525]]],
+      ['c2-bl', 'c2', 'bl', [[540, 1295], [450, 1425], [350, 1525]]],
+      ['c2-br', 'c2', 'br', [[540, 1295], [630, 1425], [730, 1525]]],
+      ['r2-br', 'r2', 'br', [[930, 1280], [890, 1455], [730, 1525]]],
+      ['bl-low', 'bl', 'low', [[350, 1525], [445, 1615], [540, 1665]]],
+      ['br-low', 'br', 'low', [[730, 1525], [635, 1615], [540, 1665]]],
+      ['low-keep', 'low', 'keep', [[540, 1665], [540, 1750], [540, 1820]]],
     ],
-    widen: [[540, 325, 165, 1.22], [540, 1080, 175, 1.22], [540, 1635, 155, 1.18]],
-    carve: [[[-40, 480], [115, 515]], [[1120, 1180], [965, 1215]]],
+    widen: [[540, 360, 145, 1.22], [540, 1040, 160, 1.24], [320, 895, 125, 1.16], [760, 895, 125, 1.16], [540, 1665, 140, 1.18]],
+    carve: [[[-40, 975], [85, 1005]], [[1120, 975], [995, 1005]]],
   },
-  { // 1 Abyssal Reef — Tidal Maelstrom: 2 top gates + east ambush gate -> braided reef ring around central Keep -> south flood basin -> straight last-stand funnel up
-    identity: 'Tidal Maelstrom', channelW: 126, keep: [540, 960],
+  { // 1 Abyssal Reef — Tidal Maelstrom: 2 top mouths + twin side ambush trenches -> double-braided reef archipelago wrapping central Keep -> south flood basin -> twin-guard funnel
+    identity: 'Tidal Maelstrom', channelW: 106, keep: [540, 960],
+    spawns: ['gateA', 'gateB', 'gateC', 'gateD'],
+    edges: [
+      ['gateA', 'gateA', 'nw', [[165, -80], [175, 165], [220, 340]]],
+      ['gateB', 'gateB', 'n', [[540, -80], [540, 140], [540, 260]]],
+      ['gateC', 'gateC', 'ne', [[1160, 330], [1005, 335], [860, 340]], 0.78],
+      ['gateD', 'gateD', 'nw', [[-80, 330], [75, 335], [220, 340]], 0.68],
+      ['n-nw', 'n', 'nw', [[540, 260], [380, 285], [220, 340]]],
+      ['n-ne', 'n', 'ne', [[540, 260], [700, 285], [860, 340]]],
+      ['nw-wout', 'nw', 'wm', [[220, 340], [115, 595], [135, 860], [190, 960]]],
+      ['nw-win', 'nw', 'wm', [[220, 340], [365, 560], [345, 795], [190, 960]]],
+      ['ne-eout', 'ne', 'em', [[860, 340], [965, 595], [945, 860], [890, 960]]],
+      ['ne-ein', 'ne', 'em', [[860, 340], [715, 560], [735, 795], [890, 960]]],
+      ['wm-swout', 'wm', 'sw', [[190, 960], [115, 1185], [160, 1385], [305, 1495]]],
+      ['wm-swin', 'wm', 'sw', [[190, 960], [360, 1140], [365, 1335], [305, 1495]]],
+      ['em-seout', 'em', 'se', [[890, 960], [965, 1185], [920, 1385], [775, 1495]]],
+      ['em-sein', 'em', 'se', [[890, 960], [720, 1140], [715, 1335], [775, 1495]]],
+      ['sw-s', 'sw', 's', [[305, 1495], [410, 1615], [540, 1660]]],
+      ['se-s', 'se', 's', [[775, 1495], [670, 1615], [540, 1660]]],
+      ['s-kl', 's', 'kneck', [[540, 1660], [405, 1485], [435, 1275], [540, 1165]]],
+      ['s-kr', 's', 'kneck', [[540, 1660], [675, 1485], [645, 1275], [540, 1165]]],
+      ['kneck-keep', 'kneck', 'keep', [[540, 1165], [540, 1055], [540, 960]]],
+    ],
+    widen: [[540, 260, 140, 1.18], [190, 960, 150, 1.22], [890, 960, 150, 1.22], [540, 1660, 165, 1.24]],
+    carve: [[[540, 445], [540, 565]]],
+  },
+  { // 2 Ember Caldera — Magma Delta: caldera mouth + twin side fissures -> braided 3-way volcanic archipelago -> twin staggered geyser basins -> lower 3-way obsidian delta -> funnel
+    identity: 'Magma Delta', channelW: 106, keep: [540, 1820],
+    spawns: ['gateA', 'gateW', 'gateE'],
+    edges: [
+      ['gateA', 'gateA', 'delta', [[540, -80], [540, 125], [540, 240]]],
+      ['delta-ul', 'delta', 'ul', [[540, 240], [320, 320], [160, 470]]],
+      ['delta-uc', 'delta', 'uc', [[540, 240], [515, 380], [540, 505]]],
+      ['delta-ur', 'delta', 'ur', [[540, 240], [760, 320], [920, 470]]],
+      ['gateW', 'gateW', 'ul', [[-80, 470], [45, 470], [160, 470]], 0.72],
+      ['gateE', 'gateE', 'ur', [[1160, 470], [1035, 470], [920, 470]], 0.72],
+      ['ul-ml', 'ul', 'ml', [[160, 470], [135, 725], [315, 920]]],
+      ['uc-ml', 'uc', 'ml', [[540, 505], [405, 705], [315, 920]]],
+      ['uc-mr', 'uc', 'mr', [[540, 505], [675, 720], [765, 960]]],
+      ['ur-mr', 'ur', 'mr', [[920, 470], [945, 735], [765, 960]]],
+      ['ul-mid', 'ul', 'uc', [[160, 470], [350, 500], [540, 505]], 0.55],
+      ['ml-choke', 'ml', 'choke', [[315, 920], [420, 1085], [540, 1185]]],
+      ['mr-choke', 'mr', 'choke', [[765, 960], [660, 1100], [540, 1185]]],
+      ['ml-ll', 'ml', 'll', [[315, 920], [140, 1110], [175, 1390]]],
+      ['mr-lr', 'mr', 'lr', [[765, 960], [940, 1140], [905, 1390]]],
+      ['choke-ll', 'choke', 'll', [[540, 1185], [345, 1275], [175, 1390]]],
+      ['choke-lc', 'choke', 'lc', [[540, 1185], [540, 1320], [540, 1445]]],
+      ['choke-lr', 'choke', 'lr', [[540, 1185], [735, 1275], [905, 1390]]],
+      ['ll-low', 'll', 'low', [[175, 1390], [320, 1575], [540, 1665]]],
+      ['lc-low', 'lc', 'low', [[540, 1445], [540, 1560], [540, 1665]]],
+      ['lr-low', 'lr', 'low', [[905, 1390], [760, 1575], [540, 1665]]],
+      ['low-keep', 'low', 'keep', [[540, 1665], [540, 1750], [540, 1820]]],
+    ],
+    widen: [[540, 240, 150, 1.22], [315, 920, 155, 1.22], [765, 960, 155, 1.22], [540, 1185, 140, 1.16], [540, 1665, 145, 1.18]],
+    carve: [[[-40, 1025], [85, 1050]], [[1120, 1025], [995, 1050]]],
+  },
+  { // 3 Flooded Crypts — Crossroads Vault: opposing side pincers + north crypt mouth -> upper braid -> X-crossroads flood basin -> 3-way vault canals -> second vault basin -> lower 3-way crypt split -> keep funnel
+    identity: 'Crossroads Vault', channelW: 106, keep: [540, 1820],
     spawns: ['gateA', 'gateB', 'gateC'],
     edges: [
-      ['gateA', 'gateA', 'nw', [[155, -80], [170, 210], [260, 410]]],
-      ['gateB', 'gateB', 'n', [[540, -80], [540, 175], [540, 300]]],
-      ['n-nw', 'n', 'nw', [[540, 300], [390, 330], [260, 410]]],
-      ['n-ne', 'n', 'ne', [[540, 300], [690, 330], [820, 410]]],
-      ['gateC', 'gateC', 'ne', [[1160, 390], [985, 395], [820, 410]], 0.85],
-      ['nw-w', 'nw', 'w', [[260, 410], [165, 650], [185, 920]]],
-      ['ne-e', 'ne', 'e', [[820, 410], [915, 650], [895, 920]]],
-      ['w-sw', 'w', 'sw', [[185, 920], [190, 1200], [310, 1420]]],
-      ['e-se', 'e', 'se', [[895, 920], [890, 1200], [770, 1420]]],
-      ['sw-s', 'sw', 's', [[310, 1420], [415, 1555], [540, 1605]]],
-      ['se-s', 'se', 's', [[770, 1420], [665, 1555], [540, 1605]]],
-      ['s-keep', 's', 'keep', [[540, 1605], [540, 1360], [540, 1130], [540, 960]]],
+      ['gateA', 'gateA', 'ul', [[-80, 190], [85, 225], [225, 315]]],
+      ['gateB', 'gateB', 'ur', [[1160, 190], [995, 225], [855, 315]]],
+      ['gateC', 'gateC', 'cross', [[540, -80], [540, 215], [540, 520]], 0.85],
+      ['ul-cross', 'ul', 'cross', [[225, 315], [385, 420], [540, 520]]],
+      ['ur-cross', 'ur', 'cross', [[855, 315], [695, 420], [540, 520]]],
+      ['ul-vl', 'ul', 'vl', [[225, 315], [125, 575], [145, 845]]],
+      ['ur-vr', 'ur', 'vr', [[855, 315], [955, 575], [935, 845]]],
+      ['cross-vl', 'cross', 'vl', [[540, 520], [335, 650], [145, 845]]],
+      ['cross-vc', 'cross', 'vc', [[540, 520], [515, 685], [540, 845]]],
+      ['cross-vr', 'cross', 'vr', [[540, 520], [745, 650], [935, 845]]],
+      ['vl-v2', 'vl', 'v2', [[145, 845], [225, 1060], [540, 1180]]],
+      ['vc-v2', 'vc', 'v2', [[540, 845], [565, 1015], [540, 1180]]],
+      ['vr-v2', 'vr', 'v2', [[935, 845], [855, 1060], [540, 1180]]],
+      ['v2-dl', 'v2', 'dl', [[540, 1180], [285, 1275], [170, 1445]]],
+      ['v2-dc', 'v2', 'dc', [[540, 1180], [540, 1320], [540, 1455]]],
+      ['v2-dr', 'v2', 'dr', [[540, 1180], [795, 1275], [910, 1445]]],
+      ['dl-low', 'dl', 'low', [[170, 1445], [315, 1605], [540, 1670]]],
+      ['dc-low', 'dc', 'low', [[540, 1455], [540, 1575], [540, 1670]]],
+      ['dr-low', 'dr', 'low', [[910, 1445], [765, 1605], [540, 1670]]],
+      ['low-keep', 'low', 'keep', [[540, 1670], [540, 1755], [540, 1820]]],
     ],
-    widen: [[540, 300, 150, 1.18], [185, 920, 165, 1.20], [895, 920, 165, 1.20], [540, 1605, 185, 1.24]],
-    carve: [[[-40, 1460], [115, 1490]], [[1120, 1460], [965, 1490]]],
+    widen: [[540, 520, 165, 1.24], [540, 1180, 165, 1.24], [540, 1670, 140, 1.16]],
+    carve: [[[-40, 1180], [90, 1205]], [[1120, 1180], [990, 1205]]],
   },
-  { // 2 Ember Caldera — Magma Delta: top caldera mouth + west fissure ambush -> 3-way braided delta -> twin staggered magma basins -> obsidian last-stand island -> funnel
-    identity: 'Magma Delta', channelW: 128, keep: [540, 1810],
-    spawns: ['gateA', 'gateW'],
-    edges: [
-      ['gateA', 'gateA', 'delta', [[540, -80], [540, 145], [540, 275]]],
-      ['delta-left', 'delta', 'left', [[540, 275], [305, 390], [165, 620]]],
-      ['delta-mid', 'delta', 'mid', [[540, 275], [520, 480], [540, 665]]],
-      ['delta-right', 'delta', 'right', [[540, 275], [775, 390], [915, 620]]],
-      ['gateW', 'gateW', 'left', [[-80, 620], [50, 620], [165, 620]], 0.72],
-      ['left-wl', 'left', 'wl', [[165, 620], [210, 825], [350, 955]]],
-      ['mid-wl', 'mid', 'wl', [[540, 665], [450, 830], [350, 955]]],
-      ['mid-er', 'mid', 'er', [[540, 665], [645, 845], [740, 1005]]],
-      ['right-er', 'right', 'er', [[915, 620], [870, 840], [740, 1005]]],
-      ['wl-choke', 'wl', 'choke', [[350, 955], [430, 1110], [540, 1220]]],
-      ['er-choke', 'er', 'choke', [[740, 1005], [660, 1135], [540, 1220]]],
-      ['choke-left', 'choke', 'low', [[540, 1220], [265, 1320], [225, 1485], [385, 1615], [540, 1645]]],
-      ['choke-right', 'choke', 'low', [[540, 1220], [815, 1320], [855, 1485], [695, 1615], [540, 1645]]],
-      ['low-keep', 'low', 'keep', [[540, 1645], [540, 1740], [540, 1810]]],
-    ],
-    widen: [[540, 275, 175, 1.22], [350, 955, 165, 1.20], [740, 1005, 165, 1.20], [540, 1220, 155, 1.16]],
-    carve: [[[-40, 1140], [115, 1170]], [[1120, 1140], [965, 1170]]],
-  },
-  { // 3 Flooded Crypts — Crossroads Vault: opposing side pincer gates -> X-crossroads flood basin -> wide outer crypt canals -> second vault basin -> lower fork -> keep funnel
-    identity: 'Crossroads Vault', channelW: 126, keep: [540, 1810],
-    spawns: ['gateA', 'gateB'],
-    edges: [
-      ['gateA', 'gateA', 'cross', [[-80, 200], [140, 275], [355, 415], [540, 560]]],
-      ['gateB', 'gateB', 'cross', [[1160, 200], [940, 275], [725, 415], [540, 560]]],
-      ['cross-left', 'cross', 'left', [[540, 560], [315, 685], [165, 895]]],
-      ['cross-right', 'cross', 'right', [[540, 560], [765, 685], [915, 895]]],
-      ['left-merge', 'left', 'merge', [[165, 895], [210, 1075], [375, 1155], [540, 1175]]],
-      ['right-merge', 'right', 'merge', [[915, 895], [870, 1075], [705, 1155], [540, 1175]]],
-      ['merge-fork', 'merge', 'fork', [[540, 1175], [540, 1320]]],
-      ['fork-left', 'fork', 'low', [[540, 1320], [270, 1390], [240, 1525], [385, 1630], [540, 1655]]],
-      ['fork-right', 'fork', 'low', [[540, 1320], [810, 1390], [840, 1525], [695, 1630], [540, 1655]]],
-      ['low-keep', 'low', 'keep', [[540, 1655], [540, 1745], [540, 1810]]],
-    ],
-    widen: [[540, 560, 185, 1.24], [540, 1175, 175, 1.22], [540, 1655, 145, 1.15]],
-    carve: [[[540, 120], [540, 260]], [[-40, 1180], [105, 1205]], [[1120, 1180], [975, 1205]]],
-  },
-  { // 4 Sunken Galleon — Galleon Funnel: triple wide mouths -> Bow Choke -> wide Hull Island split + mid keel braid -> Stern Choke -> rudder split -> keep funnel
-    identity: 'Galleon Funnel', channelW: 122, keep: [540, 1810],
+  { // 4 Sunken Galleon — Galleon Funnel: triple armada mouths -> twin upper shoals -> Bow Choke -> 4-rib braided hull archipelago -> Stern Choke -> twin rudder split -> keep funnel
+    identity: 'Galleon Funnel', channelW: 104, keep: [540, 1820],
     spawns: ['gateA', 'gateB', 'gateC'],
     edges: [
-      ['gateA', 'gateA', 'funnel', [[155, -80], [195, 250], [375, 460], [540, 540]]],
-      ['gateB', 'gateB', 'funnel', [[540, -80], [540, 240], [540, 540]]],
-      ['gateC', 'gateC', 'funnel', [[925, -80], [885, 250], [705, 460], [540, 540]]],
-      ['funnel-fork', 'funnel', 'fork', [[540, 540], [540, 710]]],
-      ['fork-left', 'fork', 'merge', [[540, 710], [260, 810], [175, 1020], [260, 1220], [415, 1300], [540, 1320]]],
-      ['fork-right', 'fork', 'merge', [[540, 710], [820, 810], [905, 1020], [820, 1220], [665, 1300], [540, 1320]]],
-      ['merge-fork2', 'merge', 'fork2', [[540, 1320], [540, 1430]]],
-      ['fork2-left', 'fork2', 'low', [[540, 1430], [310, 1495], [305, 1605], [540, 1660]]],
-      ['fork2-right', 'fork2', 'low', [[540, 1430], [770, 1495], [775, 1605], [540, 1660]]],
-      ['low-keep', 'low', 'keep', [[540, 1660], [540, 1750], [540, 1810]]],
+      ['gateA', 'gateA', 'pa', [[145, -80], [160, 185], [220, 320]]],
+      ['gateB', 'gateB', 'bow', [[540, -80], [540, 215], [540, 480]]],
+      ['gateC', 'gateC', 'pc', [[935, -80], [920, 185], [860, 320]]],
+      ['pa-bow', 'pa', 'bow', [[220, 320], [375, 420], [540, 480]]],
+      ['pc-bow', 'pc', 'bow', [[860, 320], [705, 420], [540, 480]]],
+      ['pa-hlo', 'pa', 'hlo', [[220, 320], [115, 585], [135, 895]]],
+      ['pc-hro', 'pc', 'hro', [[860, 320], [965, 585], [945, 895]]],
+      ['bow-hli', 'bow', 'hli', [[540, 480], [405, 650], [385, 880]]],
+      ['bow-hri', 'bow', 'hri', [[540, 480], [675, 650], [695, 880]]],
+      ['hlo-ml', 'hlo', 'ml', [[135, 895], [165, 1085], [295, 1175]]],
+      ['hli-ml', 'hli', 'ml', [[385, 880], [375, 1045], [295, 1175]]],
+      ['hli-stern', 'hli', 'stern', [[385, 880], [485, 1125], [540, 1340]]],
+      ['hri-stern', 'hri', 'stern', [[695, 880], [595, 1125], [540, 1340]]],
+      ['hri-mr', 'hri', 'mr', [[695, 880], [705, 1045], [785, 1175]]],
+      ['hro-mr', 'hro', 'mr', [[945, 895], [915, 1085], [785, 1175]]],
+      ['ml-stern', 'ml', 'stern', [[295, 1175], [405, 1280], [540, 1340]]],
+      ['mr-stern', 'mr', 'stern', [[785, 1175], [675, 1280], [540, 1340]]],
+      ['stern-rl', 'stern', 'low', [[540, 1340], [260, 1440], [265, 1595], [540, 1675]]],
+      ['stern-rc', 'stern', 'low', [[540, 1340], [540, 1510], [540, 1675]]],
+      ['stern-rr', 'stern', 'low', [[540, 1340], [820, 1440], [815, 1595], [540, 1675]]],
+      ['low-keep', 'low', 'keep', [[540, 1675], [540, 1755], [540, 1820]]],
     ],
-    widen: [[195, 250, 170, 1.22], [885, 250, 170, 1.22], [540, 540, 160, 1.18], [540, 1320, 170, 1.20]],
-    carve: [[[-40, 1370], [115, 1405]], [[1120, 1370], [965, 1405]]],
+    widen: [[540, 480, 155, 1.22], [295, 1175, 130, 1.15], [785, 1175, 130, 1.15], [540, 1340, 160, 1.24]],
+    carve: [[[-40, 1380], [95, 1410]], [[1120, 1380], [985, 1410]]],
   },
-  { // 5 Frostbite Glacier — Glacier Switchbacks: sweeping high-clearance switchbacks + twin ice island forks + east avalanche ambush gate -> keep funnel (100% floor-only)
-    identity: 'Glacier Switchbacks', channelW: 126, keep: [540, 1810],
-    spawns: ['gateA', 'gateC'],
-    edges: [
-      ['gateA', 'gateA', 'r1', [[155, -80], [160, 175], [485, 255], [905, 315]]],
-      ['r1-down', 'r1', 'r2', [[905, 315], [925, 465], [815, 570]]],
-      ['r2-left', 'r2', 'fork', [[815, 570], [555, 625], [335, 685]]],
-      ['fork-outer', 'fork', 'r3', [[335, 685], [155, 765], [155, 935], [335, 1005]]],
-      ['fork-inner', 'fork', 'r3', [[335, 685], [465, 800], [465, 940], [335, 1005]]],
-      ['r3-right', 'r3', 'r4', [[335, 1005], [615, 1055], [905, 1085]]],
-      ['gateC', 'gateC', 'r4', [[1160, 1050], [1030, 1070], [905, 1085]], 0.78],
-      ['r4-down', 'r4', 'r5', [[905, 1085], [925, 1245], [790, 1345]]],
-      ['r5-upper', 'r5', 'low', [[790, 1345], [520, 1375], [240, 1465]]],
-      ['r5-lower', 'r5', 'low', [[790, 1345], [565, 1525], [240, 1465]]],
-      ['low-keep', 'low', 'keep', [[240, 1465], [355, 1670], [540, 1810]]],
-    ],
-    widen: [[905, 315, 160, 1.20], [335, 1005, 165, 1.20], [905, 1085, 175, 1.22], [520, 1375, 140, 1.14], [240, 1465, 165, 1.20]],
-    carve: [[[540, 445], [540, 520]], [[540, 1200], [540, 1265]]],
-  },
-  { // 6 Overgrown Ziggurat — Temple Spiral: sweeping outer temple ring + SE jungle ambush gate -> inner sanctum spiral -> central Ziggurat Keep (100% floor-only)
-    identity: 'Temple Spiral', channelW: 126, keep: [540, 980],
-    spawns: ['gateA', 'gateSE'],
-    edges: [
-      ['gateA', 'gateA', 'o1', [[540, -80], [395, 135], [190, 295]]],
-      ['o1-o2', 'o1', 'o2', [[190, 295], [140, 625], [145, 960]]],
-      ['o2-o3', 'o2', 'o3', [[145, 960], [185, 1340], [335, 1590]]],
-      ['o3-o4', 'o3', 'o4', [[335, 1590], [625, 1665], [885, 1575]]],
-      ['gateSE', 'gateSE', 'o4', [[1160, 1525], [1020, 1555], [885, 1575]], 0.65],
-      ['o4-o5', 'o4', 'o5', [[885, 1575], [945, 1245], [935, 895]]],
-      ['o5-o6', 'o5', 'o6', [[935, 895], [910, 565], [790, 415]]],
-      ['o6-i1', 'o6', 'i1', [[790, 415], [610, 480], [425, 565]]],
-      ['i1-i2', 'i1', 'i2', [[425, 565], [345, 800], [345, 1065]]],
-      ['i2-i3', 'i2', 'i3', [[345, 1065], [440, 1295], [665, 1340]]],
-      ['i3-i4', 'i3', 'i4', [[665, 1340], [765, 1185], [765, 980]]],
-      ['i4-keep', 'i4', 'keep', [[765, 980], [655, 980], [540, 980]]],
-    ],
-    widen: [[145, 960, 155, 1.18], [885, 1575, 175, 1.22], [935, 895, 155, 1.18], [665, 1340, 155, 1.18], [655, 980, 140, 1.14]],
-    carve: [[[540, 265], [540, 345]]],
-  },
-  { // 7 Scorched Dunes — Serpent Canyon: sweeping S-canyon + mid Sun Mesa split + east & west desert ambush gates -> canyon choke -> keep funnel
-    identity: 'Serpent Canyon', channelW: 126, keep: [540, 1810],
+  { // 5 Frostbite Glacier — Glacier Switchbacks: tighter 5-tier glacial switchbacks + 3 braided ice-floe forks + east & west avalanche ambush gates -> keep funnel
+    identity: 'Glacier Switchbacks', channelW: 106, keep: [540, 1820],
     spawns: ['gateA', 'gateE', 'gateW'],
     edges: [
-      ['gateA', 'gateA', 's1', [[195, -80], [235, 185], [565, 285], [845, 365]]],
-      ['s1-s2', 's1', 's2', [[845, 365], [835, 550], [505, 635], [225, 695]]],
-      ['s2-fork', 's2', 'fork', [[225, 695], [290, 845], [445, 915]]],
-      ['fork-upper', 'fork', 's3', [[445, 915], [685, 875], [875, 1005]]],
-      ['fork-lower', 'fork', 's3', [[445, 915], [625, 1055], [875, 1005]]],
-      ['gateE', 'gateE', 's3', [[1160, 920], [1015, 965], [875, 1005]], 0.70],
-      ['s3-s4', 's3', 's4', [[875, 1005], [765, 1210], [465, 1300], [235, 1385]]],
-      ['gateW', 'gateW', 's4', [[-80, 1335], [80, 1365], [235, 1385]], 0.65],
-      ['s4-choke', 's4', 'choke', [[235, 1385], [375, 1525], [540, 1615]]],
-      ['choke-keep', 'choke', 'keep', [[540, 1615], [540, 1725], [540, 1810]]],
+      ['gateA', 'gateA', 's1', [[150, -80], [155, 155], [320, 215]]],
+      ['s1-hi', 's1', 'r1', [[320, 215], [610, 150], [910, 240]]],
+      ['s1-lo', 's1', 'r1', [[320, 215], [600, 325], [910, 240]]],
+      ['r1-r2', 'r1', 'r2', [[910, 240], [935, 425], [810, 520]]],
+      ['r2-f1', 'r2', 'f1', [[810, 520], [565, 545], [345, 585]]],
+      ['f1-out', 'f1', 'r3', [[345, 585], [140, 680], [145, 865], [345, 930]]],
+      ['f1-in', 'f1', 'r3', [[345, 585], [465, 725], [465, 875], [345, 930]]],
+      ['r3-r4', 'r3', 'r4', [[345, 930], [635, 945], [910, 965]]],
+      ['gateE', 'gateE', 'r4', [[1160, 955], [1035, 960], [910, 965]], 0.72],
+      ['r4-r5', 'r4', 'r5', [[910, 965], [930, 1140], [805, 1235]]],
+      ['r5-hi', 'r5', 'r6', [[805, 1235], [520, 1215], [220, 1340]]],
+      ['r5-lo', 'r5', 'r6', [[805, 1235], [545, 1395], [220, 1340]]],
+      ['gateW', 'gateW', 'r6', [[-80, 1335], [70, 1338], [220, 1340]], 0.62],
+      ['r6-kl', 'r6', 'low', [[220, 1340], [250, 1555], [540, 1675]]],
+      ['r6-kr', 'r6', 'low', [[220, 1340], [545, 1535], [540, 1675]]],
+      ['low-keep', 'low', 'keep', [[540, 1675], [540, 1755], [540, 1820]]],
     ],
-    widen: [[845, 365, 165, 1.20], [225, 695, 165, 1.20], [875, 1005, 180, 1.22], [235, 1385, 170, 1.20]],
-    carve: [[[-40, 1045], [110, 1075]], [[1120, 565], [970, 595]]],
+    widen: [[910, 240, 145, 1.20], [345, 930, 150, 1.20], [910, 965, 155, 1.22], [220, 1340, 150, 1.20]],
+    carve: [[[540, 415], [540, 465]], [[540, 1075], [540, 1125]]],
   },
-  { // 8 Hollow Bell — Bell Amphitheater: wide outer cloister arcs -> South Nave flood basin -> twin inner terrace arcs -> Bell Belfry basin -> central nave last-stand funnel
-    identity: 'Bell Amphitheater', channelW: 120, keep: [540, 1520],
+  { // 6 Overgrown Ziggurat — Temple Spiral: tighter multi-ring jungle spiral + braided temple islands + NW & SE jungle ambush gates -> inner sanctum ring -> central Ziggurat Keep
+    identity: 'Temple Spiral', channelW: 106, keep: [540, 960],
+    spawns: ['gateA', 'gateNW', 'gateSE'],
+    edges: [
+      ['gateA', 'gateA', 'o1', [[540, -80], [390, 115], [215, 220]]],
+      ['o1-w1', 'o1', 'w1', [[215, 220], [135, 345], [140, 465]]],
+      ['gateNW', 'gateNW', 'w1', [[-80, 465], [30, 465], [140, 465]], 0.65],
+      ['w1-o2out', 'w1', 'o2', [[140, 465], [105, 765], [145, 1080]]],
+      ['w1-o2in', 'w1', 'o2', [[140, 465], [235, 770], [145, 1080]], 0.65],
+      ['o2-o3', 'o2', 'o3', [[145, 1080], [175, 1410], [345, 1645]]],
+      ['o3-o4out', 'o3', 'o4', [[345, 1645], [615, 1745], [880, 1615]]],
+      ['o3-o4in', 'o3', 'o4', [[345, 1645], [615, 1565], [880, 1615]], 0.65],
+      ['gateSE', 'gateSE', 'o4', [[1160, 1575], [1020, 1595], [880, 1615]], 0.68],
+      ['o4-o5', 'o4', 'o5', [[880, 1615], [955, 1280], [945, 920]]],
+      ['o5-o6', 'o5', 'o6', [[945, 920], [935, 555], [815, 330]]],
+      ['o6-n1', 'o6', 'n1', [[815, 330], [645, 315], [465, 395]]],
+      ['n1-i1', 'n1', 'i1', [[465, 395], [355, 585], [340, 815]]],
+      ['i1-i2', 'i1', 'i2', [[340, 815], [340, 1110], [455, 1345]]],
+      ['i2-i3', 'i2', 'i3', [[455, 1345], [635, 1385], [755, 1235]]],
+      ['i3-i4', 'i3', 'i4', [[755, 1235], [770, 990], [740, 745]]],
+      ['i4-keep', 'i4', 'keep', [[740, 745], [645, 855], [540, 960]]],
+      ['i3-keep', 'i3', 'keep', [[755, 1235], [650, 1100], [540, 960]], 0.50],
+    ],
+    widen: [[145, 1080, 145, 1.18], [880, 1615, 160, 1.22], [945, 920, 145, 1.18], [455, 1345, 145, 1.18], [755, 1235, 140, 1.18]],
+    carve: [[[540, 185], [540, 250]]],
+  },
+  { // 7 Scorched Dunes — Serpent Canyon: sweeping S-canyon with 3 braided sandstone mesa-island forks + east & west desert ambush gates -> final canyon split -> keep funnel
+    identity: 'Serpent Canyon', channelW: 106, keep: [540, 1820],
+    spawns: ['gateA', 'gateE', 'gateW'],
+    edges: [
+      ['gateA', 'gateA', 'f0', [[180, -80], [205, 145], [340, 225]]],
+      ['f0-hi', 'f0', 's1', [[340, 225], [615, 175], [885, 305]]],
+      ['f0-lo', 'f0', 's1', [[340, 225], [585, 345], [885, 305]]],
+      ['s1-s2', 's1', 's2', [[885, 305], [875, 495], [555, 575], [205, 655]]],
+      ['s2-f1', 's2', 'f1', [[205, 655], [240, 825], [400, 900]]],
+      ['f1-hi', 'f1', 's3', [[400, 900], [655, 845], [885, 995]]],
+      ['f1-lo', 'f1', 's3', [[400, 900], [630, 1055], [885, 995]]],
+      ['gateE', 'gateE', 's3', [[1160, 945], [1025, 975], [885, 995]], 0.72],
+      ['s3-s4', 's3', 's4', [[885, 995], [765, 1205], [480, 1265], [215, 1345]]],
+      ['gateW', 'gateW', 's4', [[-80, 1315], [65, 1332], [215, 1345]], 0.68],
+      ['s4-fl', 's4', 'low', [[215, 1345], [245, 1555], [540, 1675]]],
+      ['s4-fr', 's4', 'low', [[215, 1345], [585, 1485], [540, 1675]]],
+      ['s3-cut', 's3', 'low', [[885, 995], [925, 1340], [785, 1575], [540, 1675]], 0.45],
+      ['low-keep', 'low', 'keep', [[540, 1675], [540, 1755], [540, 1820]]],
+    ],
+    widen: [[885, 305, 145, 1.20], [205, 655, 150, 1.20], [885, 995, 165, 1.24], [215, 1345, 150, 1.20]],
+    carve: [[[-40, 985], [90, 1010]], [[1120, 560], [990, 585]]],
+  },
+  { // 8 Hollow Bell — Bell Amphitheater: twin top gates -> braided outer cloisters -> South Nave flood basin -> twin inner terrace arcs -> Bell Belfry basin -> twin nave drop -> Keep
+    identity: 'Bell Amphitheater', channelW: 102, keep: [540, 1450],
     spawns: ['gateA', 'gateB'],
     edges: [
-      ['gateA', 'gateA', 'ol', [[165, -80], [155, 315], [160, 725]]],
-      ['gateB', 'gateB', 'or', [[915, -80], [925, 315], [920, 725]]],
-      ['ol-obl', 'ol', 'obl', [[160, 725], [175, 1140], [295, 1500]]],
-      ['or-obr', 'or', 'obr', [[920, 725], [905, 1140], [785, 1500]]],
-      ['obl-bottom', 'obl', 'bottom', [[295, 1500], [415, 1630], [540, 1660]]],
-      ['obr-bottom', 'obr', 'bottom', [[785, 1500], [665, 1630], [540, 1660]]],
-      ['bottom-il', 'bottom', 'il', [[540, 1660], [415, 1455], [345, 1145]]],
-      ['bottom-ir', 'bottom', 'ir', [[540, 1660], [665, 1455], [735, 1145]]],
-      ['il-top', 'il', 'top', [[345, 1145], [360, 865], [540, 705]]],
-      ['ir-top', 'ir', 'top', [[735, 1145], [720, 865], [540, 705]]],
-      ['top-keep', 'top', 'keep', [[540, 705], [540, 1020], [540, 1315], [540, 1520]]],
+      ['gateA', 'gateA', 'ol1', [[155, -80], [150, 210], [160, 440]]],
+      ['gateB', 'gateB', 'or1', [[925, -80], [930, 210], [920, 440]]],
+      ['ol1-out', 'ol1', 'ol2', [[160, 440], [115, 765], [155, 1095]]],
+      ['ol1-in', 'ol1', 'ol2', [[160, 440], [310, 745], [155, 1095]], 0.65],
+      ['or1-out', 'or1', 'or2', [[920, 440], [965, 765], [925, 1095]]],
+      ['or1-in', 'or1', 'or2', [[920, 440], [770, 745], [925, 1095]], 0.65],
+      ['ol2-bot', 'ol2', 'bottom', [[155, 1095], [185, 1495], [345, 1695], [540, 1735]]],
+      ['or2-bot', 'or2', 'bottom', [[925, 1095], [895, 1495], [735, 1695], [540, 1735]]],
+      ['bot-il', 'bottom', 'il', [[540, 1735], [365, 1525], [325, 1185]]],
+      ['bot-ir', 'bottom', 'ir', [[540, 1735], [715, 1525], [755, 1185]]],
+      ['il-top', 'il', 'top', [[325, 1185], [350, 825], [540, 625]]],
+      ['ir-top', 'ir', 'top', [[755, 1185], [730, 825], [540, 625]]],
+      ['top-nl', 'top', 'keep', [[540, 625], [460, 1010], [540, 1450]]],
+      ['top-nr', 'top', 'keep', [[540, 625], [620, 1010], [540, 1450]]],
     ],
-    widen: [[160, 725, 150, 1.16], [920, 725, 150, 1.16], [540, 1660, 180, 1.24], [540, 705, 175, 1.22]],
-    carve: [[[540, 320], [540, 460]]],
+    widen: [[155, 1095, 140, 1.18], [925, 1095, 140, 1.18], [540, 1735, 170, 1.24], [540, 625, 165, 1.24]],
+    carve: [[[540, 220], [540, 355]]],
   },
-  { // 9 Obsidian Throne — Twin Figure-8: twin top gates + twin mid-flank side rifts -> massive central obsidian crossroads -> braided lower wings -> throne last-stand funnel
-    identity: 'Twin Figure-8', channelW: 126, keep: [540, 1810],
+  { // 9 Obsidian Throne — Twin Figure-8: 4 gates (twin upper horns + twin side rifts) -> braided upper rings -> central obsidian crossroads -> 3-way lower wings -> lower throne basin -> twin guard split -> Throne Keep
+    identity: 'Twin Figure-8', channelW: 106, keep: [540, 1820],
     spawns: ['gateA', 'gateB', 'gateW', 'gateE'],
     edges: [
-      ['gateA', 'gateA', 'ul', [[185, -80], [175, 225], [245, 445]]],
-      ['gateB', 'gateB', 'ur', [[895, -80], [905, 225], [835, 445]]],
-      ['ul-cross', 'ul', 'cross', [[245, 445], [375, 610], [540, 760]]],
-      ['ur-cross', 'ur', 'cross', [[835, 445], [705, 610], [540, 760]]],
-      ['gateW', 'gateW', 'cross', [[-80, 680], [225, 715], [540, 760]], 0.55],
-      ['gateE', 'gateE', 'cross', [[1160, 680], [855, 715], [540, 760]], 0.55],
-      ['cross-ll', 'cross', 'll', [[540, 760], [345, 955], [190, 1185]]],
-      ['cross-lr', 'cross', 'lr', [[540, 760], [735, 955], [890, 1185]]],
-      ['ll-low', 'll', 'low', [[190, 1185], [235, 1455], [405, 1605], [540, 1645]]],
-      ['lr-low', 'lr', 'low', [[890, 1185], [845, 1455], [675, 1605], [540, 1645]]],
-      ['low-keep', 'low', 'keep', [[540, 1645], [540, 1740], [540, 1810]]],
+      ['gateA', 'gateA', 'ul', [[175, -80], [165, 175], [220, 345]]],
+      ['gateB', 'gateB', 'ur', [[905, -80], [915, 175], [860, 345]]],
+      ['ul-uc', 'ul', 'uc', [[220, 345], [385, 345], [540, 360]], 0.70],
+      ['ur-uc', 'ur', 'uc', [[860, 345], [695, 345], [540, 360]], 0.70],
+      ['uc-cross', 'uc', 'cross', [[540, 360], [540, 560], [540, 740]]],
+      ['ul-cross', 'ul', 'cross', [[220, 345], [280, 565], [540, 740]]],
+      ['ur-cross', 'ur', 'cross', [[860, 345], [800, 565], [540, 740]]],
+      ['gateW', 'gateW', 'cross', [[-80, 680], [225, 705], [540, 740]], 0.55],
+      ['gateE', 'gateE', 'cross', [[1160, 680], [855, 705], [540, 740]], 0.55],
+      ['cross-ll', 'cross', 'll', [[540, 740], [315, 920], [160, 1145]]],
+      ['cross-lc', 'cross', 'lc', [[540, 740], [515, 945], [540, 1150]]],
+      ['cross-lr', 'cross', 'lr', [[540, 740], [765, 920], [920, 1145]]],
+      ['ll-bl', 'll', 'low', [[160, 1145], [190, 1410], [360, 1545], [540, 1595]]],
+      ['lc-bl', 'lc', 'low', [[540, 1150], [415, 1385], [540, 1595]]],
+      ['lc-br', 'lc', 'low', [[540, 1150], [665, 1385], [540, 1595]]],
+      ['lr-br', 'lr', 'low', [[920, 1145], [890, 1410], [720, 1545], [540, 1595]]],
+      ['low-keep', 'low', 'keep', [[540, 1595], [540, 1720], [540, 1820]]],
     ],
-    widen: [[540, 760, 200, 1.24], [190, 1185, 150, 1.15], [890, 1185, 150, 1.15], [540, 1645, 165, 1.20]],
-    carve: [[[540, 150], [540, 310]], [[540, 1140], [540, 1280]]],
+    widen: [[540, 360, 140, 1.18], [540, 740, 180, 1.24], [160, 1145, 140, 1.16], [920, 1145, 140, 1.16], [540, 1595, 155, 1.22]],
+    carve: [[[540, 125], [540, 215]]],
   },
 ];
 
@@ -778,7 +855,7 @@ export const MAPS = [
     // flowing through forks; weights shift per raid.
     ...layoutMap(0, {
       type: 'bell', name: 'Grave Bell', interval: 35, radius: 430, stunDur: 1.1,
-      point: [540, 1080],
+      point: [540, 1040],
       desc: 'Every 35s the grave bell tolls at the island merge, briefly stunning goblins there.',
     }),
   },
@@ -801,7 +878,7 @@ export const MAPS = [
       type: 'undertow',
       name: 'Tidal Undertow',
       interval: 22,
-      zonePts: [[185, 920], [895, 920]], zoneRadius: 185,
+      zonePts: [[190, 960], [890, 960]], zoneRadius: 185,
       damage: 36,
       push: 155,
       desc: 'Ocean currents surge every 22s, damaging & pushing sea hordes back.'
@@ -826,7 +903,7 @@ export const MAPS = [
       type: 'geyser',
       name: 'Magma Geysers',
       interval: 20,
-      zonePts: [[350, 955], [740, 1005]], zoneRadius: 185,
+      zonePts: [[315, 920], [765, 960]], zoneRadius: 185,
       damage: 45,
       dot: 14,
       dotDur: 3,
@@ -853,7 +930,7 @@ export const MAPS = [
       name: 'Floodgate Surge',
       desc: 'Every 25 seconds the crypt gates burst, damaging goblins in the flood zones and washing them back.',
       interval: 25,
-      zonePts: [[540, 560], [540, 1175]], zoneRadius: 185,
+      zonePts: [[540, 520], [540, 1180]], zoneRadius: 185,
       damage: 38,
       push: 140
     }),
@@ -875,7 +952,7 @@ export const MAPS = [
     palette: BIOME_MESA_PALETTES.undersea,
     ...layoutMap(4, {
       type: 'undertow', name: 'Choke Undertow', interval: 24,
-      zonePts: [[540, 540], [540, 1320]], zoneRadius: 175,
+      zonePts: [[540, 480], [540, 1340]], zoneRadius: 175,
       damage: 30, push: 170,
       desc: 'Currents flush both chokes every 24s, shoving the river back.',
     }),
@@ -921,7 +998,7 @@ export const MAPS = [
     bossId: 'grave_king',
     palette: BIOME_MESA_PALETTES.jungle,
     ...layoutMap(6, {
-      type: 'quicksand', name: 'Briar Mire', zonePts: [[345, 1065], [885, 1575]], zoneRadius: 175,
+      type: 'quicksand', name: 'Briar Mire', zonePts: [[340, 1110], [880, 1615]], zoneRadius: 175,
       slowPct: 40, dps: 10,
       desc: 'Briar mire on the inner spiral and SE terrace drags goblins to a crawl and wears them down.',
     }),
@@ -944,7 +1021,7 @@ export const MAPS = [
     ...layoutMap(7, {
       type: 'quicksand',
       name: 'Quicksand Basins',
-      zonePts: [[225, 695], [875, 1005]], zoneRadius: 185,
+      zonePts: [[205, 655], [885, 995]], zoneRadius: 185,
       slowPct: 45,
       dps: 12,
       desc: 'Shifting sand basins drag enemies to a crawl and wear them down.'
@@ -972,7 +1049,7 @@ export const MAPS = [
       interval: 30,
       radius: 520,
       stunDur: 2.5,
-      point: [540, 705]
+      point: [540, 625]
     }),
   },
   {
@@ -995,9 +1072,9 @@ export const MAPS = [
       name: 'Grave Portals',
       desc: 'Portals spit golden goblins worth a fortune. The center bridge periodically collapses.',
       interval: 18,
-      zonePts: [[540, 760], [540, 1645]], zoneRadius: 185,
+      zonePts: [[540, 740], [540, 1595]], zoneRadius: 185,
       bonusReward: 40,
-      bridgePt: [540, 760],
+      bridgePt: [540, 740],
       bridgeCollapseInterval: 40,
       bridgeDownDur: 12
     }),
@@ -1068,8 +1145,8 @@ export const WEAPONS = [
   {
     id: 'cannon', name: 'Siege Cannon', shortName: 'Cannon', kind: 'shell', aimMode: 'fixed',
     biome: 'graveyard', biomeNative: false, cost: 60, maxPlaced: 3,
-    range: 370, damage: 32, rate: 0.55, arc: 62, sweep: 0, projSpeed: 660,
-    aoe: 92, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
+    range: 370, damage: 27, rate: 0.55, arc: 62, sweep: 0, projSpeed: 660,
+    aoe: 90, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
     unlock: null, color: '#e06a2a',
     desc: 'Heavy fixed-lane shells that burst in a packed road. Big hits shrug off armor.',
@@ -1337,11 +1414,11 @@ export function threatPreview(map, raid) {
       const guide = ENEMY_GUIDE.find((g) => g.behavior === def?.behavior) || ENEMY_GUIDE[0];
       return { id: m.enemy, name: def?.name || m.enemy, behavior: def?.behavior, share: m.weight, color: guide.color, desc: guide.desc };
     });
-  const eventText = plan.event === 'boss' ? 'BOSS RAID'
-    : plan.event === 'elite-surge' ? 'ELITE SURGE — one branch gets heavy'
-    : plan.event === 'golden-rush' ? 'GOLDEN RUSH — catch the gold goblins'
+  const eventText = plan.event === 'elite-surge' ? 'ELITE SURGE — heavy branch + bonus elite Fangs'
+    : plan.event === 'golden-rush' ? 'GOLDEN SURGE — golden goblins drop huge coins'
     : null;
   const bosses = bossStyleFor(map);
+  const eliteNames = ELITE_MODS.filter((m) => raid >= m.minWave).map((m) => m.name);
   const beh = new Set(types.map(t => t.behavior));
   const counters = [];
   if (beh.has('armored') || beh.has('shield')) counters.push('armor/shield → BLAST·BURN·VENOM');
@@ -1351,163 +1428,165 @@ export function threatPreview(map, raid) {
   return {
     counterHint: counters.slice(0, 2).join(' · '),
     raid, total: plan.total, event: plan.event, eventText, types,
-    armorBonus: plan.armorBonus, eliteChance: plan.eliteChance, boss: plan.boss,
+    armorBonus: plan.armorBonus, eliteChance: plan.eliteChance, eliteNames, boss: plan.boss,
     goblin: goblinStyleFor(map),
-    miniBoss: plan.miniBoss ? { count: plan.miniBoss, name: bosses.mini.name, ability: bosses.mini.ability } : null,
-    bossInfo: plan.boss ? { count: plan.boss, name: bosses.boss.name, ability: bosses.boss.ability } : null,
+    miniBoss: plan.miniBoss ? { count: plan.miniBoss } : null,
+    bossInfo: plan.boss ? { count: plan.boss } : null,
   };
 }
 
 // ---------------------------------------------------------------------------
 // ENEMIES — 27 enemies across 6 biomes.
+// Durable horde: normal Goblin has 30 HP so Lv1 Ballista (6 DMG) takes 5 hits
+// and Lv1 Cannon (28 DMG) takes 2 shells — river persists full and refills!
 // ---------------------------------------------------------------------------
 
 export const ENEMIES = [
   // Core Graveyard / Shared (11)
   {
-    id: 'skeleton', name: 'Goblin', hp: 12, speed: 68, reward: 0.45,
+    id: 'skeleton', name: 'Goblin', hp: 31, speed: 68, reward: 0.45,
     damage: 1, scale: 1, fromWave: 1, behavior: 'normal', armor: 0,
-    desc: 'The horde itself. One is nothing. Three hundred is a weather event.',
+    desc: 'The horde itself. Survives multiple bolts — thousands form an unstoppable river.',
   },
   {
-    id: 'runner', name: 'Goblin Runner', hp: 9, speed: 128, reward: 0.5,
+    id: 'runner', name: 'Goblin Runner', hp: 20, speed: 124, reward: 0.5,
     damage: 1, scale: 0.92, fromWave: 2, behavior: 'runner', armor: 0,
     desc: 'Runs the road before your sweep comes back around. Frost and tesla food.',
   },
   {
-    id: 'armored', name: 'Armored Goblin', hp: 34, speed: 58, reward: 0.9,
+    id: 'armored', name: 'Armored Goblin', hp: 76, speed: 58, reward: 0.9,
     damage: 2, scale: 1.05, fromWave: 3, behavior: 'armored', armor: 3,
     desc: 'Flat armor eats small fast hits. Answer with cannons, fire, or acid.',
   },
   {
-    id: 'bomber', name: 'Bomber Goblin', hp: 16, speed: 92, reward: 0.75,
+    id: 'bomber', name: 'Bomber Goblin', hp: 36, speed: 92, reward: 0.75,
     damage: 3, scale: 1, fromWave: 4, behavior: 'bomber', armor: 0,
     desc: 'Explodes when killed, damaging goblins around it — and costing triple if it leaks.',
   },
   {
-    id: 'brute', name: 'Goblin Brute', hp: 130, speed: 55, reward: 3.6,
-    damage: 5, scale: 1.45, fromWave: 4, behavior: 'brute', armor: 1,
-    desc: 'A walking wall of bone. Rail spikes and focused fire, or it walks through.',
+    id: 'brute', name: 'Goblin Brute', hp: 290, speed: 54, reward: 3.6,
+    damage: 5, scale: 1.45, fromWave: 4, behavior: 'brute', armor: 2,
+    desc: 'A walking wall of muscle. Rail spikes and focused fire, or it walks through.',
   },
   {
-    id: 'shield', name: 'Shield Goblin', hp: 58, speed: 62, reward: 1.3,
+    id: 'shield', name: 'Shield Goblin', hp: 130, speed: 60, reward: 1.3,
     damage: 2, scale: 1.1, fromWave: 5, behavior: 'shield', armor: 4,
     desc: 'Its shield blocks hits from the front. Crossfire, novas, and bells ignore it.',
   },
   {
-    id: 'necro', name: 'Goblin Shaman', hp: 85, speed: 60, reward: 4,
+    id: 'necro', name: 'Goblin Shaman', hp: 185, speed: 58, reward: 4,
     damage: 2, scale: 1.08, fromWave: 6, behavior: 'necro', armor: 0,
     desc: 'Raises fallen goblins as it walks. Kill it first or fight the same wave twice.',
   },
   {
-    id: 'ghost', name: 'Sneak Goblin', hp: 27, speed: 105, reward: 1.45,
+    id: 'ghost', name: 'Sneak Goblin', hp: 60, speed: 104, reward: 1.45,
     damage: 2, scale: 0.95, fromWave: 7, behavior: 'ghost', armor: 0,
     desc: 'Phases in and out — bolts and shells often pass through. Zap, beam, frost, and holy hold it.',
   },
   {
-    id: 'direwolf', name: 'Goblin Rider', hp: 22, speed: 118, reward: 0.95,
+    id: 'direwolf', name: 'Goblin Rider', hp: 50, speed: 116, reward: 0.95,
     damage: 2, scale: 1.02, fromWave: 6, behavior: 'runner', armor: 1,
     desc: 'Fast, tough, and it does not stop for anything short of a wall of fire.',
   },
   {
-    id: 'golden_skeleton', name: 'Golden Goblin', hp: 34, speed: 115, reward: 75,
-    damage: 0, scale: 1, fromWave: 99, behavior: 'runner', armor: 0,
-    desc: 'Portal-spawned bonus runner. Catch it for a fortune; it never harms the gate.',
+    id: 'golden_skeleton', name: 'Golden Goblin', hp: 66, speed: 112, reward: 120,
+    damage: 0, scale: 1.05, fromWave: 99, behavior: 'runner', armor: 0,
+    desc: 'Bonus runner worth a fortune in coins. Catch it fast; it never harms the gate.',
   },
   {
-    id: 'grave_king', name: 'Goblin King', hp: 2600, speed: 55, reward: 95,
-    damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 2,
+    id: 'grave_king', name: 'Big Goblin', hp: 5400, speed: 52, reward: 120,
+    damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 3,
     desc: 'He does not hurry. He does not need to. Everything you own, pointed at him, now.',
   },
 
   // Undersea (5)
   {
-    id: 'drowned', name: 'Drowned Goblin', hp: 15, speed: 64, reward: 0.5,
+    id: 'drowned', name: 'Drowned Goblin', hp: 35, speed: 64, reward: 0.5,
     damage: 1, scale: 1, fromWave: 1, behavior: 'normal', armor: 0,
     desc: 'Seaweed-draped mariners marching out of the trench vents in relentless ranks.',
   },
   {
-    id: 'reef_skitter', name: 'Reef Goblin', hp: 11, speed: 126, reward: 0.55,
+    id: 'reef_skitter', name: 'Reef Goblin', hp: 25, speed: 122, reward: 0.55,
     damage: 1, scale: 0.94, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Scuttling armored reef crab that darts past slow cannons.',
   },
   {
-    id: 'coral_crab', name: 'Coral Goblin', hp: 40, speed: 54, reward: 1.05,
+    id: 'coral_crab', name: 'Coral Goblin', hp: 90, speed: 54, reward: 1.05,
     damage: 2, scale: 1.12, fromWave: 3, behavior: 'armored', armor: 4,
     desc: 'Barnacle-crusted hulk shrugging off light bolts. Harpoons and torpedoes crack it.',
   },
   {
-    id: 'jelly_wisp', name: 'Jelly Goblin', hp: 29, speed: 98, reward: 1.5,
+    id: 'jelly_wisp', name: 'Jelly Goblin', hp: 65, speed: 96, reward: 1.5,
     damage: 2, scale: 0.98, fromWave: 5, behavior: 'ghost', armor: 0,
     desc: 'Translucent trench drifter that phases past physical rounds.',
   },
   {
-    id: 'leviathan', name: 'Goblin Leviathan', hp: 2900, speed: 52, reward: 110,
-    damage: 25, scale: 2.35, fromWave: 5, behavior: 'boss', armor: 3,
+    id: 'leviathan', name: 'Big Goblin', hp: 5900, speed: 50, reward: 135,
+    damage: 25, scale: 2.35, fromWave: 5, behavior: 'boss', armor: 4,
     desc: 'Crowned deep-sea sovereign dragging a wall of tentacles toward the sea fort.',
   },
 
   // Volcano (4)
   {
-    id: 'ash_imp', name: 'Ash Goblin', hp: 10, speed: 132, reward: 0.5,
+    id: 'ash_imp', name: 'Ash Goblin', hp: 23, speed: 126, reward: 0.5,
     damage: 1, scale: 0.88, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Sprint-born ember fiends that pour out of fissures and shattered golems.',
   },
   {
-    id: 'magma_golem', name: 'Magma Goblin', hp: 95, speed: 50, reward: 2,
+    id: 'magma_golem', name: 'Magma Goblin', hp: 220, speed: 48, reward: 2,
     damage: 4, scale: 1.25, fromWave: 1, behavior: 'splitter', armor: 2,
     splitInto: 'ash_imp', splitCount: 3,
     desc: 'Cracked basalt colossus that shatters into three Ash Imps when destroyed.',
   },
   {
-    id: 'obsidian_guard', name: 'Obsidian Goblin', hp: 68, speed: 56, reward: 1.5,
+    id: 'obsidian_guard', name: 'Obsidian Goblin', hp: 150, speed: 54, reward: 1.5,
     damage: 3, scale: 1.14, fromWave: 4, behavior: 'shield', armor: 5,
     desc: 'Carries a jagged volcanic tower shield. Flank it or burn around its guard.',
   },
   {
-    id: 'molten_titan', name: 'Goblin Titan', hp: 3100, speed: 50, reward: 115,
-    damage: 28, scale: 2.4, fromWave: 5, behavior: 'boss', armor: 4,
+    id: 'molten_titan', name: 'Goblin Titan', hp: 6200, speed: 48, reward: 145,
+    damage: 28, scale: 2.4, fromWave: 5, behavior: 'boss', armor: 5,
     desc: 'Walking caldera crowned in obsidian. Melt his escort before the main blow lands.',
   },
 
   // Tundra (3)
   {
-    id: 'frost_walker', name: 'Frost Goblin', hp: 38, speed: 60, reward: 0.95,
+    id: 'frost_walker', name: 'Frost Goblin', hp: 85, speed: 58, reward: 0.95,
     damage: 2, scale: 1.06, fromWave: 1, behavior: 'armored', armor: 3, slowResist: 0.55,
     desc: 'Icicle-clad Nordic warrior shrugging off half of every slow effect.',
   },
   {
-    id: 'yeti_brute', name: 'Yeti Goblin', hp: 210, speed: 52, reward: 4,
+    id: 'yeti_brute', name: 'Yeti Goblin', hp: 440, speed: 50, reward: 4,
     damage: 5, scale: 1.5, fromWave: 4, behavior: 'brute', armor: 2, slowResist: 0.45,
     desc: 'Hulking snow beast that resists chill and shrugs past light defenses.',
   },
   {
-    id: 'frost_lord', name: 'Goblin Frost Lord', hp: 2850, speed: 53, reward: 110,
-    damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 3, slowResist: 0.5,
+    id: 'frost_lord', name: 'Goblin Frost Lord', hp: 5800, speed: 51, reward: 135,
+    damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 4, slowResist: 0.5,
     desc: 'Ruler of the frozen pass. Half-immune to cold; bring raw armor-breaking fire.',
   },
 
   // Jungle (2)
   {
-    id: 'goblin_raider', name: 'Goblin Raider', hp: 12, speed: 120, reward: 0.5,
+    id: 'goblin_raider', name: 'Goblin Raider', hp: 27, speed: 118, reward: 0.5,
     damage: 1, scale: 0.92, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Swift masked raider sprinting between mossy ruins in chattering mobs.',
   },
   {
-    id: 'swamp_shaman', name: 'Swamp Shaman', hp: 72, speed: 60, reward: 3,
+    id: 'swamp_shaman', name: 'Swamp Shaman', hp: 160, speed: 58, reward: 3,
     damage: 2, scale: 1.05, fromWave: 4, behavior: 'healer', armor: 0,
     desc: 'Periodically heals nearby allies with pulsing emerald rites. Focus it early.',
   },
 
   // Desert (2)
   {
-    id: 'scarab_swarm', name: 'Scarab Goblin', hp: 11, speed: 122, reward: 0.45,
+    id: 'scarab_swarm', name: 'Scarab Goblin', hp: 25, speed: 120, reward: 0.45,
     damage: 1, scale: 0.86, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Bronze dune beetles flooding sandstone canyons in tight waves.',
   },
   {
-    id: 'dune_pharaoh', name: 'Goblin Pharaoh', hp: 2950, speed: 54, reward: 110,
-    damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 3,
+    id: 'dune_pharaoh', name: 'Goblin Pharaoh', hp: 6000, speed: 52, reward: 140,
+    damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 4,
     desc: 'Sun-crowned sovereign of the red sands. Holds strong armor and marches unhurried.',
   },
 ];
@@ -1545,148 +1624,183 @@ export const ABILITIES = [
 // ---------------------------------------------------------------------------
 
 export const META_UPGRADES = [
-  // Weapon unlocks (11)
+  // Weapon unlocks (11) — early weapons affordable after 1-2 runs!
   {
-    id: 'unlock_tesla', name: 'Tesla Spire', max: 1, baseCost: 60, growth: 1,
-    desc: 'Unlock the Tesla Spire turret forever.', perLevel: { 'unlockWeapon:tesla': 1 },
+    id: 'unlock_blowdart', name: 'Venom Spitter', max: 1, baseCost: 30, growth: 1,
+    desc: 'Permanently unlock Venom Spitter in every run.', perLevel: { 'unlockWeapon:blowdart': 1 },
   },
   {
-    id: 'unlock_rail', name: 'Widow Rail', max: 1, baseCost: 90, growth: 1,
-    desc: 'Unlock the Widow Rail turret forever.', perLevel: { 'unlockWeapon:rail': 1 },
+    id: 'unlock_scatter', name: 'Dune Scattergun', max: 1, baseCost: 40, growth: 1,
+    desc: 'Permanently unlock Dune Scattergun in every run.', perLevel: { 'unlockWeapon:scatter': 1 },
   },
   {
-    id: 'unlock_nova', name: 'Soul Nova', max: 1, baseCost: 140, growth: 1,
-    desc: 'Unlock the Soul Nova turret forever.', perLevel: { 'unlockWeapon:nova': 1 },
+    id: 'unlock_tesla', name: 'Tesla Spire', max: 1, baseCost: 45, growth: 1,
+    desc: 'Permanently unlock Tesla Spire (chain lightning).', perLevel: { 'unlockWeapon:tesla': 1 },
   },
   {
-    id: 'unlock_hydro', name: 'Tidal Sweeper', max: 1, baseCost: 65, growth: 1,
-    desc: 'Unlock the Tidal Sweeper on every map forever.', perLevel: { 'unlockWeapon:hydro_jet': 1 },
+    id: 'unlock_hydro', name: 'Tidal Sweeper', max: 1, baseCost: 55, growth: 1,
+    desc: 'Permanently unlock Tidal Sweeper on every map.', perLevel: { 'unlockWeapon:hydro_jet': 1 },
   },
   {
-    id: 'unlock_torpedo', name: 'Depth Torpedo', max: 1, baseCost: 95, growth: 1,
-    desc: 'Unlock the Depth Torpedo on every map forever.', perLevel: { 'unlockWeapon:torpedo': 1 },
+    id: 'unlock_flak', name: 'Iron Flak', max: 1, baseCost: 65, growth: 1,
+    desc: 'Permanently unlock Iron Flak airburst cannon.', perLevel: { 'unlockWeapon:flak': 1 },
   },
   {
-    id: 'unlock_magma', name: 'Magma Lobber', max: 1, baseCost: 110, growth: 1,
-    desc: 'Unlock the Magma Lobber on every map forever.', perLevel: { 'unlockWeapon:magma': 1 },
+    id: 'unlock_rail', name: 'Widow Rail', max: 1, baseCost: 80, growth: 1,
+    desc: 'Permanently unlock Widow Rail (brute killer).', perLevel: { 'unlockWeapon:rail': 1 },
   },
   {
-    id: 'unlock_flak', name: 'Iron Flak', max: 1, baseCost: 75, growth: 1,
-    desc: 'Unlock the Iron Flak tracking cannon forever.', perLevel: { 'unlockWeapon:flak': 1 },
+    id: 'unlock_torpedo', name: 'Depth Torpedo', max: 1, baseCost: 85, growth: 1,
+    desc: 'Permanently unlock Depth Torpedo on every map.', perLevel: { 'unlockWeapon:torpedo': 1 },
   },
   {
-    id: 'unlock_blowdart', name: 'Venom Spitter', max: 1, baseCost: 45, growth: 1,
-    desc: 'Unlock the Venom Spitter on every map forever.', perLevel: { 'unlockWeapon:blowdart': 1 },
+    id: 'unlock_cryo', name: 'Glacier Lance', max: 1, baseCost: 90, growth: 1,
+    desc: 'Permanently unlock Glacier Lance on every map.', perLevel: { 'unlockWeapon:cryo_lance': 1 },
   },
   {
-    id: 'unlock_cryo', name: 'Glacier Lance', max: 1, baseCost: 95, growth: 1,
-    desc: 'Unlock the Glacier Lance on every map forever.', perLevel: { 'unlockWeapon:cryo_lance': 1 },
+    id: 'unlock_magma', name: 'Magma Lobber', max: 1, baseCost: 100, growth: 1,
+    desc: 'Permanently unlock Magma Lobber on every map.', perLevel: { 'unlockWeapon:magma': 1 },
   },
   {
-    id: 'unlock_scatter', name: 'Dune Scattergun', max: 1, baseCost: 60, growth: 1,
-    desc: 'Unlock the Dune Scattergun on every map forever.', perLevel: { 'unlockWeapon:scatter': 1 },
+    id: 'unlock_quake', name: 'Seismic Slammer', max: 1, baseCost: 115, growth: 1,
+    desc: 'Permanently unlock Seismic Slammer shockwave turret.', perLevel: { 'unlockWeapon:quake': 1 },
   },
   {
-    id: 'unlock_quake', name: 'Seismic Slammer', max: 1, baseCost: 125, growth: 1,
-    desc: 'Unlock the Seismic Slammer turret forever.', perLevel: { 'unlockWeapon:quake': 1 },
+    id: 'unlock_nova', name: 'Soul Nova', max: 1, baseCost: 130, growth: 1,
+    desc: 'Permanently unlock Soul Nova 360° pulse turret.', perLevel: { 'unlockWeapon:nova': 1 },
   },
 
-  // Economy & garrison (11 legacy)
+  // Core garrison & power (cheap early tiers so 1-2 runs = real growth)
   {
-    id: 'war_chest', name: 'War Chest', max: 5, baseCost: 40, growth: 1.6,
-    desc: '+25 starting coins on every map.', perLevel: { startCoins: 60 },
-  },
-  {
-    id: 'gate_reinforcement', name: 'Gate Reinforcement', max: 5, baseCost: 40, growth: 1.6,
-    desc: '+10 Keep health on every map (100 base).', perLevel: { health: 10 },
-  },
-  {
-    id: 'sharpened_bone', name: 'Sharpened Bone', max: 8, baseCost: 50, growth: 1.55,
-    desc: 'All turrets deal +6% damage.', perLevel: { damagePct: 6 },
-  },
-  {
-    id: 'quick_hands', name: 'Quick Hands', max: 8, baseCost: 50, growth: 1.55,
-    desc: 'All turrets fire +4% faster.', perLevel: { ratePct: 4 },
-  },
-  {
-    id: 'tall_towers', name: 'Tall Towers', max: 5, baseCost: 55, growth: 1.6,
-    desc: 'All turrets gain +3% range.', perLevel: { rangePct: 3 },
-  },
-  {
-    id: 'grave_robber', name: 'Grave Robber', max: 6, baseCost: 45, growth: 1.6,
-    desc: 'Kills pay +8% more coins.', perLevel: { coinPct: 8 },
-  },
-  {
-    id: 'eager_spirits', name: 'Eager Spirits', max: 5, baseCost: 50, growth: 1.6,
-    desc: 'Abilities recharge 6% faster.', perLevel: { abilityCdPct: 6 },
-  },
-  {
-    id: 'scrap_dealer', name: 'Scrap Dealer', max: 4, baseCost: 35, growth: 1.5,
-    desc: 'Selling a turret refunds +5% more of its cost.', perLevel: { sellPct: 5 },
-  },
-  {
-    id: 'coin_hoard', name: 'Coin Hoard', max: 5, baseCost: 60, growth: 1.65,
-    desc: 'Earn 2% interest on unspent coins after each wave.', perLevel: { interestPct: 2 },
-  },
-  {
-    id: 'war_garrisons', name: 'War Garrisons', max: 5, baseCost: 55, growth: 1.75,
+    id: 'war_garrisons', name: 'War Garrisons', max: 5, baseCost: 35, growth: 1.65,
     desc: '+1 starting weapon spot on every run.', perLevel: { startSpots: 1 },
   },
   {
-    id: 'starting_arsenal', name: 'Starting Arsenal', max: 2, baseCost: 110, growth: 2.0,
-    desc: 'Start runs with +1 extra weapon type.', perLevel: { startWeapons: 1 },
+    id: 'sharpened_bone', name: 'Sharpened Bone', max: 8, baseCost: 30, growth: 1.5,
+    desc: 'All weapons deal +8% base damage.', perLevel: { damagePct: 8 },
   },
   {
-    id: 'draft_rerolls', name: 'Draft Rerolls', max: 3, baseCost: 70, growth: 1.8,
+    id: 'gate_reinforcement', name: 'Gate Reinforcement', max: 5, baseCost: 30, growth: 1.55,
+    desc: '+15 Keep max HP on every map (100 base).', perLevel: { health: 15 },
+  },
+  {
+    id: 'quick_hands', name: 'Quick Hands', max: 8, baseCost: 35, growth: 1.5,
+    desc: 'All weapons fire +6% faster.', perLevel: { ratePct: 6 },
+  },
+  {
+    id: 'starting_arsenal', name: 'Starting Arsenal', max: 2, baseCost: 65, growth: 1.85,
+    desc: 'Start runs with +1 extra weapon type unlocked immediately.', perLevel: { startWeapons: 1 },
+  },
+  {
+    id: 'soul_harvester', name: 'Soul Harvester', max: 6, baseCost: 35, growth: 1.5,
+    desc: 'Earn +15% more Fangs from every run, win or lose.', perLevel: { metaPct: 15 },
+  },
+  {
+    id: 'tall_towers', name: 'Tall Towers', max: 5, baseCost: 45, growth: 1.55,
+    desc: 'All weapons gain +4% range.', perLevel: { rangePct: 4 },
+  },
+  {
+    id: 'draft_rerolls', name: 'Draft Rerolls', max: 3, baseCost: 55, growth: 1.75,
     desc: '+1 free draft reroll per run.', perLevel: { draftRerolls: 1 },
   },
   {
-    id: 'soul_harvester', name: 'Soul Harvester', max: 6, baseCost: 45, growth: 1.55,
-    desc: 'Earn +15% more Fangs from every run, win or lose.', perLevel: { metaPct: 15 },
+    id: 'war_chest', name: 'War Chest', max: 5, baseCost: 35, growth: 1.55,
+    desc: '+50 starting coins for Keep repair & fortify.', perLevel: { startCoins: 50 },
+  },
+  {
+    id: 'grave_robber', name: 'Grave Robber', max: 6, baseCost: 40, growth: 1.55,
+    desc: 'Kills pay +10% more coins for Keep upkeep.', perLevel: { coinPct: 10 },
+  },
+  {
+    id: 'eager_spirits', name: 'Eager Spirits', max: 5, baseCost: 45, growth: 1.55,
+    desc: 'Abilities recharge 7% faster.', perLevel: { abilityCdPct: 7 },
+  },
+  {
+    id: 'scrap_dealer', name: 'Boss Hunter', max: 4, baseCost: 40, growth: 1.55,
+    desc: '+12% bonus Fangs from bosses and elites.', perLevel: { metaPct: 12 },
+  },
+  {
+    id: 'coin_hoard', name: 'Coin Hoard', max: 5, baseCost: 50, growth: 1.6,
+    desc: 'Earn +3% interest on unspent Keep coins after each raid.', perLevel: { interestPct: 3 },
   },
 
   // Expansion mastery upgrades (10)
   {
-    id: 'biome_mastery', name: 'Map Mastery', max: 5, baseCost: 50, growth: 1.6,
-    desc: 'Biome-matched turrets deal +10% extra damage per level.', perLevel: { biomeBonusPct: 10 },
+    id: 'biome_mastery', name: 'Map Mastery', max: 5, baseCost: 45, growth: 1.55,
+    desc: 'Biome-matched weapons deal +12% extra damage per level.', perLevel: { biomeBonusPct: 12 },
   },
   {
     id: 'trap_engineering', name: 'Deep Excavation', max: 5, baseCost: 40, growth: 1.55,
     desc: 'Pit, whirlpool, and briar traps hold +8 more foes.', perLevel: { trapCapBonus: 8 },
   },
   {
-    id: 'critical_strikes', name: 'Vital Strikes', max: 6, baseCost: 55, growth: 1.6,
-    desc: '+5% chance for turret hits to deal double damage.', perLevel: { critChancePct: 5 },
+    id: 'critical_strikes', name: 'Vital Strikes', max: 6, baseCost: 45, growth: 1.55,
+    desc: '+6% chance for weapon hits to deal double damage.', perLevel: { critChancePct: 6 },
   },
   {
-    id: 'armor_breaker', name: 'Armor Breaker', max: 5, baseCost: 55, growth: 1.6,
-    desc: 'All hits ignore 1 point of enemy armor per level.', perLevel: { armorPen: 1 },
+    id: 'armor_breaker', name: 'Armor Breaker', max: 5, baseCost: 45, growth: 1.55,
+    desc: 'All hits ignore +1 enemy armor per level.', perLevel: { armorPen: 1 },
   },
   {
-    id: 'blast_radius', name: 'Blast Radius', max: 5, baseCost: 50, growth: 1.6,
-    desc: 'Splash and aura radii expand +6% per level.', perLevel: { aoePct: 6 },
+    id: 'blast_radius', name: 'Blast Radius', max: 5, baseCost: 45, growth: 1.55,
+    desc: 'Splash and aura radii expand +7% per level.', perLevel: { aoePct: 7 },
   },
   {
-    id: 'elemental_potency', name: 'Lingering Scourge', max: 5, baseCost: 45, growth: 1.55,
-    desc: 'Burn, venom, acid, and reef DoT deal +12% damage.', perLevel: { dotPct: 12 },
+    id: 'elemental_potency', name: 'Lingering Scourge', max: 5, baseCost: 40, growth: 1.5,
+    desc: 'Burn, venom, acid, and reef DoT deal +15% damage.', perLevel: { dotPct: 15 },
   },
   {
-    id: 'ability_power', name: 'Relic Wrath', max: 5, baseCost: 50, growth: 1.6,
-    desc: 'Active abilities deal +12% more damage.', perLevel: { abilityDmgPct: 12 },
+    id: 'ability_power', name: 'Relic Wrath', max: 5, baseCost: 45, growth: 1.55,
+    desc: 'Active abilities deal +15% more damage.', perLevel: { abilityDmgPct: 15 },
   },
   {
-    id: 'fortified_walls', name: 'Mended Gates', max: 5, baseCost: 45, growth: 1.55,
-    desc: 'Restore +6 Keep health after clearing each raid.', perLevel: { waveHeal: 6 },
+    id: 'fortified_walls', name: 'Mended Gates', max: 5, baseCost: 40, growth: 1.55,
+    desc: 'Restore +8 Keep HP after clearing each raid.', perLevel: { waveHeal: 8 },
   },
   {
-    id: 'field_forging', name: 'Field Forging', max: 5, baseCost: 55, growth: 1.65,
-    desc: 'Turret upgrades and overclocks cost 5% less.', perLevel: { upgradeDiscountPct: 5 },
+    id: 'field_forging', name: 'Keep Masonry', max: 5, baseCost: 40, growth: 1.55,
+    desc: 'Keep repair and fortify cost 10% less per level.', perLevel: { upgradeDiscountPct: 10 },
   },
   {
-    id: 'carnage_bounty', name: 'Carnage Bounty', max: 5, baseCost: 45, growth: 1.6,
+    id: 'carnage_bounty', name: 'Carnage Bounty', max: 5, baseCost: 40, growth: 1.55,
     desc: 'Kill streak bounties pay +15% more coins.', perLevel: { streakBonusPct: 15 },
   },
 ];
+
+/**
+ * Pick the clearest next meta unlock for UI progress banners (Meta Shop + Run Summary).
+ * Prioritizes early weapon unlocks, +starting spot, +damage, and +keep HP.
+ */
+export function nextMetaUnlock(save = {}, metaUpgrades = META_UPGRADES) {
+  const fangs = Math.max(0, Math.floor(Number(save?.meta) || 0));
+  const levels = save?.metaLevels || {};
+  const candidates = [];
+  for (const u of metaUpgrades || []) {
+    const lvl = Math.max(0, Math.floor(Number(levels[u.id]) || 0));
+    const max = Math.max(1, Number(u.max) || 1);
+    if (lvl >= max) continue;
+    const cost = Math.round((Number(u.baseCost) || 0) * Math.pow(Number(u.growth) || 1, lvl));
+    const isPriority = u.id.startsWith('unlock_') || u.id === 'war_garrisons' || u.id === 'sharpened_bone' || u.id === 'gate_reinforcement' || u.id === 'starting_arsenal';
+    candidates.push({ upgrade: u, level: lvl, max, cost, isPriority });
+  }
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => {
+    const scoreA = a.cost * (a.isPriority ? 0.92 : 1.0);
+    const scoreB = b.cost * (b.isPriority ? 0.92 : 1.0);
+    return scoreA - scoreB;
+  });
+  const pick = candidates[0];
+  return {
+    upgrade: pick.upgrade,
+    level: pick.level,
+    max: pick.max,
+    cost: pick.cost,
+    current: fangs,
+    remaining: Math.max(0, pick.cost - fangs),
+    affordable: fangs >= pick.cost,
+    pct: Math.min(100, Math.round((fangs / Math.max(1, pick.cost)) * 100)),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Wave plans — biome-specific hordes with brutal incremental progression
@@ -1735,37 +1849,31 @@ function resolveMap(map) {
 
 /**
  * Plan one raid (scales indefinitely — no campaign wave cap).
+ * Raid 1: ~5,000 coming (5,000-6,000 across tiers), sustained stream so the river
+ * stays densely packed; durable enemies; steep raid-over-raid escalation.
  */
 export function wavePlan(map, raid) {
   const m = resolveMap(map);
   const tier = DIFF_TIER[m.difficulty] ?? 0;
   const r = Math.max(1, Math.floor(raid) || 1);
 
-  // Jam-packed river hordes: ~3.5x bodies vs the old trickle, each far weaker
-  // and worth far less, so total raid HP pool and coin income stay in the
-  // same band while the channel visually fills shoulder-to-shoulder.
-  // Incremental-roguelike curve (user: tough, each raid considerably
-  // harder): raid 1 is clearable-but-bloody with 5 weak weapons, then
-  // count/HP/speed/elites all climb steeply; growth comes from the
-  // after-raid draft + automatic +1 spot, not base weapon power.
-  const total = Math.min(90000, Math.round(1750 * Math.pow(1.145, r - 1) * (1 + tier * 0.12)));
-  // Spawn window ~24s so RAID_PHASES (lull/surge/elite/final, keyed to
-  // spawned fraction) actually pace the raid instead of flashing past in
-  // the first seconds; river still builds to a solid mass via travel time.
-  const interval = 24 / total;
-  const hpMul = (0.52 + (r - 1) * 0.07 + Math.max(0, r - 6) ** 2 * 0.085) * (1 + tier * 0.3);
-  const rewardMul = 0.055 * Math.pow(0.94, r - 1);
-  const speedMul = Math.min(2.35, 1.62 + (r - 1) * 0.035 + tier * 0.03);
+  const total = Math.min(130000, Math.round(5200 * Math.pow(1.16, r - 1) * (1 + tier * 0.04)));
+  // Sustained spawn window (~22s raid 1, growing gradually) so the river packs solid
+  // above 50% alive cap while pacing cleanly through lull/surge/elite/final phases.
+  const spawnWindow = 22 + Math.min(12, (r - 1) * 1.3);
+  const interval = spawnWindow / total;
+  const hpMul = (1.0 + (r - 1) * 0.27 + Math.max(0, r - 4) ** 2 * 0.115) * (1 + tier * 0.22);
+  const rewardMul = 0.017 * Math.pow(0.95, r - 1);
+  const speedMul = Math.min(2.2, 1.45 + (r - 1) * 0.036 + tier * 0.025);
   const armorBonus = Math.floor(Math.max(0, r - 1) / 3) + Math.floor(tier / 2);
-  const eliteChance = r < 2 ? 0.015 : Math.min(0.30, 0.04 + (r - 2) * 0.022 + tier * 0.02);
+  const eliteChance = r < 2 ? 0.018 : Math.min(0.28, 0.045 + (r - 2) * 0.022 + tier * 0.018);
 
   const boss = r % 5 === 0 ? Math.min(4, Math.floor(r / 5)) : 0;
-  const bossHpMul = (0.68 + (r - 1) * 0.30 + Math.max(0, r - 4) ** 2 * 0.14) * (1 + tier * 0.3) * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45);
+  const bossHpMul = (0.95 + (r - 1) * 0.36 + Math.max(0, r - 4) ** 2 * 0.15) * (1 + tier * 0.25) * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45);
   const bossId = m.bossId || 'grave_king';
-  // Mini-boss: first at raid 3, then every non-boss raid, recurring
-  // stronger (count + HP grow). Always embedded in an escort swarm.
+  // Mini-boss: first at raid 3, then every non-boss raid, recurring stronger.
   const miniBoss = (r >= 3 && !boss) ? Math.min(3, 1 + Math.floor((r - 3) / 4)) : 0;
-  const miniHpMul = bossHpMul * 0.26;
+  const miniHpMul = bossHpMul * 0.28;
 
   const mixTable = BIOME_MIX[m.biome] || BIOME_MIX.graveyard;
   const effectiveWave = r + tier * 2;
@@ -1813,8 +1921,11 @@ export function raidPhaseAt(frac) {
 }
 
 // ---------------------------------------------------------------------------
-// Turret upgrading (levels 1..5) & Tier-6 Overclock ('power' | 'rapid')
+// UNIFIED WEAPON UPGRADING — Draft-only, per weapon type per run, Lv 1..10.
+// Evolutions unlock at Lv 3 (Evolution I) and Lv 6 (Empowerment II).
 // ---------------------------------------------------------------------------
+
+export const MAX_WEAPON_LEVEL = 10;
 
 function resolveWeapon(weapon) {
   if (weapon && typeof weapon === 'object') return weapon;
@@ -1822,101 +1933,103 @@ function resolveWeapon(weapon) {
 }
 
 /**
- * Stats for a turret at a level with optional Lv 5 overclock specialization.
- * Accepts a weapon object or id.
+ * Stats for a weapon type at Lv 1..10 (applies to every placed & future copy).
+ * Clean numbers: Lv 1 equals the weapon's base stats directly.
  */
-export function turretStats(weapon, level, spec = null) {
+export function turretStats(weapon, level) {
   const base = resolveWeapon(weapon);
-  const lvl = Math.min(5, Math.max(1, Math.floor(level) || 1));
+  const lvl = Math.min(MAX_WEAPON_LEVEL, Math.max(1, Math.floor(level) || 1));
   const n = lvl - 1;
+  const evo1Mul = lvl >= 3 ? 1.12 : 1.0;
+  const evo2Mul = lvl >= 6 ? 1.16 : 1.0;
+  const dmgMul = Math.pow(1.25, n) * evo1Mul * evo2Mul;
   const stats = {
     ...base,
     level: lvl,
-    spec: spec || null,
-    // Base weapons start weak (0.85x); levels/draft carry the growth.
-    damage: base.damage * 0.85 * Math.pow(1.52, n),
-    range: base.range * Math.pow(1.06, n),
-    rate: base.rate * Math.pow(1.12, n),
-    aoe: base.aoe ? base.aoe * Math.pow(1.1, n) : 0,
-    slow: base.slow ? Math.min(0.85, base.slow + 0.04 * n) : 0,
-    slowDur: base.slowDur ? base.slowDur * Math.pow(1.15, n) : 0,
-    dot: base.dot ? base.dot * 0.85 * Math.pow(1.52, n) : 0,
-    chain: base.chain ? base.chain + Math.floor(n / 2) + (lvl === 5 ? 1 : 0) : 0,
-    pierce: base.pierce ? base.pierce + (lvl >= 3 ? 1 : 0) + (lvl >= 5 ? 2 : 0) : 0,
-    sweep: (base.sweep || 0) * Math.pow(1.08, n),
+    spec: null,
+    damage: base.damage * dmgMul,
+    range: base.range * Math.pow(1.032, n),
+    rate: base.rate * Math.pow(1.07, n),
+    aoe: base.aoe ? base.aoe * Math.pow(1.045, n) * (lvl >= 6 ? 1.12 : 1) : 0,
+    slow: base.slow ? Math.min(0.85, base.slow + 0.028 * n) : 0,
+    slowDur: base.slowDur ? base.slowDur * Math.pow(1.08, n) : 0,
+    dot: base.dot ? base.dot * dmgMul : 0,
+    chain: base.chain ? base.chain + Math.floor(lvl / 3) : 0,
+    pierce: base.pierce ? base.pierce + Math.floor(lvl / 3) : 0,
+    sweep: (base.sweep || 0) * Math.pow(1.05, n),
   };
-  if (spec === 'power') {
-    stats.damage *= 1.45;
-    if (stats.aoe > 0) stats.aoe *= 1.2;
-    if (stats.pierce > 0) stats.pierce += 2;
-    if (stats.chain > 0) stats.chain += 2;
-    if (stats.dot > 0) stats.dot *= 1.35;
-  } else if (spec === 'rapid') {
-    stats.rate *= 1.42;
-    stats.range *= 1.18;
-  }
   return stats;
 }
 
-/** Cost to upgrade from `level` to `level + 1`. Infinity at max level (5). */
-export function upgradeCost(weapon, level) {
-  const base = resolveWeapon(weapon);
-  const lvl = Math.floor(level) || 1;
-  if (lvl >= 5) return Infinity;
-  return Math.round(base.cost * 0.9 * Math.pow(1.55, lvl - 1));
-}
-
-/** Cost to apply a Level 5 Overclock specialization ('power' | 'rapid'). */
-export function overclockCost(weapon) {
-  return Math.round(resolveWeapon(weapon).cost * 4.2);
-}
+/** Legacy stubs kept only for API compatibility — weapons upgrade via draft only. */
+export function upgradeCost() { return Infinity; }
+export function overclockCost() { return Infinity; }
 
 // ---------------------------------------------------------------------------
-// ECONOMY — centralized payout & refund tuning (single source of truth).
+// ECONOMY — centralized payout tuning (coins = Keep repair & fortify only).
+// Fangs earned even on early losses so 1-2 runs buys the first meta unlock.
 // ---------------------------------------------------------------------------
 
 export const ECONOMY = {
-  waveClearBase: 70,
-  waveClearPerWave: 26,
+  waveClearBase: 60,
+  waveClearPerWave: 20,
   baseInterest: 0.06,
   baseSellPct: 0.75,
-  bossBonus: 180,
-  streakBonuses: { 250: 5, 500: 8, 1000: 12, 2000: 18, 3500: 25 },
+  bossBonus: 140,
+  bossFangsBonus: 18,
+  miniBossFangsBonus: 6,
+  eliteSurgeFangsPerKill: 0.25,
+  streakBonuses: { 250: 6, 500: 10, 1000: 15, 2000: 22, 3500: 30 },
   streakRepeatStart: 3500,
   streakRepeatEvery: 1500,
-  streakRepeatBonus: 18,
-  waveFangsBase: 8,
-  waveFangsPerWave: 3,
-  victoryFangs: 75,
-  lossFangsBase: 14,
+  streakRepeatBonus: 20,
+  waveFangsBase: 14,
+  waveFangsPerWave: 5,
+  victoryFangs: 80,
+  lossFangsBase: 16,
   lossFangsPerWave: 6,
-  lossFangsPerKill: 0.12,
-  supplyBase: 110,
-  supplyPerWave: 35,
+  lossFangsPerKill: 0.0025,
+  supplyBase: 90,
+  supplyPerWave: 25,
   supplyMaxPerRun: 2,
   reviveHpPct: 0.5,
   perkWaves: [2, 4, 6, 8],
 };
 
 // ---------------------------------------------------------------------------
-// ELITE_MODS — escalating champion modifiers spawned from Wave 3+
+// ELITE_MODS — 5 named champion modifiers with distinct visual tells
 // ---------------------------------------------------------------------------
 
 export const ELITE_MODS = [
   {
-    id: 'juggernaut', name: 'Ironclad', minWave: 2, weight: 0.45,
-    hpMul: 3.2, speedMul: 0.92, armorAdd: 2, scaleMul: 1.2,
-    rewardMul: 3.2, ringColor: '#c8a14a', tint: 0xd9c28a,
+    id: 'swift', name: 'Swift', minWave: 2, weight: 0.24,
+    hpMul: 2.0, speedMul: 1.42, armorAdd: 0, scaleMul: 1.12,
+    rewardMul: 2.6, ringColor: '#e8a838', tint: 0xf5d484,
+    tell: 'amber chevron', desc: 'Sprints ahead of the pack.',
   },
   {
-    id: 'frenzy', name: 'Frenzied', minWave: 2, weight: 0.35,
-    hpMul: 2.2, speedMul: 1.34, armorAdd: 0, scaleMul: 1.06,
-    rewardMul: 2.6, ringColor: '#c95b42', tint: 0xf09d82,
+    id: 'armored', name: 'Armored', minWave: 2, weight: 0.24,
+    hpMul: 3.1, speedMul: 0.90, armorAdd: 4, scaleMul: 1.24,
+    rewardMul: 3.2, ringColor: '#b8c4d0', tint: 0xd0dce6,
+    tell: 'steel ring', desc: 'Heavy plating shrugs off light bolts.',
   },
   {
-    id: 'warlord', name: 'Warlord', minWave: 4, weight: 0.20,
-    hpMul: 4.2, speedMul: 1.04, armorAdd: 3, scaleMul: 1.3,
-    rewardMul: 5.0, ringColor: '#e8c456', tint: 0xf7e396,
+    id: 'regen', name: 'Regenerating', minWave: 3, weight: 0.18,
+    hpMul: 2.6, speedMul: 1.0, armorAdd: 1, scaleMul: 1.20,
+    rewardMul: 3.4, ringColor: '#5cc96e', tint: 0xa4ebae,
+    tell: 'emerald ring', desc: 'Rapidly mends wounds unless focused.',
+  },
+  {
+    id: 'splitting', name: 'Splitting', minWave: 3, weight: 0.18,
+    hpMul: 2.4, speedMul: 1.02, armorAdd: 1, scaleMul: 1.22,
+    rewardMul: 3.5, ringColor: '#e86f38', tint: 0xf7b086,
+    tell: 'ember double-ring', desc: 'Bursts into 3 goblins on death.',
+  },
+  {
+    id: 'shielded', name: 'Shielded', minWave: 4, weight: 0.16,
+    hpMul: 2.7, speedMul: 0.96, armorAdd: 2, scaleMul: 1.26,
+    rewardMul: 4.0, ringColor: '#7ecae8', tint: 0xbce6f7,
+    tell: 'ice-blue ward', desc: 'Periodically raises a damage-cutting ward.',
   },
 ];
 
@@ -1930,9 +2043,9 @@ export const RUN_CONFIG = {
   startSpots: 5,
   maxSpotsCap: 24,
   startRerolls: 1,
-  skipCoinsBase: 40,
+  skipCoinsBase: 45,
   skipCoinsPerRaid: 15,
-  maxAliveEnemies: 3400,
+  maxAliveEnemies: 5000,
 };
 
 // ---------------------------------------------------------------------------
@@ -1940,35 +2053,120 @@ export const RUN_CONFIG = {
 // ---------------------------------------------------------------------------
 
 export const RELICS = [
-  { id: 'chain_spark', name: 'Arc Coil', icon: 'lightning', tag: 'OFFENSE', desc: 'Every 4th turret hit arcs lightning to 1 nearby foe for 55% damage.', fx: { chainSpark: 1 } },
+  { id: 'chain_spark', name: 'Arc Coil', icon: 'lightning', tag: 'OFFENSE', desc: 'Every 4th weapon hit arcs lightning to 1 nearby foe for 55% damage.', fx: { chainSpark: 1 } },
   { id: 'volatile_burn', name: 'Pyre Ash', icon: 'flame', tag: 'OFFENSE', desc: 'Burning foes explode on death for AoE fire damage.', fx: { volatileBurn: 1 } },
   { id: 'necro_banner', name: 'Goblin Banner', icon: 'banner', tag: 'TACTICS', desc: 'Every 6th kill raises an allied goblin marching back to burst.', fx: { necroBanner: 1 } },
   { id: 'cliff_ricochet', name: 'Cliff Ricochet', icon: 'ricochet', tag: 'OFFENSE', desc: 'Projectiles ricochet off mesa walls once for +20% damage.', fx: { cliffRicochet: 1 } },
   { id: 'blood_ledger', name: 'Blood Ledger', icon: 'ledger', tag: 'ECONOMY', desc: '+45% coins from kills & clears, but leaks deal +1 Keep damage.', fx: { coinPct: 0.45, bloodLedger: 1 } },
   { id: 'frost_shatter', name: 'Rime Shatter', icon: 'frost', tag: 'OFFENSE', desc: 'Slowed or stunned enemies take +35% damage from all hits.', fx: { frostShatter: 1 } },
   { id: 'executioner', name: "Headsman's Mark", icon: 'skull', tag: 'OFFENSE', desc: 'Elites and bosses below 50% HP take +45% damage.', fx: { executioner: 1 } },
-  { id: 'gold_interest', name: 'Iron Vault', icon: 'coin', tag: 'ECONOMY', desc: 'Earn +8% extra interest on unspent coins after every raid.', fx: { interestPct: 0.08 } },
+  { id: 'gold_interest', name: 'Iron Vault', icon: 'coin', tag: 'ECONOMY', desc: 'Earn +8% extra interest on unspent Keep coins after every raid.', fx: { interestPct: 0.08 } },
   { id: 'lucky_dice', name: 'Goblin Dice', icon: 'dice', tag: 'TACTICS', desc: '+1 draft reroll per run and +10% crit chance.', fx: { draftRerolls: 1, critChancePct: 0.10 } },
   { id: 'vampiric_keep', name: 'Siphon Gate', icon: 'heart', tag: 'DEFENSE', desc: 'Every 120 kills restores +1 Keep HP (up to max).', fx: { vampiricKeep: 1 } },
-  { id: 'overcharge_bolts', name: 'Overcharge Bolts', icon: 'bolt', tag: 'OFFENSE', desc: 'All turrets deal +22% damage and ignore +1 enemy armor.', fx: { damagePct: 0.22, armorPen: 1 } },
-  { id: 'rapid_gears', name: 'Rapid Gears', icon: 'gear', tag: 'OFFENSE', desc: 'All turrets fire +18% faster.', fx: { ratePct: 0.18 } },
-  { id: 'long_optics', name: 'Brass Optics', icon: 'optics', tag: 'TACTICS', desc: 'All turrets gain +15% range and +12% blast radius.', fx: { rangePct: 0.15, aoePct: 0.12 } },
+  { id: 'overcharge_bolts', name: 'Overcharge Bolts', icon: 'bolt', tag: 'OFFENSE', desc: 'All weapons deal +22% damage and ignore +1 enemy armor.', fx: { damagePct: 0.22, armorPen: 1 } },
+  { id: 'rapid_gears', name: 'Rapid Gears', icon: 'gear', tag: 'OFFENSE', desc: 'All weapons fire +18% faster.', fx: { ratePct: 0.18 } },
+  { id: 'long_optics', name: 'Brass Optics', icon: 'optics', tag: 'TACTICS', desc: 'All weapons gain +15% range and +12% blast radius.', fx: { rangePct: 0.15, aoePct: 0.12 } },
   { id: 'ability_surge', name: 'Relic Surge', icon: 'surge', tag: 'TACTICS', desc: 'Abilities recharge 22% faster and deal +25% damage.', fx: { abilityCdPct: 0.22, abilityDmgPct: 0.25 } },
 ];
 
 export const RUN_PERKS = RELICS;
 
-// Weapon evolutions unlock at turret Lv3 (starter weapons + close kin).
+// ---------------------------------------------------------------------------
+// CURSED_CARDS — High-risk, high-reward roguelike pacts with explicit downsides
+// ---------------------------------------------------------------------------
+
+export const CURSED_CARDS = [
+  {
+    id: 'curse_blood_cannon', name: 'Blood Ordnance', icon: 'skull',
+    upside: '+60% Blast & Cannon DMG', downside: 'Keep -15 Max HP',
+    desc: 'Blast weapons (Cannon, Mortar, Magma, Torpedo) deal +60% damage, but Keep loses 15 Max HP.',
+    fx: { blastDmgPct: 0.60, maxHpDelta: -15 },
+  },
+  {
+    id: 'curse_greeds_toll', name: "Greed's Toll", icon: 'coin',
+    upside: '2× Coins Earned', downside: 'Elites +50% HP',
+    desc: 'Double all coins earned for Keep upkeep, but every Elite spawns with +50% HP.',
+    fx: { coinPct: 1.0, eliteHpPct: 0.50 },
+  },
+  {
+    id: 'curse_glass_arsenal', name: 'Glass Arsenal', icon: 'bolt',
+    upside: '+35% All DMG · +15% Rate', downside: 'Leaks deal +1 Keep DMG',
+    desc: 'All weapons deal +35% damage and fire +15% faster, but every leaked enemy deals +1 extra Keep damage.',
+    fx: { damagePct: 0.35, ratePct: 0.15, extraLeakDmg: 1 },
+  },
+  {
+    id: 'curse_overclocked_core', name: 'Overclocked Core', icon: 'gear',
+    upside: '+2 Weapon Spots Now', downside: 'Enemies +15% Speed',
+    desc: 'Immediately gain +2 weapon spots this run, but all enemies march +15% faster.',
+    fx: { startSpots: 2, enemySpeedPct: 0.15 },
+  },
+  {
+    id: 'curse_reapers_bargain', name: "Reaper's Bargain", icon: 'flame',
+    upside: '+50% Fangs · +25% Crit', downside: 'Keep -20 Max HP',
+    desc: 'Earn +50% bonus Fangs this run and gain +25% crit chance, but Keep loses 20 Max HP.',
+    fx: { metaPct: 0.50, critChancePct: 0.25, maxHpDelta: -20 },
+  },
+  {
+    id: 'curse_frenzy_pact', name: 'Frenzy Pact', icon: 'lightning',
+    upside: '+40% Weapon Fire Rate', downside: 'Abilities +35% Cooldown',
+    desc: 'All weapons fire +40% faster, but active abilities take 35% longer to recharge.',
+    fx: { ratePct: 0.40, abilityCdPct: -0.35 },
+  },
+];
+
+// Weapon Evolutions: Lv 3 (Evolution I) and Lv 6 (Empowerment II)
 export const WEAPON_EVOLUTIONS = {
-  ballista: { name: 'Triple Bolt', desc: 'Lv3: fires 3 piercing bolts in a fan.' },
-  cannon: { name: 'Cluster Bombs', desc: 'Lv3: shells burst into 4 mini-blasts.' },
-  frost: { name: 'Deep Freeze', desc: 'Lv3: deeper slow, frost shatters for bonus damage.' },
-  gatling: { name: 'Twin Stream', desc: 'Lv3: twin barrels, double tracers.' },
-  harpoon: { name: 'Chain Harpoon', desc: 'Lv3: pierces +3, drags the river back harder.' },
-  tesla: { name: 'Storm Crown', desc: 'Lv3: +2 chain jumps, arcs fork visibly.' },
-  flamer: { name: 'Inferno Cone', desc: 'Lv3: wider cone, burning ground lasts longer.' },
-  mortar: { name: 'Cluster Mortar', desc: 'Lv3: shells burst into 4 mini-blasts.' },
+  ballista:    { name: 'Triple Bolt',    desc: 'Lv3: fires 3 piercing bolts in a fan.' },
+  cannon:      { name: 'Cluster Bombs',  desc: 'Lv3: shells burst into 4 mini-blasts.' },
+  frost:       { name: 'Deep Freeze',    desc: 'Lv3: deeper slow & shattering frost damage.' },
+  gatling:     { name: 'Twin Stream',    desc: 'Lv3: twin barrels fire double bolts.' },
+  harpoon:     { name: 'Chain Harpoon',  desc: 'Lv3: +3 pierce & heavier river drag.' },
+  hydro_jet:   { name: 'Riptide Surge',  desc: 'Lv3: wider jet & stronger shove.' },
+  torpedo:     { name: 'Twin Salvo',     desc: 'Lv3: wider blast & +25% splash.' },
+  coral_spire: { name: 'Venom Reef',     desc: 'Lv3: stronger coral venom & wider pulse.' },
+  flamer:      { name: 'Inferno Cone',   desc: 'Lv3: wider cone & longer burning ground.' },
+  magma:       { name: 'Caldera Pool',   desc: 'Lv3: bigger lava pools & 3 mini-embers.' },
+  mortar:      { name: 'Cluster Mortar', desc: 'Lv3: shells burst into 4 mini-blasts.' },
+  tesla:       { name: 'Storm Crown',    desc: 'Lv3: +2 chain jumps arcing through packs.' },
+  rail:        { name: 'Gauss Piercer',  desc: 'Lv3: +4 pierce & +25% boss/brute punch.' },
+  flak:        { name: 'Shrapnel Burst', desc: 'Lv3: +25% airburst radius.' },
+  blowdart:    { name: 'Plague Darts',   desc: 'Lv3: twin darts & stronger poison DoT.' },
+  acid:        { name: 'Caustic Mire',   desc: 'Lv3: wider puddles & deeper slow.' },
+  cryo_lance:  { name: 'Glacier Spike',  desc: 'Lv3: +2 pierce & longer freeze stun.' },
+  scatter:     { name: 'Buckshot Wall',  desc: 'Lv3: +2 extra pellets per blast.' },
+  beam:        { name: 'Solar Lance',    desc: 'Lv3: wider beam corridor.' },
+  shredder:    { name: 'Razor Storm',    desc: 'Lv3: wider saw ring & +20% shred.' },
+  quake:       { name: 'Faultline Slam', desc: 'Lv3: longer stun & heavier knockback.' },
+  nova:        { name: 'Astral Pulse',   desc: 'Lv3: wider shockwave & deeper slow.' },
+  holy:        { name: 'Cathedral Toll', desc: 'Lv3: longer stun across nearby lanes.' },
 };
+
+export const WEAPON_EVOLUTIONS_T2 = {
+  ballista:    { name: 'Volley Storm',    desc: 'Lv6: 5-bolt fan + heavy pierce.' },
+  cannon:      { name: 'Mega Cluster',    desc: 'Lv6: 6 cluster bombs & +12% blast.' },
+  frost:       { name: 'Permafrost',      desc: 'Lv6: pulses briefly freeze the front.' },
+  gatling:     { name: 'Quad Rotary',     desc: 'Lv6: triple-stream barrage.' },
+  harpoon:     { name: 'Abyssal Anchor',  desc: 'Lv6: stun on impact + massive drag.' },
+  hydro_jet:   { name: 'Tsunami Sweep',   desc: 'Lv6: massive knockback & deep chill.' },
+  torpedo:     { name: 'Depth Barrage',   desc: 'Lv6: cluster blast on impact.' },
+  coral_spire: { name: 'Abyssal Tempest', desc: 'Lv6: double venom & shock radius.' },
+  flamer:      { name: 'Hellfire Torrent',desc: 'Lv6: massive inferno & scorching pools.' },
+  magma:       { name: 'Eruption Core',   desc: 'Lv6: 6 magma clusters & roaring lava.' },
+  mortar:      { name: 'Siege Barrage',   desc: 'Lv6: 6 cluster blasts per shell.' },
+  tesla:       { name: 'Tempest Arc',     desc: 'Lv6: +3 extra chains & shock stun.' },
+  rail:        { name: 'Obliterator',     desc: 'Lv6: massive corridor cleave.' },
+  flak:        { name: 'Skyshatter',      desc: 'Lv6: huge airburst shockwave.' },
+  blowdart:    { name: 'Blight Swarm',    desc: 'Lv6: 3-dart spread & lethal toxin.' },
+  acid:        { name: 'Meltdown Pool',   desc: 'Lv6: huge corrosive puddle.' },
+  cryo_lance:  { name: 'Absolute Zero',   desc: 'Lv6: pierces & freezes deep.' },
+  scatter:     { name: 'Canyon Sweeper',  desc: 'Lv6: 9-pellet wall of lead.' },
+  beam:        { name: 'Supernova Ray',   desc: 'Lv6: scorching wide sunbeam.' },
+  shredder:    { name: 'Whirlwind Saw',   desc: 'Lv6: huge relentless saw aura.' },
+  quake:       { name: 'Cataclysm',       desc: 'Lv6: huge stun & shockwave radius.' },
+  nova:        { name: 'Supernova',       desc: 'Lv6: huge 360° blast wave.' },
+  holy:        { name: 'Judgment Bell',   desc: 'Lv6: massive stun & smite aura.' },
+};
+
 // Relic combo synergies: owning both activates the bonus (shown in draft).
 export const RELIC_SYNERGIES = [
   { pair: ['frost_shatter', 'volatile_burn'], name: 'Shatterfire', desc: 'Shatterfire: +15% damage, slowed foes burn harder.', fx: { damagePct: 0.15, dotPct: 0.3 } },
@@ -1979,9 +2177,94 @@ export const RELIC_SYNERGIES = [
   { pair: ['executioner', 'lucky_dice'], name: 'Loaded Execution', desc: 'Loaded Execution: +10% crit chance.', fx: { critChancePct: 0.10 } },
 ];
 
+/**
+ * Lightweight build archetype lean shown in the draft header (e.g. "BLAST · SLOW").
+ */
+export function computeBuildLean(runWeapons = [], weaponLevels = {}, turretCounts = {}, runRelics = []) {
+  const scores = {};
+  const add = (tag, pts) => {
+    if (!tag || pts <= 0) return;
+    scores[tag] = (scores[tag] || 0) + pts;
+  };
+  for (const wid of runWeapons || []) {
+    const w = WEAPONS.find((item) => item.id === wid);
+    if (!w) continue;
+    const tag = weaponRole(w).tag.split('+')[0];
+    const placed = turretCounts?.[wid] || 0;
+    const lv = weaponLevels?.[wid] || 1;
+    add(tag, placed * 2 + (lv - 1) * 1.5 + 0.5);
+  }
+  for (const r of runRelics || []) {
+    const id = typeof r === 'string' ? r : r?.id;
+    if (id === 'frost_shatter') add('SLOW', 2.5);
+    else if (id === 'volatile_burn') add('BURN', 2.5);
+    else if (id === 'chain_spark') add('CHAIN', 2.5);
+    else if (id === 'cliff_ricochet' || id === 'overcharge_bolts') add('PIERCE', 2.0);
+    else if (id === 'long_optics') add('BLAST', 2.0);
+    else if (id === 'rapid_gears') add('SHRED', 2.0);
+  }
+  const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  if (!ranked.length || ranked[0][1] < 2) return 'BALANCED';
+  const top = [ranked[0][0]];
+  if (ranked.length > 1 && ranked[1][1] >= ranked[0][1] * 0.55) top.push(ranked[1][0]);
+  return top.join(' · ');
+}
+
+/**
+ * Plain stat diff string for a draft weapon-upgrade card showing exact real numbers.
+ */
+export function formatWeaponUpgradeDiff(weapon, curLv, nextLv, fx = null, mod = null) {
+  const w = resolveWeapon(weapon);
+  const s0 = turretStats(w, curLv);
+  const s1 = turretStats(w, nextLv);
+  const dmgMul = (1 + (fx?.damagePct || 0)) * (mod?.dmgMul || 1);
+  const rateMul = (1 + (fx?.ratePct || 0)) * (mod?.rateMul || 1);
+  const rngMul = 1 + (fx?.rangePct || 0);
+  const aoeMul = (1 + (fx?.aoePct || 0)) * (mod?.splash || 1);
+
+  const fmt1 = (v) => {
+    const r = Math.round(v * 10) / 10;
+    return r >= 100 ? String(Math.round(r)) : String(r);
+  };
+  const fmt2 = (v) => String(Math.round(v * 100) / 100);
+
+  const d0 = s0.damage * dmgMul;
+  const d1 = s1.damage * dmgMul;
+  const dPct = Math.round(((d1 - d0) / Math.max(0.01, d0)) * 100);
+  const r0 = s0.rate * rateMul;
+  const r1 = s1.rate * rateMul;
+  const rg0 = Math.round(s0.range * rngMul);
+  const rg1 = Math.round(s1.range * rngMul);
+
+  const bits = [
+    `DMG ${fmt1(d0)} → ${fmt1(d1)} (+${dPct}%)`,
+    `Rate ${fmt2(r0)} → ${fmt2(r1)}/s`,
+    `RNG ${rg0} → ${rg1}`,
+  ];
+  if (s1.aoe > 0) bits.push(`Blast ${Math.round(s0.aoe * aoeMul)} → ${Math.round(s1.aoe * aoeMul)}`);
+  else if (s1.pierce > s0.pierce) bits.push(`Pierce ${s0.pierce} → ${s1.pierce}`);
+  else if (s1.chain > s0.chain) bits.push(`Chain ${s0.chain} → ${s1.chain}`);
+  else if (s1.slow > s0.slow) bits.push(`Slow ${Math.round(s0.slow * 100)}% → ${Math.round(s1.slow * 100)}%`);
+
+  let evoNote = null;
+  if (curLv < 3 && nextLv >= 3 && WEAPON_EVOLUTIONS[w.id]) {
+    const ev = WEAPON_EVOLUTIONS[w.id];
+    evoNote = `★ UNLOCKS Lv3 EVOLUTION: ${ev.name} — ${ev.desc.replace(/^Lv3:\s*/i, '')}`;
+  } else if (curLv < 6 && nextLv >= 6 && WEAPON_EVOLUTIONS_T2[w.id]) {
+    const ev2 = WEAPON_EVOLUTIONS_T2[w.id];
+    evoNote = `★★ UNLOCKS Lv6 EMPOWERMENT: ${ev2.name} — ${ev2.desc.replace(/^Lv6:\s*/i, '')}`;
+  } else if (nextLv < 3 && WEAPON_EVOLUTIONS[w.id]) {
+    evoNote = `Next Evolution at Lv3: ${WEAPON_EVOLUTIONS[w.id].name}`;
+  } else if (nextLv >= 3 && nextLv < 6 && WEAPON_EVOLUTIONS_T2[w.id]) {
+    evoNote = `Next Empowerment at Lv6: ${WEAPON_EVOLUTIONS_T2[w.id].name}`;
+  }
+
+  return { statLine: bits.join(' · '), evoNote };
+}
 
 // ---------------------------------------------------------------------------
 // DRAFT GENERATOR — 3 distinct roguelike reward cards after every raid clear
+// Unified weapon upgrade system: ONE level per weapon type (Lv 1..10).
 // ---------------------------------------------------------------------------
 
 const DRAFT_COLORS = {
@@ -1991,6 +2274,7 @@ const DRAFT_COLORS = {
   relic: '#b8764a',
   ability: '#7d6bb3',
   economy: '#c9a24b',
+  cursed: '#a8344c',
 };
 
 const EPIC_RELICS = new Set([
@@ -2023,7 +2307,7 @@ function buildSpotCard(amount, rarity) {
       color: DRAFT_COLORS.add_spot,
       payload: { amount },
     },
-    weight: amount > 1 ? 1.4 : 2.1,
+    weight: amount > 1 ? 1.2 : 1.7,
     immediate: true,
   };
 }
@@ -2033,9 +2317,9 @@ function buildSpotCard(amount, rarity) {
 // ---------------------------------------------------------------------------
 
 export const DRAFT_RARITY_ODDS = {
-  early: { common: 0.58, rare: 0.30, epic: 0.10, legendary: 0.02 }, // Raid 1-2
-  mid:   { common: 0.48, rare: 0.32, epic: 0.15, legendary: 0.05 }, // Raid 3-5
-  late:  { common: 0.38, rare: 0.34, epic: 0.20, legendary: 0.08 }, // Raid 6+
+  early: { common: 0.56, rare: 0.30, epic: 0.11, legendary: 0.03 }, // Raid 1-2
+  mid:   { common: 0.46, rare: 0.33, epic: 0.16, legendary: 0.05 }, // Raid 3-5
+  late:  { common: 0.36, rare: 0.35, epic: 0.21, legendary: 0.08 }, // Raid 6+
 };
 
 export const DRAFT_RARITY_SCALE = {
@@ -2061,11 +2345,14 @@ export function rollDraftRarity(raid, rng = Math.random) {
   return 'common';
 }
 
-function applyRarityToCard(card, rarity, raid, remainingSpots = 4) {
+function applyRarityToCard(card, rarity, raid, remainingSpots = 4, ctx = {}) {
+  if (card.category === 'cursed') {
+    return { ...card, payload: { ...(card.payload || {}) }, rarity: 'cursed' };
+  }
   const out = { ...card, payload: { ...(card.payload || {}) }, rarity };
   const mult = DRAFT_RARITY_SCALE[rarity] || 1;
   const p = out.payload;
-  const bonusCoins = rarity === 'legendary' ? (95 + raid * 22) : rarity === 'epic' ? (45 + raid * 10) : 0;
+  const bonusCoins = rarity === 'legendary' ? (80 + raid * 18) : rarity === 'epic' ? (40 + raid * 10) : 0;
 
   if (out.category === 'add_spot') {
     const amt = (rarity === 'legendary' || rarity === 'epic') && remainingSpots >= 2 ? 2 : 1;
@@ -2075,65 +2362,40 @@ function applyRarityToCard(card, rarity, raid, remainingSpots = 4) {
     out.subtitle = rarity === 'legendary'
       ? `Legendary Expansion · +${bonusCoins}c`
       : amt > 1 ? 'Major Expansion' : 'Expansion';
-    out.desc = `Place up to ${amt} more weapon${amt > 1 ? 's' : ''} free on any mesa top${p.coins ? ` and gain +${p.coins}c` : ''}.`;
+    out.desc = `Place up to ${amt} more weapon${amt > 1 ? 's' : ''} free on any mesa top${p.coins ? ` and gain +${p.coins}c for Keep upkeep` : ''}.`;
   } else if (out.category === 'new_weapon') {
+    const startLv = rarity === 'legendary' ? 3 : rarity === 'epic' ? 2 : 1;
+    p.startLevel = startLv;
+    if (startLv > 1) {
+      out.subtitle = `${weaponRole(resolveWeapon(p.weaponId)).tag} · Starts Lv ${startLv}/10`;
+    }
     if (bonusCoins > 0) {
       p.coins = bonusCoins;
       out.subtitle = `${out.subtitle} · +${bonusCoins}c`;
     }
+  } else if (out.category === 'weapon_upgrade' && p.weaponId) {
+    const w = resolveWeapon(p.weaponId);
+    const curLv = Math.max(1, Math.min(MAX_WEAPON_LEVEL - 1, Number(p.curLevel) || 1));
+    const lvInc = (rarity === 'epic' || rarity === 'legendary')
+      ? Math.min(2, MAX_WEAPON_LEVEL - curLv)
+      : 1;
+    const nextLv = Math.min(MAX_WEAPON_LEVEL, curLv + lvInc);
+    p.levelGain = nextLv - curLv;
+    p.nextLevel = nextLv;
+    if (rarity === 'rare' || rarity === 'legendary') {
+      p.addCap = 1;
+    }
     if (rarity === 'legendary') {
-      p.mod = { dmgMul: 1.25, rateMul: 1.12 };
-      out.desc = `${out.desc} Legendary blueprint: +25% DMG & +12% Rate.`;
-    } else if (rarity === 'epic') {
-      p.mod = { dmgMul: 1.14 };
-      out.desc = `${out.desc} Epic blueprint: +14% DMG.`;
+      p.coins = bonusCoins;
     }
-  } else if (out.category === 'weapon_upgrade') {
-    if (p.levelUpAll) {
-      const inc = rarity === 'legendary' ? 2 : 1;
-      p.levelUpAll = inc;
-      if (rarity === 'epic' || rarity === 'legendary') {
-        p.mod = { dmgMul: rarity === 'legendary' ? 1.18 : 1.12 };
-      }
-      out.subtitle = `+${inc} Lv All${p.mod ? ` · +${Math.round((p.mod.dmgMul - 1) * 100)}% DMG` : ''}`;
-      out.desc = `Upgrade every placed ${out.title.replace(' Promotion', '')} by +${inc} level${inc > 1 ? 's' : ''} for free${p.mod ? ` and +${Math.round((p.mod.dmgMul - 1) * 100)}% damage` : ''}.`;
-    } else if (p.addCap) {
-      const capAdd = rarity === 'legendary' ? 2 : 1;
-      const ratePct = Math.round(12 * mult);
-      p.addCap = capAdd;
-      p.mod = { rateMul: 1 + ratePct / 100 };
-      out.subtitle = `+${capAdd} Cap · +${ratePct}% Rate`;
-      out.desc = `Raise cap by +${capAdd} and boost fire rate +${ratePct}%.`;
-    } else if (p.mod) {
-      const m = { ...p.mod };
-      const parts = [];
-      if (m.dmgMul) {
-        const pct = Math.round((m.dmgMul - 1) * 100 * mult);
-        m.dmgMul = 1 + pct / 100;
-        parts.push(`+${pct}% DMG`);
-      }
-      if (m.rateMul) {
-        const pct = Math.round((m.rateMul - 1) * 100 * mult);
-        m.rateMul = 1 + pct / 100;
-        parts.push(`+${pct}% Rate`);
-      }
-      if (m.splash) {
-        const pct = Math.round((m.splash - 1) * 100 * mult);
-        m.splash = 1 + pct / 100;
-        parts.push(`+${pct}% Blast`);
-      }
-      if (m.chain) {
-        m.chain = rarity === 'legendary' ? m.chain + 1 : m.chain;
-        parts.push(`+${m.chain} Chain`);
-      }
-      if (m.slow) {
-        m.slow = Math.min(0.25, Math.round(m.slow * mult * 100) / 100);
-        parts.push(`+${Math.round(m.slow * 100)}% Slow`);
-      }
-      p.mod = m;
-      out.subtitle = parts.join(' · ');
-      out.desc = `Enhanced retrofit: ${parts.join(', ')} for this weapon type.`;
-    }
+    const diff = formatWeaponUpgradeDiff(w, curLv, nextLv, ctx.fx, ctx.weaponMods?.[w.id]);
+    const extras = [];
+    if (p.addCap) extras.push(`+${p.addCap} Cap`);
+    if (p.coins) extras.push(`+${p.coins}c`);
+    out.title = w.name;
+    out.subtitle = `Lv ${curLv} → Lv ${nextLv}${extras.length ? ` · ${extras.join(' · ')}` : ''}`;
+    out.desc = `${diff.statLine}. Applies to every ${w.shortName || w.name} all run.`;
+    out.synergy = diff.evoNote;
   } else if (out.category === 'relic') {
     if (bonusCoins > 0) {
       p.coins = bonusCoins;
@@ -2156,10 +2418,10 @@ function applyRarityToCard(card, rarity, raid, remainingSpots = 4) {
   } else if (out.category === 'economy') {
     if (p.coins) {
       p.coins = Math.round(p.coins * mult);
-      out.subtitle = p.chargeAbilities ? `+${p.coins}c · Reset CDs` : `+${p.coins} Coins`;
+      out.subtitle = p.chargeAbilities ? `+${p.coins}c · Reset CDs` : `+${p.coins} Keep Coins`;
       out.desc = p.chargeAbilities
-        ? `Gain ${p.coins} coins and recharge all active abilities now.`
-        : `Claim ${p.coins} coins immediately for upgrades.`;
+        ? `Gain ${p.coins} coins for Keep repair/fortify and recharge all abilities now.`
+        : `Claim ${p.coins} coins for Keep repair and fortify between raids.`;
     } else if (p.maxHp) {
       p.maxHp = Math.round(p.maxHp * mult);
       p.heal = Math.round((p.heal || 25) * mult);
@@ -2182,31 +2444,37 @@ export function generateDraftChoices(ctx = {}) {
   const ownedWeapons = new Set(ctx.ownedWeapons || RUN_CONFIG.startWeapons);
   const ownedAbilities = new Set(ctx.ownedAbilities || RUN_CONFIG.startAbilities);
   const ownedRelics = new Set(ctx.ownedRelics || []);
+  const ownedCurses = new Set(ctx.ownedCurses || []);
   const prevIds = new Set(ctx.prevCardIds || []);
   const turretCounts = ctx.turretCounts || {};
+  const weaponLevels = ctx.weaponLevels || {};
+  const unlockedWeaponIds = ctx.unlockedWeaponIds ? new Set(ctx.unlockedWeaponIds) : null;
 
   const pool = [];
   const weaponEntries = [];
+  const upgradeEntries = [];
+  const cursedEntries = [];
   let spotOneEntry = null;
   const spotEntries = [];
 
-  // 1. New unowned weapons (biome-matching weighted higher)
+  // 1. New unowned weapons (only those unlocked in meta/biome/starter; biome-matching weighted higher)
   for (const w of WEAPONS) {
     if (ownedWeapons.has(w.id)) continue;
-    const weight = w.biome === mapBiome ? 3.0 : (w.biome === null ? 1.6 : 1.0);
+    if (unlockedWeaponIds && !unlockedWeaponIds.has(w.id)) continue;
+    const weight = w.biome === mapBiome ? 2.8 : (w.biome === null ? 1.6 : 1.0);
     const entry = {
       card: {
         id: `new_weapon_${w.id}`,
         category: 'new_weapon',
-        tag: 'WEAPON',
+        tag: 'NEW WEAPON',
         title: w.name,
-        subtitle: `${weaponRole(w).tag} · FREE placement`,
-        desc: `${weaponRole(w).explain} ${weaponStatLine(w)}${WEAPON_EVOLUTIONS[w.id] ? ' ' + WEAPON_EVOLUTIONS[w.id].desc : ''}`,
-        synergy: w.aoe ? 'Synergy: SLOW before it packs the river tighter.' : w.pierce ? 'Synergy: aim down the longest straight.' : w.slow ? 'Synergy: place before BLAST/SHRED kill zones.' : w.chain ? 'Synergy: dense forks and merges.' : 'Synergy: cover a fork your other guns miss.',
+        subtitle: `${weaponRole(w).tag} · Starts Lv 1/10`,
+        desc: `${weaponRole(w).explain} ${weaponStatLine(w)}`,
+        synergy: WEAPON_EVOLUTIONS[w.id] ? `Lv3 Evolution: ${WEAPON_EVOLUTIONS[w.id].name}` : null,
         rarity: w.cost >= 95 ? 'rare' : 'common',
         iconKey: w.id,
         color: DRAFT_COLORS.new_weapon,
-        payload: { weaponId: w.id },
+        payload: { weaponId: w.id, startLevel: 1 },
       },
       weight,
       immediate: false,
@@ -2215,7 +2483,37 @@ export function generateDraftChoices(ctx = {}) {
     pool.push(entry);
   }
 
-  // 2. Shared spot expansion (never offered at or above maxSpotsCap)
+  // 2. Unified weapon level-up cards (ONE per owned weapon type, Lv 1..10)
+  for (const wid of ownedWeapons) {
+    const w = WEAPONS.find((item) => item.id === wid);
+    if (!w) continue;
+    const curLv = Math.max(1, Math.min(MAX_WEAPON_LEVEL, Math.floor(weaponLevels[wid]) || 1));
+    if (curLv >= MAX_WEAPON_LEVEL) continue;
+    const placed = turretCounts[wid] || 0;
+    const nextLv = Math.min(MAX_WEAPON_LEVEL, curLv + 1);
+    const diff = formatWeaponUpgradeDiff(w, curLv, nextLv, ctx.fx, ctx.weaponMods?.[wid]);
+    const entry = {
+      card: {
+        id: `upg_wpn_${wid}`,
+        category: 'weapon_upgrade',
+        tag: 'WEAPON UPGRADE',
+        title: w.name,
+        subtitle: `Lv ${curLv} → Lv ${nextLv}`,
+        desc: `${diff.statLine}. Applies to every ${w.shortName || w.name} all run.`,
+        synergy: diff.evoNote,
+        rarity: 'common',
+        iconKey: wid,
+        color: DRAFT_COLORS.weapon_upgrade,
+        payload: { weaponId: wid, curLevel: curLv, nextLevel: nextLv, levelGain: 1 },
+      },
+      weight: placed > 0 ? 3.2 : 1.6,
+      immediate: true,
+    };
+    upgradeEntries.push(entry);
+    pool.push(entry);
+  }
+
+  // 3. Shared spot expansion (never offered at or above maxSpotsCap)
   if (remainingSpots > 0) {
     spotOneEntry = buildSpotCard(1, 'common');
     spotEntries.push(spotOneEntry);
@@ -2225,86 +2523,6 @@ export function generateDraftChoices(ctx = {}) {
       spotEntries.push(spotTwoEntry);
       pool.push(spotTwoEntry);
     }
-  }
-
-  // 3. Weapon upgrades for owned weapons (cap+rate / free level-up all / type mod)
-  for (const wid of ownedWeapons) {
-    const w = WEAPONS.find((item) => item.id === wid);
-    if (!w) continue;
-    const placed = turretCounts[wid] || 0;
-
-    pool.push({
-      card: {
-        id: `upg_cap_${wid}`,
-        category: 'weapon_upgrade',
-        tag: 'UPGRADE',
-        title: `${w.shortName} Garrison`,
-        subtitle: '+1 Cap · +12% Rate',
-        desc: `Raise ${w.name} cap by +1 and boost fire rate +12%.`,
-        rarity: 'common',
-        iconKey: wid,
-        color: DRAFT_COLORS.weapon_upgrade,
-        payload: { weaponId: wid, addCap: 1, mod: { rateMul: 1.12 } },
-      },
-      weight: 1.25,
-      immediate: true,
-    });
-
-    if (placed > 0) {
-      pool.push({
-        card: {
-          id: `upg_lvl_${wid}`,
-          category: 'weapon_upgrade',
-          tag: 'UPGRADE',
-          title: `${w.shortName} Promotion`,
-          subtitle: `${placed} Placed +1 Lv`,
-          desc: `Upgrade every placed ${w.name} by +1 level for free (max Lv 5).`,
-          rarity: 'rare',
-          iconKey: wid,
-          color: DRAFT_COLORS.weapon_upgrade,
-          payload: { weaponId: wid, levelUpAll: 1 },
-        },
-        weight: 1.85,
-        immediate: true,
-      });
-    }
-
-    let mod;
-    let subtitle;
-    let desc;
-    if (w.aoe > 0) {
-      mod = { dmgMul: 1.28, splash: 1.22 };
-      subtitle = '+28% DMG · +22% Blast';
-      desc = `Enhance ${w.name} with +28% damage and +22% blast radius.`;
-    } else if (w.chain > 0) {
-      mod = { dmgMul: 1.24, chain: 1 };
-      subtitle = '+24% DMG · +1 Chain';
-      desc = `Enhance ${w.name} with +24% damage and +1 chain jump.`;
-    } else if (w.slow > 0) {
-      mod = { rateMul: 1.22, slow: 0.10 };
-      subtitle = '+22% Rate · +10% Slow';
-      desc = `Enhance ${w.name} with +22% fire rate and +10% deeper slow.`;
-    } else {
-      mod = { dmgMul: 1.34, rateMul: 1.10 };
-      subtitle = '+34% DMG · +10% Rate';
-      desc = `Enhance ${w.name} with +34% damage and +10% fire rate.`;
-    }
-    pool.push({
-      card: {
-        id: `upg_mod_${wid}`,
-        category: 'weapon_upgrade',
-        tag: 'UPGRADE',
-        title: `${w.shortName} Retrofit`,
-        subtitle,
-        desc,
-        rarity: 'rare',
-        iconKey: wid,
-        color: DRAFT_COLORS.weapon_upgrade,
-        payload: { weaponId: wid, mod },
-      },
-      weight: placed > 0 ? 1.55 : 0.95,
-      immediate: true,
-    });
   }
 
   // 4. Relics (never offer already owned relics)
@@ -2318,13 +2536,16 @@ export function generateDraftChoices(ctx = {}) {
         title: r.name,
         subtitle: r.tag,
         desc: r.desc,
-        synergy: (() => { const syn = RELIC_SYNERGIES.find(x => x.pair.includes(r.id) && x.pair.some(id => id !== r.id && ownedRelics.has(id))); return syn ? `★ SYNERGY — ${syn.desc}` : null; })(),
+        synergy: (() => {
+          const syn = RELIC_SYNERGIES.find(x => x.pair.includes(r.id) && x.pair.some(id => id !== r.id && ownedRelics.has(id)));
+          return syn ? `★ SYNERGY — ${syn.desc}` : null;
+        })(),
         rarity: EPIC_RELICS.has(r.id) ? 'epic' : 'rare',
         iconKey: r.icon,
         color: DRAFT_COLORS.relic,
         payload: { relicId: r.id },
       },
-      weight: 1.6,
+      weight: 1.55,
       immediate: true,
     });
   }
@@ -2345,7 +2566,7 @@ export function generateDraftChoices(ctx = {}) {
           color: DRAFT_COLORS.ability,
           payload: { abilityId: a.id, unlock: true },
         },
-        weight: raid >= 2 ? 1.7 : 0.9,
+        weight: raid >= 2 ? 1.5 : 0.8,
         immediate: true,
       });
     } else {
@@ -2362,28 +2583,28 @@ export function generateDraftChoices(ctx = {}) {
           color: DRAFT_COLORS.ability,
           payload: { abilityId: a.id, cdPct: 0.20, dmgPct: 0.25 },
         },
-        weight: 0.95,
+        weight: 0.85,
         immediate: true,
       });
     }
   }
 
-  // 6. Economy cards (max 1 per draft)
-  const coinAmt = 110 + raid * 25;
+  // 6. Economy / Keep cards (max 1 per draft; coins are Keep repair/fortify only)
+  const coinAmt = 90 + raid * 20;
   pool.push({
     card: {
       id: 'econ_coins',
       category: 'economy',
-      tag: 'ECONOMY',
-      title: 'War Chest',
-      subtitle: `+${coinAmt} Coins`,
-      desc: `Claim ${coinAmt} coins immediately for builds and upgrades.`,
+      tag: 'KEEP',
+      title: 'Keep Treasury',
+      subtitle: `+${coinAmt} Keep Coins`,
+      desc: `Claim ${coinAmt} coins for Keep repair and fortify between raids.`,
       rarity: 'common',
       iconKey: 'coin',
       color: DRAFT_COLORS.economy,
       payload: { coins: coinAmt },
     },
-    weight: 1.15,
+    weight: 0.9,
     immediate: true,
   });
 
@@ -2391,36 +2612,58 @@ export function generateDraftChoices(ctx = {}) {
     card: {
       id: 'econ_keep',
       category: 'economy',
-      tag: 'ECONOMY',
+      tag: 'KEEP',
       title: 'Masonry Crew',
-      subtitle: '+10 Max HP · Heal 25',
-      desc: 'Fortify the Keep: +10 max HP and repair 25 HP immediately.',
+      subtitle: '+15 Max HP · Heal 30',
+      desc: 'Fortify the Keep: +15 max HP and repair 30 HP immediately.',
       rarity: 'common',
       iconKey: 'heart',
       color: DRAFT_COLORS.economy,
-      payload: { heal: 25, maxHp: 10 },
+      payload: { heal: 30, maxHp: 15 },
     },
-    weight: 0.95,
+    weight: 1.0,
     immediate: true,
   });
 
-  const surgeCoins = 75 + raid * 15;
+  const surgeCoins = 65 + raid * 15;
   pool.push({
     card: {
       id: 'econ_surge',
       category: 'economy',
-      tag: 'ECONOMY',
+      tag: 'KEEP',
       title: 'Arcane Cache',
       subtitle: `+${surgeCoins}c · Reset CDs`,
-      desc: `Gain ${surgeCoins} coins and recharge all active abilities now.`,
+      desc: `Gain ${surgeCoins} Keep coins and recharge all active abilities now.`,
       rarity: 'rare',
       iconKey: 'surge',
       color: DRAFT_COLORS.economy,
       payload: { coins: surgeCoins, chargeAbilities: true },
     },
-    weight: 0.85,
+    weight: 0.75,
     immediate: true,
   });
+
+  // 7. Cursed pacts (occasional from Raid 2+, max 1 per draft, clear upside + downside)
+  for (const cu of CURSED_CARDS) {
+    if (ownedCurses.has(cu.id)) continue;
+    cursedEntries.push({
+      card: {
+        id: `cursed_${cu.id}`,
+        category: 'cursed',
+        tag: 'CURSED',
+        title: cu.name,
+        subtitle: `${cu.upside} · ⚠ ${cu.downside}`,
+        desc: cu.desc,
+        synergy: `CURSED PACT — Upside: ${cu.upside} | Downside: ${cu.downside}`,
+        rarity: 'cursed',
+        iconKey: cu.icon,
+        color: DRAFT_COLORS.cursed,
+        payload: { curseId: cu.id },
+      },
+      weight: 1.0,
+      immediate: true,
+    });
+  }
 
   const picked = [];
   const usedIds = new Set();
@@ -2434,31 +2677,43 @@ export function generateDraftChoices(ctx = {}) {
     return true;
   };
 
+  // Guarantee reliable weapon progression in every draft:
+  // - Raid 1: guarantees 1 weapon upgrade AND 1 new weapon (if available)
+  // - Raid 2+: guarantees at least 1 weapon_upgrade (or new_weapon if all owned maxed)
+  if (raid === 1) {
+    if (upgradeEntries.length > 0) {
+      const fresh = upgradeEntries.filter((e) => !prevIds.has(e.card.id));
+      addEntry(pickWeightedEntry(fresh.length ? fresh : upgradeEntries, rng));
+    }
+    if (weaponEntries.length > 0) {
+      const fresh = weaponEntries.filter((e) => !prevIds.has(e.card.id));
+      addEntry(pickWeightedEntry(fresh.length ? fresh : weaponEntries, rng));
+    }
+  } else {
+    const primaryPool = upgradeEntries.length > 0 ? upgradeEntries : weaponEntries;
+    if (primaryPool.length > 0) {
+      const fresh = primaryPool.filter((e) => !prevIds.has(e.card.id));
+      addEntry(pickWeightedEntry(fresh.length ? fresh : primaryPool, rng));
+    }
+    // Occasional CURSED card (~32% chance from Raid 2+)
+    if (cursedEntries.length > 0 && rng() < 0.32) {
+      const freshCurses = cursedEntries.filter((e) => !prevIds.has(e.card.id));
+      addEntry(pickWeightedEntry(freshCurses.length ? freshCurses : cursedEntries, rng));
+    }
+  }
+
   const candidatesFor = (list, allowPrev, allowDupCat, limitRepeatCats = true) =>
     list.filter((e) => {
       const { id, category } = e.card;
       if (usedIds.has(id)) return false;
       if (category === 'economy' && (catCounts.economy || 0) >= 1) return false;
       if (category === 'add_spot' && (catCounts.add_spot || 0) >= 1) return false;
+      if (category === 'cursed' && (catCounts.cursed || 0) >= 1) return false;
       if (!allowPrev && prevIds.has(id)) return false;
       if (!allowDupCat && (catCounts[category] || 0) >= 1) return false;
       if (limitRepeatCats && category === 'new_weapon' && (catCounts.new_weapon || 0) >= 1) return false;
       return true;
     });
-
-  // Raid 1 clear guarantees BOTH a new_weapon AND +1 Weapon Spot
-  if (raid === 1) {
-    if (weaponEntries.length > 0) {
-      const freshWeapons = weaponEntries.filter((e) => !prevIds.has(e.card.id));
-      const choice = pickWeightedEntry(freshWeapons.length ? freshWeapons : weaponEntries, rng);
-      addEntry(choice);
-    }
-    if (spotOneEntry) addEntry(spotOneEntry);
-  } else if (!ctx.seenSpotCard && raid <= 3 && spotEntries.length > 0) {
-    const freshSpots = spotEntries.filter((e) => !prevIds.has(e.card.id));
-    const choice = pickWeightedEntry(freshSpots.length ? freshSpots : spotEntries, rng);
-    addEntry(choice);
-  }
 
   // Fill remaining slots up to 3 respecting uniqueness, reroll avoidance & category variety
   const tiers = [
@@ -2482,18 +2737,6 @@ export function generateDraftChoices(ctx = {}) {
     if (!added) break;
   }
 
-  // Ensure at least 1 card is immediately usable right now
-  if (picked.length > 0 && !picked.some((e) => e.immediate)) {
-    const immPool = pool.filter(
-      (e) => e.immediate && !usedIds.has(e.card.id)
-        && (e.card.category !== 'economy' || (catCounts.economy || 0) < 1)
-        && (e.card.category !== 'add_spot' || (catCounts.add_spot || 0) < 1)
-    );
-    const immFresh = immPool.filter((e) => !prevIds.has(e.card.id));
-    const replacement = pickWeightedEntry(immFresh.length ? immFresh : immPool, rng);
-    if (replacement) picked[picked.length - 1] = replacement;
-  }
-
   // Shuffle presentation order using rng
   for (let i = picked.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -2503,13 +2746,15 @@ export function generateDraftChoices(ctx = {}) {
   }
 
   return picked.map((e) => {
+    if (e.card.category === 'cursed') {
+      return applyRarityToCard(e.card, 'cursed', raid, remainingSpots, ctx);
+    }
     const rolled = rollDraftRarity(raid, rng);
     const baseRank = { common: 0, rare: 1, epic: 2, legendary: 3 }[e.card.rarity] || 0;
     const rollRank = { common: 0, rare: 1, epic: 2, legendary: 3 }[rolled] || 0;
-    // Epic relics stay at least rare, and rolled rarity can promote up to legendary
     const finalRarity = e.card.category === 'relic' && baseRank >= 2 && rollRank === 0
       ? 'rare'
       : rolled;
-    return applyRarityToCard(e.card, finalRarity, raid, remainingSpots);
+    return applyRarityToCard(e.card, finalRarity, raid, remainingSpots, ctx);
   });
 }

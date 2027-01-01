@@ -215,6 +215,8 @@ const ENEMY_STYLE = {
   boss: { tunic: '#522d34', accent: '#e6be52', eye: '#f46e46', bodyW: 12.4, big: 1 },
   splitter: { tunic: '#4a3c36', accent: '#e06a30', eye: '#f4b242', bodyW: 11.4, big: 1 },
   healer: { tunic: '#446040', accent: '#98cc70', eye: '#c8f0a8', bodyW: 9.4 },
+  flying: { tunic: '#385670', accent: '#78d4ff', eye: '#e8f7ff', bodyW: 8.8 },
+  burrower: { tunic: '#5c4430', accent: '#c48f5a', eye: '#f0cc78', bodyW: 10.6 },
 };
 
 function behaviorOf(enemy) {
@@ -222,10 +224,12 @@ function behaviorOf(enemy) {
   if (ENEMY_STYLE[b]) return b;
   const id = String((enemy && enemy.id) || '').toLowerCase();
   if (/boss|king|lord|giant|champion|leviathan|titan|pharaoh/.test(id)) return 'boss';
+  if (/sky|fly|wing|bat|harpy/.test(id)) return 'flying';
+  if (/burrow|mole|digger|tunnel/.test(id)) return 'burrower';
   if (/ghost|wraith|spirit|spect|phantom|shade|jelly/.test(id)) return 'ghost';
   if (/necro|mage|priest|cult|lich|warlock/.test(id)) return 'necro';
   if (/shaman|healer/.test(id)) return 'healer';
-  if (/golem|splitter/.test(id)) return 'splitter';
+  if (/golem|splitter|carrier/.test(id)) return 'splitter';
   if (/bomb|barrel|keg|powder|explod/.test(id)) return 'bomber';
   if (/shield|guard|tower|warden/.test(id)) return 'shield';
   if (/brute|ogre|hulk|heavy|yeti/.test(id)) return 'brute';
@@ -285,14 +289,46 @@ function drawEnemyFrame(ctx, ox, behavior, frame, tint, id, opts) {
       poly(ctx, [[cx + 3.6, 17 + bob], [cx + 5.6, 12.6 + bob], [cx + 1.8, 15.6 + bob]], m);
     }
   }
+  if (behavior === 'flying') {
+    // Ground shadow offset below + animated bat-wing silhouette so flying reads unmistakably
+    const flap = [0, -3.2, -1.2, 2.2][frame];
+    ell(ctx, cx, 36.5, 6.2, 2.4, 'rgba(6,10,16,0.42)');
+    poly(ctx, [[cx - 3.2, 19 + bob], [cx - 13.5, 13.5 + flap + bob], [cx - 11.5, 22.5 + flap * 0.4 + bob], [cx - 4.2, 23 + bob]], '#385670', OUTLINE, 1);
+    poly(ctx, [[cx + 3.2, 19 + bob], [cx + 13.5, 13.5 + flap + bob], [cx + 11.5, 22.5 + flap * 0.4 + bob], [cx + 4.2, 23 + bob]], '#385670', OUTLINE, 1);
+    poly(ctx, [[cx - 5, 18.5 + bob], [cx - 11.5, 15.2 + flap + bob], [cx - 8.5, 20 + bob]], '#78d4ff');
+    poly(ctx, [[cx + 5, 18.5 + bob], [cx + 11.5, 15.2 + flap + bob], [cx + 8.5, 20 + bob]], '#78d4ff');
+  } else if (behavior === 'burrower') {
+    // Earthy dirt-mound collar + wide digging claws
+    ell(ctx, cx, 29.5, 8.6, 3.6, '#6e4e32', OUTLINE, 1);
+    ell(ctx, cx, 28.5, 6.5, 2.4, '#a67a4e');
+    poly(ctx, [[cx - 5.5, 25 + bob], [cx - 9.2, 26.8 + bob], [cx - 5.2, 28 + bob]], '#e2cfa8', OUTLINE, 0.9);
+    poly(ctx, [[cx + 5.5, 25 + bob], [cx + 9.2, 26.8 + bob], [cx + 5.2, 28 + bob]], '#e2cfa8', OUTLINE, 0.9);
+  }
   if (behavior === 'boss') {
     poly(ctx, [[cx - 4, 14 + bob], [cx - 4, 9.5 + bob], [cx - 1.6, 12 + bob], [cx, 8.8 + bob], [cx + 1.6, 12 + bob], [cx + 4, 9.5 + bob], [cx + 4, 14 + bob]], '#f2b81e');
-  } else if (behavior === 'armored' || behavior === 'shield') {
+  } else if (behavior === 'shield') {
+    // Clear flat front buckler shield plate + helm
+    ctx.beginPath(); ctx.arc(cx, 19 + bob, 4.3 * big, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.lineTo(cx + 4.3 * big, 18 + bob); ctx.lineTo(cx - 4.3 * big, 18 + bob); ctx.closePath();
+    ctx.fillStyle = '#9fb6c9'; ctx.fill();
+    rrect(ctx, cx + 2.5, 20.5 + bob, 4.4, 8.6, 1.5, '#c4d4e2', OUTLINE, 1);
+  } else if (behavior === 'armored') {
     ctx.beginPath(); ctx.arc(cx, 19 + bob, 4.3 * big, Math.PI * 1.05, Math.PI * 1.95);
     ctx.lineTo(cx + 4.3 * big, 18 + bob); ctx.lineTo(cx - 4.3 * big, 18 + bob); ctx.closePath();
     ctx.fillStyle = '#c9d2da'; ctx.fill();
-  } else if (behavior === 'necro' || behavior === 'healer') {
+  } else if (behavior === 'healer') {
+    // Priority-target emerald cross crest above head
+    ctx.fillStyle = '#6ee08a';
+    ctx.fillRect(cx - 1.3, 9.2 + bob, 2.6, 6.8);
+    ctx.fillRect(cx - 3.4, 11.3 + bob, 6.8, 2.6);
+  } else if (behavior === 'necro') {
     poly(ctx, [[cx - 3.6, 16.5 + bob], [cx + 3.6, 16.5 + bob], [cx + 1, 10.5 + bob]], '#d8c8f2');
+  } else if (behavior === 'ghost') {
+    // Pale spectral aura ring
+    circ(ctx, cx, 21 + bob, 6.5, 'rgba(180,235,255,0.28)');
+  } else if (behavior === 'splitter') {
+    // Armored carrier shell bands
+    rrect(ctx, cx - 5.2, 22 + bob, 10.4, 5.5, 2, '#e07a38', OUTLINE, 1);
   }
   ctx.restore();
 }
@@ -1838,6 +1874,9 @@ const FALLBACK_ENEMIES = [
   { id: 'goblin_raider', behavior: 'runner' }, { id: 'swamp_shaman', behavior: 'healer' },
   // Desert
   { id: 'scarab_swarm', behavior: 'runner' }, { id: 'dune_pharaoh', behavior: 'boss' },
+  // Special late-stage enemies
+  { id: 'sky_imp', behavior: 'flying' }, { id: 'burrower', behavior: 'burrower' },
+  { id: 'armored_carrier', behavior: 'splitter' },
 ];
 
 const FALLBACK_WEAPONS = [
@@ -3452,6 +3491,28 @@ function drawMesaSurfacePattern(ctx, worldW, worldH, surface, pal, rand) {
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 14 + rand() * 18, y - 6 + rand() * 14);
       ctx.lineTo(x + 8 + rand() * 16, y + 10 + rand() * 12); ctx.stroke();
     }
+  } else if (pat === 'roof_tiles') {
+    // Architectural terracotta/slate roof rows & mortar seams (Old Quarter Rooftops)
+    ctx.strokeStyle = alpha(toneA, aBase * 1.25);
+    ctx.lineWidth = 1.4;
+    for (let y = 14; y < worldH; y += 22) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(worldW, y);
+      ctx.stroke();
+      for (let x = ((y / 22) % 2) * 16; x < worldW; x += 32) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + 22);
+        ctx.stroke();
+      }
+    }
+    for (let i = 0; i < Math.round(48 * dens); i++) {
+      const x = Math.floor(rand() * (worldW / 32)) * 32;
+      const y = Math.floor(rand() * (worldH / 22)) * 22;
+      ctx.fillStyle = alpha(rand() < 0.5 ? toneA : toneB, aBase * 0.9);
+      ctx.fillRect(x + 2, y + 2, 28, 18);
+    }
   } else {
     // moss_slabs (jungle / flooded crypts)
     for (let i = 0; i < Math.round(34 * dens); i++) {
@@ -3583,6 +3644,42 @@ function drawMesaCrystal(ctx, x, y, s, rand, pal) {
   shard(-4, 11 + rand() * 3, 3.0, -2.0, cDark);
   shard(4, 10 + rand() * 3, 2.8, -1.15, cMain);
   shard(0, 15 + rand() * 4, 3.6, -Math.PI / 2, cHi);
+  ctx.restore();
+}
+
+function drawForestStump(ctx, x, y, s, rand) {
+  ell(ctx, x, y + 8 * s, 12 * s, 4 * s, 'rgba(14,18,10,0.26)');
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  rrect(ctx, -9, -3, 18, 10, 3, '#5c422c', OUTLINE, 1.4);
+  ell(ctx, 0, -3, 9, 4.5, '#b89464', OUTLINE, 1.3);
+  ell(ctx, 0, -3, 5, 2.3, '#8f6c42');
+  if (rand() < 0.6) {
+    circ(ctx, 8, 5, 3.2, '#4d7c36', OUTLINE, 1);
+    circ(ctx, -8, 4, 2.6, '#5c8c42', OUTLINE, 1);
+  }
+  ctx.restore();
+}
+
+function drawCityChimney(ctx, x, y, s) {
+  ell(ctx, x, y + 9 * s, 11 * s, 3.5 * s, 'rgba(12,10,10,0.28)');
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  rrect(ctx, -8, -10, 16, 17, 2, '#6a5248', OUTLINE, 1.4);
+  rrect(ctx, -10, -13, 20, 4.5, 1.5, '#8c6c5c', OUTLINE, 1.3);
+  ctx.fillStyle = '#241e1c';
+  ctx.fillRect(-5, -11.5, 10, 2);
+  ctx.restore();
+}
+
+function drawCitySkylight(ctx, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  rrect(ctx, -12, -8, 24, 16, 2, '#484440', OUTLINE, 1.4);
+  rrect(ctx, -9.5, -5.5, 19, 11, 1, '#58788a', OUTLINE, 1);
+  ctx.strokeStyle = '#363230';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(0, -5.5); ctx.lineTo(0, 5.5);
+  ctx.moveTo(-9.5, 0); ctx.lineTo(9.5, 0);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -3772,8 +3869,60 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   const ctx = c.getContext('2d');
 
   // -- Layer 1: Pure crisp flat dark channel floor (horde river readability is king)
+  const terrainType = map.terrainType || 'mesa';
   ctx.fillStyle = pal.path;
   ctx.fillRect(0, 0, SW, SH);
+
+  // Subtle flat terrain-specific channel floor texture (low contrast so horde pops 100%)
+  ctx.save();
+  ctx.scale(SS, SS);
+  if (terrainType === 'islands') {
+    // Deep ocean wave dashes (flat, crisp, no gradients)
+    ctx.strokeStyle = 'rgba(120,205,220,0.16)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 140; i++) {
+      const wx = rand() * worldW, wy = rand() * worldH;
+      const wl = 16 + rand() * 24;
+      ctx.beginPath();
+      ctx.moveTo(wx, wy);
+      ctx.lineTo(wx + wl, wy);
+      ctx.stroke();
+    }
+  } else if (terrainType === 'forest') {
+    // Packed earthy dirt trail pebble specks
+    for (let i = 0; i < 200; i++) {
+      const px = rand() * worldW, py = rand() * worldH;
+      circ(ctx, px, py, 1.4 + rand() * 2.2, rand() < 0.5 ? 'rgba(92,68,48,0.28)' : 'rgba(18,12,8,0.32)');
+    }
+  } else if (terrainType === 'city') {
+    // Dark flat cobblestone street grid
+    ctx.strokeStyle = 'rgba(90,98,118,0.16)';
+    ctx.lineWidth = 1.2;
+    for (let y = 0; y < worldH; y += 26) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(worldW, y); ctx.stroke();
+      for (let x = ((y / 26) % 2) * 18; x < worldW; x += 36) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 26); ctx.stroke();
+      }
+    }
+  } else if (terrainType === 'icelake') {
+    // Crisp flat ice-crack polylines across frozen lake channel
+    ctx.strokeStyle = 'rgba(155,220,245,0.22)';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 75; i++) {
+      let cx = rand() * worldW, cy = rand() * worldH;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      for (let s = 0; s < 3; s++) {
+        cx += (rand() - 0.5) * 70;
+        cy += (rand() - 0.5) * 70;
+        ctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 
   // -- Plateau Mask: opaque white minus organic spline-width channel circles
   const platMask = mkCanvas(SW, SH);
@@ -3850,7 +3999,22 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   ptCtx.globalCompositeOperation = 'source-over';
 
   // -- Layer 2: Soft stepped drop shadow into channel (zero gradients)
-  const CLIFF_H = Math.round(44 * SS);
+  const CLIFF_H = Math.round((terrainType === 'islands' ? 18 : terrainType === 'forest' ? 22 : terrainType === 'icelake' ? 28 : terrainType === 'city' ? 38 : 44) * SS);
+  if (terrainType === 'islands') {
+    // Crisp flat coastal shallow-water & pale seafoam ring around every island
+    const shoalMask = mesaDilateMask(platMask, Math.round(14 * SS), SW, SH);
+    const shoalTint = mesaTintMask(shoalMask, '#1c5c70', SW, SH);
+    ctx.save();
+    ctx.globalAlpha = 0.65;
+    ctx.drawImage(shoalTint, 0, Math.round(8 * SS));
+    ctx.restore();
+    const foamMask = mesaDilateMask(platMask, Math.round(6 * SS), SW, SH);
+    const foamTint = mesaTintMask(foamMask, '#bce4e6', SW, SH);
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.drawImage(foamTint, 0, Math.round(5 * SS));
+    ctx.restore();
+  }
   const castShadow = mesaTintMask(platMask, '#040910', SW, SH);
   const shAlpha = strata.shadowAlpha ?? 0.32;
   ctx.save();
@@ -3893,23 +4057,42 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   crCtx.drawImage(mesaShiftBand(platMask, CLIFF_H, yFoot, footCol, SW, SH), 0, 0);
   crCtx.restore();
 
-  // Subtle vertical rock-facet grooves strictly masked inside cliffRaw
+  // Subtle vertical rock-facet grooves (or city building windows!) strictly masked inside cliffRaw
   crCtx.save();
-  crCtx.strokeStyle = 'rgba(10,12,18,0.18)';
-  crCtx.lineWidth = 2.2 * SS;
-  crCtx.lineCap = 'round';
-  for (const spline of allSplines) {
-    for (let i = 4; i < spline.length - 4; i += 14) {
-      const s = spline[i];
-      for (const side of [-1, 1]) {
-        const edgeY = s.y + s.ny * side * (s.halfW + 1);
-        const edgeX = s.x + s.nx * side * (s.halfW + 1);
-        // Only south-facing cliff rims (normal pointing toward channel = downward)
-        if (s.ny * side >= -0.25) continue;
-        crCtx.beginPath();
-        crCtx.moveTo(edgeX * SS, (edgeY + 4) * SS);
-        crCtx.lineTo(edgeX * SS, edgeY * SS + CLIFF_H - 5 * SS);
-        crCtx.stroke();
+  if (terrainType === 'city') {
+    // Crisp flat masonry lines & warm amber/dark building windows along south-facing facades
+    for (const spline of allSplines) {
+      for (let i = 4; i < spline.length - 4; i += 10) {
+        const s = spline[i];
+        for (const side of [-1, 1]) {
+          if (s.ny * side >= -0.3) continue;
+          const ex = (s.x + s.nx * side * (s.halfW + 1)) * SS;
+          const ey = (s.y + s.ny * side * (s.halfW + 1)) * SS;
+          const lit = ((i * 7 + (side > 0 ? 3 : 1)) % 5) < 2;
+          crCtx.fillStyle = lit ? '#e8bc5c' : '#262220';
+          crCtx.fillRect(ex - 3.5 * SS, ey + 8 * SS, 7 * SS, 9 * SS);
+          crCtx.fillStyle = lit ? '#c4943c' : '#1b1818';
+          crCtx.fillRect(ex - 3.5 * SS, ey + 21 * SS, 7 * SS, 9 * SS);
+        }
+      }
+    }
+  } else {
+    crCtx.strokeStyle = 'rgba(10,12,18,0.18)';
+    crCtx.lineWidth = 2.2 * SS;
+    crCtx.lineCap = 'round';
+    for (const spline of allSplines) {
+      for (let i = 4; i < spline.length - 4; i += 14) {
+        const s = spline[i];
+        for (const side of [-1, 1]) {
+          const edgeY = s.y + s.ny * side * (s.halfW + 1);
+          const edgeX = s.x + s.nx * side * (s.halfW + 1);
+          // Only south-facing cliff rims (normal pointing toward channel = downward)
+          if (s.ny * side >= -0.25) continue;
+          crCtx.beginPath();
+          crCtx.moveTo(edgeX * SS, (edgeY + 4) * SS);
+          crCtx.lineTo(edgeX * SS, edgeY * SS + CLIFF_H - 5 * SS);
+          crCtx.stroke();
+        }
       }
     }
   }
@@ -3918,6 +4101,46 @@ function drawMesaMapTexture(scene, map, opts = {}) {
 
   ctx.drawImage(cliffRaw, 0, 0);
   ctx.drawImage(platTop, 0, 0);
+
+  // Terrain-specific decorative edge overlays (flat, clear placement boundaries):
+  // - islands: decorative wooden plank bridges crossing 3 narrow water necks
+  // - forest: lush flat tree-wall canopy scallops hugging the outer edge of clearings
+  if (terrainType === 'islands') {
+    ctx.save();
+    ctx.scale(SS, SS);
+    let bridges = 0;
+    for (let ei = 0; ei < routeSplines.length && bridges < 3; ei++) {
+      const sp = routeSplines[ei];
+      if (!sp || sp.length < 18) continue;
+      const s = sp[Math.floor(sp.length * 0.52)];
+      if (Math.hypot(s.x - keepPos[0], s.y - keepPos[1]) < 180) continue;
+      if (s.y < 190 || s.y > worldH - 220) continue;
+      drawBridge(ctx, s.x, s.y, Math.atan2(s.ty, s.tx));
+      bridges++;
+    }
+    ctx.restore();
+  } else if (terrainType === 'forest') {
+    ctx.save();
+    ctx.scale(SS, SS);
+    // Flat layered pine/oak canopy trees ringing the clearing border (strictly outside channel!)
+    for (const sp of routeSplines) {
+      for (let i = 6; i < sp.length - 6; i += 13) {
+        const s = sp[i];
+        for (const side of [-1, 1]) {
+          const tx = s.x + s.nx * side * (s.halfW + 10);
+          const ty = s.y + s.ny * side * (s.halfW + 10);
+          if (tx < 20 || ty < 20 || tx > worldW - 20 || ty > worldH - 20) continue;
+          if (Math.hypot(tx - keepPos[0], ty - keepPos[1]) < 130) continue;
+          if (distToSplineSamples(allSplines, tx, ty).signedClearance < 5) continue;
+          const r = 11 + ((i * 5 + (side > 0 ? 3 : 0)) % 6);
+          circ(ctx, tx, ty + 3, r, '#1d3218');
+          circ(ctx, tx, ty, r * 0.92, (i + side) % 2 === 0 ? '#2f5228' : '#3d6630', OUTLINE, 1.1);
+          circ(ctx, tx - r * 0.22, ty - r * 0.22, r * 0.42, '#5a8844');
+        }
+      }
+    }
+    ctx.restore();
+  }
 
   // -- Layer 4: Gate portals, Keep surroundings, and small mesa-top biome props
   const anchors = {
@@ -4044,6 +4267,9 @@ function drawMesaMapTexture(scene, map, opts = {}) {
       case 'rock':        drawMesaRock(ctx, x, y, sc, rand, pal); break;
       case 'ruin_pillar': drawMesaRuinPillar(ctx, x, y, sc, rand, env.gate); break;
       case 'crystal':     drawMesaCrystal(ctx, x, y, sc, rand, pal); break;
+      case 'stump':       drawForestStump(ctx, x, y, sc, rand); break;
+      case 'chimney':     drawCityChimney(ctx, x, y, sc); break;
+      case 'skylight':    drawCitySkylight(ctx, x, y, sc); break;
       case 'torch':
         drawMesaTorch(ctx, x, y, sc, env.keepDecor);
         anchors.torches.push({

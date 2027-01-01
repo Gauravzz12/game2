@@ -11,7 +11,7 @@ import {
   UNIQUE_ATTACK_LEVEL, weaponUniqueAttack, ELEMENTAL_COMBOS, ABILITY_KILL_CHARGE,
   weaponUpgradeCost, weaponMetaUnlocked, weaponsUnlockingAtWave,
   ELITE_MODS, RUN_CONFIG, RELICS, WEAPON_EVOLUTIONS, WEAPON_EVOLUTIONS_T2,
-  generateDraftChoices,
+  generateDraftChoices, specialDamageMultiplier,
 } from '../src/data/gameData.js';
 import { metaEffects } from '../src/game/save.js';
 
@@ -372,6 +372,7 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
         elite, isBoss, isMini,
         slowMul: 1, slowUntil: 0, stunUntil: 0,
         dotDps: 0, dotUntil: 0, shieldUntil: 0, eliteTimer: 3,
+        burrowed: false, burrowTimer: def.behavior === 'burrower' ? 2.5 : 0,
         dead: false,
       });
     };
@@ -418,8 +419,10 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
       if (e.dead) return;
       let d = rawAmt;
       if (time < e.shieldUntil) d *= 0.35;
-      if (e.def.behavior === 'ghost' && (src === 'stream' || src === 'shell' || src === 'sniper' || src === 'gatling' || src === 'scatter')) d *= 0.4;
-      if (e.def.behavior === 'shield' && (src === 'stream' || src === 'sniper' || src === 'gatling')) d *= 0.45;
+      const spec = specialDamageMultiplier(e.def.behavior, src, { burrowed: e.burrowed });
+      if (spec.mul <= 0) return;
+      if (spec.unburrow && e.burrowed) { e.burrowed = false; e.burrowTimer = 3.6; }
+      d *= spec.mul;
       const isChilled = time < e.slowUntil || time < e.stunUntil;
       const isBlast = src === 'aoe' || src === 'shell' || src === 'mortar' || src === 'magma' || src === 'torpedo' || src === 'flak' || src === 'quake' || src === 'nova';
       if (isBlast && isChilled) {
@@ -518,6 +521,10 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
         if (e.elite?.id === 'shielded') {
           e.eliteTimer -= DT;
           if (e.eliteTimer <= 0) { e.eliteTimer = 6.2; e.shieldUntil = time + 2.2; }
+        }
+        if (e.def.behavior === 'burrower') {
+          e.burrowTimer -= DT;
+          if (e.burrowTimer <= 0) { e.burrowed = !e.burrowed; e.burrowTimer = e.burrowed ? 2.2 : 3.0; }
         }
         if (time < e.stunUntil) continue;
         const slow = time < e.slowUntil ? e.slowMul : 1;

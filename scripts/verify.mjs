@@ -10,7 +10,7 @@ import os from 'node:os'
 const require = createRequire(path.join(os.homedir(), 'workspace/prototypes/gdevelop-test/package.json'))
 const { chromium } = require('playwright-core')
 const ROOT = path.dirname(new URL(import.meta.url).pathname)
-const SHOTS = path.join(os.homedir(), 'workspace/your_files/game2-mesa-polish12')
+const SHOTS = path.join(os.homedir(), 'workspace/your_files/game2-mesa-polish13')
 await mkdir(SHOTS, { recursive: true })
 
 let url = process.argv[2]
@@ -198,6 +198,7 @@ const placedAndUx = await page.evaluate(() => {
   g.selectWeapon(null, true)
   return results
 })
+await page.evaluate(() => { const g=window.__game; let placed=null; g.selectedWeapon='ballista'; outer: for(let y=g.worldH-140;y>g.worldH*0.55;y-=28){ for(let x=70;x<g.worldW-70;x+=36){ if(g.placementValid(x,y) && g.tryPlace(x,y)){ placed=g.turrets[g.turrets.length-1]; break outer } } } const t=placed||[...g.turrets].sort((a,b)=>(g.worldToClient(b.x,b.y)?.y||0)-(g.worldToClient(a.x,a.y)?.y||0))[0]; if(t) g.selectTurret(t) }); await page.waitForTimeout(400); await shot('bottom-turret-panel.png')
 console.log('placement, bottom-panel, undo & layout audit:', JSON.stringify(placedAndUx))
 if (placedAndUx.invalidOnPath !== false) throw new Error('path placement was not rejected')
 if (placedAndUx.placed !== 3) throw new Error('expected 3 starter ballistas placed, got ' + placedAndUx.placed)
@@ -648,6 +649,7 @@ const shopAudit = await page.evaluate(() => {
     gemsBefore, simBuyOk, gemsAfterSim, coinBuyOk, gemsAfterCoin, bundleBuyOk, owned, equippedInRun,
   }
 })
+await page.evaluate(()=>window.__game.openShop()); await page.waitForTimeout(400); await shot('shop.png')
 console.log('shop & gems audit:', JSON.stringify(shopAudit))
 if (!shopAudit.hasDemoNotice || !shopAudit.simBuyOk || shopAudit.gemsAfterSim !== shopAudit.gemsBefore + 50) {
   throw new Error('Simulated gem pack buy failed: ' + JSON.stringify(shopAudit))
@@ -668,6 +670,7 @@ const achAudit = await page.evaluate(() => {
   g.ui.hideScreens()
   return { cardCount, gemsBefore, claimed, gemsAfter, claimedAgain }
 })
+await page.evaluate(()=>window.__game.openAchievements()); await page.waitForTimeout(400); await shot('achievements.png')
 console.log('achievements audit:', JSON.stringify(achAudit))
 if (achAudit.cardCount < 10 || !achAudit.claimed || achAudit.gemsAfter <= achAudit.gemsBefore || achAudit.claimedAgain !== false) {
   throw new Error('Achievements check failed: ' + JSON.stringify(achAudit))
@@ -681,6 +684,7 @@ const escStart = await page.evaluate(() => {
   return g.snapshot().escape
 })
 await page.waitForTimeout(750)
+await page.waitForTimeout(800); await shot('horde-escape.png')
 const escEnd = await page.evaluate(() => {
   const g = window.__game
   const moved = g.snapshot().escape
@@ -701,6 +705,150 @@ if (!escEnd.hit2 || !escEnd.afterEnd.ended || escEnd.afterEnd.hp !== 0 || !escEn
   throw new Error('Escape end/result failed: ' + JSON.stringify(escEnd))
 }
 if (escEnd.backState !== 'menu') throw new Error('Escape exit did not return to menu: ' + escEnd.backState)
+
+// 11. New Non-Mesa Maps Audit (islands, forest, city, icelake): load, placement validity, screenshots
+const newMaps = [
+  { id: 'archipelago-isles', shot: 'map-islands.png' },
+  { id: 'whispering-woods',  shot: 'map-forest.png' },
+  { id: 'old-quarter',       shot: 'map-city.png' },
+  { id: 'shattered-lake',    shot: 'map-icelake.png' },
+]
+for (const nm of newMaps) {
+  await page.evaluate((mapId) => window.__game.startRun(mapId), nm.id)
+  await waitFor(`new map ${nm.id}`, st => st.state === 'build' && st.map === nm.id, 20000)
+  await page.waitForTimeout(300)
+  const mapAudit = await page.evaluate(() => {
+    const g = window.__game
+    const edge = g.graphEdges?.[0]
+    const mid = edge?.spline?.[Math.floor((edge.spline.length || 2) / 2)] || { x: g.worldW / 2, y: g.worldH / 2 }
+    const channelRejected = !g.placementValid(mid.x, mid.y)
+    let placed = false
+    for (let y = 320; y < g.worldH - 220 && !placed; y += 44) {
+      for (let x = 90; x < g.worldW - 90 && !placed; x += 48) {
+        if (g.placementValid(x, y)) {
+          g.selectedWeapon = 'ballista'
+          placed = g.tryPlace(x, y)
+        }
+      }
+    }
+    return { map: g.baseMap.id, terrainType: g.baseMap.terrainType, channelRejected, placed, turrets: g.turrets.length }
+  })
+  console.log('new map audit:', JSON.stringify(mapAudit))
+  if (!mapAudit.channelRejected || !mapAudit.placed) {
+    throw new Error(`New map placement audit failed for ${nm.id}: ${JSON.stringify(mapAudit)}`)
+  }
+  await shot(nm.shot)
+}
+
+// 12. Special Enemy Immunity & Counter Damage Audit
+const specialAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.startRun('boot-hill')
+  g.startWave()
+  const spawnTest = (id, opts = {}) => {
+    const def = g.enemies.length >= 0 ? null : null
+    // Lookup enemy via wave / ENEMIES by spawning via internal helper
+    return { id, opts }
+  }
+  // Use engine's spawnEnemy + ENEMIES from a wave mix or direct def lookup via damageEnemy
+  const mkDummy = (behavior, armor = 0, burrowed = false) => ({
+    def: { id: behavior, behavior, armor, hp: 500, damage: 2, scale: 1 },
+    hp: 500, maxHp: 500, armor, burrowed, burrowTimer: 2,
+    dead: false, x: 540, y: 800, slowUntil: 0, stunUntil: 0, shieldUntil: 0,
+    sprite: { setTint() { return this }, setTintMode() { return this }, setAlpha() { return this } },
+    _tintKey: 'patch',
+  })
+  const fly1 = mkDummy('flying')
+  g.damageEnemy(fly1, 100, 'quake')
+  const flyQuakeDmg = 500 - fly1.hp
+
+  const fly2 = mkDummy('flying')
+  g.damageEnemy(fly2, 100, 'stream')
+  const flyBallistaDmg = 500 - fly2.hp
+
+  const bur1 = mkDummy('burrower', 0, true)
+  g.damageEnemy(bur1, 100, 'stream')
+  const burUnderStreamDmg = 500 - bur1.hp
+
+  const bur2 = mkDummy('burrower', 0, true)
+  g.damageEnemy(bur2, 100, 'quake')
+  const burQuakeDmg = 500 - bur2.hp
+  const burForcedSurface = !bur2.burrowed
+
+  const sh1 = mkDummy('shield')
+  g.damageEnemy(sh1, 100, 'stream')
+  const shPierceDmg = 500 - sh1.hp
+  const sh2 = mkDummy('shield')
+  g.damageEnemy(sh2, 100, 'aoe')
+  const shBlastDmg = 500 - sh2.hp
+
+  const gh1 = mkDummy('ghost')
+  g.damageEnemy(gh1, 100, 'stream')
+  const ghPhysDmg = 500 - gh1.hp
+  const gh2 = mkDummy('ghost')
+  g.damageEnemy(gh2, 100, 'zap')
+  const ghZapDmg = 500 - gh2.hp
+
+  return {
+    flyQuakeDmg, flyBallistaDmg,
+    burUnderStreamDmg, burQuakeDmg, burForcedSurface,
+    shPierceDmg, shBlastDmg,
+    ghPhysDmg, ghZapDmg,
+  }
+})
+console.log('special enemy damage audit:', JSON.stringify(specialAudit))
+if (specialAudit.flyQuakeDmg !== 0) throw new Error('Flying should be immune to quake! got ' + specialAudit.flyQuakeDmg)
+if (specialAudit.flyBallistaDmg <= 110) throw new Error('Flying should take bonus anti-air damage from ballista! got ' + specialAudit.flyBallistaDmg)
+if (specialAudit.burUnderStreamDmg >= 40 || specialAudit.burUnderStreamDmg <= 0) throw new Error('Burrowed enemy should take reduced (non-zero) stream damage! got ' + specialAudit.burUnderStreamDmg)
+if (specialAudit.burQuakeDmg <= 140 || !specialAudit.burForcedSurface) throw new Error('Quake should deal bonus damage and unburrow burrower! ' + JSON.stringify(specialAudit))
+if (specialAudit.shPierceDmg >= 60 || specialAudit.shBlastDmg <= 110) throw new Error('Shield counter matrix wrong: ' + JSON.stringify(specialAudit))
+if (specialAudit.ghPhysDmg >= 60 || specialAudit.ghZapDmg <= 110) throw new Error('Ghost counter matrix wrong: ' + JSON.stringify(specialAudit))
+
+// 13. Fun Modes Menu & 3 New Modes Audit (Boss Rush, Endless Night, Daily Challenge)
+const funMenuAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.openFunModes()
+  const cards = [...document.querySelectorAll('.gd-fun-card')].map(el => el.dataset.funId)
+  return { cards }
+})
+console.log('fun modes menu audit:', JSON.stringify(funMenuAudit))
+if (funMenuAudit.cards.length < 4 || !funMenuAudit.cards.includes('boss_rush') || !funMenuAudit.cards.includes('endless_night') || !funMenuAudit.cards.includes('daily_challenge')) {
+  throw new Error('Fun Modes menu missing modes: ' + JSON.stringify(funMenuAudit))
+}
+await page.waitForTimeout(250)
+await shot('fun-modes.png')
+
+for (const modeId of ['boss_rush', 'endless_night', 'daily_challenge']) {
+  const modeAudit = await page.evaluate((mId) => {
+    const g = window.__game
+    const gemsBefore = g.snapshot().gems
+    g.startFunMode(mId)
+    const startedMode = g.snapshot().funMode
+    const startState = g.snapshot().state
+    g.startWave()
+    const inBattle = g.snapshot().state === 'battle'
+    const hasBossInRush = mId === 'boss_rush' ? (g.plan?.boss >= 1) : true
+    g.spawnLeft = 0
+    for (const e of [...g.enemies]) g.killEnemy(e)
+    g.waveCleared()
+    const draftAfterWave1 = g.snapshot().draftOpen
+    const noDraftInEndless = mId === 'endless_night' ? !draftAfterWave1 : true
+    g.finishFunMode(mId !== 'endless_night')
+    const after = g.snapshot()
+    const savedRec = after.funModesSave?.[mId] || {}
+    return {
+      mId, startedMode, startState, inBattle, hasBossInRush, noDraftInEndless,
+      endState: after.state,
+      score: after.funScore,
+      savedBest: savedRec.bestScore || 0,
+      gemsGained: after.gems - gemsBefore,
+    }
+  }, modeId)
+  console.log('fun mode audit:', JSON.stringify(modeAudit))
+  if (modeAudit.startedMode !== modeId || modeAudit.startState !== 'build' || !modeAudit.inBattle || !modeAudit.hasBossInRush || !modeAudit.noDraftInEndless || modeAudit.endState !== 'report' || modeAudit.score <= 0 || modeAudit.savedBest < modeAudit.score || modeAudit.gemsGained <= 0) {
+    throw new Error(`Fun mode ${modeId} audit failed: ${JSON.stringify(modeAudit)}`)
+  }
+}
 
 console.log('page errors:', errors.length ? errors : 'none')
 await browser.close()

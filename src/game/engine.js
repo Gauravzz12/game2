@@ -19,7 +19,8 @@ import {
   WEAPON_EVOLUTIONS, WEAPON_EVOLUTIONS_T2, RELIC_SYNERGIES,
   envConfigFor, raidPhaseAt, computeBuildLean, nextMetaUnlock,
   SHOP_COIN_PACKS, SHOP_GEM_PACKS, SHOP_WEAPON_BUNDLES,
-  ACHIEVEMENTS, achievementStatus,
+  ACHIEVEMENTS, achievementStatus, specialDamageMultiplier,
+  FUN_MODES, getDailyChallenge,
 } from '../data/gameData.js'
 import { createTextures, drawMapTexture, makeKeepTexture, getMapEnvAnchors, ensureTurretTierTexture } from '../art/textures.js'
 import { FX_SHEETS } from '../art/fxManifest.js'
@@ -258,7 +259,11 @@ export class GraveyardGame {
       },
       onPause: () => { this.paused = true; this.sound.stopHorde?.(); this.ui.showPause() },
       onResume: () => { this.paused = false; this._autoPausedByModal = false; this.ui.hidePause() },
-      onRestart: () => { this.paused = false; this._autoPausedByModal = false; this.ui.hidePause(); clearActiveRun(); this.startRun(this.baseMap.id) },
+      onRestart: () => {
+        this.paused = false; this._autoPausedByModal = false; this.ui.hidePause(); clearActiveRun()
+        if (this.funMode) this.startFunMode(this.funMode, { mapId: this.baseMap.id, dateStr: this.funModeMeta?.dateStr })
+        else this.startRun(this.baseMap.id)
+      },
       onQuit: () => {
         if (this.state === 'build') this.persistActiveRun()
         if (this.state === 'escape') this.escape.cleanup()
@@ -302,6 +307,8 @@ export class GraveyardGame {
       onEscapeStart: (mapId) => this.startEscape(mapId),
       onEscapeExit: () => this.exitEscape(),
       onEscapeRestart: () => this.startEscape(this.escape?.mapId || 'boot-hill'),
+      onFunModesOpen: () => this.openFunModes(),
+      onFunModeStart: (modeId, opts) => this.startFunMode(modeId, opts),
       onModalChange: (open) => {
         if (this.state === 'battle') {
           if (open && !this.paused) {
@@ -2096,6 +2103,10 @@ export class GraveyardGame {
     this.ui.hideEscapeHUD?.()
     const baseMap = MAPS.find(m => m.id === mapId) || MAPS[0]
     this.mode = 'run'
+    this.funMode = null
+    this.funModeMeta = null
+    this.funScore = 0
+    this.funWaveStartMs = 0
     this.runRelics = []
     this.runCurses = []
     this.recomputeFx()
@@ -2236,6 +2247,38 @@ export class GraveyardGame {
       }
       if (this.nextRaidMod.speedMul) this.plan.speedMul *= this.nextRaidMod.speedMul
       this.nextRaidMod = null
+    }
+    this.funWaveStartMs = Date.now()
+    if (this.funMode === 'boss_rush') {
+      // Back-to-back unnamed big goblins inside compact escort swarms
+      this.plan.total = 240 + this.wave * 95
+      this.plan.interval = 14 / this.plan.total
+      this.plan.boss = Math.max(1, Math.min(3, Math.floor((this.wave + 1) / 2)))
+      this.plan.miniBoss = this.wave < 5 ? 1 : 2
+      this.plan.bossHpMul = Math.max(0.45, this.plan.bossHpMul * 0.42)
+      this.plan.miniHpMul = this.plan.bossHpMul * 0.45
+      this.plan.event = 'boss'
+    } else if (this.funMode === 'endless_night') {
+      this.plan.speedMul *= 1.06
+      this.plan.total = Math.round(this.plan.total * 1.08)
+      this.plan.interval = Math.max(0.0002, (24 + Math.min(10, this.wave)) / this.plan.total)
+    } else if (this.funMode === 'daily_challenge' && this.funModeMeta?.modifiers) {
+      for (const mod of this.funModeMeta.modifiers) {
+        if (mod.enemySpeedMul) this.plan.speedMul *= mod.enemySpeedMul
+        if (mod.armorAdd) this.plan.armorBonus = (this.plan.armorBonus || 0) + mod.armorAdd
+        if (mod.enemyHpMul) {
+          this.plan.hpMul *= mod.enemyHpMul
+          this.plan.bossHpMul *= mod.enemyHpMul
+          this.plan.miniHpMul *= mod.enemyHpMul
+        }
+        if (mod.countMul) {
+          this.plan.total = Math.round(this.plan.total * mod.countMul)
+          this.plan.interval = Math.max(0.0002, 24 / this.plan.total)
+        }
+        if (mod.earlyFlying && this.wave >= 2 && !this.plan.mix.some(m => m.enemy === 'sky_imp')) {
+          this.plan.mix.push({ enemy: 'sky_imp', weight: 0.16 })
+        }
+      }
     }
     this.waveTotal = this.plan.total
     this.lowHpWarned = false
@@ -2379,11 +2422,107 @@ export class GraveyardGame {
     this.refreshHotbar()
     this.pushHUD()
     this.drawCoverageOverlay()
+
+    if (this.funMode === 'boss_rush') {
+      const elapsedSec = Math.max(1, (Date.now() - (this.funWaveStartMs || Date.now())) / 1000)
+      const roundScore = Math.max(120, Math.round(650 - elapsedSec * 9)) + this.wave * 300
+      this.funScore += roundScore
+      this.coins += 120
+      this.coinsEarned += 120
+      if (this.wave >= 5) {
+        this.endRun(true)
+        return
+      }
+      this.ui.toast?.(`Boss Round ${this.wave} cleared! +${roundScore} pts · +120c`, 'win')
+      this.pushHUD()
+      return
+    }
+    if (this.funMode === 'endless_night') {
+      const roundScore = 250 + this.wave * 75
+      this.funScore += roundScore
+      this.ui.toast?.(`Night Raid ${this.wave} survived! +${roundScore} pts`, 'win')
+      this.pushHUD()
+      return
+    }
+    if (this.funMode === 'daily_challenge') {
+      const roundScore = 220 + this.wave * 60
+      this.funScore += roundScore
+      if (this.wave >= 5) {
+        this.endRun(true)
+        return
+      }
+    }
+
     this.openRewardDraft()
     this.persistActiveRun()
   }
 
-  endRun() {
+  openFunModes() {
+    this.sound.play('click')
+    const daily = getDailyChallenge()
+    this.ui.showFunModes?.(this.save, FUN_MODES, daily)
+  }
+
+  startFunMode(modeId, opts = {}) {
+    if (modeId === 'escape') {
+      this.startEscape(opts?.mapId || 'boot-hill')
+      return
+    }
+    const daily = modeId === 'daily_challenge' ? getDailyChallenge(opts?.dateStr || null) : null
+    const mapId = modeId === 'daily_challenge'
+      ? daily.mapId
+      : (opts?.mapId || (modeId === 'endless_night' ? 'whispering-woods' : 'boot-hill'))
+    this.startRun(mapId)
+    // Fun modes do not restore campaign saved layouts
+    for (const t of [...this.turrets]) {
+      t.sprite?.destroy?.()
+      t.base?.destroy?.()
+      t.badge?.destroy?.()
+    }
+    this.turrets = []
+    this.funMode = modeId
+    this.funModeMeta = daily
+    this.funScore = 0
+    this.funWaveStartMs = Date.now()
+    if (modeId === 'boss_rush') {
+      this.maxSpots = 6
+      this.coins = 220
+      this.runWeapons = ['ballista', 'cannon', 'frost', 'tesla', 'rail']
+      for (const wid of this.runWeapons) this.weaponLevels[wid] = Math.max(this.weaponLevels[wid] || 1, 3)
+      this.ui.showBanner?.('BOSS RUSH', '5 TIMED BOSS ROUNDS · FULL STARTER KIT', 'wave')
+    } else if (modeId === 'endless_night') {
+      this.maxSpots = 8
+      this.coins = 240
+      this.fx.coinPct = (this.fx.coinPct || 0) + 0.25
+      this.runWeapons = ['ballista', 'cannon', 'frost', 'gatling', 'flamer', 'tesla']
+      for (const wid of this.runWeapons) this.weaponLevels[wid] = Math.max(this.weaponLevels[wid] || 1, 2)
+      this.ui.showBanner?.('ENDLESS NIGHT', 'NO DRAFTS · SURVIVE ESCALATING RAIDS', 'wave')
+    } else if (modeId === 'daily_challenge') {
+      this.maxSpots = Math.max(3, this.maxSpots + 1)
+      this.coins = Math.max(this.coins, 130)
+      this.runWeapons = ['ballista', 'cannon', 'frost']
+      for (const wid of this.runWeapons) this.weaponLevels[wid] = Math.max(this.weaponLevels[wid] || 1, 1)
+      for (const mod of daily.modifiers || []) {
+        if (mod.spotDelta) this.maxSpots = Math.max(3, this.maxSpots + mod.spotDelta)
+        if (mod.dmgMul) this.fx.damagePct = (this.fx.damagePct || 0) + (mod.dmgMul - 1)
+        if (mod.rateMul) this.fx.ratePct = (this.fx.ratePct || 0) + (mod.rateMul - 1)
+        if (mod.coinMul) this.fx.coinPct = (this.fx.coinPct || 0) + (mod.coinMul - 1)
+      }
+      const modNames = (daily.modifiers || []).map(m => m.name).join(' + ')
+      this.ui.showBanner?.(`DAILY ${daily.dateStr}`, `${daily.mapName.toUpperCase()} · ${modNames}`, 'wave')
+    }
+    this.selectedWeapon = this.runWeapons[0] || 'ballista'
+    this.refreshHotbar()
+    this.pushHUD()
+    this.drawCoverageOverlay()
+  }
+
+  finishFunMode(victory = false) {
+    if (!this.funMode) return
+    this.endRun(!!victory)
+  }
+
+  endRun(victory = false) {
     this.dismissToast()
     // Sound-never-stops fix: kill the horde bed/squeaks the moment the run
     // ends (was: bed kept swelling under the report, even minimised).
@@ -2415,9 +2554,46 @@ export class GraveyardGame {
     this.metaEarned += consolation
     this.save.meta += consolation
     this.save.stats.kills += this.kills
+    let funSummary = null
+    if (this.funMode) {
+      const modeDef = FUN_MODES.find(m => m.id === this.funMode)
+      const finalScore = Math.max(
+        10,
+        Math.round((this.funScore || 0) + this.kills * 2 + this.wave * 100 + (victory ? Math.round(this.health) * 15 : 0))
+      )
+      this.funScore = finalScore
+      this.save.funModes = this.save.funModes || {}
+      const rec = this.save.funModes[this.funMode] || { bestScore: 0, bestWave: 0, wins: 0 }
+      const isFunBest = finalScore > (rec.bestScore || 0)
+      if (isFunBest) rec.bestScore = finalScore
+      if (this.wave > (rec.bestWave || 0)) rec.bestWave = this.wave
+      if (victory) rec.wins = (rec.wins || 0) + 1
+      if (this.funMode === 'daily_challenge' && this.funModeMeta?.dateStr) {
+        rec.lastDate = this.funModeMeta.dateStr
+      }
+      this.save.funModes[this.funMode] = rec
+      const funGems = this.funMode === 'daily_challenge'
+        ? (victory ? 20 : Math.min(8, Math.max(2, Math.floor(finalScore / 250))))
+        : this.funMode === 'boss_rush'
+          ? (victory ? 18 : Math.min(10, Math.max(2, Math.floor(finalScore / 300))))
+          : Math.min(15, Math.max(2, Math.floor(finalScore / 250)))
+      const funCoins = victory ? (this.funMode === 'daily_challenge' ? 120 : 100) : Math.max(25, Math.min(80, Math.round(finalScore / 15)))
+      this.save.gems = (this.save.gems || 0) + funGems
+      this.save.bonusRunCoins = (this.save.bonusRunCoins || 0) + funCoins
+      funSummary = {
+        id: this.funMode,
+        name: modeDef?.name || this.funMode,
+        score: finalScore,
+        bestScore: rec.bestScore,
+        isNewBest: isFunBest,
+        gems: funGems,
+        bonusCoins: funCoins,
+        dateStr: this.funModeMeta?.dateStr || null,
+      }
+    }
     storeSave(this.save)
     this.checkAchievements()
-    this.sound.play(isNewBest && this.wave > 1 ? 'victory' : 'defeat')
+    this.sound.play((victory || (isNewBest && this.wave > 1)) ? 'victory' : 'defeat')
     this.sound.startMusic('menu')
     const nextMeta = nextMetaUnlock(this.save, META_UPGRADES)
     const topLeak = Object.entries(this.leakBy || {}).sort((a, b) => b[1] - a[1])[0]?.[0] || null
@@ -2444,7 +2620,8 @@ export class GraveyardGame {
         : 'Suggestion: Upgrade core weapons to Lv5 to unlock Drag-Merge tiers and Mastery powers.'
     })()
     this.lastReport = {
-      victory: false,
+      victory: !!victory,
+      funMode: funSummary,
       raid: this.wave,
       waves: this.wave,
       bestRaid,
@@ -5013,8 +5190,14 @@ export class GraveyardGame {
     }[def.behavior]
     const useMapPatch = !variantTintPre && def.id !== 'golden_skeleton'
     const mapPatchKey = 'enemy_patch_' + (this.baseMap?.id || this.map?.id || 'boot-hill')
-    const sprite = this.acquireEnemySprite(
-      useMapPatch && this.scene.textures.exists(mapPatchKey) ? mapPatchKey : 'enemy_patch', sx, sy)
+    const isSpecialSilhouette = def.behavior === 'flying' || def.behavior === 'burrower' || def.behavior === 'healer' || def.behavior === 'shield' || def.behavior === 'ghost' || def.behavior === 'splitter'
+    const specialTexKey = 'enemy_' + def.id
+    const chosenTexKey = (isSpecialSilhouette && this.scene.textures.exists(specialTexKey))
+      ? specialTexKey
+      : (useMapPatch && this.scene.textures.exists(mapPatchKey) ? mapPatchKey : 'enemy_patch')
+    const sprite = this.acquireEnemySprite(chosenTexKey, sx, sy)
+    if (def.behavior === 'flying') sprite.setDepth(9.15)
+    else sprite.setDepth(9)
     const isStandard = !this.demoMode && def.behavior !== 'boss' && def.id !== 'golden_skeleton'
     let elite = null
     const effEliteChance = (this.plan?.eliteChance || 0) * (this.raidPhase?.eliteMul || 1)
@@ -5067,11 +5250,13 @@ export class GraveyardGame {
       slowMul: 1, slowUntil: 0, stunUntil: 0, turnUntil: 0,
       dotDps: 0, dotUntil: 0, dotKind: null, abilityTimer: 2 + Math.random() * 2,
       eliteTimer: 2.5 + Math.random() * 3.5, shieldUntil: 0,
+      burrowed: false, burrowTimer: def.behavior === 'burrower' ? (2.2 + Math.random() * 1.4) : 0,
       dead: false, golden: false,
       flashing: false, flashUntil: 0,
       _animPaused: false, _flipX: false, _tintKey: 'patch', _patchTint: patchTint,
     }
     if (def.behavior === 'ghost') sprite.setAlpha(0.68)
+    else sprite.setAlpha(1)
     this.enemies.push(e)
     this._gridDirty = true
     return e
@@ -5408,8 +5593,8 @@ export class GraveyardGame {
           e._tintKey = tintKey
         }
       }
-      // road traps (burrow pits, whirlpools, briar snares)
-      for (const pit of pits) {
+      // road traps (burrow pits, whirlpools, briar snares) — flying enemies soar right over them
+      if (e.def.behavior !== 'flying') for (const pit of pits) {
         if (pit.filled < pit.capacity && dist2(e.x, e.y, pit.x, pit.y) < pit.radius ** 2) {
           pit.filled++
           const burstCol = pit.trapKind === 'whirlpool' ? 0x6caab8 : pit.trapKind === 'briar' ? 0x5c7c44 : 0x8a6b48
@@ -5432,6 +5617,19 @@ export class GraveyardGame {
         }
       }
       if (e.dead) continue
+      // burrower cycle: periodically dives underground (heavy resist) & surfaces
+      if (e.def.behavior === 'burrower' && !this.demoMode) {
+        e.burrowTimer -= dt
+        if (e.burrowTimer <= 0) {
+          e.burrowed = !e.burrowed
+          e.burrowTimer = e.burrowed ? 2.2 : 3.0
+          e.sprite.setAlpha(e.burrowed ? 0.42 : 1)
+          if (this.time - (this._lastBurrowFx || 0) > 0.25) {
+            this._lastBurrowFx = this.time
+            this.burst(e.x, e.y + 4, 0x8f6b44, 5, 75)
+          }
+        }
+      }
       // necromancer aura: revive a corpse nearby
       if (e.def.behavior === 'necro' && !this.demoMode) {
         e.abilityTimer -= dt
@@ -5689,11 +5887,28 @@ export class GraveyardGame {
   }
 
   damageEnemy(e, amount, source) {
-    if (e.dead) return
+    if (e.dead) return 0
     let dmg = amount * (e.moonlit ? 1 + (this.map.mechanic?.enemyDamageTakenPct || 25) / 100 : 1)
     if (this.time < (e.shieldUntil || 0)) dmg *= (e.elite?.id === 'shielded' && !e.isBoss ? 0.35 : 0.2)
-    if (e.def.behavior === 'ghost' && (source === 'stream' || source === 'shell' || source === 'sniper' || source === 'gatling' || source === 'scatter')) dmg *= 0.4
-    if (e.def.behavior === 'shield' && (source === 'stream' || source === 'sniper' || source === 'gatling')) dmg *= 0.45
+    const spec = specialDamageMultiplier(e.def.behavior, source, { burrowed: e.burrowed })
+    if (spec.mul <= 0) {
+      if (!this.demoMode && this.time - (this._lastImmuneFx || 0) > 0.35) {
+        this._lastImmuneFx = this.time
+        this.floatText(e.x, e.y - 18, spec.tag || 'IMMUNE', '#8ec8e8')
+      }
+      return 0
+    }
+    if (spec.unburrow && e.burrowed) {
+      e.burrowed = false
+      e.burrowTimer = 3.6
+      e.sprite?.setAlpha(1)
+      if (!this.demoMode && this.time - (this._lastUnburrowFx || 0) > 0.28) {
+        this._lastUnburrowFx = this.time
+        this.burst(e.x, e.y, 0xc4945c, 6, 110)
+        this.floatText(e.x, e.y - 20, 'UNBURROW!', '#8ee4ff')
+      }
+    }
+    dmg *= spec.mul
     // Special Mechanic: SHATTER — Frozen/Chilled enemies take +50% BLAST damage!
     const isBlastSrc = source === 'aoe' || source === 'shell' || source === 'mortar' || source === 'magma' || source === 'torpedo' || source === 'flak' || source === 'quake' || source === 'nova'
     const isChilled = this.time < e.slowUntil || this.time < e.stunUntil
@@ -8443,6 +8658,10 @@ export class GraveyardGame {
       speed: this.speed,
       canUndoRemove: !!(this.lastRemovedTurret && Date.now() <= this.lastRemovedTurret.expiresAt),
       escape: this.escape?.snapshot?.() || null,
+      funMode: this.funMode || null,
+      funScore: this.funScore || 0,
+      funModesSave: this.save?.funModes ? JSON.parse(JSON.stringify(this.save.funModes)) : null,
+      lastReport: this.lastReport ? { victory: !!this.lastReport.victory, funMode: this.lastReport.funMode || null } : null,
       turretDetails: (this.turrets || []).map(t => ({
         id: t.weapon.id,
         level: this.weaponLevel(t.weapon.id),

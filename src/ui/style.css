@@ -3166,3 +3166,142 @@
   margin: 8px 0 12px;
 }
 .gd-crest-win { background: #264833; border-color: #6ec97a; }
+
+/* ---------------- FUN MODES SCREEN & REPORT ---------------- */
+.gd-fun-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 20px;
+  background: #171513;
+  overflow-y: auto;
+}
+.gd-fun-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+}
+.gd-fun-card {
+  background: #23201c;
+  border: 2px solid #3c362e;
+  border-radius: 10px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.gd-fun-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gd-fun-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.gd-fun-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #f5eedc;
+  letter-spacing: 0.02em;
+}
+.gd-fun-tag {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #332e27;
+  color: #d8c8a2;
+  letter-spacing: 0.04em;
+}
+.gd-fun-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9ce0d4;
+  background: #1c2a28;
+  border: 1px solid #33524d;
+  border-radius: 6px;
+  padding: 3px 7px;
+  white-space: nowrap;
+}
+.gd-fun-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #cfc5b0;
+}
+.gd-fun-daily-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: #1c1916;
+  border: 1px solid #3a332a;
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.gd-fun-daily-date {
+  font-size: 11px;
+  font-weight: 700;
+  color: #eab94e;
+}
+.gd-fun-mods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.gd-fun-mod {
+  font-size: 10px;
+  font-weight: 700;
+  color: #f5eedc;
+  background: #362f26;
+  border: 1px solid #594d3e;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.gd-fun-done {
+  font-size: 10px;
+  font-weight: 800;
+  color: #82d48a;
+}
+.gd-fun-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid #332e27;
+}
+.gd-fun-best {
+  font-size: 11px;
+  font-weight: 700;
+  color: #b8ae99;
+}
+.gd-fun-report-box {
+  background: #1e2422;
+  border: 2px solid #48645a;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: #f5eedc;
+}
+.gd-fun-report-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}

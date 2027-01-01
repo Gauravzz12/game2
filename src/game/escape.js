@@ -507,6 +507,11 @@ export class HordeEscapeMode {
     if (this.score > (g.save.achStats.escapeBestScore || 0)) {
       g.save.achStats.escapeBestScore = this.score
     }
+    g.save.funModes = g.save.funModes || {}
+    const fe = g.save.funModes.escape || { bestScore: 0, wins: 0 }
+    if (this.won) fe.wins = (fe.wins || 0) + 1
+    if (this.score > (fe.bestScore || 0)) fe.bestScore = this.score
+    g.save.funModes.escape = fe
     storeSave(g.save)
     g.checkAchievements?.()
     g.sound.play(this.won ? 'victory' : 'defeat')

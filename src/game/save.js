@@ -1,13 +1,13 @@
 // Persistent progression: meta currency, unlocks, settings, and mid-run checkpoints.
 export const STAR_TO_SKULL_RATE = 25
 
-const KEY = 'horde-defense-save-v4'
+const KEY = 'horde-defense-save-v5'
 const RUN_KEY = 'horde-defense-run-v3'
-const LEGACY_KEYS = ['horde-defense-save-v3', 'horde-defense-save-v2', 'graveyard-defense-save-v1']
+const LEGACY_KEYS = ['horde-defense-save-v4', 'horde-defense-save-v3', 'horde-defense-save-v2', 'graveyard-defense-save-v1']
 
 export function defaultSave() {
   return {
-    version: 4,
+    version: 5,
     meta: 0, // skulls/fangs, earned win or lose
     gems: 0, // gems currency (achievements, bosses, daily first clear, escape, simulated shop)
     bonusRunCoins: 0, // coin packs purchased in shop applied to next run
@@ -28,6 +28,12 @@ export function defaultSave() {
       escapeBestScore: 0,
       shopBuys: 0,
       maxRaid: 0,
+    },
+    funModes: {
+      escape: { bestScore: 0, wins: 0 },
+      boss_rush: { bestScore: 0, bestWave: 0, wins: 0 },
+      endless_night: { bestScore: 0, bestWave: 0 },
+      daily_challenge: { bestScore: 0, wins: 0, lastDate: null },
     },
     dailyFirstClearDate: null,
     tutorialStep: 0,
@@ -58,10 +64,13 @@ function mergeSave(parsed) {
       }))
     }
   }
+  const rawFun = parsed.funModes && typeof parsed.funModes === 'object' ? parsed.funModes : {}
+  const escBest = Math.max(Number(rawFun.escape?.bestScore) || 0, Number(rawAchStats.escapeBestScore) || 0)
+  const escWins = Math.max(Number(rawFun.escape?.wins) || 0, Number(rawAchStats.escapeWins) || 0)
   return {
     ...base,
     ...parsed,
-    version: 4,
+    version: 5,
     meta: typeof parsed.meta === 'number' && Number.isFinite(parsed.meta) ? parsed.meta : base.meta,
     gems: typeof parsed.gems === 'number' && Number.isFinite(parsed.gems) && parsed.gems >= 0 ? Math.floor(parsed.gems) : base.gems,
     bonusRunCoins: typeof parsed.bonusRunCoins === 'number' && Number.isFinite(parsed.bonusRunCoins) && parsed.bonusRunCoins >= 0 ? Math.floor(parsed.bonusRunCoins) : 0,
@@ -85,6 +94,23 @@ function mergeSave(parsed) {
       ...base.achStats,
       ...rawAchStats,
       mapsPlayed: Array.isArray(rawAchStats.mapsPlayed) ? [...new Set(rawAchStats.mapsPlayed.filter(Boolean))] : [],
+    },
+    funModes: {
+      escape: { bestScore: escBest, wins: escWins },
+      boss_rush: {
+        bestScore: Math.max(0, Math.floor(Number(rawFun.boss_rush?.bestScore) || 0)),
+        bestWave: Math.max(0, Math.floor(Number(rawFun.boss_rush?.bestWave) || 0)),
+        wins: Math.max(0, Math.floor(Number(rawFun.boss_rush?.wins) || 0)),
+      },
+      endless_night: {
+        bestScore: Math.max(0, Math.floor(Number(rawFun.endless_night?.bestScore) || 0)),
+        bestWave: Math.max(0, Math.floor(Number(rawFun.endless_night?.bestWave) || 0)),
+      },
+      daily_challenge: {
+        bestScore: Math.max(0, Math.floor(Number(rawFun.daily_challenge?.bestScore) || 0)),
+        wins: Math.max(0, Math.floor(Number(rawFun.daily_challenge?.wins) || 0)),
+        lastDate: typeof rawFun.daily_challenge?.lastDate === 'string' ? rawFun.daily_challenge.lastDate : null,
+      },
     },
     dailyFirstClearDate: typeof parsed.dailyFirstClearDate === 'string' ? parsed.dailyFirstClearDate : null,
     tutorialStep: typeof parsed.tutorialStep === 'number' && Number.isFinite(parsed.tutorialStep) ? Math.max(0, Math.floor(parsed.tutorialStep)) : 0,
@@ -136,7 +162,7 @@ function migrateLegacySave(parsed, metaUpgrades) {
     }
     migrated.stats.skullsSpent = spent
   }
-  migrated.version = 4
+  migrated.version = 5
   return migrated
 }
 

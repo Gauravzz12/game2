@@ -444,6 +444,61 @@ export const MAP_ENV_OVERRIDES = {
     keepDecor: { apron: '#4e3c36', apronRim: '#2a1e1a', fence: '#342624', brazier: '#261c1c', flame: '#f26e38', banner: '#9c2620', bannerTrim: '#f2cc4b' },
     ambient: { kind: 'embers', color: '#f26a38', colorAlt: '#f6c858', count: 26, shimmer: '#c46444', torchGlow: '#f2783c', flag: '#9c2620', flagTrim: '#f2cc4b' },
   },
+  'archipelago-isles': {
+    strata: { b1: 0.08, b2: -0.05, b3: -0.20, foot: -0.34, rimHighlight: '#f0e2b8', rimAlpha: 0.58, shadowAlpha: 0.28 },
+    surface: { pattern: 'grass_slabs', density: 0.9, toneA: '#649654', toneB: '#92be78', slab: '#c8b684', alpha: 0.24 },
+    props: [
+      { type: 'palm',       count: 7, minGap: 135, scale: 0.54, clearance: 36 },
+      { type: 'shell',      count: 5, minGap: 140, scale: 0.48, clearance: 32 },
+      { type: 'lantern',    count: 4, minGap: 195, scale: 0.62, clearance: 36 },
+      { type: 'rock',       count: 5, minGap: 130, scale: 0.52, clearance: 32 },
+      { type: 'banner',     count: 2, minGap: 240, scale: 0.62, clearance: 38 },
+    ],
+    gate: { style: 'reef', stone: '#6e5c48', stoneHi: '#968064', trim: '#46382a', glow: '#f0d484', dust: '#a8d4d0' },
+    keepDecor: { apron: '#9c8c6e', apronRim: '#625640', fence: '#5c4630', brazier: '#484038', flame: '#f2b84c', banner: '#2c6e82', bannerTrim: '#f0e2b8' },
+    ambient: { kind: 'bubbles', color: '#bce8e4', colorAlt: '#eef8f6', count: 18, shimmer: '#6eb4c0', torchGlow: '#f2c464', flag: '#2c6e82', flagTrim: '#f0e2b8' },
+  },
+  'whispering-woods': {
+    strata: { b1: 0.06, b2: -0.06, b3: -0.20, foot: -0.34, rimHighlight: '#a8c878', rimAlpha: 0.44, shadowAlpha: 0.30 },
+    surface: { pattern: 'grass_slabs', density: 1.0, toneA: '#6e8c48', toneB: '#9eb86e', slab: '#7a6a52', alpha: 0.26 },
+    props: [
+      { type: 'stump',      count: 6, minGap: 130, scale: 0.60, clearance: 34 },
+      { type: 'rock',       count: 5, minGap: 130, scale: 0.52, clearance: 32 },
+      { type: 'lantern',    count: 4, minGap: 195, scale: 0.62, clearance: 36 },
+      { type: 'banner',     count: 2, minGap: 240, scale: 0.62, clearance: 38 },
+      { type: 'dead_tree',  count: 2, minGap: 220, scale: 0.48, clearance: 38 },
+    ],
+    gate: { style: 'temple', stone: '#5e5042', stoneHi: '#82705c', trim: '#382e24', glow: '#e8c46a', dust: '#988868' },
+    keepDecor: { apron: '#7c6e58', apronRim: '#4c4234', fence: '#543c28', brazier: '#423830', flame: '#f0a842', banner: '#3c6e38', bannerTrim: '#e8cc70' },
+    ambient: { kind: 'fireflies_mist', color: '#e4f09c', colorAlt: '#c4e0a8', count: 20, shimmer: '#789860', torchGlow: '#f2b852', flag: '#3c6e38', flagTrim: '#e8cc70' },
+  },
+  'old-quarter': {
+    strata: { b1: 0.08, b2: -0.04, b3: -0.18, foot: -0.32, rimHighlight: '#d89a78', rimAlpha: 0.48, shadowAlpha: 0.36 },
+    surface: { pattern: 'roof_tiles', density: 1.0, toneA: '#9e6244', toneB: '#c88866', slab: '#746860', alpha: 0.28 },
+    props: [
+      { type: 'chimney',    count: 6, minGap: 140, scale: 0.62, clearance: 34 },
+      { type: 'skylight',   count: 5, minGap: 145, scale: 0.58, clearance: 34 },
+      { type: 'lantern',    count: 5, minGap: 175, scale: 0.62, clearance: 36 },
+      { type: 'banner',     count: 3, minGap: 220, scale: 0.62, clearance: 38 },
+    ],
+    gate: { style: 'crypt', stone: '#68625c', stoneHi: '#8e867e', trim: '#3e3a36', glow: '#f0be64', dust: '#9c9288' },
+    keepDecor: { apron: '#746c64', apronRim: '#48423c', fence: '#4a3c32', brazier: '#3c3634', flame: '#f0a842', banner: '#9e382a', bannerTrim: '#e8c86e' },
+    ambient: { kind: 'embers', color: '#f0be64', colorAlt: '#d8c8b0', count: 16, shimmer: '#8a8078', torchGlow: '#f2b856', flag: '#9e382a', flagTrim: '#e8c86e' },
+  },
+  'shattered-lake': {
+    strata: { b1: 0.10, b2: -0.02, b3: -0.18, foot: -0.34, rimHighlight: '#f4fbff', rimAlpha: 0.64, shadowAlpha: 0.32 },
+    surface: { pattern: 'snow_drifts', density: 1.0, toneA: '#b4d0e0', toneB: '#f4fafc', slab: '#8eb2c8', alpha: 0.32 },
+    props: [
+      { type: 'crystal',    count: 6, minGap: 135, scale: 0.52, clearance: 34 },
+      { type: 'snow_pine',  count: 5, minGap: 155, scale: 0.54, clearance: 36 },
+      { type: 'lantern',    count: 4, minGap: 190, scale: 0.62, clearance: 36 },
+      { type: 'rock',       count: 5, minGap: 130, scale: 0.52, clearance: 32 },
+      { type: 'banner',     count: 2, minGap: 245, scale: 0.62, clearance: 38 },
+    ],
+    gate: { style: 'glacier', stone: '#58788c', stoneHi: '#8cb2c8', trim: '#344c5c', glow: '#a8e4f6', dust: '#d0ecf6' },
+    keepDecor: { apron: '#84a0b2', apronRim: '#4a6678', fence: '#4e4842', brazier: '#3c505e', flame: '#f0be58', banner: '#2e5e80', bannerTrim: '#eef6fa' },
+    ambient: { kind: 'snow', color: '#eef7fa', colorAlt: '#b8dcf0', count: 24, shimmer: '#8ec2dc', torchGlow: '#f2be58', flag: '#2e5e80', flagTrim: '#eef6fa' },
+  },
 };
 
 export function envConfigFor(map) {
@@ -480,6 +535,10 @@ export const MAP_GOBLINS = {
   'scorched-dunes':   { body: '#f7f2df', mark: '#d97b29', markType: 'hood',   label: 'Sand-white goblins, sun hoods' },
   'hollow-bell':      { body: '#e6dcff', mark: '#6d3bbf', markType: 'band',   label: 'Violet-pale goblins, purple bands' },
   'sunken-king':      { body: '#ff5a3c', mark: '#1a0d0d', markType: 'horns',  label: 'Ember-red goblins, black horns' },
+  'archipelago-isles':{ body: '#eef7f4', mark: '#1f4e6b', markType: 'cap',    label: 'Seafoam goblins, navy sailor caps' },
+  'whispering-woods': { body: '#e8d8b8', mark: '#2f7a38', markType: 'hood',   label: 'Bark-tan goblins, fern hoods' },
+  'old-quarter':      { body: '#f0e8d8', mark: '#b83c2c', markType: 'band',   label: 'Soot-cream goblins, brick bands' },
+  'shattered-lake':   { body: '#f6c25b', mark: '#1f4a78', markType: 'stripe', label: 'Amber goblins, navy frost stripes' },
 };
 
 export function goblinStyleFor(map) {
@@ -507,6 +566,10 @@ export const MAP_BOSSES = {
   'scorched-dunes':    { mini: { ability: 'charge', tint: 0xd97b29 }, boss: { ability: 'summon', tint: 0xe8b13c } },
   'hollow-bell':       { mini: { ability: 'shield', tint: 0x6d3bbf }, boss: { ability: 'regen', tint: 0x9a6bff } },
   'sunken-king':       { mini: { ability: 'summon', tint: 0x4a2020 }, boss: { ability: 'shield', tint: 0x1a0d0d } },
+  'archipelago-isles': { mini: { ability: 'shield', tint: 0x2a7b8c }, boss: { ability: 'summon', tint: 0x164a5e } },
+  'whispering-woods':  { mini: { ability: 'regen', tint: 0x4b7d36 },  boss: { ability: 'charge', tint: 0x2a521e } },
+  'old-quarter':       { mini: { ability: 'shield', tint: 0x7c4836 }, boss: { ability: 'summon', tint: 0xb83c2c } },
+  'shattered-lake':    { mini: { ability: 'charge', tint: 0x4e8eb5 }, boss: { ability: 'shield', tint: 0x8ed0e8 } },
 };
 
 export function bossStyleFor(map) {
@@ -795,6 +858,91 @@ const MAP_LAYOUTS = [
     widen: [[540, 360, 140, 1.18], [540, 740, 180, 1.24], [160, 1145, 140, 1.16], [920, 1145, 140, 1.16], [540, 1595, 155, 1.22]],
     carve: [[[540, 125], [540, 215]]],
   },
+  { // 10 Archipelago Crossing — Island Straits: 2 northern sea inlets + west strait weave around 3 lush sandy islands to the Harbor Keep
+    identity: 'Island Straits', channelW: 112, keep: [540, 1820],
+    spawns: ['gateA', 'gateB', 'gateW'],
+    edges: [
+      ['gateA', 'gateA', 'n1', [[200, -80], [210, 180], [250, 370]]],
+      ['gateB', 'gateB', 'n2', [[880, -80], [870, 180], [830, 370]]],
+      ['n1-mid', 'n1', 'mid', [[250, 370], [410, 460], [540, 560]]],
+      ['n2-mid', 'n2', 'mid', [[830, 370], [670, 460], [540, 560]]],
+      ['n1-wl', 'n1', 'wl', [[250, 370], [130, 620], [180, 920]], 0.72],
+      ['n2-el', 'n2', 'el', [[830, 370], [950, 620], [900, 920]], 0.72],
+      ['mid-wl', 'mid', 'wl', [[540, 560], [380, 740], [180, 920]], 0.65],
+      ['mid-el', 'mid', 'el', [[540, 560], [700, 740], [900, 920]], 0.65],
+      ['gateW', 'gateW', 'wl', [[-80, 920], [55, 920], [180, 920]], 0.65],
+      ['wl-harbor', 'wl', 'harbor', [[180, 920], [240, 1260], [410, 1480], [540, 1590]]],
+      ['el-harbor', 'el', 'harbor', [[900, 920], [840, 1260], [670, 1480], [540, 1590]]],
+      ['wl-c', 'wl', 'harbor', [[180, 920], [490, 1140], [540, 1590]], 0.50],
+      ['harbor-keep', 'harbor', 'keep', [[540, 1590], [540, 1715], [540, 1820]]],
+    ],
+    widen: [[540, 560, 150, 1.22], [180, 920, 155, 1.20], [900, 920, 155, 1.20], [540, 1590, 165, 1.24]],
+    carve: [[[540, 140], [540, 260]]],
+  },
+  { // 11 Whispering Timberland — Forest Clearings: winding dirt trails through dense tree walls around sunlit glade clearings
+    identity: 'Forest Clearings', channelW: 104, keep: [540, 1820],
+    spawns: ['gateA', 'gateE', 'gateW'],
+    edges: [
+      ['gateA', 'gateA', 'gl1', [[260, -80], [250, 180], [320, 390]]],
+      ['gl1-e', 'gl1', 'gl2', [[320, 390], [560, 340], [810, 490]]],
+      ['gl1-w', 'gl1', 'gl3', [[320, 390], [210, 660], [290, 920]]],
+      ['gateE', 'gateE', 'gl2', [[1160, 470], [990, 480], [810, 490]], 0.72],
+      ['gl2-mid', 'gl2', 'mid', [[810, 490], [720, 700], [540, 820]]],
+      ['gl3-mid', 'gl3', 'mid', [[290, 920], [410, 870], [540, 820]], 0.65],
+      ['mid-e', 'mid', 'gl4', [[540, 820], [760, 1020], [830, 1280]]],
+      ['gl3-w', 'gl3', 'gl5', [[290, 920], [220, 1140], [260, 1340]]],
+      ['gateW', 'gateW', 'gl5', [[-80, 1280], [95, 1310], [260, 1340]], 0.68],
+      ['gl4-low', 'gl4', 'low', [[830, 1280], [740, 1510], [540, 1625]]],
+      ['gl5-low', 'gl5', 'low', [[260, 1340], [360, 1525], [540, 1625]]],
+      ['low-keep', 'low', 'keep', [[540, 1625], [540, 1730], [540, 1820]]],
+    ],
+    widen: [[320, 390, 135, 1.18], [810, 490, 145, 1.18], [540, 820, 155, 1.22], [540, 1625, 150, 1.20]],
+    carve: [[[820, 170], [920, 210]]],
+  },
+  { // 12 Old Quarter Rooftops — Cobble Avenues: orthogonal urban streets & plaza crossroads framing raised terracotta rooftops
+    identity: 'Cobble Avenues', channelW: 100, keep: [540, 1820],
+    spawns: ['gateA', 'gateW', 'gateE'],
+    edges: [
+      ['gateA', 'gateA', 'n1', [[540, -80], [540, 160], [540, 320]]],
+      ['n1-w', 'n1', 'nw', [[540, 320], [320, 320], [210, 360], [210, 560]]],
+      ['n1-e', 'n1', 'ne', [[540, 320], [760, 320], [870, 360], [870, 560]]],
+      ['gateW', 'gateW', 'nw', [[-80, 560], [70, 560], [210, 560]], 0.70],
+      ['nw-plaza', 'nw', 'plaza', [[210, 560], [210, 880], [340, 920], [540, 920]]],
+      ['ne-plaza', 'ne', 'plaza', [[870, 560], [870, 880], [740, 920], [540, 920]]],
+      ['n1-plaza', 'n1', 'plaza', [[540, 320], [540, 620], [540, 920]], 0.65],
+      ['gateE', 'gateE', 'se', [[1160, 1140], [1000, 1140], [870, 1140]], 0.68],
+      ['plaza-sw', 'plaza', 'sw', [[540, 920], [260, 960], [210, 1140], [210, 1420]]],
+      ['plaza-se', 'plaza', 'se', [[540, 920], [820, 960], [870, 1140]]],
+      ['se-bot', 'se', 'bot', [[870, 1140], [870, 1440], [740, 1560], [540, 1595]]],
+      ['sw-bot', 'sw', 'bot', [[210, 1420], [340, 1560], [540, 1595]]],
+      ['plaza-bot', 'plaza', 'bot', [[540, 920], [540, 1280], [540, 1595]], 0.55],
+      ['bot-keep', 'bot', 'keep', [[540, 1595], [540, 1715], [540, 1820]]],
+    ],
+    widen: [[540, 320, 130, 1.16], [540, 920, 175, 1.26], [540, 1595, 145, 1.18]],
+    carve: [[[210, 140], [210, 210]], [[870, 140], [870, 210]]],
+  },
+  { // 13 Shattered Ice Lake — Frozen Rift Floes: jagged dark-ice fracture channels splitting around snow-capped ice floes
+    identity: 'Frozen Rift Floes', channelW: 108, keep: [540, 1820],
+    spawns: ['gateA', 'gateE', 'gateW'],
+    edges: [
+      ['gateA', 'gateA', 'r1', [[220, -80], [235, 160], [350, 330]]],
+      ['r1-e', 'r1', 'r2', [[350, 330], [640, 260], [880, 410]]],
+      ['r1-w', 'r1', 'r3', [[350, 330], [180, 580], [220, 880]]],
+      ['gateE', 'gateE', 'r2', [[1160, 390], [1020, 400], [880, 410]], 0.72],
+      ['r2-c', 'r2', 'c1', [[880, 410], [720, 650], [540, 760]]],
+      ['r2-outer', 'r2', 'r4', [[880, 410], [930, 790], [850, 1140]], 0.62],
+      ['gateW', 'gateW', 'r3', [[-80, 880], [70, 880], [220, 880]], 0.68],
+      ['r3-c', 'r3', 'c1', [[220, 880], [380, 820], [540, 760]], 0.65],
+      ['r3-sw', 'r3', 'r5', [[220, 880], [175, 1210], [310, 1470]]],
+      ['c1-r4', 'c1', 'r4', [[540, 760], [690, 960], [850, 1140]], 0.65],
+      ['c1-r5', 'c1', 'r5', [[540, 760], [420, 1130], [310, 1470]], 0.65],
+      ['r4-low', 'r4', 'low', [[850, 1140], [780, 1460], [540, 1615]]],
+      ['r5-low', 'r5', 'low', [[310, 1470], [425, 1560], [540, 1615]]],
+      ['low-keep', 'low', 'keep', [[540, 1615], [540, 1725], [540, 1820]]],
+    ],
+    widen: [[350, 330, 140, 1.18], [880, 410, 145, 1.18], [540, 760, 165, 1.24], [540, 1615, 155, 1.22]],
+    carve: [[[790, 140], [860, 180]]],
+  },
 ];
 
 function layoutMap(idx, mechanic) {
@@ -1078,7 +1226,127 @@ export const MAPS = [
       bridgeCollapseInterval: 40,
       bridgeDownDur: 12
     }),
-  }
+  },
+  // 4 NEW NON-MESA TERRAIN MAPS (islands, forest, city, icelake)
+  {
+    id: 'archipelago-isles',
+    name: 'Archipelago Crossing',
+    biome: 'undersea',
+    terrainType: 'islands',
+    difficulty: 'HARD',
+    mesaMode: true,
+    skullBonus: 1.1,
+    desc: 'Sandy emerald islands rise from deep harbor channels bridged by timber planks. Place defenses on the islands and shell the flooded straits.',
+    waves: 10,
+    startCoins: 70,
+    health: 100,
+    unlockAfter: null,
+    unlockRule: null,
+    bossId: 'leviathan',
+    palette: {
+      wall: '#d8c594', wallAlt: '#e8d8b0', topInner: '#74a862', cliff: '#8f7d58', wallDark: '#5a5038',
+      path: '#0c2c3c', pathEdge: '#071c28', pathLight: '#14445a', accent: '#e8d8b0', decor: '#4d8242',
+      horde: '#eef7f4',
+    },
+    ...layoutMap(10, {
+      type: 'undertow',
+      name: 'Harbor Tide',
+      interval: 22,
+      zonePts: [[180, 920], [900, 920]], zoneRadius: 180,
+      damage: 34,
+      push: 155,
+      desc: 'Tidal surges rush through the outer straits every 22s, shoving goblins back.',
+    }),
+  },
+  {
+    id: 'whispering-woods',
+    name: 'Whispering Timberland',
+    biome: 'jungle',
+    terrainType: 'forest',
+    difficulty: 'HARD',
+    mesaMode: true,
+    skullBonus: 1.15,
+    desc: 'Dense pine-and-oak tree walls frame open grassy forest clearings around a winding dark-earth trail.',
+    waves: 10,
+    startCoins: 75,
+    health: 100,
+    unlockAfter: null,
+    unlockRule: null,
+    bossId: 'grave_king',
+    palette: {
+      wall: '#4f6e36', wallAlt: '#a6be74', topInner: '#86a65a', cliff: '#2a4424', wallDark: '#1c3018',
+      path: '#241912', pathEdge: '#17100b', pathLight: '#33241a', accent: '#c9a86a', decor: '#3a5a2c',
+      horde: '#e8d8b8',
+    },
+    ...layoutMap(11, {
+      type: 'quicksand',
+      name: 'Briar Roots',
+      zonePts: [[540, 820], [260, 1340]], zoneRadius: 175,
+      slowPct: 42,
+      dps: 11,
+      desc: 'Tangled forest roots snare goblins in the trail crossroads and wear them down.',
+    }),
+  },
+  {
+    id: 'old-quarter',
+    name: 'Old Quarter Rooftops',
+    biome: 'graveyard',
+    terrainType: 'city',
+    difficulty: 'BRUTAL',
+    mesaMode: true,
+    skullBonus: 1.35,
+    desc: 'Hold the raised terracotta rooftops above dark cobblestone avenues as the horde floods the city plaza.',
+    waves: 10,
+    startCoins: 85,
+    health: 100,
+    unlockAfter: null,
+    unlockRule: { bestRaid: 4, skullsSpent: 80 },
+    bossId: 'grave_king',
+    palette: {
+      wall: '#8c5238', wallAlt: '#d49a76', topInner: '#b87654', cliff: '#594e46', wallDark: '#3d3530',
+      path: '#191c24', pathEdge: '#101218', pathLight: '#262a36', accent: '#e4c47a', decor: '#786c64',
+      horde: '#f0e8d8',
+    },
+    ...layoutMap(12, {
+      type: 'bell',
+      name: 'Belfry Bell',
+      interval: 28,
+      radius: 470,
+      stunDur: 1.8,
+      point: [540, 920],
+      desc: 'Every 28s the town belfry rings over the central plaza, stunning goblins in the streets.',
+    }),
+  },
+  {
+    id: 'shattered-lake',
+    name: 'Shattered Ice Lake',
+    biome: 'tundra',
+    terrainType: 'icelake',
+    difficulty: 'BRUTAL',
+    mesaMode: true,
+    skullBonus: 1.45,
+    desc: 'Snow-capped ice floes drift between fractured frozen lake channels. Anchor turrets on the floes before the horde crosses the ice.',
+    waves: 10,
+    startCoins: 90,
+    health: 100,
+    unlockAfter: null,
+    unlockRule: { bestRaid: 6, skullsSpent: 120 },
+    bossId: 'frost_lord',
+    palette: {
+      wall: '#a6c8dc', wallAlt: '#eef6fa', topInner: '#dceaf2', cliff: '#587d96', wallDark: '#3a586e',
+      path: '#0d1d2e', pathEdge: '#08121e', pathLight: '#17304a', accent: '#8ed0e8', decor: '#88aec4',
+      horde: '#f6c25b',
+    },
+    ...layoutMap(13, {
+      type: 'blizzard',
+      name: 'Lake Squall',
+      interval: 22,
+      dur: 4.5,
+      slow: 0.45,
+      damage: 20,
+      desc: 'Biting wind squalls sweep across the frozen lake every 22s, chilling and damaging the horde.',
+    }),
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -1524,22 +1792,75 @@ export const ENEMY_GUIDE = [
   { behavior: 'armored', name: 'Armored', color: '#c8ccd4', desc: 'Flat armor eats small hits. Use BLAST, BURN or VENOM.' },
   { behavior: 'bomber', name: 'Bomber', color: '#ff9a3c', desc: 'Explodes on death, hurting its own river. Triple leak damage.' },
   { behavior: 'brute', name: 'Brute', color: '#d63a4a', desc: 'Big dark-red tank. Needs focused fire, harpoon or rail.' },
-  { behavior: 'shield', name: 'Shield', color: '#9fb6c9', desc: 'Blocks frontal bolts. Crossfire, blast and stun ignore it.' },
+  { behavior: 'flying', name: 'Winged (Flying)', color: '#78d4ff', desc: 'Flies over ground traps & quake (IMMUNE). Resists splash; weak to Ballista, Tesla & Rail anti-air.' },
+  { behavior: 'burrower', name: 'Burrower', color: '#c48f5a', desc: 'Dives underground periodically (heavy resist). Quake & Frost unburrow it for bonus damage.' },
+  { behavior: 'shield', name: 'Shield', color: '#9fb6c9', desc: 'Blocks frontal pierce bolts. Weak to BLAST (Cannon/Mortar) and CHAIN (Tesla).' },
   { behavior: 'necro', name: 'Shaman', color: '#c99aff', desc: 'Raises fallen goblins. Kill it first.' },
-  { behavior: 'healer', name: 'Healer', color: '#8fe08a', desc: 'Heals the river around it. Focus it early.' },
-  { behavior: 'ghost', name: 'Sneak', color: '#bfe8ff', desc: 'Phases through bolts. Chain, beam, frost and stun hold it.' },
-  { behavior: 'splitter', name: 'Splitter', color: '#ff7a3c', desc: 'Shatters into fast imps when killed.' },
-  { behavior: 'boss', name: 'Mini-boss / Boss', color: '#f2b81e', desc: 'Named per map, always inside the swarm. Mini-boss from raid 3 (leak 10), boss every 5 raids (leak 25). Summon, charge, shield or regen — everything on it, now.' },
+  { behavior: 'healer', name: 'Healer', color: '#6ee08a', desc: 'Pulses green heal rings on the swarm. Priority target!' },
+  { behavior: 'ghost', name: 'Ghost / Sneak', color: '#bfe8ff', desc: 'Resists physical bolts & shells. Weak to magic, Tesla, Flamer & Frost.' },
+  { behavior: 'splitter', name: 'Carrier / Splitter', color: '#ff7a3c', desc: 'Armored shell that shatters into fast imps/runners on death.' },
+  { behavior: 'boss', name: 'Mini-boss / Boss', color: '#f2b81e', desc: 'Big unnamed goblin inside an escort swarm. Mini-boss from raid 3 (leak 10), boss every 5 raids (leak 25).' },
   { behavior: 'golden', name: 'Golden', color: '#f5c542', desc: 'Bonus runner worth a fortune. Harmless if it leaks.' },
 ];
+
+// Single-source-of-truth special enemy resistance / weakness / immunity matrix.
+// Never hard-walls: reduced damage except flying vs ground-only quake/traps
+// (Ballista anti-air is always unlocked from Raid 1).
+const ANTI_AIR_SOURCES = new Set(['stream', 'zap', 'sniper', 'gatling', 'flak', 'beam', 'venom', 'harpoon']);
+const GROUND_ONLY_SOURCES = new Set(['quake', 'pit', 'whirlpool', 'briar']);
+const GROUND_SPLASH_SOURCES = new Set(['shell', 'mortar', 'magma', 'torpedo', 'aoe']);
+const SHIELD_BLOCK_SOURCES = new Set(['stream', 'sniper', 'gatling', 'harpoon']);
+const SHIELD_WEAK_SOURCES = new Set(['aoe', 'shell', 'mortar', 'magma', 'zap', 'cone', 'quake', 'nova']);
+const GHOST_RESIST_SOURCES = new Set(['stream', 'shell', 'sniper', 'gatling', 'scatter', 'harpoon', 'shredder']);
+const GHOST_WEAK_SOURCES = new Set(['zap', 'beam', 'cone', 'holy', 'nova', 'frost', 'cryo', 'dot', 'acid']);
+const UNBURROW_SOURCES = new Set(['quake', 'frost', 'cryo']);
+
+export function specialDamageMultiplier(behavior, source, opts = {}) {
+  const b = String(behavior || 'normal');
+  const s = String(source || '');
+  if (b === 'flying') {
+    if (GROUND_ONLY_SOURCES.has(s)) return { mul: 0, tag: 'IMMUNE' };
+    if (ANTI_AIR_SOURCES.has(s)) return { mul: 1.45, tag: 'ANTI-AIR' };
+    if (GROUND_SPLASH_SOURCES.has(s)) return { mul: 0.55, tag: 'AIR RESIST' };
+    return { mul: 1, tag: null };
+  }
+  if (b === 'burrower') {
+    if (UNBURROW_SOURCES.has(s)) return { mul: opts.burrowed ? 1.75 : 1.35, tag: opts.burrowed ? 'UNBURROW!' : 'SEISMIC', unburrow: true };
+    if (opts.burrowed) return { mul: 0.25, tag: 'BURROWED' };
+    return { mul: 1, tag: null };
+  }
+  if (b === 'shield') {
+    if (SHIELD_BLOCK_SOURCES.has(s)) return { mul: 0.45, tag: 'BLOCKED' };
+    if (SHIELD_WEAK_SOURCES.has(s)) return { mul: 1.35, tag: 'BREAK' };
+    return { mul: 1, tag: null };
+  }
+  if (b === 'ghost') {
+    if (GHOST_RESIST_SOURCES.has(s)) return { mul: 0.45, tag: 'PHASE' };
+    if (GHOST_WEAK_SOURCES.has(s)) return { mul: 1.4, tag: 'BANISH' };
+    return { mul: 1, tag: null };
+  }
+  return { mul: 1, tag: null };
+}
+
+export function weaponCounterHint(weapon) {
+  const k = typeof weapon === 'string' ? weapon : weapon?.kind;
+  if (!k) return '';
+  if (k === 'stream' || k === 'sniper' || k === 'gatling' || k === 'flak') return 'Anti-Air';
+  if (k === 'zap') return 'Anti-Air · vs Ghost/Shield';
+  if (k === 'quake') return 'Unburrow · No Air';
+  if (k === 'frost' || k === 'cryo') return 'Unburrow · vs Ghost';
+  if (k === 'shell' || k === 'mortar' || k === 'magma') return 'vs Shield · Armor';
+  if (k === 'cone' || k === 'beam' || k === 'holy' || k === 'nova') return 'vs Ghost';
+  return '';
+}
 
 /** Threat preview for the next raid: count, event, incoming types. */
 export function threatPreview(map, raid) {
   const plan = wavePlan(map, raid);
   const types = plan.mix
-    .filter((m) => m.weight > 0.02)
+    .filter((m) => m.weight > 0.015)
     .sort((a, b) => b.weight - a.weight)
-    .slice(0, 5)
+    .slice(0, 6)
     .map((m) => {
       const def = ENEMIES.find((e) => e.id === m.enemy);
       const guide = ENEMY_GUIDE.find((g) => g.behavior === def?.behavior) || ENEMY_GUIDE[0];
@@ -1551,12 +1872,15 @@ export function threatPreview(map, raid) {
   const eliteNames = ELITE_MODS.filter((m) => raid >= m.minWave).map((m) => m.name);
   const beh = new Set(types.map(t => t.behavior));
   const counters = [];
-  if (beh.has('armored') || beh.has('shield')) counters.push('armor/shield → BLAST·BURN·VENOM');
-  if (beh.has('runner') || beh.has('ghost')) counters.push('fast/sneak → SLOW·CHAIN·SHRED');
-  if (beh.has('brute') || beh.has('boss')) counters.push('tanks → PIERCE·ANCHOR focus');
-  if (types.length && types[0].share > 0.45) counters.push('swarm → BLAST·cone kill zones');
+  if (beh.has('flying')) counters.push('flying → BALLISTA·TESLA·RAIL');
+  if (beh.has('burrower')) counters.push('burrower → QUAKE·FROST');
+  if (beh.has('healer')) counters.push('healer → focus early');
+  if (beh.has('shield') || beh.has('armored')) counters.push('shield/armor → BLAST·CHAIN');
+  if (beh.has('ghost')) counters.push('ghost → TESLA·FLAME·FROST');
+  if (beh.has('brute') || beh.has('boss')) counters.push('tanks → RAIL·FOCUS');
+  if (!counters.length && types.length && types[0].share > 0.45) counters.push('swarm → BLAST·cone kill zones');
   return {
-    counterHint: counters.slice(0, 2).join(' · '),
+    counterHint: counters.slice(0, 3).join(' · '),
     raid, total: plan.total, event: plan.event, eventText, types,
     armorBonus: plan.armorBonus, eliteChance: plan.eliteChance, eliteNames, boss: plan.boss,
     goblin: goblinStyleFor(map),
@@ -1627,6 +1951,23 @@ export const ENEMIES = [
     id: 'grave_king', name: 'Big Goblin', hp: 3200, speed: 52, reward: 120,
     damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 3,
     desc: 'He does not hurry. He does not need to. Everything you own, pointed at him, now.',
+  },
+  // Special Late-Stage Enemies (Raid 4+ gradual introduction with clear counters)
+  {
+    id: 'sky_imp', name: 'Winged Goblin', hp: 26, speed: 86, reward: 1.2,
+    damage: 2, scale: 1.05, fromWave: 4, behavior: 'flying', armor: 0,
+    desc: 'Hovers over the channel — immune to Quake & traps, resists splash, weak to Ballista, Tesla & Rail.',
+  },
+  {
+    id: 'burrower', name: 'Burrower Goblin', hp: 62, speed: 62, reward: 1.6,
+    damage: 2, scale: 1.08, fromWave: 5, behavior: 'burrower', armor: 1,
+    desc: 'Periodically dives underground for heavy resist. Quake & Frost force it to surface for bonus damage.',
+  },
+  {
+    id: 'armored_carrier', name: 'Armored Carrier', hp: 165, speed: 46, reward: 2.8,
+    damage: 4, scale: 1.35, fromWave: 6, behavior: 'splitter', armor: 5,
+    splitInto: 'runner', splitCount: 3,
+    desc: 'Plated troop-carrier that splits into three fast Runners when cracked open.',
   },
 
   // Undersea (5)
@@ -1938,28 +2279,34 @@ export function nextMetaUnlock(save = {}, metaUpgrades = META_UPGRADES) {
 
 const BIOME_MIX = {
   graveyard: {
-    skeleton: 0.52, runner: 0.16, armored: 0.09, bomber: 0.05, brute: 0.012,
-    shield: 0.06, necro: 0.03, ghost: 0.06, direwolf: 0.055,
+    skeleton: 0.44, runner: 0.14, armored: 0.08, bomber: 0.045, brute: 0.012,
+    shield: 0.055, necro: 0.028, ghost: 0.055, direwolf: 0.045,
+    sky_imp: 0.055, burrower: 0.04, swamp_shaman: 0.03, armored_carrier: 0.025,
   },
   undersea: {
-    drowned: 0.42, reef_skitter: 0.19, coral_crab: 0.15, jelly_wisp: 0.10,
-    skeleton: 0.06, brute: 0.04, bomber: 0.04,
+    drowned: 0.36, reef_skitter: 0.16, coral_crab: 0.13, jelly_wisp: 0.09,
+    skeleton: 0.05, brute: 0.035, bomber: 0.035,
+    sky_imp: 0.055, burrower: 0.04, swamp_shaman: 0.03, armored_carrier: 0.025,
   },
   volcano: {
-    skeleton: 0.24, ash_imp: 0.28, magma_golem: 0.15, obsidian_guard: 0.14,
-    bomber: 0.08, brute: 0.06, armored: 0.05,
+    skeleton: 0.20, ash_imp: 0.24, magma_golem: 0.13, obsidian_guard: 0.12,
+    bomber: 0.07, brute: 0.05, armored: 0.04,
+    sky_imp: 0.06, burrower: 0.045, swamp_shaman: 0.025, armored_carrier: 0.02,
   },
   tundra: {
-    frost_walker: 0.36, skeleton: 0.22, direwolf: 0.16, yeti_brute: 0.12,
-    runner: 0.08, ghost: 0.06,
+    frost_walker: 0.30, skeleton: 0.19, direwolf: 0.14, yeti_brute: 0.10,
+    runner: 0.07, ghost: 0.055,
+    sky_imp: 0.055, burrower: 0.045, swamp_shaman: 0.025, armored_carrier: 0.02,
   },
   jungle: {
-    goblin_raider: 0.38, skeleton: 0.20, swamp_shaman: 0.12, runner: 0.10,
-    armored: 0.08, bomber: 0.06, brute: 0.06,
+    goblin_raider: 0.32, skeleton: 0.17, swamp_shaman: 0.10, runner: 0.09,
+    armored: 0.07, bomber: 0.05, brute: 0.05,
+    sky_imp: 0.06, burrower: 0.05, armored_carrier: 0.03,
   },
   desert: {
-    scarab_swarm: 0.34, skeleton: 0.24, armored: 0.12, shield: 0.10,
-    runner: 0.08, ghost: 0.06, brute: 0.06,
+    scarab_swarm: 0.29, skeleton: 0.20, armored: 0.10, shield: 0.09,
+    runner: 0.07, ghost: 0.05, brute: 0.05,
+    sky_imp: 0.055, burrower: 0.055, swamp_shaman: 0.02, armored_carrier: 0.02,
   },
 };
 
@@ -3511,4 +3858,73 @@ export function achievementStatus(ach, save = {}) {
   const claimed = !!rec?.claimed;
   const pct = Math.min(100, Math.round((Math.min(current, target) / target) * 100));
   return { current, target, completed, claimed, claimable: completed && !claimed, pct };
+}
+
+// ---------------------------------------------------------------------------
+// FUN MODES — Horde Escape, Boss Rush, Endless Night, Daily Challenge
+// ---------------------------------------------------------------------------
+
+export const FUN_MODES = [
+  {
+    id: 'escape',
+    name: 'Horde Escape',
+    tag: 'ARCADE',
+    accent: '#59a66b',
+    rewardText: 'Up to 15 Gems + Fangs',
+    desc: 'Take control of one goblin inside the horde river. Dodge turret barrages and sprint to the Keep.',
+  },
+  {
+    id: 'boss_rush',
+    name: 'Boss Rush',
+    tag: 'TIMED · 5 ROUNDS',
+    accent: '#c95c32',
+    rewardText: 'Up to 18 Gems + 100c',
+    desc: 'Unnamed big goblins march back-to-back inside escort swarms. Full starter arsenal — beat the clock for high score.',
+  },
+  {
+    id: 'endless_night',
+    name: 'Endless Night',
+    tag: 'SURVIVAL · NO DRAFT',
+    accent: '#7d68b8',
+    rewardText: 'Gems + Fangs by score',
+    desc: 'Pure escalating raids with no drafts and a pre-unlocked kit. Hold the Keep as long as you can.',
+  },
+  {
+    id: 'daily_challenge',
+    name: 'Daily Challenge',
+    tag: 'DAILY SEED · 5 RAIDS',
+    accent: '#d4a642',
+    rewardText: '20 Gems + 120c daily',
+    desc: 'Every day rolls a shared map and two special modifiers. Clear 5 raids for today’s bounty.',
+  },
+];
+
+export const DAILY_MODIFIERS = [
+  { id: 'swift_horde',   name: 'Swift Tide',    desc: 'Enemies move +22% faster.',              enemySpeedMul: 1.22 },
+  { id: 'iron_hides',    name: 'Iron Hides',    desc: 'Enemies gain +2 armor; +25% coins.',     armorAdd: 2, coinMul: 1.25 },
+  { id: 'turbo_turrets', name: 'Overclocked',   desc: 'Turrets fire +25% faster; foes +20% HP.', rateMul: 1.25, enemyHpMul: 1.20 },
+  { id: 'golden_flood',  name: 'Golden Flood',  desc: '+35% coin income; +15% horde size.',     coinMul: 1.35, countMul: 1.15 },
+  { id: 'air_raid',      name: 'Sky Swarm',     desc: 'Winged Goblins join from Raid 2+.',      earlyFlying: true },
+  { id: 'tight_spots',   name: 'Tight Fort',    desc: '-1 max turret spot; +25% turret DMG.',   spotDelta: -1, dmgMul: 1.25 },
+];
+
+export function getDailyChallenge(dateStr = null) {
+  const d = dateStr || new Date().toISOString().slice(0, 10);
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < d.length; i++) {
+    h ^= d.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  const map = MAPS[h % MAPS.length] || MAPS[0];
+  const m1 = DAILY_MODIFIERS[(h >>> 4) % DAILY_MODIFIERS.length];
+  let idx2 = (h >>> 9) % DAILY_MODIFIERS.length;
+  if (DAILY_MODIFIERS[idx2].id === m1.id) idx2 = (idx2 + 1) % DAILY_MODIFIERS.length;
+  const m2 = DAILY_MODIFIERS[idx2];
+  return {
+    dateStr: d,
+    seed: h,
+    mapId: map.id,
+    mapName: map.name,
+    modifiers: [m1, m2],
+  };
 }

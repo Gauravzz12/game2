@@ -6,6 +6,7 @@ import { getWeaponIconDataUrl } from '../art/textures.js';
 import {
   isRealmUnlocked, realmUnlockStatus, ENEMY_GUIDE, ELITE_MODS, WEAPONS, weaponRole,
   goblinStyleFor, nextMetaUnlock, MAX_WEAPON_LEVEL, streakTierFor, achievementStatus,
+  weaponCounterHint,
 } from '../data/gameData.js';
 
 const BUILD_STATES = new Set(['build', 'building', 'prep', 'prepare', 'idle', 'placement', 'ready']);
@@ -1221,6 +1222,8 @@ export class UI {
       case 'escape-start': cb.onEscapeStart?.(id || 'boot-hill'); break;
       case 'escape-exit': cb.onEscapeExit?.(); break;
       case 'escape-restart': cb.onEscapeRestart?.(); break;
+      case 'fun-modes-open': cb.onFunModesOpen?.(); break;
+      case 'fun-mode-start': cb.onFunModeStart?.(id, { mapId: btn.dataset.map || null }); break;
       case 'upgrades-open': cb.onOpenUpgrades?.(); break;
       case 'upgrades-close': this.hideScreens(); break;
       case 'buy-upgrade': cb.onBuyUpgrade?.(btn.dataset.kind, id, btn.dataset.stat); break;
@@ -1357,8 +1360,8 @@ export class UI {
           </button>
         </div>
         <div class="gd-title-subrow">
-          <button type="button" class="gd-btn gd-btn-escape gd-title-escape" data-act="escape-start" data-id="boot-hill">
-            ${runnerSvg(16)} HORDE ESCAPE
+          <button type="button" class="gd-btn gd-btn-escape gd-title-escape" data-act="fun-modes-open">
+            ${runnerSvg(16)} FUN MODES
           </button>
           <button type="button" class="gd-btn gd-btn-ach gd-title-ach" data-act="achievements-open">
             ${trophySvg(15)} ACHIEVEMENTS
@@ -1417,7 +1420,9 @@ export class UI {
     const skullRatio = reqFangs > 0 ? skullsSpent / reqFangs : 0;
     const lockPct = Math.round(Math.max(0, Math.min(1, Math.max(raidRatio, skullRatio))) * 100);
     const biome = String(map.biome || 'graveyard').toLowerCase().replace(/[^a-z]/g, '') || 'graveyard';
-    const biomeBadge = `<span class="gd-map-biome gd-biome-${esc(biome)}">${esc(BIOME_LABELS[biome] || biome.toUpperCase())}</span>`;
+    const terrainLabels = { islands: 'ISLANDS', forest: 'FOREST', city: 'CITY', icelake: 'ICE LAKE' };
+    const terrainTag = map.terrainType && terrainLabels[map.terrainType] ? terrainLabels[map.terrainType] : null;
+    const biomeBadge = `<span class="gd-map-biome gd-biome-${esc(biome)}">${esc(terrainTag || BIOME_LABELS[biome] || biome.toUpperCase())}</span>`;
     const showMech = map.mechanic && !['burrow', 'whirlpool', 'briar'].includes(map.mechanic.type);
     const mech = showMech ? `<span class="gd-map-mech">${esc(map.mechanic.name || map.mechanic.type)}</span>` : '';
     const gateCount = map.graph?.spawns?.length || 0;
@@ -1892,6 +1897,65 @@ export class UI {
       <div class="gd-ach-list">${cards}</div>`);
   }
 
+  showFunModes(save = {}, modes = [], daily = null) {
+    this._save = save || {};
+    this.el.hud.hidden = true;
+    this.el.pause.hidden = true;
+    const fm = this._save.funModes || {};
+    const cards = (Array.isArray(modes) ? modes : []).map((m) => {
+      const rec = fm[m.id] || {};
+      const bestScore = Math.max(0, Math.floor(Number(rec.bestScore) || 0));
+      const wins = Math.max(0, Math.floor(Number(rec.wins) || 0));
+      const bestWave = Math.max(0, Math.floor(Number(rec.bestWave) || 0));
+      let extraHtml = '';
+      if (m.id === 'daily_challenge' && daily) {
+        const mods = (daily.modifiers || []).map((x) => `<span class="gd-fun-mod">${esc(x.name)}</span>`).join('');
+        const clearedToday = rec.lastDate === daily.dateStr;
+        extraHtml = `
+          <div class="gd-fun-daily-meta">
+            <span class="gd-fun-daily-date">${esc(daily.dateStr)} · ${esc(daily.mapName)}</span>
+            <div class="gd-fun-mods">${mods}</div>
+            ${clearedToday ? '<span class="gd-fun-done">✓ PLAYED TODAY</span>' : ''}
+          </div>`;
+      }
+      const statLine = m.id === 'escape'
+        ? `Best: ${fmt(bestScore)} pts · Escapes: ${fmt(wins)}`
+        : m.id === 'boss_rush'
+          ? `Best: ${fmt(bestScore)} pts · Clears: ${fmt(wins)}`
+          : m.id === 'endless_night'
+            ? `Best: ${fmt(bestScore)} pts · Best Raid: R${fmt(bestWave)}`
+            : `Best: ${fmt(bestScore)} pts · Clears: ${fmt(wins)}`;
+      return `
+        <article class="gd-fun-card" data-fun-id="${esc(m.id)}" style="border-left:4px solid ${esc(m.accent || '#d4a642')}">
+          <div class="gd-fun-head">
+            <div class="gd-fun-title-wrap">
+              <h3 class="gd-fun-name">${esc(m.name)}</h3>
+              <span class="gd-fun-tag">${esc(m.tag || 'MODE')}</span>
+            </div>
+            <span class="gd-fun-reward">${gemSvg(12)} ${esc(m.rewardText || '')}</span>
+          </div>
+          <p class="gd-fun-desc">${esc(m.desc || '')}</p>
+          ${extraHtml}
+          <div class="gd-fun-foot">
+            <span class="gd-fun-best">${esc(statLine)}</span>
+            <button type="button" class="gd-btn gd-btn-primary gd-btn-small" data-act="fun-mode-start" data-id="${esc(m.id)}">
+              ${playSvg(13, '#f5eedc')} PLAY
+            </button>
+          </div>
+        </article>`;
+    }).join('');
+    this._showScreen('funmodes', 'gd-fun-screen', `
+      <div class="gd-screen-head">
+        ${this._backBtn()}
+        <div class="gd-head-text">
+          <h2 class="gd-screen-title">FUN MODES</h2>
+        </div>
+        <div class="gd-spacer"></div>
+        ${this._gemsChip(this._save)}
+      </div>
+      <div class="gd-fun-list">${cards}</div>`);
+  }
+
   showEscapeHUD(snap = {}) {
     this.el.hud.hidden = true;
     this.el.pause.hidden = true;
@@ -2030,17 +2094,35 @@ export class UI {
         <div class="gd-meta-next-bar"><div class="gd-meta-next-fill" style="width:${next.pct}%"></div></div>
       </div>` : '';
 
+    const fun = r.funMode || null;
+    const isWin = !!r.victory;
+    const titleText = fun
+      ? (isWin ? `${String(fun.name || 'FUN MODE').toUpperCase()} CLEAR!` : `${String(fun.name || 'FUN MODE').toUpperCase()} OVER`)
+      : (isWin ? 'VICTORY!' : 'KEEP FALLEN');
+    const funBlock = fun ? `
+      <div class="gd-fun-report-box">
+        <div class="gd-fun-report-row">
+          <span><b>SCORE:</b> ${fmt(fun.score)}</span>
+          <span><b>BEST:</b> ${fmt(fun.bestScore)} ${fun.isNewBest ? '★' : ''}</span>
+        </div>
+        <div class="gd-fun-report-row">
+          <span>${gemSvg(13)} +${fmt(fun.gems)} Gems</span>
+          <span>${coinSvg(13)} +${fmt(fun.bonusCoins)} Next-Run Coins</span>
+        </div>
+      </div>` : '';
+
     this.el.pause.hidden = true;
     this.hideTurretPanel();
     this._clearBanner();
     this.clearToast();
     this._showScreen('report', 'gd-screen-dim', `
       <div class="gd-panel gd-report">
-        <div class="gd-report-crest gd-crest-lose">
-          ${isNewBest ? '<div class="gd-new-best-badge">NEW BEST!</div>' : ''}
-          <h2 class="gd-report-title">KEEP FALLEN</h2>
+        <div class="gd-report-crest ${isWin ? 'gd-crest-win' : 'gd-crest-lose'}">
+          ${(isNewBest || fun?.isNewBest) ? '<div class="gd-new-best-badge">NEW BEST!</div>' : ''}
+          <h2 class="gd-report-title">${esc(titleText)}</h2>
           <p class="gd-report-sub">${esc(r.mapName || '')}</p>
         </div>
+        ${funBlock}
         <div class="gd-report-grid">
           <div class="gd-report-stat"><div class="gd-report-stat-value">R${fmt(raid)}</div><div class="gd-report-stat-label">Raid</div></div>
           <div class="gd-report-stat ${isNewBest ? 'gd-stat-best' : ''}"><div class="gd-report-stat-value">R${fmt(bestRaid)}</div><div class="gd-report-stat-label">Best</div></div>
@@ -2541,10 +2623,14 @@ export class UI {
       const lv = Math.max(1, Math.floor(Number(w.level) || 1));
       const mTier = Math.floor(lv / 5);
       const keyIdx = !locked ? unlockedIdx++ : -1;
+      const counterHint = !locked ? weaponCounterHint(w) : '';
       const tip = locked
         ? `${w.name || w.id} — Locked (${gate?.lockReasons?.join(' + ') || lockLabel})`
-        : [w.name, `Lv ${lv}/${MAX_WEAPON_LEVEL}`, w.desc].filter(Boolean).join(' — ');
+        : [w.name, `Lv ${lv}/${MAX_WEAPON_LEVEL}`, counterHint, w.desc].filter(Boolean).join(' — ');
       const shortName = WEAPON_SHORT[w.id] || w.shortName || w.name || w.id;
+      const shortCounterMap = { 'Anti-Air': 'AIR', 'Unburrow': 'DIG', 'vs Shield': 'SHD', 'vs Ghost': 'GHT' };
+      const rawCounter = counterHint ? counterHint.split('·')[0].trim() : '';
+      const shortCounter = shortCounterMap[rawCounter] || '';
       const cls = [
         'gd-weapon',
         trap ? 'gd-weapon-trap' : '',
@@ -2564,7 +2650,7 @@ export class UI {
           <span class="gd-weapon-name">${esc(shortName)}</span>
           ${locked
             ? `<span class="gd-weapon-cost gd-weapon-gate">${esc(lockLabel)}</span>`
-            : `<span class="gd-weapon-cost gd-weapon-free">Lv${lv}${mTier > 0 ? '★' : ''}</span>`}
+            : `<span class="gd-weapon-cost gd-weapon-free">Lv${lv}${mTier > 0 ? '★' : ''}${shortCounter ? ` · ${esc(shortCounter)}` : ''}</span>`}
         </button>`;
     }).join('');
     this.updateHotbar(this._coins, this._selectedId, this._counts, this._caps, spots);

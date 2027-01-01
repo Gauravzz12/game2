@@ -844,7 +844,7 @@ export const MAPS = [
     skullBonus: 1.0,
     desc: 'Twin gates merge into a flood basin, split wide around twin graveyard islands, then compress into a last-stand funnel.',
     waves: 10,
-    startCoins: 150,
+    startCoins: 55,
     health: 100,
     unlockAfter: null,
     unlockRule: null,
@@ -868,7 +868,7 @@ export const MAPS = [
     skullBonus: 1.05,
     desc: 'Two top mouths and an east ambush trench wrap a braided maelstrom around the central Keep before surging up the south funnel.',
     waves: 10,
-    startCoins: 155,
+    startCoins: 70,
     health: 100,
     unlockAfter: null,
     unlockRule: null,
@@ -893,7 +893,7 @@ export const MAPS = [
     skullBonus: 1.1,
     desc: 'Caldera mouth and a west fissure feed a 3-way magma delta into twin staggered geyser basins and a final obsidian fork.',
     waves: 10,
-    startCoins: 160,
+    startCoins: 75,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 4, skullsSpent: 80 },
@@ -919,7 +919,7 @@ export const MAPS = [
     skullBonus: 1.2,
     desc: 'Opposing side pincer gates crash into an X-crossroads flood basin, split wide around the central vault, and funnel to the Keep.',
     waves: 10,
-    startCoins: 170,
+    startCoins: 80,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 6, skullsSpent: 120 },
@@ -944,7 +944,7 @@ export const MAPS = [
     skullBonus: 1.3,
     desc: 'Three wide armada mouths compress into the Bow Choke, split around the massive Hull Island, and slam through the Stern Choke.',
     waves: 10,
-    startCoins: 175,
+    startCoins: 55,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 8, skullsSpent: 220 },
@@ -966,7 +966,7 @@ export const MAPS = [
     skullBonus: 1.4,
     desc: 'Long glacial switchbacks split around an ice bluff while an east avalanche gate dumps fresh surges onto the mid-shelf.',
     waves: 10,
-    startCoins: 180,
+    startCoins: 90,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 10, skullsSpent: 350 },
@@ -991,7 +991,7 @@ export const MAPS = [
     skullBonus: 1.55,
     desc: 'An inward temple spiral joined by a southeast jungle ambush gate — every ring tightens around the central Keep.',
     waves: 10,
-    startCoins: 190,
+    startCoins: 95,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 12, skullsSpent: 520 },
@@ -1012,7 +1012,7 @@ export const MAPS = [
     skullBonus: 1.65,
     desc: 'A sweeping serpent S-canyon with a Sun Mesa split and flanking east/west dune gates funneling into the Keep.',
     waves: 10,
-    startCoins: 195,
+    startCoins: 100,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 14, skullsSpent: 750 },
@@ -1036,7 +1036,7 @@ export const MAPS = [
     skullBonus: 1.8,
     desc: 'Wide amphitheater cloisters flood the south nave, sweep back up the inner terraces, then plunge straight down the belfry funnel.',
     waves: 10,
-    startCoins: 205,
+    startCoins: 105,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 16, skullsSpent: 1050 },
@@ -1061,7 +1061,7 @@ export const MAPS = [
     skullBonus: 2,
     desc: 'Four gates — twin upper horns and twin side rifts — slam into the central crossroads before racing down the lower figure-8 to the Throne.',
     waves: 10,
-    startCoins: 220,
+    startCoins: 115,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 20, skullsSpent: 1500 },
@@ -1126,16 +1126,17 @@ export function realmUnlockStatus(map, save = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// WEAPONS — 23 turrets across 6 biomes.
+// WEAPONS — 23 turrets across 6 biomes, each with a run wave gate (unlockWave).
 // aimMode: 'fixed' | 'sweep' | 'track' | 'aura' | 'spin'
-// biomeNative: true grants free play inside maps matching `biome`.
+// unlockWave: cleared raids required in the current run (0 = Raid 1 start).
+// biomeNative: true waives meta/map lock inside maps matching `biome` (wave gate still applies).
 // ---------------------------------------------------------------------------
 
 export const WEAPONS = [
-  // Starters (5)
+  // Raid 1 Starters (unlockWave: 0)
   {
     id: 'ballista', name: 'Ballista', shortName: 'Ballista', kind: 'stream', aimMode: 'fixed',
-    biome: 'graveyard', biomeNative: false, cost: 25, maxPlaced: 4,
+    biome: 'graveyard', biomeNative: false, cost: 25, maxPlaced: 4, unlockWave: 0,
     range: 340, damage: 6, rate: 4, arc: 62, sweep: 0, projSpeed: 980,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 2,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1144,16 +1145,18 @@ export const WEAPONS = [
   },
   {
     id: 'cannon', name: 'Siege Cannon', shortName: 'Cannon', kind: 'shell', aimMode: 'fixed',
-    biome: 'graveyard', biomeNative: false, cost: 60, maxPlaced: 3,
+    biome: 'graveyard', biomeNative: false, cost: 60, maxPlaced: 3, unlockWave: 0,
     range: 370, damage: 27, rate: 0.55, arc: 62, sweep: 0, projSpeed: 660,
     aoe: 90, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
     unlock: null, color: '#e06a2a',
     desc: 'Heavy fixed-lane shells that burst in a packed road. Big hits shrug off armor.',
   },
+
+  // Clear Raid 2 (unlockWave: 2)
   {
     id: 'frost', name: 'Frost Spire', shortName: 'Frost', kind: 'frost', aimMode: 'aura',
-    biome: 'tundra', biomeNative: false, cost: 55, maxPlaced: 3,
+    biome: 'tundra', biomeNative: false, cost: 55, maxPlaced: 3, unlockWave: 2,
     range: 255, damage: 3, rate: 1.6, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 255, slow: 0.45, slowDur: 2.2, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1162,7 +1165,7 @@ export const WEAPONS = [
   },
   {
     id: 'gatling', name: 'Rotary Repeater', shortName: 'Repeater', kind: 'gatling', aimMode: 'sweep',
-    biome: null, biomeNative: false, cost: 75, maxPlaced: 3,
+    biome: null, biomeNative: false, cost: 75, maxPlaced: 3, unlockWave: 2,
     range: 315, damage: 4.2, rate: 7.5, arc: 72, sweep: 58, projSpeed: 1120,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 1,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1171,7 +1174,7 @@ export const WEAPONS = [
   },
   {
     id: 'harpoon', name: 'Abyssal Harpoon', shortName: 'Harpoon', kind: 'harpoon', aimMode: 'fixed',
-    biome: 'undersea', biomeNative: true, cost: 65, maxPlaced: 3,
+    biome: 'undersea', biomeNative: true, cost: 65, maxPlaced: 3, unlockWave: 4,
     range: 390, damage: 26, rate: 1.15, arc: 54, sweep: 0, projSpeed: 1020,
     aoe: 0, slow: 0.32, slowDur: 1.8, dot: 0, dotDur: 0, chain: 0, pierce: 5,
     pellets: 0, knockback: 70, stunDur: 0,
@@ -1179,10 +1182,10 @@ export const WEAPONS = [
     desc: 'Barbed fixed-lane spear that pierces five foes, slows, and drags them backward.',
   },
 
-  // Biome-native & unlockable (18)
+  // Biome-native & unlockable (18) — each assigned a wave gate (unlockWave 2..7)
   {
     id: 'hydro_jet', name: 'Tidal Sweeper', shortName: 'Hydro Jet', kind: 'hydro', aimMode: 'sweep',
-    biome: 'undersea', biomeNative: true, cost: 80, maxPlaced: 3,
+    biome: 'undersea', biomeNative: true, cost: 80, maxPlaced: 3, unlockWave: 3,
     range: 295, damage: 6.5, rate: 4.2, arc: 68, sweep: 46, projSpeed: 0,
     aoe: 0, slow: 0.35, slowDur: 1.6, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 115, stunDur: 0,
@@ -1191,7 +1194,7 @@ export const WEAPONS = [
   },
   {
     id: 'torpedo', name: 'Depth Torpedo', shortName: 'Torpedo', kind: 'torpedo', aimMode: 'track',
-    biome: 'undersea', biomeNative: true, cost: 95, maxPlaced: 3,
+    biome: 'undersea', biomeNative: true, cost: 95, maxPlaced: 3, unlockWave: 6,
     range: 410, damage: 38, rate: 0.65, arc: 360, sweep: 0, projSpeed: 580,
     aoe: 95, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1200,7 +1203,7 @@ export const WEAPONS = [
   },
   {
     id: 'coral_spire', name: 'Reef Shockspire', shortName: 'Shockspire', kind: 'coral', aimMode: 'aura',
-    biome: 'undersea', biomeNative: false, cost: 85, maxPlaced: 3,
+    biome: 'undersea', biomeNative: false, cost: 85, maxPlaced: 3, unlockWave: 4,
     range: 275, damage: 16, rate: 1.1, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 275, slow: 0, slowDur: 0, dot: 8, dotDur: 2.5, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1209,16 +1212,16 @@ export const WEAPONS = [
   },
   {
     id: 'flamer', name: 'Pyre Thrower', shortName: 'Pyre', kind: 'cone', aimMode: 'sweep',
-    biome: 'volcano', biomeNative: true, cost: 70, maxPlaced: 3,
+    biome: 'volcano', biomeNative: true, cost: 70, maxPlaced: 3, unlockWave: 3,
     range: 275, damage: 4.5, rate: 5, arc: 56, sweep: 44, projSpeed: 0,
     aoe: 0, slow: 0, slowDur: 0, dot: 8, dotDur: 3, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
-    unlock: { map: 'boot-hill' }, color: '#e03a2a',
+    unlock: null, color: '#e03a2a',
     desc: 'A sweeping cone of fire that sets the horde burning. Burn damage ignores armor.',
   },
   {
     id: 'magma', name: 'Magma Lobber', shortName: 'Magma', kind: 'magma', aimMode: 'fixed',
-    biome: 'volcano', biomeNative: true, cost: 105, maxPlaced: 3,
+    biome: 'volcano', biomeNative: true, cost: 105, maxPlaced: 3, unlockWave: 6,
     range: 400, damage: 34, rate: 0.42, arc: 30, sweep: 0, projSpeed: 480,
     aoe: 105, slow: 0, slowDur: 0, dot: 13, dotDur: 4, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1227,7 +1230,7 @@ export const WEAPONS = [
   },
   {
     id: 'mortar', name: 'Stone Mortar', shortName: 'Mortar', kind: 'mortar', aimMode: 'fixed',
-    biome: 'graveyard', biomeNative: false, cost: 95, maxPlaced: 3,
+    biome: 'graveyard', biomeNative: false, cost: 95, maxPlaced: 3, unlockWave: 4,
     range: 430, damage: 44, rate: 0.36, arc: 30, sweep: 0, projSpeed: 470,
     aoe: 116, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1236,7 +1239,7 @@ export const WEAPONS = [
   },
   {
     id: 'tesla', name: 'Tesla Spire', shortName: 'Tesla', kind: 'zap', aimMode: 'aura',
-    biome: null, biomeNative: false, cost: 85, maxPlaced: 3,
+    biome: null, biomeNative: false, cost: 85, maxPlaced: 3, unlockWave: 3,
     range: 305, damage: 9.5, rate: 2.2, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 0, slow: 0.15, slowDur: 0.6, dot: 0, dotDur: 0, chain: 5, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1245,7 +1248,7 @@ export const WEAPONS = [
   },
   {
     id: 'rail', name: 'Widow Rail', shortName: 'Rail', kind: 'sniper', aimMode: 'fixed',
-    biome: 'graveyard', biomeNative: false, cost: 90, maxPlaced: 2,
+    biome: 'graveyard', biomeNative: false, cost: 90, maxPlaced: 2, unlockWave: 5,
     range: 450, damage: 78, rate: 0.42, arc: 18, sweep: 0, projSpeed: 1800,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 8,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1254,7 +1257,7 @@ export const WEAPONS = [
   },
   {
     id: 'flak', name: 'Iron Flak', shortName: 'Flak', kind: 'flak', aimMode: 'track',
-    biome: null, biomeNative: false, cost: 85, maxPlaced: 3,
+    biome: null, biomeNative: false, cost: 85, maxPlaced: 3, unlockWave: 4,
     range: 355, damage: 14, rate: 2.1, arc: 360, sweep: 0, projSpeed: 1120,
     aoe: 58, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1263,7 +1266,7 @@ export const WEAPONS = [
   },
   {
     id: 'blowdart', name: 'Venom Spitter', shortName: 'Venom', kind: 'venom', aimMode: 'fixed',
-    biome: 'jungle', biomeNative: true, cost: 50, maxPlaced: 4,
+    biome: 'jungle', biomeNative: true, cost: 50, maxPlaced: 4, unlockWave: 5,
     range: 325, damage: 3.5, rate: 4.6, arc: 24, sweep: 0, projSpeed: 860,
     aoe: 0, slow: 0, slowDur: 0, dot: 9, dotDur: 4.5, chain: 0, pierce: 1,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1272,7 +1275,7 @@ export const WEAPONS = [
   },
   {
     id: 'acid', name: 'Bile Lobber', shortName: 'Bile', kind: 'acid', aimMode: 'fixed',
-    biome: 'jungle', biomeNative: false, cost: 75, maxPlaced: 3,
+    biome: 'jungle', biomeNative: false, cost: 75, maxPlaced: 3, unlockWave: 5,
     range: 330, damage: 6.5, rate: 0.82, arc: 28, sweep: 0, projSpeed: 580,
     aoe: 90, slow: 0.2, slowDur: 1.6, dot: 12, dotDur: 4, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1281,7 +1284,7 @@ export const WEAPONS = [
   },
   {
     id: 'cryo_lance', name: 'Glacier Lance', shortName: 'Cryo', kind: 'cryo', aimMode: 'fixed',
-    biome: 'tundra', biomeNative: true, cost: 95, maxPlaced: 3,
+    biome: 'tundra', biomeNative: true, cost: 95, maxPlaced: 3, unlockWave: 5,
     range: 390, damage: 36, rate: 0.78, arc: 20, sweep: 0, projSpeed: 1100,
     aoe: 0, slow: 0.65, slowDur: 2.6, dot: 0, dotDur: 0, chain: 0, pierce: 4,
     pellets: 0, knockback: 0, stunDur: 0.85,
@@ -1290,7 +1293,7 @@ export const WEAPONS = [
   },
   {
     id: 'scatter', name: 'Dune Scattergun', shortName: 'Scatter', kind: 'scatter', aimMode: 'fixed',
-    biome: 'desert', biomeNative: true, cost: 70, maxPlaced: 3,
+    biome: 'desert', biomeNative: true, cost: 70, maxPlaced: 3, unlockWave: 2,
     range: 265, damage: 9.5, rate: 1.15, arc: 46, sweep: 0, projSpeed: 920,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 5, knockback: 110, stunDur: 0,
@@ -1299,7 +1302,7 @@ export const WEAPONS = [
   },
   {
     id: 'beam', name: 'Sunbeam Reliquary', shortName: 'Sunbeam', kind: 'beam', aimMode: 'fixed',
-    biome: 'desert', biomeNative: true, cost: 120, maxPlaced: 2,
+    biome: 'desert', biomeNative: true, cost: 120, maxPlaced: 2, unlockWave: 6,
     range: 420, damage: 17, rate: 4, arc: 18, sweep: 0, projSpeed: 0,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 12,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1308,7 +1311,7 @@ export const WEAPONS = [
   },
   {
     id: 'shredder', name: 'Saw Shredder', shortName: 'Shredder', kind: 'shredder', aimMode: 'spin',
-    biome: 'graveyard', biomeNative: false, cost: 65, maxPlaced: 3,
+    biome: 'graveyard', biomeNative: false, cost: 65, maxPlaced: 3, unlockWave: 3,
     range: 245, damage: 7.5, rate: 5, arc: 360, sweep: 220, projSpeed: 0,
     aoe: 245, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1317,7 +1320,7 @@ export const WEAPONS = [
   },
   {
     id: 'quake', name: 'Seismic Slammer', shortName: 'Quake', kind: 'quake', aimMode: 'aura',
-    biome: 'volcano', biomeNative: false, cost: 110, maxPlaced: 2,
+    biome: 'volcano', biomeNative: false, cost: 110, maxPlaced: 2, unlockWave: 7,
     range: 270, damage: 46, rate: 0.48, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 270, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 165, stunDur: 0.9,
@@ -1326,7 +1329,7 @@ export const WEAPONS = [
   },
   {
     id: 'nova', name: 'Soul Nova', shortName: 'Nova', kind: 'nova', aimMode: 'aura',
-    biome: null, biomeNative: false, cost: 110, maxPlaced: 2,
+    biome: null, biomeNative: false, cost: 110, maxPlaced: 2, unlockWave: 7,
     range: 290, damage: 30, rate: 0.5, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 290, slow: 0.3, slowDur: 1.2, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1335,7 +1338,7 @@ export const WEAPONS = [
   },
   {
     id: 'holy', name: 'Chapel Bell', shortName: 'Bell', kind: 'holy', aimMode: 'aura',
-    biome: 'graveyard', biomeNative: false, cost: 100, maxPlaced: 2,
+    biome: 'graveyard', biomeNative: false, cost: 100, maxPlaced: 2, unlockWave: 7,
     range: 320, damage: 15, rate: 0.72, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 320, slow: 0.9, slowDur: 0.75, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1343,6 +1346,97 @@ export const WEAPONS = [
     desc: 'Stationary bell that stuns all nearby foes and cracks both ghost and shield alike.',
   },
 ];
+
+// ---------------------------------------------------------------------------
+// WAVE-GATE & PERMANENT UNLOCK HELPERS
+// Permanent Meta/Map unlocks remain prerequisites; wave gates (unlockWave)
+// unlock weapons as raids are cleared during a run.
+// ---------------------------------------------------------------------------
+
+export function weaponMetaUnlocked(weapon, save = {}, map = null) {
+  const w = resolveWeapon(weapon);
+  if (!w) return { unlocked: false, reason: 'Meta unlock' };
+  if (!w.unlock) return { unlocked: true, reason: null };
+  const m = map ? resolveMap(map) : null;
+  if (w.biomeNative && w.biome && m && w.biome === m.biome) {
+    return { unlocked: true, reason: null };
+  }
+  if (w.unlock.meta) {
+    const lvl = Number(save?.metaLevels?.[w.unlock.meta]) || 0;
+    return { unlocked: lvl > 0, reason: lvl > 0 ? null : 'Meta unlock' };
+  }
+  if (w.unlock.map) {
+    const reqMap = MAPS.find((x) => x.id === w.unlock.map);
+    const ok = !reqMap || isRealmUnlocked(reqMap, save) || (m && m.id === w.unlock.map);
+    return { unlocked: ok, reason: ok ? null : 'Map unlock' };
+  }
+  return { unlocked: true, reason: null };
+}
+
+export function weaponGateStatus(weapon, { clearedRaids = 0, save = {}, map = null, ownedWeapons = null } = {}) {
+  const w = resolveWeapon(weapon);
+  const meta = weaponMetaUnlocked(w, save, map);
+  const waveRequired = Math.max(0, Math.floor(Number(w?.unlockWave) || 0));
+  const cleared = Math.max(0, Math.floor(Number(clearedRaids) || 0));
+  const waveUnlocked = cleared >= waveRequired;
+  const owned = ownedWeapons
+    ? (ownedWeapons instanceof Set ? ownedWeapons.has(w.id) : ownedWeapons.includes(w.id))
+    : false;
+  const autoUnlock = !w.unlock;
+  const accessible = meta.unlocked && waveUnlocked;
+  let lockLabel = '';
+  let lockReasons = [];
+  if (!meta.unlocked && !waveUnlocked) {
+    const metaTag = meta.reason === 'Map unlock' ? 'Map' : 'Meta';
+    lockLabel = `${metaTag} · Raid ${waveRequired}`;
+    lockReasons = [meta.reason, `Clear Raid ${waveRequired}`];
+  } else if (!meta.unlocked) {
+    lockLabel = meta.reason || 'Meta unlock';
+    lockReasons = [lockLabel];
+  } else if (!waveUnlocked) {
+    lockLabel = `Clear Raid ${waveRequired}`;
+    lockReasons = [lockLabel];
+  } else if (ownedWeapons && !owned) {
+    lockLabel = 'In Draft';
+    lockReasons = ['Draft to equip'];
+  }
+  return {
+    metaUnlocked: meta.unlocked,
+    metaReason: meta.reason,
+    waveRequired,
+    waveUnlocked,
+    owned,
+    autoUnlock,
+    accessible,
+    lockLabel,
+    lockReasons,
+  };
+}
+
+export function weaponsUnlockingAtWave(clearedRaid, save = {}, map = null) {
+  const r = Math.max(0, Math.floor(Number(clearedRaid) || 0));
+  if (r <= 0) return [];
+  return WEAPONS.filter((w) => (w.unlockWave || 0) === r && weaponMetaUnlocked(w, save, map).unlocked);
+}
+
+export function nextWaveUnlockHint(clearedRaids = 0, save = {}, map = null) {
+  const cleared = Math.max(0, Math.floor(Number(clearedRaids) || 0));
+  let bestWave = Infinity;
+  for (const w of WEAPONS) {
+    const req = w.unlockWave || 0;
+    if (req <= cleared) continue;
+    if (!weaponMetaUnlocked(w, save, map).unlocked) continue;
+    if (req < bestWave) bestWave = req;
+  }
+  if (!Number.isFinite(bestWave)) return null;
+  const list = WEAPONS.filter((w) => (w.unlockWave || 0) === bestWave && weaponMetaUnlocked(w, save, map).unlocked);
+  const names = list.map((w) => w.shortName || w.name).slice(0, 3).join(' + ');
+  return {
+    wave: bestWave,
+    weapons: list,
+    text: `Clear Raid ${bestWave} to unlock ${names}`,
+  };
+}
 
 // Weapon roles — every turret has one clear job, shown on cards/panels.
 export const WEAPON_ROLES = {
@@ -1417,7 +1511,6 @@ export function threatPreview(map, raid) {
   const eventText = plan.event === 'elite-surge' ? 'ELITE SURGE — heavy branch + bonus elite Fangs'
     : plan.event === 'golden-rush' ? 'GOLDEN SURGE — golden goblins drop huge coins'
     : null;
-  const bosses = bossStyleFor(map);
   const eliteNames = ELITE_MODS.filter((m) => raid >= m.minWave).map((m) => m.name);
   const beh = new Set(types.map(t => t.behavior));
   const counters = [];
@@ -1437,155 +1530,155 @@ export function threatPreview(map, raid) {
 
 // ---------------------------------------------------------------------------
 // ENEMIES — 27 enemies across 6 biomes.
-// Durable horde: normal Goblin has 30 HP so Lv1 Ballista (6 DMG) takes 5 hits
-// and Lv1 Cannon (28 DMG) takes 2 shells — river persists full and refills!
+// Tuned so weapons feel punchy (normal Goblin 18 HP: Lv1 Ballista 3-shots,
+// Lv1 Cannon 1-shots) while the 5.2K+ river stays dense and relentless.
 // ---------------------------------------------------------------------------
 
 export const ENEMIES = [
   // Core Graveyard / Shared (11)
   {
-    id: 'skeleton', name: 'Goblin', hp: 31, speed: 68, reward: 0.45,
+    id: 'skeleton', name: 'Goblin', hp: 18, speed: 68, reward: 0.45,
     damage: 1, scale: 1, fromWave: 1, behavior: 'normal', armor: 0,
-    desc: 'The horde itself. Survives multiple bolts — thousands form an unstoppable river.',
+    desc: 'The horde itself. Weak alone, lethal in thousands pouring through the channels.',
   },
   {
-    id: 'runner', name: 'Goblin Runner', hp: 20, speed: 124, reward: 0.5,
+    id: 'runner', name: 'Goblin Runner', hp: 12, speed: 124, reward: 0.5,
     damage: 1, scale: 0.92, fromWave: 2, behavior: 'runner', armor: 0,
     desc: 'Runs the road before your sweep comes back around. Frost and tesla food.',
   },
   {
-    id: 'armored', name: 'Armored Goblin', hp: 76, speed: 58, reward: 0.9,
+    id: 'armored', name: 'Armored Goblin', hp: 45, speed: 58, reward: 0.9,
     damage: 2, scale: 1.05, fromWave: 3, behavior: 'armored', armor: 3,
     desc: 'Flat armor eats small fast hits. Answer with cannons, fire, or acid.',
   },
   {
-    id: 'bomber', name: 'Bomber Goblin', hp: 36, speed: 92, reward: 0.75,
+    id: 'bomber', name: 'Bomber Goblin', hp: 22, speed: 92, reward: 0.75,
     damage: 3, scale: 1, fromWave: 4, behavior: 'bomber', armor: 0,
     desc: 'Explodes when killed, damaging goblins around it — and costing triple if it leaks.',
   },
   {
-    id: 'brute', name: 'Goblin Brute', hp: 290, speed: 54, reward: 3.6,
+    id: 'brute', name: 'Goblin Brute', hp: 170, speed: 54, reward: 3.6,
     damage: 5, scale: 1.45, fromWave: 4, behavior: 'brute', armor: 2,
     desc: 'A walking wall of muscle. Rail spikes and focused fire, or it walks through.',
   },
   {
-    id: 'shield', name: 'Shield Goblin', hp: 130, speed: 60, reward: 1.3,
+    id: 'shield', name: 'Shield Goblin', hp: 78, speed: 60, reward: 1.3,
     damage: 2, scale: 1.1, fromWave: 5, behavior: 'shield', armor: 4,
     desc: 'Its shield blocks hits from the front. Crossfire, novas, and bells ignore it.',
   },
   {
-    id: 'necro', name: 'Goblin Shaman', hp: 185, speed: 58, reward: 4,
+    id: 'necro', name: 'Goblin Shaman', hp: 110, speed: 58, reward: 4,
     damage: 2, scale: 1.08, fromWave: 6, behavior: 'necro', armor: 0,
     desc: 'Raises fallen goblins as it walks. Kill it first or fight the same wave twice.',
   },
   {
-    id: 'ghost', name: 'Sneak Goblin', hp: 60, speed: 104, reward: 1.45,
+    id: 'ghost', name: 'Sneak Goblin', hp: 36, speed: 104, reward: 1.45,
     damage: 2, scale: 0.95, fromWave: 7, behavior: 'ghost', armor: 0,
     desc: 'Phases in and out — bolts and shells often pass through. Zap, beam, frost, and holy hold it.',
   },
   {
-    id: 'direwolf', name: 'Goblin Rider', hp: 50, speed: 116, reward: 0.95,
+    id: 'direwolf', name: 'Goblin Rider', hp: 30, speed: 116, reward: 0.95,
     damage: 2, scale: 1.02, fromWave: 6, behavior: 'runner', armor: 1,
     desc: 'Fast, tough, and it does not stop for anything short of a wall of fire.',
   },
   {
-    id: 'golden_skeleton', name: 'Golden Goblin', hp: 66, speed: 112, reward: 120,
+    id: 'golden_skeleton', name: 'Golden Goblin', hp: 40, speed: 112, reward: 120,
     damage: 0, scale: 1.05, fromWave: 99, behavior: 'runner', armor: 0,
     desc: 'Bonus runner worth a fortune in coins. Catch it fast; it never harms the gate.',
   },
   {
-    id: 'grave_king', name: 'Big Goblin', hp: 5400, speed: 52, reward: 120,
+    id: 'grave_king', name: 'Big Goblin', hp: 3200, speed: 52, reward: 120,
     damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 3,
     desc: 'He does not hurry. He does not need to. Everything you own, pointed at him, now.',
   },
 
   // Undersea (5)
   {
-    id: 'drowned', name: 'Drowned Goblin', hp: 35, speed: 64, reward: 0.5,
+    id: 'drowned', name: 'Drowned Goblin', hp: 21, speed: 64, reward: 0.5,
     damage: 1, scale: 1, fromWave: 1, behavior: 'normal', armor: 0,
     desc: 'Seaweed-draped mariners marching out of the trench vents in relentless ranks.',
   },
   {
-    id: 'reef_skitter', name: 'Reef Goblin', hp: 25, speed: 122, reward: 0.55,
+    id: 'reef_skitter', name: 'Reef Goblin', hp: 15, speed: 122, reward: 0.55,
     damage: 1, scale: 0.94, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Scuttling armored reef crab that darts past slow cannons.',
   },
   {
-    id: 'coral_crab', name: 'Coral Goblin', hp: 90, speed: 54, reward: 1.05,
+    id: 'coral_crab', name: 'Coral Goblin', hp: 54, speed: 54, reward: 1.05,
     damage: 2, scale: 1.12, fromWave: 3, behavior: 'armored', armor: 4,
     desc: 'Barnacle-crusted hulk shrugging off light bolts. Harpoons and torpedoes crack it.',
   },
   {
-    id: 'jelly_wisp', name: 'Jelly Goblin', hp: 65, speed: 96, reward: 1.5,
+    id: 'jelly_wisp', name: 'Jelly Goblin', hp: 39, speed: 96, reward: 1.5,
     damage: 2, scale: 0.98, fromWave: 5, behavior: 'ghost', armor: 0,
     desc: 'Translucent trench drifter that phases past physical rounds.',
   },
   {
-    id: 'leviathan', name: 'Big Goblin', hp: 5900, speed: 50, reward: 135,
+    id: 'leviathan', name: 'Big Goblin', hp: 3500, speed: 50, reward: 135,
     damage: 25, scale: 2.35, fromWave: 5, behavior: 'boss', armor: 4,
     desc: 'Crowned deep-sea sovereign dragging a wall of tentacles toward the sea fort.',
   },
 
   // Volcano (4)
   {
-    id: 'ash_imp', name: 'Ash Goblin', hp: 23, speed: 126, reward: 0.5,
+    id: 'ash_imp', name: 'Ash Goblin', hp: 14, speed: 126, reward: 0.5,
     damage: 1, scale: 0.88, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Sprint-born ember fiends that pour out of fissures and shattered golems.',
   },
   {
-    id: 'magma_golem', name: 'Magma Goblin', hp: 220, speed: 48, reward: 2,
+    id: 'magma_golem', name: 'Magma Goblin', hp: 130, speed: 48, reward: 2,
     damage: 4, scale: 1.25, fromWave: 1, behavior: 'splitter', armor: 2,
     splitInto: 'ash_imp', splitCount: 3,
     desc: 'Cracked basalt colossus that shatters into three Ash Imps when destroyed.',
   },
   {
-    id: 'obsidian_guard', name: 'Obsidian Goblin', hp: 150, speed: 54, reward: 1.5,
+    id: 'obsidian_guard', name: 'Obsidian Goblin', hp: 90, speed: 54, reward: 1.5,
     damage: 3, scale: 1.14, fromWave: 4, behavior: 'shield', armor: 5,
     desc: 'Carries a jagged volcanic tower shield. Flank it or burn around its guard.',
   },
   {
-    id: 'molten_titan', name: 'Goblin Titan', hp: 6200, speed: 48, reward: 145,
+    id: 'molten_titan', name: 'Goblin Titan', hp: 3700, speed: 48, reward: 145,
     damage: 28, scale: 2.4, fromWave: 5, behavior: 'boss', armor: 5,
     desc: 'Walking caldera crowned in obsidian. Melt his escort before the main blow lands.',
   },
 
   // Tundra (3)
   {
-    id: 'frost_walker', name: 'Frost Goblin', hp: 85, speed: 58, reward: 0.95,
+    id: 'frost_walker', name: 'Frost Goblin', hp: 50, speed: 58, reward: 0.95,
     damage: 2, scale: 1.06, fromWave: 1, behavior: 'armored', armor: 3, slowResist: 0.55,
     desc: 'Icicle-clad Nordic warrior shrugging off half of every slow effect.',
   },
   {
-    id: 'yeti_brute', name: 'Yeti Goblin', hp: 440, speed: 50, reward: 4,
+    id: 'yeti_brute', name: 'Yeti Goblin', hp: 260, speed: 50, reward: 4,
     damage: 5, scale: 1.5, fromWave: 4, behavior: 'brute', armor: 2, slowResist: 0.45,
     desc: 'Hulking snow beast that resists chill and shrugs past light defenses.',
   },
   {
-    id: 'frost_lord', name: 'Goblin Frost Lord', hp: 5800, speed: 51, reward: 135,
+    id: 'frost_lord', name: 'Goblin Frost Lord', hp: 3450, speed: 51, reward: 135,
     damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 4, slowResist: 0.5,
     desc: 'Ruler of the frozen pass. Half-immune to cold; bring raw armor-breaking fire.',
   },
 
   // Jungle (2)
   {
-    id: 'goblin_raider', name: 'Goblin Raider', hp: 27, speed: 118, reward: 0.5,
+    id: 'goblin_raider', name: 'Goblin Raider', hp: 16, speed: 118, reward: 0.5,
     damage: 1, scale: 0.92, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Swift masked raider sprinting between mossy ruins in chattering mobs.',
   },
   {
-    id: 'swamp_shaman', name: 'Swamp Shaman', hp: 160, speed: 58, reward: 3,
+    id: 'swamp_shaman', name: 'Swamp Shaman', hp: 96, speed: 58, reward: 3,
     damage: 2, scale: 1.05, fromWave: 4, behavior: 'healer', armor: 0,
     desc: 'Periodically heals nearby allies with pulsing emerald rites. Focus it early.',
   },
 
   // Desert (2)
   {
-    id: 'scarab_swarm', name: 'Scarab Goblin', hp: 25, speed: 120, reward: 0.45,
+    id: 'scarab_swarm', name: 'Scarab Goblin', hp: 15, speed: 120, reward: 0.45,
     damage: 1, scale: 0.86, fromWave: 1, behavior: 'runner', armor: 0,
     desc: 'Bronze dune beetles flooding sandstone canyons in tight waves.',
   },
   {
-    id: 'dune_pharaoh', name: 'Goblin Pharaoh', hp: 6000, speed: 52, reward: 140,
+    id: 'dune_pharaoh', name: 'Goblin Pharaoh', hp: 3600, speed: 52, reward: 140,
     damage: 25, scale: 2.3, fromWave: 5, behavior: 'boss', armor: 4,
     desc: 'Sun-crowned sovereign of the red sands. Holds strong armor and marches unhurried.',
   },
@@ -1689,7 +1782,7 @@ export const META_UPGRADES = [
   },
   {
     id: 'starting_arsenal', name: 'Starting Arsenal', max: 2, baseCost: 65, growth: 1.85,
-    desc: 'Start runs with +1 extra weapon type unlocked immediately.', perLevel: { startWeapons: 1 },
+    desc: 'Start runs with +1 level on starting weapons per rank.', perLevel: { startWeapons: 1 },
   },
   {
     id: 'soul_harvester', name: 'Soul Harvester', max: 6, baseCost: 35, growth: 1.5,
@@ -1705,11 +1798,11 @@ export const META_UPGRADES = [
   },
   {
     id: 'war_chest', name: 'War Chest', max: 5, baseCost: 35, growth: 1.55,
-    desc: '+50 starting coins for Keep repair & fortify.', perLevel: { startCoins: 50 },
+    desc: '+50 starting coins for weapon upgrades & Keep defense.', perLevel: { startCoins: 50 },
   },
   {
     id: 'grave_robber', name: 'Grave Robber', max: 6, baseCost: 40, growth: 1.55,
-    desc: 'Kills pay +10% more coins for Keep upkeep.', perLevel: { coinPct: 10 },
+    desc: 'Kills pay +10% more coins for upgrades & Keep upkeep.', perLevel: { coinPct: 10 },
   },
   {
     id: 'eager_spirits', name: 'Eager Spirits', max: 5, baseCost: 45, growth: 1.55,
@@ -1721,7 +1814,7 @@ export const META_UPGRADES = [
   },
   {
     id: 'coin_hoard', name: 'Coin Hoard', max: 5, baseCost: 50, growth: 1.6,
-    desc: 'Earn +3% interest on unspent Keep coins after each raid.', perLevel: { interestPct: 3 },
+    desc: 'Earn +3% interest on unspent coins after each raid.', perLevel: { interestPct: 3 },
   },
 
   // Expansion mastery upgrades (10)
@@ -1758,8 +1851,8 @@ export const META_UPGRADES = [
     desc: 'Restore +8 Keep HP after clearing each raid.', perLevel: { waveHeal: 8 },
   },
   {
-    id: 'field_forging', name: 'Keep Masonry', max: 5, baseCost: 40, growth: 1.55,
-    desc: 'Keep repair and fortify cost 10% less per level.', perLevel: { upgradeDiscountPct: 10 },
+    id: 'field_forging', name: 'Field Forging', max: 5, baseCost: 40, growth: 1.55,
+    desc: 'Weapon upgrades, Keep repair & fortify cost 10% less per level.', perLevel: { upgradeDiscountPct: 10 },
   },
   {
     id: 'carnage_bounty', name: 'Carnage Bounty', max: 5, baseCost: 40, growth: 1.55,
@@ -1862,14 +1955,14 @@ export function wavePlan(map, raid) {
   // above 50% alive cap while pacing cleanly through lull/surge/elite/final phases.
   const spawnWindow = 22 + Math.min(12, (r - 1) * 1.3);
   const interval = spawnWindow / total;
-  const hpMul = (1.0 + (r - 1) * 0.27 + Math.max(0, r - 4) ** 2 * 0.115) * (1 + tier * 0.22);
-  const rewardMul = 0.017 * Math.pow(0.95, r - 1);
-  const speedMul = Math.min(2.2, 1.45 + (r - 1) * 0.036 + tier * 0.025);
+  const hpMul = Math.pow(1.58, r - 1) * (1 + Math.max(0, r - 5) * 0.10) * (1 + tier * 0.22);
+  const rewardMul = 0.030 * Math.pow(0.99, r - 1);
+  const speedMul = Math.min(2.25, 1.452 + (r - 1) * 0.042 + tier * 0.025);
   const armorBonus = Math.floor(Math.max(0, r - 1) / 3) + Math.floor(tier / 2);
-  const eliteChance = r < 2 ? 0.018 : Math.min(0.28, 0.045 + (r - 2) * 0.022 + tier * 0.018);
+  const eliteChance = r < 2 ? 0.02 : Math.min(0.32, 0.055 + (r - 2) * 0.028 + tier * 0.018);
 
   const boss = r % 5 === 0 ? Math.min(4, Math.floor(r / 5)) : 0;
-  const bossHpMul = (0.95 + (r - 1) * 0.36 + Math.max(0, r - 4) ** 2 * 0.15) * (1 + tier * 0.25) * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45);
+  const bossHpMul = Math.pow(1.60, r - 1) * (1 + Math.max(0, r - 5) * 0.14) * (1 + tier * 0.25) * (1 + Math.max(0, Math.floor(r / 5) - 1) * 0.45);
   const bossId = m.bossId || 'grave_king';
   // Mini-boss: first at raid 3, then every non-boss raid, recurring stronger.
   const miniBoss = (r >= 3 && !boss) ? Math.min(3, 1 + Math.floor((r - 3) / 4)) : 0;
@@ -1921,68 +2014,207 @@ export function raidPhaseAt(frac) {
 }
 
 // ---------------------------------------------------------------------------
-// UNIFIED WEAPON UPGRADING — Draft-only, per weapon type per run, Lv 1..10.
-// Evolutions unlock at Lv 3 (Evolution I) and Lv 6 (Empowerment II).
+// UNIFIED WEAPON UPGRADING — Lv 1..25 per weapon type per run.
+// Bought with coins between raids (x1 / x10 / MAX) OR gained as FREE levels
+// (+1 / +3 FREE) from the after-raid draft — ONE shared level system.
+//
+// MASTERY MILESTONES (Lv 5 / 10 / 15 / 20 / 25):
+// Legacy Lv3/Lv6 Evolutions are cleanly remapped onto Mastery I (Lv5) and
+// Mastery II (Lv10), followed by Overdrive (Lv15), Apex (Lv20), and
+// Grandmaster (Lv25) so every 5 levels unlocks a tangible family bonus.
 // ---------------------------------------------------------------------------
 
-export const MAX_WEAPON_LEVEL = 10;
+export const MAX_WEAPON_LEVEL = 25;
+export const WEAPON_MASTERY_LEVELS = [5, 10, 15, 20, 25];
+
+const BLAST_KINDS = new Set(['shell', 'mortar', 'magma', 'torpedo', 'flak', 'acid']);
+const CONTROL_KINDS = new Set(['frost', 'hydro', 'quake', 'holy', 'nova', 'coral', 'shredder']);
+const PROJ_KINDS = new Set(['stream', 'sniper', 'gatling', 'harpoon', 'venom', 'cryo', 'scatter', 'beam']);
 
 function resolveWeapon(weapon) {
   if (weapon && typeof weapon === 'object') return weapon;
   return WEAPONS.find((w) => w.id === weapon) || WEAPONS[0];
 }
 
+export function weaponFamily(weapon) {
+  const w = resolveWeapon(weapon);
+  if (w.kind === 'zap') return 'chain';
+  if (w.kind === 'cone') return 'burn';
+  if (BLAST_KINDS.has(w.kind)) return 'blast';
+  if (CONTROL_KINDS.has(w.kind)) return 'control';
+  return 'projectile';
+}
+
+export function weaponMasteryMilestones(weapon) {
+  const w = resolveWeapon(weapon);
+  const fam = weaponFamily(w);
+  const evo1 = WEAPON_EVOLUTIONS[w.id] || { name: 'Mastery I', desc: '+12% DMG & core upgrade.' };
+  const evo2 = WEAPON_EVOLUTIONS_T2[w.id] || { name: 'Mastery II', desc: '+14% DMG & heavy empowerment.' };
+  const m3 = fam === 'blast'
+    ? { name: 'Overdrive Blast', desc: '+22% Blast Radius & +15% DMG' }
+    : fam === 'chain'
+      ? { name: 'High Voltage', desc: '+2 Chain Jumps & +15% DMG' }
+      : fam === 'control'
+        ? { name: 'Wide Pulse', desc: '+16% Range & stronger slow/stun' }
+        : fam === 'burn'
+          ? { name: 'Wildfire Cone', desc: '+30% Burn DoT & wider cone' }
+          : (w.kind === 'scatter'
+            ? { name: 'Lead Storm', desc: '+2 Pellets & +15% Fire Rate' }
+            : { name: 'Piercing Volley', desc: '+2 Pierce & +15% Fire Rate' });
+  const m4 = fam === 'blast'
+    ? { name: 'Apex Ordnance', desc: '+22% DMG & +18% Blast Radius' }
+    : fam === 'chain'
+      ? { name: 'Apex Arc', desc: '+22% DMG & +2 Chain Jumps' }
+      : fam === 'control'
+        ? { name: 'Apex Ward', desc: '+22% DMG & +0.3s chill/stun' }
+        : fam === 'burn'
+          ? { name: 'Apex Inferno', desc: '+22% DMG & +30% Burn DoT' }
+          : { name: 'Apex Barrage', desc: '+22% DMG & +1 extra shot/pellet' };
+  const m5 = { name: 'Grandmaster', desc: '+30% DMG & +15% Fire Rate' };
+  return [
+    { level: 5,  tier: 1, name: evo1.name, desc: evo1.desc.replace(/^Lv\d+:\s*/i, '') },
+    { level: 10, tier: 2, name: evo2.name, desc: evo2.desc.replace(/^Lv\d+:\s*/i, '') },
+    { level: 15, tier: 3, name: m3.name,   desc: m3.desc },
+    { level: 20, tier: 4, name: m4.name,   desc: m4.desc },
+    { level: 25, tier: 5, name: m5.name,   desc: m5.desc },
+  ];
+}
+
+export function nextWeaponMastery(weapon, currentLevel) {
+  const lv = Math.max(1, Math.floor(Number(currentLevel) || 1));
+  return weaponMasteryMilestones(weapon).find((m) => m.level > lv) || null;
+}
+
+export function activeWeaponMasteries(weapon, currentLevel) {
+  const lv = Math.max(1, Math.floor(Number(currentLevel) || 1));
+  return weaponMasteryMilestones(weapon).filter((m) => m.level <= lv);
+}
+
 /**
- * Stats for a weapon type at Lv 1..10 (applies to every placed & future copy).
+ * Coin cost to upgrade a weapon from `currentLevel` -> `currentLevel + 1`.
+ * Cheap & frequent early (~20-30c), scaling ~1.34x per level up to Lv 25.
+ */
+export function weaponUpgradeCost(weapon, currentLevel = 1, discountPct = 0) {
+  const lvl = Math.max(1, Math.floor(Number(currentLevel) || 1));
+  if (lvl >= MAX_WEAPON_LEVEL) return Infinity;
+  const w = resolveWeapon(weapon);
+  const base = Math.round(18 + (Number(w?.cost) || 50) * 0.15);
+  const raw = base * Math.pow(1.36, lvl - 1);
+  const disc = Math.max(0, Math.min(0.5, Number(discountPct) || 0));
+  return Math.max(5, Math.round(raw * (1 - disc)));
+}
+
+/**
+ * Plan bulk purchase (`mode`: 1, 10, or 'max') for a weapon at `currentLevel`.
+ */
+export function weaponBulkUpgradePlan(weapon, currentLevel, coins, mode = 1, discountPct = 0) {
+  const lv = Math.max(1, Math.min(MAX_WEAPON_LEVEL, Math.floor(Number(currentLevel) || 1)));
+  const avail = Math.max(0, Math.floor(Number(coins) || 0));
+  const rem = MAX_WEAPON_LEVEL - lv;
+  if (rem <= 0) {
+    return { levels: 0, totalCost: Infinity, affordable: false, targetLevel: lv, maxed: true };
+  }
+  if (mode === 'max') {
+    let totalCost = 0;
+    let bought = 0;
+    for (let i = 0; i < rem; i++) {
+      const c = weaponUpgradeCost(weapon, lv + i, discountPct);
+      if (totalCost + c > avail) break;
+      totalCost += c;
+      bought++;
+    }
+    if (bought === 0) {
+      const nextOne = weaponUpgradeCost(weapon, lv, discountPct);
+      return { levels: 0, totalCost: nextOne, affordable: false, targetLevel: lv, maxed: false };
+    }
+    return { levels: bought, totalCost, affordable: true, targetLevel: lv + bought, maxed: false };
+  }
+  const want = Math.min(rem, Math.max(1, Math.floor(Number(mode) || 1)));
+  let totalCost = 0;
+  for (let i = 0; i < want; i++) {
+    totalCost += weaponUpgradeCost(weapon, lv + i, discountPct);
+  }
+  return {
+    levels: want,
+    totalCost,
+    affordable: avail >= totalCost,
+    targetLevel: lv + want,
+    maxed: false,
+  };
+}
+
+/**
+ * Stats for a weapon type at Lv 1..25 (applies to every placed & future copy).
  * Clean numbers: Lv 1 equals the weapon's base stats directly.
  */
 export function turretStats(weapon, level) {
   const base = resolveWeapon(weapon);
   const lvl = Math.min(MAX_WEAPON_LEVEL, Math.max(1, Math.floor(level) || 1));
   const n = lvl - 1;
-  const evo1Mul = lvl >= 3 ? 1.12 : 1.0;
-  const evo2Mul = lvl >= 6 ? 1.16 : 1.0;
-  const dmgMul = Math.pow(1.25, n) * evo1Mul * evo2Mul;
+  const fam = weaponFamily(base);
+  const m1 = lvl >= 5 ? 1.10 : 1.0;
+  const m2 = lvl >= 10 ? 1.12 : 1.0;
+  const m3 = lvl >= 15 ? (fam === 'blast' || fam === 'chain' ? 1.14 : 1.06) : 1.0;
+  const m4 = lvl >= 20 ? 1.18 : 1.0;
+  const m5 = lvl >= 25 ? 1.24 : 1.0;
+  const dmgMul = Math.pow(1.102, n) * m1 * m2 * m3 * m4 * m5;
+  const rateMul = Math.pow(1.024, n)
+    * (lvl >= 15 && PROJ_KINDS.has(base.kind) ? 1.15 : 1.0)
+    * (lvl >= 25 ? 1.15 : 1.0);
+  const rangeMul = Math.pow(1.012, n)
+    * (lvl >= 15 && CONTROL_KINDS.has(base.kind) ? 1.16 : 1.0);
+  const aoeMul = Math.pow(1.016, n)
+    * (lvl >= 10 ? 1.10 : 1.0)
+    * (lvl >= 15 && BLAST_KINDS.has(base.kind) ? 1.22 : 1.0)
+    * (lvl >= 20 && BLAST_KINDS.has(base.kind) ? 1.18 : 1.0);
+  const dotBoost = (lvl >= 15 && fam === 'burn' ? 1.30 : 1.0) * (lvl >= 20 && fam === 'burn' ? 1.30 : 1.0);
+
   const stats = {
     ...base,
     level: lvl,
+    masteryTier: Math.floor(lvl / 5),
     spec: null,
     damage: base.damage * dmgMul,
-    range: base.range * Math.pow(1.032, n),
-    rate: base.rate * Math.pow(1.07, n),
-    aoe: base.aoe ? base.aoe * Math.pow(1.045, n) * (lvl >= 6 ? 1.12 : 1) : 0,
-    slow: base.slow ? Math.min(0.85, base.slow + 0.028 * n) : 0,
-    slowDur: base.slowDur ? base.slowDur * Math.pow(1.08, n) : 0,
-    dot: base.dot ? base.dot * dmgMul : 0,
-    chain: base.chain ? base.chain + Math.floor(lvl / 3) : 0,
-    pierce: base.pierce ? base.pierce + Math.floor(lvl / 3) : 0,
-    sweep: (base.sweep || 0) * Math.pow(1.05, n),
+    range: base.range * rangeMul,
+    rate: base.rate * rateMul,
+    aoe: base.aoe ? base.aoe * aoeMul : 0,
+    slow: base.slow ? Math.min(0.88, base.slow + 0.01 * n + (lvl >= 15 && fam === 'control' ? 0.06 : 0)) : 0,
+    slowDur: base.slowDur ? base.slowDur * Math.pow(1.025, n) + (lvl >= 20 && fam === 'control' ? 0.3 : 0) : 0,
+    dot: base.dot ? base.dot * dmgMul * dotBoost : 0,
+    chain: base.chain ? base.chain + Math.floor(n / 5) + (lvl >= 15 ? 2 : 0) + (lvl >= 20 ? 2 : 0) : 0,
+    pierce: base.pierce ? base.pierce + Math.floor(n / 5) + (lvl >= 15 && PROJ_KINDS.has(base.kind) ? 2 : 0) : 0,
+    pellets: base.pellets ? base.pellets + (lvl >= 15 ? 2 : 0) + (lvl >= 20 ? 1 : 0) : 0,
+    stunDur: base.stunDur ? base.stunDur + (lvl >= 20 && fam === 'control' ? 0.3 : 0) : 0,
+    sweep: (base.sweep || 0) * Math.pow(1.02, n),
   };
   return stats;
 }
 
-/** Legacy stubs kept only for API compatibility — weapons upgrade via draft only. */
-export function upgradeCost() { return Infinity; }
+/** Legacy export wired to the Lv1..25 weapon upgrade curve. */
+export function upgradeCost(weapon, level, discountPct = 0) {
+  return weaponUpgradeCost(weapon, level, discountPct);
+}
 export function overclockCost() { return Infinity; }
 
 // ---------------------------------------------------------------------------
-// ECONOMY — centralized payout tuning (coins = Keep repair & fortify only).
+// ECONOMY — centralized payout tuning (coins fund weapon upgrades + Keep).
 // Fangs earned even on early losses so 1-2 runs buys the first meta unlock.
 // ---------------------------------------------------------------------------
 
 export const ECONOMY = {
-  waveClearBase: 60,
-  waveClearPerWave: 20,
+  waveClearBase: 75,
+  waveClearPerWave: 32,
   baseInterest: 0.06,
   baseSellPct: 0.75,
-  bossBonus: 140,
+  bossBonus: 160,
   bossFangsBonus: 18,
   miniBossFangsBonus: 6,
   eliteSurgeFangsPerKill: 0.25,
-  streakBonuses: { 250: 6, 500: 10, 1000: 15, 2000: 22, 3500: 30 },
-  streakRepeatStart: 3500,
-  streakRepeatEvery: 1500,
-  streakRepeatBonus: 20,
+  // Killstreak coin tiers (silent HUD chip + bonus coins, no center banner)
+  streakBonuses: { 50: 5, 150: 10, 350: 18, 750: 28, 1500: 42 },
+  streakRepeatStart: 1500,
+  streakRepeatEvery: 1000,
+  streakRepeatBonus: 30,
   waveFangsBase: 14,
   waveFangsPerWave: 5,
   victoryFangs: 80,
@@ -1995,6 +2227,16 @@ export const ECONOMY = {
   reviveHpPct: 0.5,
   perkWaves: [2, 4, 6, 8],
 };
+
+export function streakTierFor(streak) {
+  const s = Math.max(0, Math.floor(Number(streak) || 0));
+  if (s >= 1500) return 5;
+  if (s >= 750) return 4;
+  if (s >= 350) return 3;
+  if (s >= 150) return 2;
+  if (s >= 50) return 1;
+  return 0;
+}
 
 // ---------------------------------------------------------------------------
 // ELITE_MODS — 5 named champion modifiers with distinct visual tells
@@ -2114,58 +2356,195 @@ export const CURSED_CARDS = [
   },
 ];
 
-// Weapon Evolutions: Lv 3 (Evolution I) and Lv 6 (Empowerment II)
+// Weapon Evolutions remapped cleanly to Mastery Milestones:
+// Lv 5 (Mastery I — Evolution I) and Lv 10 (Mastery II — Empowerment II).
 export const WEAPON_EVOLUTIONS = {
-  ballista:    { name: 'Triple Bolt',    desc: 'Lv3: fires 3 piercing bolts in a fan.' },
-  cannon:      { name: 'Cluster Bombs',  desc: 'Lv3: shells burst into 4 mini-blasts.' },
-  frost:       { name: 'Deep Freeze',    desc: 'Lv3: deeper slow & shattering frost damage.' },
-  gatling:     { name: 'Twin Stream',    desc: 'Lv3: twin barrels fire double bolts.' },
-  harpoon:     { name: 'Chain Harpoon',  desc: 'Lv3: +3 pierce & heavier river drag.' },
-  hydro_jet:   { name: 'Riptide Surge',  desc: 'Lv3: wider jet & stronger shove.' },
-  torpedo:     { name: 'Twin Salvo',     desc: 'Lv3: wider blast & +25% splash.' },
-  coral_spire: { name: 'Venom Reef',     desc: 'Lv3: stronger coral venom & wider pulse.' },
-  flamer:      { name: 'Inferno Cone',   desc: 'Lv3: wider cone & longer burning ground.' },
-  magma:       { name: 'Caldera Pool',   desc: 'Lv3: bigger lava pools & 3 mini-embers.' },
-  mortar:      { name: 'Cluster Mortar', desc: 'Lv3: shells burst into 4 mini-blasts.' },
-  tesla:       { name: 'Storm Crown',    desc: 'Lv3: +2 chain jumps arcing through packs.' },
-  rail:        { name: 'Gauss Piercer',  desc: 'Lv3: +4 pierce & +25% boss/brute punch.' },
-  flak:        { name: 'Shrapnel Burst', desc: 'Lv3: +25% airburst radius.' },
-  blowdart:    { name: 'Plague Darts',   desc: 'Lv3: twin darts & stronger poison DoT.' },
-  acid:        { name: 'Caustic Mire',   desc: 'Lv3: wider puddles & deeper slow.' },
-  cryo_lance:  { name: 'Glacier Spike',  desc: 'Lv3: +2 pierce & longer freeze stun.' },
-  scatter:     { name: 'Buckshot Wall',  desc: 'Lv3: +2 extra pellets per blast.' },
-  beam:        { name: 'Solar Lance',    desc: 'Lv3: wider beam corridor.' },
-  shredder:    { name: 'Razor Storm',    desc: 'Lv3: wider saw ring & +20% shred.' },
-  quake:       { name: 'Faultline Slam', desc: 'Lv3: longer stun & heavier knockback.' },
-  nova:        { name: 'Astral Pulse',   desc: 'Lv3: wider shockwave & deeper slow.' },
-  holy:        { name: 'Cathedral Toll', desc: 'Lv3: longer stun across nearby lanes.' },
+  ballista:    { name: 'Triple Bolt',    desc: 'Lv5: fires 3 piercing bolts in a fan.' },
+  cannon:      { name: 'Cluster Bombs',  desc: 'Lv5: shells burst into 4 mini-blasts.' },
+  frost:       { name: 'Deep Freeze',    desc: 'Lv5: deeper slow & shattering frost damage.' },
+  gatling:     { name: 'Twin Stream',    desc: 'Lv5: twin barrels fire double bolts.' },
+  harpoon:     { name: 'Chain Harpoon',  desc: 'Lv5: +3 pierce & heavier river drag.' },
+  hydro_jet:   { name: 'Riptide Surge',  desc: 'Lv5: wider jet & stronger shove.' },
+  torpedo:     { name: 'Twin Salvo',     desc: 'Lv5: wider blast & +25% splash.' },
+  coral_spire: { name: 'Venom Reef',     desc: 'Lv5: stronger coral venom & wider pulse.' },
+  flamer:      { name: 'Inferno Cone',   desc: 'Lv5: wider cone & longer burning ground.' },
+  magma:       { name: 'Caldera Pool',   desc: 'Lv5: bigger lava pools & 3 mini-embers.' },
+  mortar:      { name: 'Cluster Mortar', desc: 'Lv5: shells burst into 4 mini-blasts.' },
+  tesla:       { name: 'Storm Crown',    desc: 'Lv5: +2 chain jumps arcing through packs.' },
+  rail:        { name: 'Gauss Piercer',  desc: 'Lv5: +4 pierce & +25% boss/brute punch.' },
+  flak:        { name: 'Shrapnel Burst', desc: 'Lv5: +25% airburst radius.' },
+  blowdart:    { name: 'Plague Darts',   desc: 'Lv5: twin darts & stronger poison DoT.' },
+  acid:        { name: 'Caustic Mire',   desc: 'Lv5: wider puddles & deeper slow.' },
+  cryo_lance:  { name: 'Glacier Spike',  desc: 'Lv5: +2 pierce & longer freeze stun.' },
+  scatter:     { name: 'Buckshot Wall',  desc: 'Lv5: +2 extra pellets per blast.' },
+  beam:        { name: 'Solar Lance',    desc: 'Lv5: wider beam corridor.' },
+  shredder:    { name: 'Razor Storm',    desc: 'Lv5: wider saw ring & +20% shred.' },
+  quake:       { name: 'Faultline Slam', desc: 'Lv5: longer stun & heavier knockback.' },
+  nova:        { name: 'Astral Pulse',   desc: 'Lv5: wider shockwave & deeper slow.' },
+  holy:        { name: 'Cathedral Toll', desc: 'Lv5: longer stun across nearby lanes.' },
 };
 
 export const WEAPON_EVOLUTIONS_T2 = {
-  ballista:    { name: 'Volley Storm',    desc: 'Lv6: 5-bolt fan + heavy pierce.' },
-  cannon:      { name: 'Mega Cluster',    desc: 'Lv6: 6 cluster bombs & +12% blast.' },
-  frost:       { name: 'Permafrost',      desc: 'Lv6: pulses briefly freeze the front.' },
-  gatling:     { name: 'Quad Rotary',     desc: 'Lv6: triple-stream barrage.' },
-  harpoon:     { name: 'Abyssal Anchor',  desc: 'Lv6: stun on impact + massive drag.' },
-  hydro_jet:   { name: 'Tsunami Sweep',   desc: 'Lv6: massive knockback & deep chill.' },
-  torpedo:     { name: 'Depth Barrage',   desc: 'Lv6: cluster blast on impact.' },
-  coral_spire: { name: 'Abyssal Tempest', desc: 'Lv6: double venom & shock radius.' },
-  flamer:      { name: 'Hellfire Torrent',desc: 'Lv6: massive inferno & scorching pools.' },
-  magma:       { name: 'Eruption Core',   desc: 'Lv6: 6 magma clusters & roaring lava.' },
-  mortar:      { name: 'Siege Barrage',   desc: 'Lv6: 6 cluster blasts per shell.' },
-  tesla:       { name: 'Tempest Arc',     desc: 'Lv6: +3 extra chains & shock stun.' },
-  rail:        { name: 'Obliterator',     desc: 'Lv6: massive corridor cleave.' },
-  flak:        { name: 'Skyshatter',      desc: 'Lv6: huge airburst shockwave.' },
-  blowdart:    { name: 'Blight Swarm',    desc: 'Lv6: 3-dart spread & lethal toxin.' },
-  acid:        { name: 'Meltdown Pool',   desc: 'Lv6: huge corrosive puddle.' },
-  cryo_lance:  { name: 'Absolute Zero',   desc: 'Lv6: pierces & freezes deep.' },
-  scatter:     { name: 'Canyon Sweeper',  desc: 'Lv6: 9-pellet wall of lead.' },
-  beam:        { name: 'Supernova Ray',   desc: 'Lv6: scorching wide sunbeam.' },
-  shredder:    { name: 'Whirlwind Saw',   desc: 'Lv6: huge relentless saw aura.' },
-  quake:       { name: 'Cataclysm',       desc: 'Lv6: huge stun & shockwave radius.' },
-  nova:        { name: 'Supernova',       desc: 'Lv6: huge 360° blast wave.' },
-  holy:        { name: 'Judgment Bell',   desc: 'Lv6: massive stun & smite aura.' },
+  ballista:    { name: 'Volley Storm',    desc: 'Lv10: 5-bolt fan + heavy pierce.' },
+  cannon:      { name: 'Mega Cluster',    desc: 'Lv10: 6 cluster bombs & +10% blast.' },
+  frost:       { name: 'Permafrost',      desc: 'Lv10: pulses briefly freeze the front.' },
+  gatling:     { name: 'Quad Rotary',     desc: 'Lv10: triple-stream barrage.' },
+  harpoon:     { name: 'Abyssal Anchor',  desc: 'Lv10: stun on impact + massive drag.' },
+  hydro_jet:   { name: 'Tsunami Sweep',   desc: 'Lv10: massive knockback & deep chill.' },
+  torpedo:     { name: 'Depth Barrage',   desc: 'Lv10: cluster blast on impact.' },
+  coral_spire: { name: 'Abyssal Tempest', desc: 'Lv10: double venom & shock radius.' },
+  flamer:      { name: 'Hellfire Torrent',desc: 'Lv10: massive inferno & scorching pools.' },
+  magma:       { name: 'Eruption Core',   desc: 'Lv10: 6 magma clusters & roaring lava.' },
+  mortar:      { name: 'Siege Barrage',   desc: 'Lv10: 6 cluster blasts per shell.' },
+  tesla:       { name: 'Tempest Arc',     desc: 'Lv10: +3 extra chains & shock stun.' },
+  rail:        { name: 'Obliterator',     desc: 'Lv10: massive corridor cleave.' },
+  flak:        { name: 'Skyshatter',      desc: 'Lv10: huge airburst shockwave.' },
+  blowdart:    { name: 'Blight Swarm',    desc: 'Lv10: 3-dart spread & lethal toxin.' },
+  acid:        { name: 'Meltdown Pool',   desc: 'Lv10: huge corrosive puddle.' },
+  cryo_lance:  { name: 'Absolute Zero',   desc: 'Lv10: pierces & freezes deep.' },
+  scatter:     { name: 'Canyon Sweeper',  desc: 'Lv10: 9-pellet wall of lead.' },
+  beam:        { name: 'Supernova Ray',   desc: 'Lv10: scorching wide sunbeam.' },
+  shredder:    { name: 'Whirlwind Saw',   desc: 'Lv10: huge relentless saw aura.' },
+  quake:       { name: 'Cataclysm',       desc: 'Lv10: huge stun & shockwave radius.' },
+  nova:        { name: 'Supernova',       desc: 'Lv10: huge 360° blast wave.' },
+  holy:        { name: 'Judgment Bell',   desc: 'Lv10: massive stun & smite aura.' },
 };
+
+// ---------------------------------------------------------------------------
+// BETWEEN_WAVE_EVENTS — occasional risk/reward 1-of-2 choices (every ~3 raids).
+// Always plain cards, completely skippable.
+// ---------------------------------------------------------------------------
+
+export const BETWEEN_WAVE_EVENT_INTERVAL = 3;
+
+export function pickBetweenWaveEvent(raid, ctx = {}) {
+  const r = Math.max(1, Math.floor(Number(raid) || 1));
+  const rng = typeof ctx.rand === 'function' ? ctx.rand : Math.random;
+  const ownedWeapons = Array.isArray(ctx.ownedWeapons) && ctx.ownedWeapons.length
+    ? ctx.ownedWeapons
+    : RUN_CONFIG.startWeapons;
+  const weaponLevels = ctx.weaponLevels || {};
+  const ownedRelics = new Set(ctx.ownedRelics || []);
+  const lastEventId = ctx.lastEventId || null;
+
+  // Pick a target unlocked weapon under Lv25 for level-grant events
+  const upgradable = ownedWeapons.filter((wid) => (weaponLevels[wid] || 1) < MAX_WEAPON_LEVEL);
+  const topWeaponId = upgradable.sort((a, b) => (weaponLevels[b] || 1) - (weaponLevels[a] || 1))[0] || ownedWeapons[0];
+  const topWeapon = resolveWeapon(topWeaponId);
+  const coinLoot = Math.round(140 + r * 48);
+  const smallCoins = Math.round(85 + r * 28);
+  const unownedRelics = RELICS.filter((rel) => !ownedRelics.has(rel.id));
+  const randRelic = unownedRelics.length
+    ? unownedRelics[Math.floor(rng() * unownedRelics.length)]
+    : null;
+
+  const events = [
+    {
+      id: 'war_chest',
+      title: 'Goblin War Chest',
+      subtitle: 'A sealed supply cart sits between the mesas.',
+      options: [
+        {
+          id: 'plunder',
+          tag: 'RISK',
+          title: `Plunder +${coinLoot}c`,
+          upside: `+${coinLoot} coins right now`,
+          downside: 'Next raid: +20% Elite chance',
+          payload: { coins: coinLoot, nextRaidMod: { eliteAdd: 0.20, label: '+20% Elites' } },
+        },
+        {
+          id: 'fortify',
+          tag: 'SAFE',
+          title: 'Reinforce Gate',
+          upside: '+10 Max Keep HP & heal +20 HP',
+          downside: 'No downside',
+          payload: { maxHp: 10, heal: 20 },
+        },
+      ],
+    },
+    {
+      id: 'blood_forge',
+      title: 'Blood Forge',
+      subtitle: `An ancient anvil hums near your ${topWeapon.shortName || topWeapon.name}.`,
+      options: [
+        {
+          id: 'temper',
+          tag: 'RISK',
+          title: `${topWeapon.shortName || topWeapon.name} +2 FREE Lvs`,
+          upside: `FREE +2 levels for ${topWeapon.name}`,
+          downside: 'Keep loses 10 HP (min 1 HP)',
+          payload: { weaponId: topWeapon.id, freeLevels: 2, hpDelta: -10 },
+        },
+        {
+          id: 'polish',
+          tag: 'SAFE',
+          title: `${topWeapon.shortName || topWeapon.name} +1 FREE Lv`,
+          upside: `FREE +1 level for ${topWeapon.name}`,
+          downside: 'No downside',
+          payload: { weaponId: topWeapon.id, freeLevels: 1 },
+        },
+      ],
+    },
+    {
+      id: 'apothecary',
+      title: 'Wandering Apothecary',
+      subtitle: 'A hooded peddler offers one trade before the horn sounds.',
+      options: [
+        {
+          id: 'brew',
+          tag: 'HEAL',
+          title: 'Mending Draught',
+          upside: 'Restore +35 Keep HP',
+          downside: 'No downside',
+          payload: { heal: 35 },
+        },
+        randRelic
+          ? {
+            id: 'relic',
+            tag: 'RELIC',
+            title: `Take ${randRelic.name}`,
+            upside: randRelic.desc,
+            downside: 'Keep loses 8 HP (min 1 HP)',
+            payload: { relicId: randRelic.id, hpDelta: -8 },
+          }
+          : {
+            id: 'gold_tonic',
+            tag: 'COINS',
+            title: `Sell Tonic +${smallCoins}c`,
+            upside: `+${smallCoins} coins for weapon upgrades`,
+            downside: 'No downside',
+            payload: { coins: smallCoins },
+          },
+      ],
+    },
+    {
+      id: 'horn_toll',
+      title: 'Toll of the Horn',
+      subtitle: 'Provoke the next horde for bounty, or scout their flank.',
+      options: [
+        {
+          id: 'challenge',
+          tag: 'RISK',
+          title: `Bounty +${coinLoot}c · +15 Fangs`,
+          upside: `+${coinLoot} coins & +15 Fangs now`,
+          downside: 'Next raid: enemies +18% HP',
+          payload: { coins: coinLoot, fangs: 15, nextRaidMod: { hpMul: 1.18, label: '+18% Enemy HP' } },
+        },
+        {
+          id: 'scout',
+          tag: 'SAFE',
+          title: 'Scout the Channel',
+          upside: 'Next raid: enemies 12% slower',
+          downside: 'No downside',
+          payload: { nextRaidMod: { speedMul: 0.88, label: '-12% Enemy Speed' } },
+        },
+      ],
+    },
+  ];
+
+  const pool = events.filter((ev) => ev.id !== lastEventId);
+  return pool[Math.floor(rng() * pool.length)] || events[0];
+}
 
 // Relic combo synergies: owning both activates the bonus (shown in draft).
 export const RELIC_SYNERGIES = [
@@ -2247,16 +2626,13 @@ export function formatWeaponUpgradeDiff(weapon, curLv, nextLv, fx = null, mod = 
   else if (s1.slow > s0.slow) bits.push(`Slow ${Math.round(s0.slow * 100)}% → ${Math.round(s1.slow * 100)}%`);
 
   let evoNote = null;
-  if (curLv < 3 && nextLv >= 3 && WEAPON_EVOLUTIONS[w.id]) {
-    const ev = WEAPON_EVOLUTIONS[w.id];
-    evoNote = `★ UNLOCKS Lv3 EVOLUTION: ${ev.name} — ${ev.desc.replace(/^Lv3:\s*/i, '')}`;
-  } else if (curLv < 6 && nextLv >= 6 && WEAPON_EVOLUTIONS_T2[w.id]) {
-    const ev2 = WEAPON_EVOLUTIONS_T2[w.id];
-    evoNote = `★★ UNLOCKS Lv6 EMPOWERMENT: ${ev2.name} — ${ev2.desc.replace(/^Lv6:\s*/i, '')}`;
-  } else if (nextLv < 3 && WEAPON_EVOLUTIONS[w.id]) {
-    evoNote = `Next Evolution at Lv3: ${WEAPON_EVOLUTIONS[w.id].name}`;
-  } else if (nextLv >= 3 && nextLv < 6 && WEAPON_EVOLUTIONS_T2[w.id]) {
-    evoNote = `Next Empowerment at Lv6: ${WEAPON_EVOLUTIONS_T2[w.id].name}`;
+  const crossed = weaponMasteryMilestones(w).filter((m) => m.level > curLv && m.level <= nextLv);
+  if (crossed.length > 0) {
+    const m = crossed[crossed.length - 1];
+    evoNote = `★ UNLOCKS Lv${m.level} MASTERY: ${m.name} — ${m.desc}`;
+  } else {
+    const nxt = nextWeaponMastery(w, nextLv);
+    if (nxt) evoNote = `Next Milestone at Lv${nxt.level}: ${nxt.name} (${nxt.desc})`;
   }
 
   return { statLine: bits.join(' · '), evoNote };
@@ -2367,7 +2743,7 @@ function applyRarityToCard(card, rarity, raid, remainingSpots = 4, ctx = {}) {
     const startLv = rarity === 'legendary' ? 3 : rarity === 'epic' ? 2 : 1;
     p.startLevel = startLv;
     if (startLv > 1) {
-      out.subtitle = `${weaponRole(resolveWeapon(p.weaponId)).tag} · Starts Lv ${startLv}/10`;
+      out.subtitle = `${weaponRole(resolveWeapon(p.weaponId)).tag} · Starts Lv ${startLv}/${MAX_WEAPON_LEVEL}`;
     }
     if (bonusCoins > 0) {
       p.coins = bonusCoins;
@@ -2376,12 +2752,14 @@ function applyRarityToCard(card, rarity, raid, remainingSpots = 4, ctx = {}) {
   } else if (out.category === 'weapon_upgrade' && p.weaponId) {
     const w = resolveWeapon(p.weaponId);
     const curLv = Math.max(1, Math.min(MAX_WEAPON_LEVEL - 1, Number(p.curLevel) || 1));
+    // Draft weapon cards grant FREE +1 or +3 levels feeding the same Lv1..25 system
     const lvInc = (rarity === 'epic' || rarity === 'legendary')
-      ? Math.min(2, MAX_WEAPON_LEVEL - curLv)
+      ? Math.min(3, MAX_WEAPON_LEVEL - curLv)
       : 1;
     const nextLv = Math.min(MAX_WEAPON_LEVEL, curLv + lvInc);
     p.levelGain = nextLv - curLv;
     p.nextLevel = nextLv;
+    p.isFree = true;
     if (rarity === 'rare' || rarity === 'legendary') {
       p.addCap = 1;
     }
@@ -2392,8 +2770,9 @@ function applyRarityToCard(card, rarity, raid, remainingSpots = 4, ctx = {}) {
     const extras = [];
     if (p.addCap) extras.push(`+${p.addCap} Cap`);
     if (p.coins) extras.push(`+${p.coins}c`);
+    out.tag = `FREE +${p.levelGain} LV${p.levelGain > 1 ? 'S' : ''}`;
     out.title = w.name;
-    out.subtitle = `Lv ${curLv} → Lv ${nextLv}${extras.length ? ` · ${extras.join(' · ')}` : ''}`;
+    out.subtitle = `FREE Lv ${curLv} → Lv ${nextLv}/${MAX_WEAPON_LEVEL}${extras.length ? ` · ${extras.join(' · ')}` : ''}`;
     out.desc = `${diff.statLine}. Applies to every ${w.shortName || w.name} all run.`;
     out.synergy = diff.evoNote;
   } else if (out.category === 'relic') {
@@ -2418,10 +2797,10 @@ function applyRarityToCard(card, rarity, raid, remainingSpots = 4, ctx = {}) {
   } else if (out.category === 'economy') {
     if (p.coins) {
       p.coins = Math.round(p.coins * mult);
-      out.subtitle = p.chargeAbilities ? `+${p.coins}c · Reset CDs` : `+${p.coins} Keep Coins`;
+      out.subtitle = p.chargeAbilities ? `+${p.coins}c · Reset CDs` : `+${p.coins} Coins`;
       out.desc = p.chargeAbilities
-        ? `Gain ${p.coins} coins for Keep repair/fortify and recharge all abilities now.`
-        : `Claim ${p.coins} coins for Keep repair and fortify between raids.`;
+        ? `Gain ${p.coins} coins for weapon upgrades & Keep defense, and recharge all abilities now.`
+        : `Claim ${p.coins} coins for weapon upgrades and Keep repair/fortify between raids.`;
     } else if (p.maxHp) {
       p.maxHp = Math.round(p.maxHp * mult);
       p.heal = Math.round((p.heal || 25) * mult);
@@ -2448,6 +2827,7 @@ export function generateDraftChoices(ctx = {}) {
   const prevIds = new Set(ctx.prevCardIds || []);
   const turretCounts = ctx.turretCounts || {};
   const weaponLevels = ctx.weaponLevels || {};
+  const clearedRaids = Math.max(0, Math.floor(Number(ctx.clearedRaids ?? raid) || 0));
   const unlockedWeaponIds = ctx.unlockedWeaponIds ? new Set(ctx.unlockedWeaponIds) : null;
 
   const pool = [];
@@ -2457,9 +2837,10 @@ export function generateDraftChoices(ctx = {}) {
   let spotOneEntry = null;
   const spotEntries = [];
 
-  // 1. New unowned weapons (only those unlocked in meta/biome/starter; biome-matching weighted higher)
+  // 1. New unowned weapons — respects BOTH permanent meta/map unlock AND wave gate!
   for (const w of WEAPONS) {
     if (ownedWeapons.has(w.id)) continue;
+    if ((w.unlockWave || 0) > clearedRaids) continue;
     if (unlockedWeaponIds && !unlockedWeaponIds.has(w.id)) continue;
     const weight = w.biome === mapBiome ? 2.8 : (w.biome === null ? 1.6 : 1.0);
     const entry = {
@@ -2468,9 +2849,9 @@ export function generateDraftChoices(ctx = {}) {
         category: 'new_weapon',
         tag: 'NEW WEAPON',
         title: w.name,
-        subtitle: `${weaponRole(w).tag} · Starts Lv 1/10`,
+        subtitle: `${weaponRole(w).tag} · Starts Lv 1/${MAX_WEAPON_LEVEL}`,
         desc: `${weaponRole(w).explain} ${weaponStatLine(w)}`,
-        synergy: WEAPON_EVOLUTIONS[w.id] ? `Lv3 Evolution: ${WEAPON_EVOLUTIONS[w.id].name}` : null,
+        synergy: WEAPON_EVOLUTIONS[w.id] ? `Lv5 Mastery: ${WEAPON_EVOLUTIONS[w.id].name}` : null,
         rarity: w.cost >= 95 ? 'rare' : 'common',
         iconKey: w.id,
         color: DRAFT_COLORS.new_weapon,
@@ -2483,10 +2864,11 @@ export function generateDraftChoices(ctx = {}) {
     pool.push(entry);
   }
 
-  // 2. Unified weapon level-up cards (ONE per owned weapon type, Lv 1..10)
+  // 2. Unified FREE weapon level-up cards (ONE per unlocked/owned weapon type, Lv 1..25)
   for (const wid of ownedWeapons) {
     const w = WEAPONS.find((item) => item.id === wid);
     if (!w) continue;
+    if ((w.unlockWave || 0) > clearedRaids) continue;
     const curLv = Math.max(1, Math.min(MAX_WEAPON_LEVEL, Math.floor(weaponLevels[wid]) || 1));
     if (curLv >= MAX_WEAPON_LEVEL) continue;
     const placed = turretCounts[wid] || 0;
@@ -2496,15 +2878,15 @@ export function generateDraftChoices(ctx = {}) {
       card: {
         id: `upg_wpn_${wid}`,
         category: 'weapon_upgrade',
-        tag: 'WEAPON UPGRADE',
+        tag: 'FREE +1 LV',
         title: w.name,
-        subtitle: `Lv ${curLv} → Lv ${nextLv}`,
+        subtitle: `FREE Lv ${curLv} → Lv ${nextLv}/${MAX_WEAPON_LEVEL}`,
         desc: `${diff.statLine}. Applies to every ${w.shortName || w.name} all run.`,
         synergy: diff.evoNote,
         rarity: 'common',
         iconKey: wid,
         color: DRAFT_COLORS.weapon_upgrade,
-        payload: { weaponId: wid, curLevel: curLv, nextLevel: nextLv, levelGain: 1 },
+        payload: { weaponId: wid, curLevel: curLv, nextLevel: nextLv, levelGain: 1, isFree: true },
       },
       weight: placed > 0 ? 3.2 : 1.6,
       immediate: true,
@@ -2589,16 +2971,16 @@ export function generateDraftChoices(ctx = {}) {
     }
   }
 
-  // 6. Economy / Keep cards (max 1 per draft; coins are Keep repair/fortify only)
-  const coinAmt = 90 + raid * 20;
+  // 6. Economy / Keep cards (max 1 per draft; coins fund weapon upgrades & Keep)
+  const coinAmt = 95 + raid * 25;
   pool.push({
     card: {
       id: 'econ_coins',
       category: 'economy',
-      tag: 'KEEP',
-      title: 'Keep Treasury',
-      subtitle: `+${coinAmt} Keep Coins`,
-      desc: `Claim ${coinAmt} coins for Keep repair and fortify between raids.`,
+      tag: 'COINS',
+      title: 'War Treasury',
+      subtitle: `+${coinAmt} Coins`,
+      desc: `Claim ${coinAmt} coins for weapon upgrades and Keep defense between raids.`,
       rarity: 'common',
       iconKey: 'coin',
       color: DRAFT_COLORS.economy,
@@ -2625,15 +3007,15 @@ export function generateDraftChoices(ctx = {}) {
     immediate: true,
   });
 
-  const surgeCoins = 65 + raid * 15;
+  const surgeCoins = 70 + raid * 18;
   pool.push({
     card: {
       id: 'econ_surge',
       category: 'economy',
-      tag: 'KEEP',
+      tag: 'COINS',
       title: 'Arcane Cache',
       subtitle: `+${surgeCoins}c · Reset CDs`,
-      desc: `Gain ${surgeCoins} Keep coins and recharge all active abilities now.`,
+      desc: `Gain ${surgeCoins} coins and recharge all active abilities now.`,
       rarity: 'rare',
       iconKey: 'surge',
       color: DRAFT_COLORS.economy,

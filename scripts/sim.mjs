@@ -7,6 +7,7 @@ import {
   MAPS, WEAPONS, ENEMIES, ABILITIES, META_UPGRADES,
   WORLD_P, orientMap, buildSplineRoute, CHANNEL_BASE_W,
   wavePlan, raidPhaseAt, turretStats, ECONOMY, MAX_WEAPON_LEVEL,
+  weaponUpgradeCost, weaponMetaUnlocked, weaponsUnlockingAtWave,
   ELITE_MODS, RUN_CONFIG, RELICS, WEAPON_EVOLUTIONS, WEAPON_EVOLUTIONS_T2,
   generateDraftChoices,
 } from '../src/data/gameData.js';
@@ -133,13 +134,14 @@ function computeStatsSim(weapon, lv, fx, mod, mapBiome) {
   s.range *= 1 + (fx.rangePct || 0);
   if (s.aoe > 0) s.aoe *= 1 + (fx.aoePct || 0);
   if (s.dot > 0) s.dot *= 1 + (fx.dotPct || 0);
-  s.evolved = lv >= 3 && !!WEAPON_EVOLUTIONS[weapon.id];
-  s.empowered = lv >= 6 && !!WEAPON_EVOLUTIONS_T2[weapon.id];
+  s.evolved = lv >= 5 && !!WEAPON_EVOLUTIONS[weapon.id];
+  s.empowered = lv >= 10 && !!WEAPON_EVOLUTIONS_T2[weapon.id];
+  s.apex = lv >= 20;
   if (s.evolved) {
     if (weapon.id === 'ballista') s.pierce = (s.pierce || 0) + 2;
     if (weapon.id === 'cannon' || weapon.id === 'mortar') s.cluster = 4;
     if (weapon.id === 'magma') s.cluster = 3;
-    if (weapon.id === 'frost') { s.slow = Math.min(0.82, (s.slow || 0) + 0.14); s.damage *= 1.4; }
+    if (weapon.id === 'frost') { s.slow = Math.min(0.84, (s.slow || 0) + 0.14); s.damage *= 1.4; }
     if (weapon.id === 'tesla') s.chain = (s.chain || 0) + 2;
     if (weapon.id === 'flamer') { s.arcMul = 1.4; s.dotDur = (s.dotDur || 3) * 1.45; }
     if (weapon.id === 'scatter') s.pellets = (s.pellets || 5) + 2;
@@ -150,6 +152,9 @@ function computeStatsSim(weapon, lv, fx, mod, mapBiome) {
     if (weapon.id === 'cannon' || weapon.id === 'mortar' || weapon.id === 'magma') s.cluster = 6;
     if (weapon.id === 'tesla') s.chain = (s.chain || 0) + 3;
     if (weapon.id === 'scatter') s.pellets = (s.pellets || 7) + 2;
+  }
+  if (s.apex) {
+    if (weapon.id === 'cannon' || weapon.id === 'mortar' || weapon.id === 'magma' || weapon.id === 'torpedo') s.cluster = Math.max(s.cluster || 0, 8);
   }
   return s;
 }
@@ -163,13 +168,9 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
   const fx = { ...baseFx };
 
   const runWeapons = [...RUN_CONFIG.startWeapons];
-  const extraW = fx.startWeapons || 0;
-  for (const wid of ['frost', 'gatling', 'harpoon', 'flamer']) {
-    if (runWeapons.length >= RUN_CONFIG.startWeapons.length + extraW) break;
-    if (!runWeapons.includes(wid)) runWeapons.push(wid);
-  }
+  const startLv = Math.min(MAX_WEAPON_LEVEL, 1 + (fx.startWeapons || 0));
   const weaponLevels = {};
-  for (const wid of runWeapons) weaponLevels[wid] = 1;
+  for (const wid of runWeapons) weaponLevels[wid] = startLv;
   const weaponMods = {};
   const typeCapBonus = {};
   const runRelics = [];
@@ -180,16 +181,12 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
   let coins = Math.round(baseMap.startCoins + (fx.startCoins || 0));
   let totalKills = 0;
   let metaEarned = 0;
+  let totalCoinUpgrades = 0;
 
   const spotCoords = findGoodSpots(g, RUN_CONFIG.maxSpotsCap);
   const turrets = [];
 
-  const unlockedWeaponIds = WEAPONS.filter((w) => {
-    if (!w.unlock) return true;
-    if (w.biomeNative && w.biome === baseMap.biome) return true;
-    if (w.unlock.meta && (metaLevels[w.unlock.meta] || 0) > 0) return true;
-    return false;
-  }).map((w) => w.id);
+  const unlockedWeaponIds = WEAPONS.filter((w) => weaponMetaUnlocked(w, save, baseMap).unlocked).map((w) => w.id);
 
   function fillTurrets() {
     if (idle) return;
@@ -232,12 +229,44 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
   let deathRaid = maxRaid + 1;
 
   for (let raid = 1; raid <= maxRaid; raid++) {
-    // Between raids: repair/fortify keep with coins if damaged
-    if (raid > 1 && health < maxHealth) {
-      const repairCost = Math.max(10, Math.round(35 * (1 - Math.min(0.5, fx.upgradeDiscountPct || 0))));
-      while (health < maxHealth && coins >= repairCost) {
-        coins -= repairCost;
-        health = Math.min(maxHealth, health + 20);
+    // Between raids: repair Keep if below 70% HP, then buy coin weapon upgrades (Lv1..25)
+    if (!idle) {
+      if (raid > 1 && health < maxHealth * 0.72) {
+        const repairCost = Math.max(10, Math.round(35 * (1 - Math.min(0.5, fx.upgradeDiscountPct || 0))));
+        while (health < maxHealth * 0.9 && coins >= repairCost) {
+          coins -= repairCost;
+          health = Math.min(maxHealth, health + 20);
+        }
+      }
+      fillTurrets();
+      // Model player buying cheapest high-impact weapon upgrades with coins between raids
+      const placedIds = new Set(turrets.map((t) => t.weapon.id));
+      const disc = fx.upgradeDiscountPct || 0;
+      let guardBuy = 0;
+      while (guardBuy++ < 60) {
+        let bestW = null;
+        let bestScore = -1;
+        let bestCost = Infinity;
+        for (const wid of runWeapons) {
+          if (placedIds.size > 0 && !placedIds.has(wid)) continue;
+          const w = WEAPONS.find((x) => x.id === wid);
+          const lv = weaponLevels[wid] || 1;
+          if (!w || lv >= MAX_WEAPON_LEVEL) continue;
+          const cost = weaponUpgradeCost(w, lv, disc);
+          if (cost > coins) continue;
+          const count = turrets.filter((t) => t.weapon.id === wid).length || 1;
+          const milestoneBonus = ((lv + 1) % 5 === 0) ? 1.8 : 1.0;
+          const score = (count * milestoneBonus) / Math.max(1, cost);
+          if (score > bestScore) {
+            bestScore = score;
+            bestW = w;
+            bestCost = cost;
+          }
+        }
+        if (!bestW) break;
+        coins -= bestCost;
+        weaponLevels[bestW.id] = (weaponLevels[bestW.id] || 1) + 1;
+        totalCoinUpgrades++;
       }
     }
     fillTurrets();
@@ -249,6 +278,8 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
     const enemies = [];
     let time = 0;
     let missileCd = 4;
+    let streak = 0;
+    let streakTimer = 0;
 
     const pickDef = (bias) => {
       let tot = 0;
@@ -344,6 +375,11 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
       if (e.hp <= 0) {
         e.dead = true;
         totalKills++;
+        streak++;
+        streakTimer = 2.4;
+        const sb = ECONOMY.streakBonuses[streak]
+          || (streak > ECONOMY.streakRepeatStart && (streak - ECONOMY.streakRepeatStart) % ECONOMY.streakRepeatEvery === 0 ? ECONOMY.streakRepeatBonus : 0);
+        if (sb > 0) coins += Math.round(sb * (1 + (fx.streakBonusPct || 0)));
         coins += e.def.reward * plan.rewardMul * (e.elite ? e.elite.rewardMul : 1) * (1 + (fx.coinPct || 0));
         if (e.elite?.id === 'splitting' && enemies.length < maxAlive - 5) {
           const grunt = ENEMIES[0];
@@ -358,6 +394,7 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
     let guard = 0;
     while ((spawnLeft > 0 || enemies.length > 0) && health > 0 && guard++ < 4000) {
       time += DT;
+      if (streakTimer > 0) { streakTimer -= DT; if (streakTimer <= 0) streak = 0; }
       // Spawning
       if (spawnLeft > 0 && enemies.length < maxAlive) {
         spawnTimer -= DT;
@@ -554,16 +591,26 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
     }
 
     // Raid cleared!
-    coins += Math.round((ECONOMY.waveClearBase + raid * ECONOMY.waveClearPerWave) * (1 + (fx.coinPct || 0)));
+    const clearCoins = Math.round((ECONOMY.waveClearBase + raid * ECONOMY.waveClearPerWave) * (1 + (fx.coinPct || 0)));
+    const interest = Math.round(coins * (ECONOMY.baseInterest + (fx.interestPct || 0)));
+    coins += clearCoins + interest;
     metaEarned += Math.round((ECONOMY.waveFangsBase + raid * ECONOMY.waveFangsPerWave) * (1 + (fx.metaPct || 0)));
     if (fx.waveHeal) health = Math.min(maxHealth, health + Math.round(fx.waveHeal));
     maxSpots = Math.min(RUN_CONFIG.maxSpotsCap, maxSpots + 1);
+
+    // Wave-gated core weapons unlock when their gate clears
+    for (const gw of weaponsUnlockingAtWave(raid, save, baseMap)) {
+      if (!gw.unlock && !runWeapons.includes(gw.id)) {
+        runWeapons.push(gw.id);
+        weaponLevels[gw.id] = weaponLevels[gw.id] || 1;
+      }
+    }
 
     // Draft 1 of 3 (smart player picks weapon_upgrade > strong AoE/slow new_weapon > offensive relic > add_spot)
     const counts = {};
     for (const t of turrets) counts[t.weapon.id] = (counts[t.weapon.id] || 0) + 1;
     const choices = generateDraftChoices({
-      rand: rng, raid, map: baseMap, ownedWeapons: runWeapons, unlockedWeaponIds,
+      rand: rng, raid, clearedRaids: raid, map: baseMap, ownedWeapons: runWeapons, unlockedWeaponIds,
       weaponLevels, ownedAbilities: runAbilities, ownedRelics: runRelics, ownedCurses: [],
       maxSpots, maxSpotsCap: RUN_CONFIG.maxSpotsCap, turretCounts: counts, fx, weaponMods,
     });
@@ -602,6 +649,7 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
     }
   }
 
+  const maxLvReached = Math.max(1, ...Object.values(weaponLevels));
   return {
     deathRaid,
     clearedR1: deathRaid > 1,
@@ -609,6 +657,8 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, seed 
     raid1HighFrac: raid1TotalTicks > 0 ? raid1HighTicks / raid1TotalTicks : 0,
     totalKills,
     metaEarned,
+    totalCoinUpgrades,
+    maxLvReached,
   };
 }
 
@@ -654,7 +704,9 @@ for (const prof of PROFILES) {
   const avgPeak = Math.round(runs.reduce((a, r) => a + r.raid1PeakAlive, 0) / runs.length);
   const avgHighFrac = Math.round((runs.reduce((a, r) => a + r.raid1HighFrac, 0) / runs.length) * 100);
   const avgFangs = Math.round(runs.reduce((a, r) => a + r.metaEarned, 0) / runs.length);
+  const avgUpgs = (runs.reduce((a, r) => a + r.totalCoinUpgrades, 0) / runs.length).toFixed(1);
+  const avgMaxLv = (runs.reduce((a, r) => a + r.maxLvReached, 0) / runs.length).toFixed(1);
   console.log(
-    `${prof.name.padEnd(24)} | deathRaid avg=${avgDeath.toFixed(2)} [${minDeath}..${maxDeath}] | R1 clear=${String(r1Clear).padStart(3)}% | R1 peakAlive=${String(avgPeak).padStart(4)} | alive>50%cap=${String(avgHighFrac).padStart(2)}% | avgFangs=${avgFangs}`
+    `${prof.name.padEnd(24)} | deathRaid avg=${avgDeath.toFixed(2)} [${minDeath}..${maxDeath}] | R1 clear=${String(r1Clear).padStart(3)}% | R1 peakAlive=${String(avgPeak).padStart(4)} | alive>50%cap=${String(avgHighFrac).padStart(2)}% | coinUpgs=${avgUpgs} maxLv=${avgMaxLv} | avgFangs=${avgFangs}`
   );
 }

@@ -5,7 +5,7 @@
 import { getWeaponIconDataUrl } from '../art/textures.js';
 import {
   isRealmUnlocked, realmUnlockStatus, ENEMY_GUIDE, ELITE_MODS, WEAPONS, weaponRole,
-  goblinStyleFor, bossStyleFor, nextMetaUnlock, MAX_WEAPON_LEVEL,
+  goblinStyleFor, nextMetaUnlock, MAX_WEAPON_LEVEL, streakTierFor,
 } from '../data/gameData.js';
 
 const BUILD_STATES = new Set(['build', 'building', 'prep', 'prepare', 'idle', 'placement', 'ready']);
@@ -793,7 +793,7 @@ export class UI {
             <span>COMING <b data-ref="comingVal">0</b></span>
             <span>ALIVE <b data-ref="aliveVal">0</b></span>
             <span class="gd-killed-wrap" data-ref="killedWrap">KILLED <b data-ref="killedVal">0</b></span>
-            <span class="gd-streak-chip" data-ref="streakBox" hidden><b data-ref="streakNum">0×</b> streak</span>
+            <span class="gd-streak-chip" data-ref="streakBox" hidden><b data-ref="streakNum">0×</b><span class="gd-streak-tier" data-ref="streakTier"></span><span class="gd-streak-bonus" data-ref="streakBonus" hidden></span></span>
           </div>
           <div class="gd-hud-right">
             <button type="button" class="gd-ctl-btn gd-ctl-pause" data-act="pause" aria-label="Pause and menu">${pauseSvg(13)}</button>
@@ -851,7 +851,7 @@ export class UI {
               <div class="gd-hotbar" data-ref="hotbar" role="toolbar" aria-label="Turrets and traps"></div>
               <button type="button" class="gd-hotbar-more" data-act="hotbar-more" data-ref="hotbarMore" aria-label="Show more turrets" hidden>›</button>
             </div>
-            <button type="button" class="gd-upgrades-btn" data-act="upgrades-open" aria-label="Keep defense — coins repair and fortify Keep only">♜<span>KEEP</span></button>
+            <button type="button" class="gd-upgrades-btn" data-act="upgrades-open" aria-label="Upgrade weapons and Keep defense between raids">⚒<span>UPGRADE</span></button>
             <button type="button" class="gd-start-wave" data-act="start-wave" data-ref="startWave">
               <span class="gd-fight-main">${playSvg(14, '#f5eedc')} <span data-ref="startWaveSub">RAID 1</span></span>
             </button>
@@ -880,7 +880,7 @@ export class UI {
       healthBox: q('healthBox'), healthLabel: q('healthLabel'), healthFill: q('healthFill'), hpTick: q('hpTick'),
       waveProgress: q('waveProgress'), waveProgressFill: q('waveProgressFill'),
       wave: q('wave'), remainingLine: q('remainingLine'), remaining: q('remaining'),
-      streakBox: q('streakBox'), streakNum: q('streakNum'), coinTick: q('coinTick'),
+      streakBox: q('streakBox'), streakNum: q('streakNum'), streakTier: q('streakTier'), streakBonus: q('streakBonus'), coinTick: q('coinTick'),
       killsBox: q('killsBox'), killsBattle: q('killsBattle'), pctBattle: q('pctBattle'),
       banner: q('banner'), bannerTitle: q('bannerTitle'), bannerSub: q('bannerSub'),
       abilities: q('abilities'), aimBar: q('aimBar'), aimBarLabel: q('aimBarLabel'), aimConfirm: q('aimConfirm'), turretPanel: q('turretPanel'), hint: q('hint'),
@@ -1105,6 +1105,7 @@ export class UI {
       case 'upgrades-open': cb.onOpenUpgrades?.(); break;
       case 'upgrades-close': this.hideScreens(); break;
       case 'buy-upgrade': cb.onBuyUpgrade?.(btn.dataset.kind, id, btn.dataset.stat); break;
+      case 'buy-weapon-upgrade': cb.onBuyWeaponUpgrade?.(id, btn.dataset.mode || '1'); break;
       case 'turret-rotate': cb.onRotateAim?.(Number(id) || 0); break;
       case 'turret-flip': cb.onFlipAim?.(); break;
       case 'turret-snap': cb.onSnapAim?.(); break;
@@ -1116,6 +1117,8 @@ export class UI {
       case 'draft-pick': cb.onDraftPick?.(id); break;
       case 'draft-reroll': cb.onDraftReroll?.(); break;
       case 'draft-skip': cb.onDraftSkip?.(); break;
+      case 'event-pick': cb.onEventPick?.(id); break;
+      case 'event-skip': cb.onEventSkip?.(); break;
       case 'relic-info': cb.onRelicInfo?.(id); break;
       case 'perk-pick': cb.onChoosePerk?.(id); break;
       case 'perk-skip': cb.onSkipPerk?.(); break;
@@ -1453,19 +1456,82 @@ export class UI {
   }
 
   showUpgrades(data = {}) {
-    const coins = fmt(data.coins);
+    const coins = Number(data.coins) || 0;
+    const weapons = Array.isArray(data.weapons) ? data.weapons : [];
+    const weaponRows = weapons.map((w) => {
+      const lv = Number(w.level) || 1;
+      const maxLv = Number(w.maxLevel) || MAX_WEAPON_LEVEL;
+      const maxed = lv >= maxLv;
+      const b1 = w.buy1 || {};
+      const b10 = w.buy10 || {};
+      const bMax = w.buyMax || {};
+      const mTier = Number(w.masteryTier) || 0;
+      const masteryBadge = mTier > 0 ? `<span class="gd-upg-mbadge gd-mtier-${mTier}">★M${mTier}</span>` : '';
+      const statText = maxed
+        ? `DMG <b>${fmtNum(w.dmgNow)}</b> · ${fmtNum(w.rateNow)}/s · MAXED`
+        : `DMG <b>${fmtNum(w.dmgNow)}</b> → <b class="gd-upg-next">${fmtNum(w.dmgNext)}</b> · ${fmtNum(w.rateNow)}→${fmtNum(w.rateNext)}/s`;
+      const milestoneLine = w.nextMastery
+        ? `Next Lv${w.nextMastery.level}: <b>${esc(w.nextMastery.name)}</b> — ${esc(w.nextMastery.desc)}`
+        : '★ Grandmaster Mastery Unlocked';
+      const x10Label = b10.levels > 0 && b10.levels < 10 ? `×${b10.levels}` : '×10';
+      const maxLabel = bMax.affordable && bMax.levels > 0 ? `MAX (+${bMax.levels})` : 'MAX';
+      return `
+        <div class="gd-upg-row" data-weapon-id="${esc(w.id)}">
+          <div class="gd-upg-row-top">
+            <span class="gd-upg-ico">${weaponIconHtml(w, w.kind || 'stream', w.color)}</span>
+            <div class="gd-upg-meta">
+              <div class="gd-upg-title-line">
+                <span class="gd-upg-wname">${esc(w.name)}</span>
+                <span class="gd-upg-lvl">Lv ${lv}/${maxLv}</span>
+                ${masteryBadge}
+                ${w.placedCount > 0 ? `<span class="gd-upg-placed">×${w.placedCount}</span>` : ''}
+              </div>
+              <div class="gd-upg-stat">${statText}</div>
+              <div class="gd-upg-ms">${milestoneLine}</div>
+            </div>
+          </div>
+          <div class="gd-upg-actions">
+            <button type="button" class="gd-upg-buy" data-act="buy-weapon-upgrade" data-id="${esc(w.id)}" data-mode="1"
+              ${maxed || !b1.affordable ? 'disabled' : ''}>
+              <b>×1</b><span>${maxed ? 'MAX' : `${coinSvg(10)}${fmt(b1.totalCost)}`}</span>
+            </button>
+            <button type="button" class="gd-upg-buy" data-act="buy-weapon-upgrade" data-id="${esc(w.id)}" data-mode="10"
+              ${maxed || !b10.affordable ? 'disabled' : ''}>
+              <b>${x10Label}</b><span>${maxed ? 'MAX' : `${coinSvg(10)}${fmt(b10.totalCost)}`}</span>
+            </button>
+            <button type="button" class="gd-upg-buy gd-upg-buy-max" data-act="buy-weapon-upgrade" data-id="${esc(w.id)}" data-mode="max"
+              ${maxed || !bMax.affordable ? 'disabled' : ''}>
+              <b>${maxLabel}</b><span>${maxed ? 'MAX' : `${coinSvg(10)}${fmt(bMax.totalCost)}`}</span>
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+
     this._showScreen('upgrades', 'gd-screen-dim', `
-      <div class="gd-panel gd-panel-narrow">
-        <h2 class="gd-screen-title gd-panel-title">Keep Defense</h2>
-        <p class="gd-upg-note">Coins repair &amp; fortify the Keep only. Weapons upgrade via <b>draft</b> after each raid. Balance: ${coinSvg(12)} <b>${coins}</b></p>
-        <button type="button" class="gd-upg-btn gd-upg-wide" data-act="buy-upgrade" data-kind="repair" data-id="keep" data-stat="repair"
-          ${data.repairCost == null || data.repairCost > data.coins ? 'disabled' : ''}>
-          Repair Keep ${fmtHp(data.health)} → ${fmtHp(Math.min(data.maxHealth, data.health + 20))} HP<span>${data.repairCost == null ? 'FULL' : `${coinSvg(10)}${fmt(data.repairCost)}`}</span>
-        </button>
-        <button type="button" class="gd-upg-btn gd-upg-wide" data-act="buy-upgrade" data-kind="keep" data-id="keep" data-stat="maxhp"
-          ${data.keepCost == null || data.keepCost > data.coins ? 'disabled' : ''}>
-          Fortify Keep ${fmtHp(data.maxHealth)} → ${fmtHp(data.maxHealth + 10)} Max HP (Lv ${fmt(data.keepLevel || 0)})<span>${data.keepCost == null ? 'MAX' : `${coinSvg(10)}${fmt(data.keepCost)}`}</span>
-        </button>
+      <div class="gd-panel gd-upg-panel">
+        <div class="gd-upg-head">
+          <div>
+            <h2 class="gd-screen-title gd-panel-title">Upgrades</h2>
+            ${data.nextUnlock ? `<div class="gd-upg-unlock-hint">${esc(data.nextUnlock)}</div>` : ''}
+          </div>
+          <span class="gd-chip gd-upg-balance">${coinSvg(14)}<b>${fmt(coins)}</b></span>
+        </div>
+        <div class="gd-upg-list">
+          ${weaponRows || '<p class="gd-upg-note">No weapons unlocked yet.</p>'}
+        </div>
+        <div class="gd-upg-section-title">Keep Defense</div>
+        <div class="gd-upg-keep-grid">
+          <button type="button" class="gd-upg-btn gd-upg-keep-btn" data-act="buy-upgrade" data-kind="repair" data-id="keep" data-stat="repair"
+            ${data.repairCost == null || data.repairCost > coins ? 'disabled' : ''}>
+            Repair Keep ${fmtHp(data.health)} → ${fmtHp(Math.min(data.maxHealth, data.health + 20))} HP
+            <span>${data.repairCost == null ? 'FULL' : `${coinSvg(10)}${fmt(data.repairCost)}`}</span>
+          </button>
+          <button type="button" class="gd-upg-btn gd-upg-keep-btn" data-act="buy-upgrade" data-kind="keep" data-id="keep" data-stat="maxhp"
+            ${data.keepCost == null || data.keepCost > coins ? 'disabled' : ''}>
+            Fortify Keep ${fmtHp(data.maxHealth)} → ${fmtHp(data.maxHealth + 10)} Max HP (Lv ${fmt(data.keepLevel || 0)})
+            <span>${data.keepCost == null ? 'MAX' : `${coinSvg(10)}${fmt(data.keepCost)}`}</span>
+          </button>
+        </div>
         <div class="gd-panel-actions">
           <button type="button" class="gd-btn gd-btn-primary gd-btn-small" data-act="upgrades-close">DONE</button>
         </div>
@@ -1474,9 +1540,9 @@ export class UI {
 
   showHowTo() {
     const loop = [
-      ['YOU WILL LOSE EARLY', 'You will lose early. Earn Fangs on every run (even losses), unlock new weapons and spots in the Meta Shop, and push deeper each time.'],
-      ['UPGRADE LOOP (3 SIMPLE RULES)', '1) Placement is FREE on any mesa top. Every weapon type starts at Lv 1 (max Lv 10) and stays all run (MOVE / REMOVE are free between raids). 2) Clear a raid to get +1 weapon spot automatically and draft 1 of 3 cards — upgrading a weapon type levels up every copy now and later, unlocking Evolutions at Lv 3 & Lv 6. 3) Coins only repair or fortify the Keep (KEEP button between raids).'],
-      ['THE HORDE & ROGUELIKE TWISTS', 'Thousands of durable goblins pour from map gates through braided channels — normal goblins take multiple bolts. Watch for 5 Elite variants, occasional CURSED draft pacts (big power + clear downside), Golden/Elite Surges, and occasionally a much bigger, different-colored goblin inside the swarm — the bigger it is, the more damage it does if it leaks. Keep starts at 100 HP; leaked goblins deal integer damage (1 normal, 5 brute, 10 big, 25 biggest).'],
+      ['1. PLACE FREE & UNLOCK BY RAID', 'Place unlocked weapons FREE on mesa tops (move/remove free between raids). Weapons unlock as you clear raids (Raid 2: Frost + Repeater, Raid 3: Pyre + Tesla, Raid 4: Harpoon + Mortar, Raid 5+: Venom, Rail & more).'],
+      ['2. UPGRADE LV 1–25 WITH COINS & MASTERY', 'Between raids, open UPGRADE to spend kill & raid coins on any unlocked weapon up to Lv 25 (×1 / ×10 / MAX) or repair/fortify the Keep. Every 5 levels (Lv 5/10/15/20/25) unlocks a Mastery Milestone (evolutions sit at Lv 5 & Lv 10).'],
+      ['3. DRAFT FREE LEVELS, STREAKS & EVENTS', 'Clearing each raid grants +1 spot and a 1-of-3 Draft (FREE +1/+3 weapon levels, new weapons, relics, synergies, cursed pacts). Killstreaks award bonus coins, and every 3 raids offers an optional risk/reward Event.'],
     ].map(([h, b]) => `<section><h3>${h}</h3><p>${b}</p></section>`).join('');
     const elites = ELITE_MODS.map((m) =>
       `<div class="gd-guide-row"><span class="gd-guide-dot" style="background:${m.ringColor}"></span><b>${esc(m.name)}</b><span>${esc(m.desc)} (${esc(m.tell)})</span></div>`).join('');
@@ -1657,9 +1723,14 @@ export class UI {
         </button>`;
     }).join('');
 
+    const unlockedBanner = opts.unlockedNotice
+      ? `<div class="gd-draft-unlock-banner">${esc(opts.unlockedNotice)}</div>`
+      : '';
+
     this._showScreen('draft', 'gd-screen-dim gd-draft-screen', `
       <div class="gd-panel gd-draft-modal">
         <div class="gd-draft-head">
+          ${unlockedBanner}
           <h2 class="gd-draft-heading">RAID ${fmt(raid)} CLEARED</h2>
           <p class="gd-draft-sub">${opts.spotGranted ? `+1 WEAPON SPOT (now ${fmt(opts.maxSpots)}) · ` : ''}Choose 1 Reward${buildLean ? ` · <span class="gd-build-lean">BUILD: ${esc(buildLean)}</span>` : ''}</p>
         </div>
@@ -1677,6 +1748,36 @@ export class UI {
 
   hideRewardDraft() {
     if (this._screen === 'draft' || this._screen === 'perk') this.hideScreens();
+  }
+
+  showEventChoice(ev = {}) {
+    if (!ev || !Array.isArray(ev.options)) return;
+    this.hideTurretPanel();
+    const cards = ev.options.map((opt) => {
+      const tag = String(opt.tag || 'CHOICE').toUpperCase();
+      const isRisk = tag === 'RISK';
+      return `
+        <button type="button" class="gd-event-card ${isRisk ? 'gd-event-risk' : 'gd-event-safe'}" data-act="event-pick" data-id="${esc(opt.id)}">
+          <span class="gd-event-tag">${esc(tag)}</span>
+          <span class="gd-event-title">${esc(opt.title || '')}</span>
+          <span class="gd-event-up">+ ${esc(opt.upside || '')}</span>
+          <span class="gd-event-down">${isRisk || (opt.downside && opt.downside !== 'No downside') ? '⚠ ' : ''}${esc(opt.downside || '')}</span>
+        </button>`;
+    }).join('');
+    this._showScreen('event', 'gd-screen-dim gd-event-screen', `
+      <div class="gd-panel gd-event-modal">
+        <div class="gd-event-kicker">BETWEEN-WAVE EVENT</div>
+        <h2 class="gd-draft-heading">${esc(ev.title || 'Roadside Encounter')}</h2>
+        <p class="gd-draft-sub">${esc(ev.subtitle || 'Choose one or skip.')}</p>
+        <div class="gd-event-grid">${cards}</div>
+        <div class="gd-draft-foot">
+          <button type="button" class="gd-btn gd-btn-small gd-draft-skip" data-act="event-skip">SKIP EVENT</button>
+        </div>
+      </div>`);
+  }
+
+  hideEventChoice() {
+    if (this._screen === 'event') this.hideScreens();
   }
 
   showPerkDraft(choices = [], wave = 2) {
@@ -1740,15 +1841,26 @@ export class UI {
 
   // Streak bonus: silent tiny +coins tick in HUD + brief chip color pulse.
   // No center banner, no sound, never covers the map.
-  streakBonusTick(bonus) {
-    if (this.el.coinTick && bonus > 0) {
-      this._setText(this.el.coinTick, `+${fmt(bonus)}c`);
-      this.el.coinTick.hidden = false;
-      this.el.coinTick.classList.remove('gd-coin-tick-show');
-      void this.el.coinTick.offsetWidth;
-      this.el.coinTick.classList.add('gd-coin-tick-show');
-      clearTimeout(this._coinTickTimer);
-      this._coinTickTimer = setTimeout(() => { if (this.el.coinTick) this.el.coinTick.hidden = true; }, 1600);
+  streakBonusTick(bonus, tier = 0) {
+    if (bonus > 0) {
+      if (this.el.coinTick) {
+        this._setText(this.el.coinTick, `+${fmt(bonus)}c`);
+        this.el.coinTick.hidden = false;
+        this.el.coinTick.classList.remove('gd-coin-tick-show');
+        void this.el.coinTick.offsetWidth;
+        this.el.coinTick.classList.add('gd-coin-tick-show');
+        clearTimeout(this._coinTickTimer);
+        this._coinTickTimer = setTimeout(() => { if (this.el.coinTick) this.el.coinTick.hidden = true; }, 1600);
+      }
+      if (this.el.streakBonus) {
+        this._setText(this.el.streakBonus, ` +${fmt(bonus)}c`);
+        this.el.streakBonus.hidden = false;
+        clearTimeout(this._streakBonusTimer);
+        this._streakBonusTimer = setTimeout(() => { if (this.el.streakBonus) this.el.streakBonus.hidden = true; }, 1800);
+      }
+    }
+    if (this.el.streakTier && tier > 0) {
+      this._setText(this.el.streakTier, ` T${tier}`);
     }
     if (this.el.streakBox) {
       this.el.streakBox.classList.remove('gd-streak-pulse');
@@ -1911,9 +2023,6 @@ export class UI {
     }
 
     if (s.remaining != null || s.coming != null || s.alive != null) {
-      const rem = (s.alive != null || s.coming != null)
-        ? (Number(this._hudState.alive) || 0) + (Number(this._hudState.coming) || 0)
-        : Number(this._hudState.remaining) || 0;
       this.el.remainingLine.hidden = true;
       if (this.el.counters) {
         this.el.counters.hidden = !inBattle;
@@ -1933,9 +2042,13 @@ export class UI {
     if (s.streak != null || s.kills != null || s.state != null) {
       const streak = Number(this._hudState.streak) || 0;
       const hot = inBattle && streak >= 25;
+      const tier = streakTierFor(streak);
       if (this.el.streakBox) {
         this.el.streakBox.hidden = !hot;
-        if (hot) this._setText(this.el.streakNum, `${fmt(streak)}×`);
+        if (hot) {
+          this._setText(this.el.streakNum, `${fmt(streak)}×`);
+          if (this.el.streakTier) this._setText(this.el.streakTier, tier > 0 ? ` T${tier}` : '');
+        }
       }
       if (this.el.killsBox) this.el.killsBox.hidden = true;
     }
@@ -2018,27 +2131,46 @@ export class UI {
     this._unlockedIds = unlockedIds == null ? null
       : (unlockedIds instanceof Set ? unlockedIds : new Set(unlockedIds));
 
-    // Only render unlocked weapons so the dock stays clean and thumb-friendly
-    const visible = this._weapons.filter((w) => !this._weaponLocked(w));
-    this.el.hotbar.innerHTML = visible.map((w, i) => {
+    // Show unlocked weapons first, followed by locked wave-gated / meta-locked weapons greyed out
+    let unlockedIdx = 0;
+    this.el.hotbar.innerHTML = this._weapons.map((w) => {
+      const locked = this._weaponLocked(w);
       const cap = this._caps[w.id];
       const count = this._counts[w.id] || 0;
-      const capLabel = Number.isFinite(cap) ? `${count}/${cap}` : (count > 0 ? String(count) : '');
+      const capLabel = !locked ? (Number.isFinite(cap) ? `${count}/${cap}` : (count > 0 ? String(count) : '')) : '';
       const trap = isTrapWeapon(w);
-      const native = this._isBiomeNative(w);
-      const tip = [w.name, w.desc].filter(Boolean).join(' — ');
+      const native = !locked && this._isBiomeNative(w);
+      const gate = w.gate || null;
+      const lockLabel = locked
+        ? (gate?.lockLabel || (w.unlockWave > 0 ? `Clear Raid ${w.unlockWave}` : 'Locked'))
+        : '';
+      const lv = Math.max(1, Math.floor(Number(w.level) || 1));
+      const mTier = Math.floor(lv / 5);
+      const keyIdx = !locked ? unlockedIdx++ : -1;
+      const tip = locked
+        ? `${w.name || w.id} — Locked (${gate?.lockReasons?.join(' + ') || lockLabel})`
+        : [w.name, `Lv ${lv}/${MAX_WEAPON_LEVEL}`, w.desc].filter(Boolean).join(' — ');
       const shortName = WEAPON_SHORT[w.id] || w.shortName || w.name || w.id;
-      const cls = ['gd-weapon', trap ? 'gd-weapon-trap' : '', native ? 'gd-biome-native' : ''].filter(Boolean).join(' ');
+      const cls = [
+        'gd-weapon',
+        trap ? 'gd-weapon-trap' : '',
+        native ? 'gd-biome-native' : '',
+        locked ? 'gd-weapon-locked' : '',
+        !locked && mTier > 0 ? `gd-weapon-m${mTier}` : '',
+      ].filter(Boolean).join(' ');
       return `
         <button type="button" class="${cls}"
-          data-act="weapon" data-id="${esc(w.id)}" data-cost="${Number(w.cost) || 0}"
-          title="${esc(tip)}" aria-label="${esc(w.name || w.id)}, free placement">
-          ${i < 8 ? `<span class="gd-weapon-key">${i + 1}</span>` : ''}
+          data-act="weapon" data-id="${esc(w.id)}" data-cost="${Number(w.cost) || 0}" data-locked="${locked ? '1' : '0'}"
+          title="${esc(tip)}" aria-label="${esc(w.name || w.id)}, ${locked ? esc(lockLabel) : `Lv ${lv}, free placement`}">
+          ${!locked && keyIdx >= 0 && keyIdx < 8 ? `<span class="gd-weapon-key">${keyIdx + 1}</span>` : ''}
+          ${locked ? `<span class="gd-weapon-lock-ico">${lockSvg(10)}</span>` : ''}
           ${native ? '<span class="gd-weapon-realm">MAP</span>' : ''}
           <span class="gd-weapon-cap" data-cap-for="${esc(w.id)}">${capLabel}</span>
           <span class="gd-weapon-icon">${weaponIconHtml(w, trap ? 'pit' : 'stream')}</span>
           <span class="gd-weapon-name">${esc(shortName)}</span>
-          <span class="gd-weapon-cost gd-weapon-free">FREE</span>
+          ${locked
+            ? `<span class="gd-weapon-cost gd-weapon-gate">${esc(lockLabel)}</span>`
+            : `<span class="gd-weapon-cost gd-weapon-free">Lv${lv}${mTier > 0 ? '★' : ''}</span>`}
         </button>`;
     }).join('');
     this.updateHotbar(this._coins, this._selectedId, this._counts, this._caps, spots);
@@ -2055,9 +2187,9 @@ export class UI {
   }
 
   _weaponLocked(w) {
-    if (isTrapWeapon(w) || !w.unlock) return false;
+    if (isTrapWeapon(w)) return false;
     if (this._unlockedIds) return !this._unlockedIds.has(w.id);
-    return true;
+    return !!w.unlock;
   }
 
   updateHotbar(coins, selectedId, counts, caps, spots = null) {
@@ -2151,7 +2283,10 @@ export class UI {
 
   _selectWeapon(id) {
     const w = this._weapons.find((x) => String(x.id) === String(id));
-    if (w && this._weaponLocked(w)) return;
+    if (w && this._weaponLocked(w)) {
+      this.cb.onSelectWeapon?.(id);
+      return;
+    }
     this._selectedId = id;
     this._refreshHotbarAfford();
     this._syncAimBar();
@@ -2215,6 +2350,7 @@ export class UI {
     const t = this._turret;
     const maxLv = Math.max(1, Math.round(Number(t.maxLevel) || MAX_WEAPON_LEVEL));
     const lv = Math.max(1, Math.min(maxLv, Math.round(Number(t.level) || 1)));
+    const mTier = Math.floor(lv / 5);
     const wMatch = this._weapons.find((w) => (t.id && w.id === t.id) || w.name === t.name)
       || WEAPON_BY_NAME[t.name]
       || {};
@@ -2225,8 +2361,9 @@ export class UI {
     const aimMode = isTrap ? 'trap' : String(t.aimMode || wMatch.aimMode || 'fixed').toLowerCase();
     const aimBadge = AIM_LABELS[aimMode] || 'FIXED';
     const hideAim = isTrap || (aimMode !== 'fixed' && aimMode !== 'sweep');
-    const pips = Array.from({ length: maxLv }, (_, i) =>
-      `<span class="gd-tpip ${i < lv ? (i >= 5 ? 'gd-tpip-t2' : 'gd-tpip-on') : ''}"></span>`
+    // 5 clean mastery milestone pips (Lv5/10/15/20/25)
+    const pips = Array.from({ length: 5 }, (_, i) =>
+      `<span class="gd-tpip ${i < mTier ? `gd-tpip-m${i + 1}` : ''}" title="Lv ${(i + 1) * 5} Mastery"></span>`
     ).join('');
 
     this.el.turretPanel.innerHTML = `
@@ -2238,8 +2375,7 @@ export class UI {
           <span class="gd-turret-badges">
             <span class="gd-aim-badge gd-aim-${esc(aimMode)}">${esc(aimBadge)}</span>
             ${t.biomeBonus ? '<span class="gd-biome-bonus">+BIOME</span>' : ''}
-            ${t.evolution ? `<span class="gd-aim-badge gd-evo-tag">★ ${esc(t.evolution)}</span>` : ''}
-            ${t.evo2 ? `<span class="gd-aim-badge gd-evo-tag gd-evo2-tag">★★ ${esc(t.evo2)}</span>` : ''}
+            ${t.topMastery ? `<span class="gd-aim-badge gd-evo-tag gd-mtier-${mTier}">★ ${esc(t.topMastery)}</span>` : ''}
           </span>
         </div>
         <button type="button" class="gd-turret-close" data-act="turret-close" aria-label="Close turret panel">✕</button>
@@ -2250,8 +2386,9 @@ export class UI {
         <span><b>${fmtNum(t.rate)}/s</b> RATE</span>
         ${t.evoNext ? `<span class="gd-evo-tag">${esc(t.evoNext)}</span>` : ''}
       </div>
-      <div class="gd-turret-drafthint">Upgrade via draft after each raid${hideAim ? '' : ' · Drag handle to rotate'}</div>
+      <div class="gd-turret-drafthint">Upgrade Lv 1–${maxLv} in UPGRADE between raids${hideAim ? '' : ' · Drag handle to rotate'}</div>
       <div class="gd-turret-actions">
+        ${t.inBuild ? `<button type="button" class="gd-turret-upglink" data-act="upgrades-open">UPGRADE<span class="gd-turret-btn-sub">COINS</span></button>` : ''}
         <button type="button" class="gd-turret-sell" data-act="turret-move">
           MOVE<span class="gd-turret-btn-sub">FREE</span>
         </button>

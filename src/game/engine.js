@@ -7,6 +7,10 @@ import {
   WORLD_L, WORLD_P, orientMap,
   CHANNEL_BASE_W, buildSplineRoute, distToSplineSamples,
   wavePlan, turretStats, ECONOMY, MAX_WEAPON_LEVEL,
+  weaponBulkUpgradePlan, weaponGateStatus, weaponMetaUnlocked,
+  weaponsUnlockingAtWave, nextWaveUnlockHint,
+  weaponMasteryMilestones, nextWeaponMastery, activeWeaponMasteries,
+  BETWEEN_WAVE_EVENT_INTERVAL, pickBetweenWaveEvent, streakTierFor,
   ELITE_MODS, RUN_CONFIG, RELICS, CURSED_CARDS, generateDraftChoices,
   isRealmUnlocked, threatPreview, bossStyleFor,
   WEAPON_EVOLUTIONS, WEAPON_EVOLUTIONS_T2, RELIC_SYNERGIES,
@@ -219,7 +223,7 @@ export class GraveyardGame {
         const m = this.map?.mechanic && !['burrow', 'whirlpool', 'briar'].includes(this.map.mechanic.type)
           ? this.map.mechanic
           : null
-        this.ui.toast(m ? `${m.name}: ${m.desc}` : `${this.map.name}: Placement is FREE. Weapons upgrade via draft after each raid. Coins repair & fortify the Keep only.`)
+        this.ui.toast(m ? `${m.name}: ${m.desc}` : `${this.map.name}: Placement is FREE. Spend coins in UPGRADE between raids to level weapons (Lv 1–25) or mend the Keep.`)
       },
       onHowTo: () => this.ui.showHowTo(),
       onBack: () => this.showTitle(),
@@ -243,6 +247,7 @@ export class GraveyardGame {
       onMoveTurret: () => this.startMoveTurret(),
       onOpenUpgrades: () => this.openUpgrades(),
       onBuyUpgrade: (kind, id, stat) => this.buyRunUpgrade(kind, id, stat),
+      onBuyWeaponUpgrade: (weaponId, mode) => this.buyWeaponUpgrade(weaponId, mode),
       onRotateAim: (dir) => this.rotateAim(dir),
       onClosePanel: () => this.selectTurret(null),
       onSupplyAd: () => this.watchAdSupplyCrate(),
@@ -250,6 +255,8 @@ export class GraveyardGame {
       onDraftPick: (id) => this.pickDraftCard(id),
       onDraftReroll: () => this.rerollDraft(),
       onDraftSkip: () => this.skipDraft(),
+      onEventPick: (optionId) => this.pickBetweenWaveEventOption(optionId),
+      onEventSkip: () => this.skipBetweenWaveEvent(),
       onRelicInfo: (id) => this.showRelicToast(id),
       onChoosePerk: (id) => this.pickDraftCard(id),
       onSkipPerk: () => this.skipDraft(),
@@ -281,6 +288,12 @@ export class GraveyardGame {
     this.doubledFangs = false
     this.awaitingRevive = false
     this.awaitingDraft = false
+    this.awaitingEvent = false
+    this.currentEvent = null
+    this.lastEventId = null
+    this.nextRaidMod = null
+    this.pendingUnlockToast = null
+    this._eventShownForWave = 0
     // Zero-allocation spatial hash grid for 5,000+ alive enemies
     this._grid = Array.from({ length: GRID_COLS * GRID_ROWS }, () => [])
     this._gridActiveCells = []
@@ -757,10 +770,22 @@ export class GraveyardGame {
 
   turretBaseScale(t) {
     const lvl = this.weaponLevel(t?.weapon?.id) || t?.level || 1
+    const tier = Math.floor(lvl / 5)
     if (this.baseMap?.mesaMode) {
-      return 0.56 + 0.015 * (lvl - 1) // 144px supersampled weapon sprite, scales smoothly Lv1..10
+      return 0.56 + 0.006 * (lvl - 1) + 0.012 * tier // 144px supersampled sprite, scales smoothly Lv1..25
     }
-    return 1 + (lvl - 1) * 0.035
+    return 1 + (lvl - 1) * 0.015 + 0.025 * tier
+  }
+
+  applyTurretMilestoneTint(t) {
+    if (!t?.sprite) return
+    const lv = this.weaponLevel(t.weapon?.id)
+    const tier = Math.floor(lv / 5)
+    // Flat subtle warm/arcane milestone tints (never neon)
+    const tints = [null, 0xfff3d4, 0xffe2b4, 0xdcf4ff, 0xefd8ff, 0xfff0a8]
+    const col = tints[Math.min(tints.length - 1, tier)]
+    if (col) t.sprite.setTint(col)
+    else t.sprite.clearTint()
   }
 
   hudInsetsCss() {
@@ -1176,6 +1201,7 @@ export class GraveyardGame {
       }
       turret.stats = this.computeStats(turret)
       sprite.setScale(this.turretBaseScale(turret))
+      this.applyTurretMilestoneTint(turret)
       this.turrets.push(turret)
     })
 
@@ -1421,10 +1447,16 @@ export class GraveyardGame {
     if (this.state === 'build' || this.state === 'battle') {
       return this.runWeapons.includes(w.id)
     }
-    if (!w.unlock) return true
-    if (w.biomeNative && w.biome && w.biome === this.baseMap?.biome) return true
-    if (w.unlock.meta && metaLevel(this.save, w.unlock.meta) > 0) return true
-    return false
+    return weaponMetaUnlocked(w, this.save, this.baseMap).unlocked
+  }
+
+  weaponGateFor(w) {
+    return weaponGateStatus(w, {
+      clearedRaids: this.wave || 0,
+      save: this.save,
+      map: this.baseMap,
+      ownedWeapons: this.runWeapons,
+    })
   }
 
   recomputeFx() {
@@ -1462,6 +1494,7 @@ export class GraveyardGame {
     for (const t of this.turrets || []) {
       t.level = this.weaponLevel(t.weapon.id)
       t.stats = this.computeStats(t)
+      this.applyTurretMilestoneTint(t)
     }
   }
 
@@ -1474,12 +1507,15 @@ export class GraveyardGame {
     const fmtK = (n) => n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : String(n)
     const types = t.types.slice(0, 3).map(x => x.name.replace('Goblin ', '')).join(' · ')
     const parts = [`RAID ${t.raid}: ${fmtK(t.total)} coming`]
+    if (this.nextRaidMod?.label) parts.push(`EVENT: ${this.nextRaidMod.label}`)
     if (t.eventText) parts.push(t.eventText)
     if (types) parts.push(types)
     if (t.armorBonus > 0) parts.push(`+${t.armorBonus} armor`)
     if (t.eliteChance > 0 && t.eliteNames?.length) {
       parts.push(`Elites (${Math.round(t.eliteChance * 100)}%): ${t.eliteNames.slice(0, 4).join('/')}`)
     }
+    const nextUnlock = nextWaveUnlockHint(this.wave, this.save, this.baseMap)
+    if (nextUnlock?.text) parts.push(nextUnlock.text)
     if (t.counterHint) parts.push(`Counter: ${t.counterHint}`)
     return parts.join(' — ')
   }
@@ -1501,14 +1537,36 @@ export class GraveyardGame {
 
   refreshHotbar() {
     const biome = this.baseMap?.biome
-    const decorate = (w) => ({ ...w, biomeBonus: !!(w.biome && w.biome === biome) })
+    const decorate = (w) => {
+      const gate = this.weaponGateFor(w)
+      const lv = this.weaponLevel(w.id)
+      return {
+        ...w,
+        biomeBonus: !!(w.biome && w.biome === biome),
+        level: lv,
+        masteryTier: Math.floor(lv / 5),
+        gate,
+      }
+    }
+    const ownedSet = new Set(this.runWeapons)
     const active = this.runWeapons
       .map(id => WEAPONS.find(w => w.id === id))
       .filter(Boolean)
       .map(decorate)
+    // Show upcoming wave-gated & meta-locked weapons greyed in the hotbar so gates are plain
+    const locked = WEAPONS
+      .filter(w => !ownedSet.has(w.id))
+      .map(decorate)
+      .sort((a, b) => {
+        const wa = a.gate.waveRequired
+        const wb = b.gate.waveRequired
+        if (wa !== wb) return wa - wb
+        if (a.gate.metaUnlocked !== b.gate.metaUnlocked) return a.gate.metaUnlocked ? -1 : 1
+        return (a.cost || 0) - (b.cost || 0)
+      })
     const unlockedIds = active.map(w => w.id)
     let hotbarWeapons = active
-    // Run mode / mesaMode keeps hotbar strictly to drafted runWeapons (no forced burrow-pit trap)
+    // Run mode / mesaMode keeps hotbar strictly to drafted/wave-unlocked weapons
     if (!this.baseMap?.mesaMode && this.mode !== 'run') {
       const trapDef = this.trapConfigForMechanic()
       if (trapDef) {
@@ -1517,8 +1575,8 @@ export class GraveyardGame {
       }
     }
     this.hotbarWeapons = hotbarWeapons
-    this.visibleHotbarWeapons = hotbarWeapons
-    this.ui.showHotbar(hotbarWeapons, this.selectedWeapon, Math.floor(this.coins), unlockedIds, this.weaponCounts(), this.weaponCapsMap(), biome)
+    this.visibleHotbarWeapons = [...hotbarWeapons, ...locked]
+    this.ui.showHotbar(this.visibleHotbarWeapons, this.selectedWeapon, Math.floor(this.coins), unlockedIds, this.weaponCounts(), this.weaponCapsMap(), biome)
   }
 
   refreshAbilities() {
@@ -1555,14 +1613,118 @@ export class GraveyardGame {
     this.refreshAbilities()
     this.pushHUD()
     this.drawCoverageOverlay()
+    if (this.pendingUnlockToast) {
+      const msg = this.pendingUnlockToast
+      this.pendingUnlockToast = null
+      this.ui.toast(msg)
+    }
+    if (this.wave > 0 && this.wave % BETWEEN_WAVE_EVENT_INTERVAL === 0 && this._eventShownForWave !== this.wave) {
+      this._eventShownForWave = this.wave
+      this.openBetweenWaveEvent()
+    }
+  }
+
+  openBetweenWaveEvent() {
+    const ev = pickBetweenWaveEvent(this.wave, {
+      ownedWeapons: this.runWeapons,
+      weaponLevels: this.weaponLevels,
+      ownedRelics: (this.runRelics || []).map(r => r.id),
+      lastEventId: this.lastEventId,
+    })
+    if (!ev) return
+    this.currentEvent = ev
+    this.lastEventId = ev.id
+    this.awaitingEvent = true
+    this.paused = true
+    this.sound.play('draftOpen')
+    this.ui.showEventChoice?.(ev)
+    this.persistActiveRun()
+  }
+
+  pickBetweenWaveEventOption(optionId) {
+    if (!this.awaitingEvent || !this.currentEvent) return
+    const opt = (this.currentEvent.options || []).find(o => o.id === optionId)
+    const p = opt?.payload || {}
+    const notes = []
+    if (p.coins) {
+      this.coins += p.coins
+      this.coinsEarned += p.coins
+      notes.push(`+${Math.round(p.coins)}c`)
+    }
+    if (p.fangs) {
+      this.metaEarned += p.fangs
+      this.save.meta += p.fangs
+      storeSave(this.save)
+      notes.push(`+${p.fangs} Fangs`)
+    }
+    if (p.maxHp) {
+      this.maxHealth += p.maxHp
+      this.health = Math.min(this.maxHealth, this.health + p.maxHp)
+      notes.push(`+${p.maxHp} Max HP`)
+    }
+    if (p.heal) {
+      this.health = Math.min(this.maxHealth, this.health + p.heal)
+      notes.push(`+${p.heal} HP`)
+    }
+    if (p.hpDelta) {
+      this.health = Math.max(1, Math.min(this.maxHealth, this.health + p.hpDelta))
+      notes.push(`${p.hpDelta} HP`)
+    }
+    if (p.weaponId && p.freeLevels) {
+      const prevLv = this.weaponLevel(p.weaponId)
+      const nextLv = Math.min(MAX_WEAPON_LEVEL, prevLv + p.freeLevels)
+      this.weaponLevels[p.weaponId] = nextLv
+      this.applyWeaponLevelChange(p.weaponId, prevLv, nextLv)
+      const w = WEAPONS.find(x => x.id === p.weaponId)
+      notes.push(`${w?.shortName || p.weaponId} Lv ${prevLv}→${nextLv}`)
+    }
+    if (p.relicId) {
+      const rel = RELICS.find(r => r.id === p.relicId)
+      if (rel) {
+        this.grantRelic(rel)
+        notes.push(rel.name)
+      }
+    }
+    if (p.nextRaidMod) {
+      const cur = this.nextRaidMod || { eliteAdd: 0, hpMul: 1, speedMul: 1, label: '' }
+      const m = p.nextRaidMod
+      this.nextRaidMod = {
+        eliteAdd: (cur.eliteAdd || 0) + (m.eliteAdd || 0),
+        hpMul: (cur.hpMul || 1) * (m.hpMul || 1),
+        speedMul: (cur.speedMul || 1) * (m.speedMul || 1),
+        label: [cur.label, m.label].filter(Boolean).join(' · '),
+      }
+      if (m.label) notes.push(`Next raid: ${m.label}`)
+    }
+    this.awaitingEvent = false
+    this.paused = false
+    this.currentEvent = null
+    this.ui.hideEventChoice?.()
+    this.sound.play('upgrade')
+    this.refreshHotbar()
+    this.pushHUD()
+    if (notes.length) this.ui.toast(`Event: ${notes.join(' · ')}`)
+    this.persistActiveRun()
+  }
+
+  skipBetweenWaveEvent() {
+    if (!this.awaitingEvent) return
+    this.awaitingEvent = false
+    this.paused = false
+    this.currentEvent = null
+    this.ui.hideEventChoice?.()
+    this.sound.play('click')
+    this.pushHUD()
+    this.persistActiveRun()
   }
 
   openRewardDraft(isReroll = false) {
     this.dismissToast()
     const counts = this.weaponCounts()
-    const unlockedWeaponIds = WEAPONS.filter(w => this.weaponUnlocked(w)).map(w => w.id)
+    const unlockedWeaponIds = WEAPONS.filter(w => weaponMetaUnlocked(w, this.save, this.baseMap).unlocked).map(w => w.id)
     const choices = generateDraftChoices({
       raid: this.wave,
+      clearedRaids: this.wave,
       map: this.baseMap,
       ownedWeapons: this.runWeapons,
       unlockedWeaponIds,
@@ -1603,6 +1765,7 @@ export class GraveyardGame {
       spotGranted: !!this.spotGrantedThisClear,
       maxSpots: this.maxSpots,
       buildLean,
+      unlockedNotice: this.pendingUnlockToast || null,
     })
     this.persistActiveRun()
   }
@@ -1655,24 +1818,10 @@ export class GraveyardGame {
       }
       if (p.mod) applyModForWeapon(wid, p.mod)
       if (p.coins) { this.coins += p.coins; this.coinsEarned += p.coins }
-      for (const t of this.turrets) {
-        if (t.weapon.id !== wid) continue
-        t.level = nextLv
-        t.stats = this.computeStats(t)
-        const ts = this.turretBaseScale(t)
-        this.scene?.tweens?.killTweensOf?.(t.sprite)
-        t.sprite?.setScale?.(ts * 1.25)
-        this.scene?.tweens?.add?.({ targets: t.sprite, scaleX: ts, scaleY: ts, duration: 200, ease: 'Back.Out' })
-        this.addRing(t.x, t.y, 44, nextLv >= 6 ? 0xff9a3c : nextLv >= 3 ? 0xf0d488 : 0x8fd8e8, 0.38, 4)
-      }
-      this.drawTurretMeta()
+      const milestoneHit = this.applyWeaponLevelChange(wid, prevLv, nextLv)
       const w = WEAPONS.find(x => x.id === wid)
-      const evoMsg = (prevLv < 3 && nextLv >= 3 && WEAPON_EVOLUTIONS[wid])
-        ? ` · ★ ${WEAPON_EVOLUTIONS[wid].name}!`
-        : (prevLv < 6 && nextLv >= 6 && WEAPON_EVOLUTIONS_T2[wid])
-          ? ` · ★★ ${WEAPON_EVOLUTIONS_T2[wid].name}!`
-          : ''
-      this.ui.toast(`${w?.name || wid} Lv ${prevLv} → Lv ${nextLv}${evoMsg}`)
+      const mMsg = milestoneHit ? ` · ★ Lv${milestoneHit.level} ${milestoneHit.name}!` : ''
+      this.ui.toast(`FREE ${w?.name || wid} Lv ${prevLv} → Lv ${nextLv}/${MAX_WEAPON_LEVEL}${mMsg}`)
     } else if (card.category === 'relic') {
       const relicId = p.relicId || card.id
       const relic = RELICS.find(r => r.id === relicId)
@@ -1841,20 +1990,9 @@ export class GraveyardGame {
     this.runCurses = []
     this.recomputeFx()
     this.runWeapons = [...RUN_CONFIG.startWeapons]
-    const extraW = this.fx.startWeapons || 0
-    if (extraW > 0) {
-      const extraPool = ['frost', 'gatling', 'harpoon', 'flamer']
-      let added = 0
-      for (const wid of extraPool) {
-        if (added >= extraW) break
-        if (!this.runWeapons.includes(wid) && WEAPONS.some(w => w.id === wid)) {
-          this.runWeapons.push(wid)
-          added++
-        }
-      }
-    }
+    const startLv = clamp(1 + (this.fx.startWeapons || 0), 1, MAX_WEAPON_LEVEL)
     this.weaponLevels = {}
-    for (const wid of this.runWeapons) this.weaponLevels[wid] = 1
+    for (const wid of this.runWeapons) this.weaponLevels[wid] = startLv
     this.runAbilities = [...RUN_CONFIG.startAbilities]
     this.maxSpots = Math.min(RUN_CONFIG.maxSpotsCap, RUN_CONFIG.startSpots + (this.fx.startSpots || 0))
     this.runTypeCapBonus = {}
@@ -1873,6 +2011,12 @@ export class GraveyardGame {
     this.doubledFangs = false
     this.awaitingRevive = false
     this.awaitingDraft = false
+    this.awaitingEvent = false
+    this.currentEvent = null
+    this.lastEventId = null
+    this.nextRaidMod = null
+    this.pendingUnlockToast = null
+    this._eventShownForWave = 0
     this.lastReport = null
 
     this.clearBattlefield()
@@ -1924,9 +2068,10 @@ export class GraveyardGame {
     this.refreshAbilities()
     this.leakBy = {}; this.leaks = 0; this._hinted = {}
     const isFirstRun = (this.save.stats.runs || 0) <= 1
+    const firstUnlock = nextWaveUnlockHint(0, this.save, this.baseMap)
     this.ui.setHint(isFirstRun
-      ? 'You will lose early. Earn Fangs, unlock weapons, go deeper.'
-      : 'Placement FREE · Weapons upgrade via draft after each raid · Coins = Keep only')
+      ? `Place FREE on mesas · Spend coins in UPGRADE · ${firstUnlock?.text || 'Hold the Keep!'}`
+      : `Place FREE · UPGRADE weapons Lv1–25 with coins · ${firstUnlock?.text || 'Hold the Keep!'}`)
     this.pushHUD()
 
     // Frame camera AFTER HUD & dock are fully rendered so entire map fits cleanly
@@ -1947,9 +2092,20 @@ export class GraveyardGame {
   }
 
   startWave() {
-    if (this.state !== 'build' || this.awaitingDraft) return
+    if (this.state !== 'build' || this.awaitingDraft || this.awaitingEvent) return
     this.wave++
     this.plan = wavePlan(this.map, this.wave)
+    const modNote = this.nextRaidMod?.label || ''
+    if (this.nextRaidMod) {
+      if (this.nextRaidMod.eliteAdd) this.plan.eliteChance = Math.min(0.6, (this.plan.eliteChance || 0) + this.nextRaidMod.eliteAdd)
+      if (this.nextRaidMod.hpMul) {
+        this.plan.hpMul *= this.nextRaidMod.hpMul
+        this.plan.bossHpMul *= this.nextRaidMod.hpMul
+        this.plan.miniHpMul *= this.nextRaidMod.hpMul
+      }
+      if (this.nextRaidMod.speedMul) this.plan.speedMul *= this.nextRaidMod.speedMul
+      this.nextRaidMod = null
+    }
     this.waveTotal = this.plan.total
     this.lowHpWarned = false
     this.mechanicTimer = this.map.mechanic?.interval || 12
@@ -1969,9 +2125,10 @@ export class GraveyardGame {
     this.sound.play('horn')
     if (this.plan.boss) this.sound.play('boss')
     this.sound.startMusic(this.plan.boss ? 'boss' : 'battle')
-    const sub = this.plan.event === 'elite-surge' ? 'ELITE SURGE — HEAVY BRANCH + BONUS ELITE FANGS'
+    const baseSub = this.plan.event === 'elite-surge' ? 'ELITE SURGE — HEAVY BRANCH + BONUS ELITE FANGS'
       : this.plan.event === 'golden-rush' ? 'GOLDEN SURGE — CATCH GOLD GOBLINS FOR BIG COINS'
       : (this.plan.eliteChance > 0 ? `+${this.plan.armorBonus} ARMOR · ${Math.round(this.plan.eliteChance * 100)}% ELITES` : 'HOLD THE MESA!')
+    const sub = modNote ? `${baseSub} · ${modNote}` : baseSub
     this.ui.showBanner?.(`RAID ${this.wave}`, sub, 'wave')
     // NO pre-fill: enemies ONLY enter from spawn gates at map edges and
     // visibly flow in / through forks. Solid river comes from spawn rate.
@@ -2039,6 +2196,22 @@ export class GraveyardGame {
     storeSave(this.save)
     this.sound.play('waveClear')
     this.sound.stopHorde?.()
+    // Wave-gated weapons: unlock weapons whose gate cleared at this raid!
+    // Core wave-tier weapons (!w.unlock) auto-join runWeapons immediately;
+    // meta/map-unlocked weapons enter the draft pool as NEW WEAPON cards.
+    const gateUnlocked = weaponsUnlockingAtWave(this.wave, this.save, this.baseMap)
+    const unlockedNames = []
+    for (const w of gateUnlocked) {
+      if (!w.unlock && !this.runWeapons.includes(w.id)) {
+        this.runWeapons.push(w.id)
+        this.weaponLevels[w.id] = this.weaponLevels[w.id] || 1
+      }
+      unlockedNames.push(w.shortName || w.name)
+    }
+    this.pendingUnlockToast = unlockedNames.length
+      ? `New weapon unlocked: ${unlockedNames.join(', ')}`
+      : null
+
     // Incremental roguelike: EVERY cleared raid grants +1 weapon spot
     // automatically (on top of the 1-of-3 draft), up to the cap.
     const spotBefore = this.maxSpots
@@ -2046,7 +2219,8 @@ export class GraveyardGame {
     this.spotGrantedThisClear = this.maxSpots > spotBefore
     const coinDetail = interest > 0 ? `+${bonus + interest}c (${bonus} + ${interest} int)` : `+${bonus}c`
     const spotDetail = this.spotGrantedThisClear ? ` · +1 SPOT (${this.maxSpots})` : ''
-    this.ui.showBanner?.(`RAID ${this.wave} CLEARED!`, `${coinDetail} · +${skulls} Fangs${spotDetail}`, 'win')
+    const unlockDetail = unlockedNames.length ? ` · NEW: ${unlockedNames.join(', ')}` : ''
+    this.ui.showBanner?.(`RAID ${this.wave} CLEARED!`, `${coinDetail} · +${skulls} Fangs${spotDetail}${unlockDetail}`, 'win')
     this.state = 'build'
     this.blizzardUntil = 0
     for (const ally of this.allies || []) ally.sprite?.destroy?.()
@@ -2074,9 +2248,12 @@ export class GraveyardGame {
     this.state = 'report'
     this.awaitingRevive = false
     this.awaitingDraft = false
+    this.awaitingEvent = false
     this.paused = false
     this.currentDraft = null
+    this.currentEvent = null
     this.ui.hideRewardDraft?.()
+    this.ui.hideEventChoice?.()
     const bestPrev = this.save.bestWave[this.baseMap.id] || 0
     const isNewBest = this.wave > bestPrev
     if (isNewBest) this.save.bestWave[this.baseMap.id] = this.wave
@@ -2178,7 +2355,7 @@ export class GraveyardGame {
       }
     })
     return {
-      v: 2,
+      v: 3,
       savedAt: Date.now(),
       mapId: this.baseMap.id,
       mapName: this.baseMap.name,
@@ -2210,6 +2387,11 @@ export class GraveyardGame {
       awaitingDraft: !!this.awaitingDraft,
       currentDraft: this.awaitingDraft ? JSON.parse(JSON.stringify(this.currentDraft || null)) : null,
       prevDraftIds: [...(this.prevDraftIds || [])],
+      awaitingEvent: !!this.awaitingEvent,
+      currentEvent: this.awaitingEvent ? JSON.parse(JSON.stringify(this.currentEvent || null)) : null,
+      lastEventId: this.lastEventId || null,
+      nextRaidMod: this.nextRaidMod ? { ...this.nextRaidMod } : null,
+      eventShownForWave: this._eventShownForWave || 0,
       turrets,
     }
   }
@@ -2269,6 +2451,12 @@ export class GraveyardGame {
     this.awaitingRevive = false
     this.awaitingDraft = false
     this.currentDraft = null
+    this.awaitingEvent = false
+    this.currentEvent = null
+    this.lastEventId = saved.lastEventId || null
+    this.nextRaidMod = saved.nextRaidMod ? { ...saved.nextRaidMod } : null
+    this.pendingUnlockToast = null
+    this._eventShownForWave = Math.max(0, Number(saved.eventShownForWave) || 0)
     this.prevDraftIds = Array.isArray(saved.prevDraftIds) ? [...saved.prevDraftIds] : []
     this.lastReport = null
     this.coins = Number.isFinite(Number(saved.coins)) ? Number(saved.coins) : baseMap.startCoins
@@ -2342,6 +2530,7 @@ export class GraveyardGame {
       }
       turret.stats = this.computeStats(turret)
       sprite.setScale(this.turretBaseScale(turret))
+      this.applyTurretMilestoneTint(turret)
       this.turrets.push(turret)
     }
 
@@ -2382,6 +2571,11 @@ export class GraveyardGame {
         rerollsLeft: this.draftRerollsLeft,
         skipCoins,
       })
+    } else if (saved.awaitingEvent && saved.currentEvent) {
+      this.currentEvent = JSON.parse(JSON.stringify(saved.currentEvent))
+      this.awaitingEvent = true
+      this.paused = true
+      this.ui.showEventChoice?.(this.currentEvent)
     }
     return true
   }
@@ -2751,8 +2945,10 @@ export class GraveyardGame {
     }
     const w = WEAPONS.find(w => w.id === id)
     if (id && w && !forceOff && !this.weaponUnlocked(w)) {
+      const gate = this.weaponGateFor(w)
       this.sound.play('invalid')
-      this.ui.toast(`${w.name} not drafted yet this run!`)
+      const reason = gate.lockReasons?.length ? gate.lockReasons.join(' + ') : 'Locked'
+      this.ui.toast(`${w.name}: ${reason}`)
       return
     }
     if (id && w && !forceOff && this.turrets.length >= this.maxSpots) {
@@ -2877,6 +3073,7 @@ export class GraveyardGame {
       invested: 0, placedWave: this.wave, stats: null, recoil: 0,
     }
     turret.stats = this.computeStats(turret)
+    this.applyTurretMilestoneTint(turret)
     this.turrets.push(turret)
     const targetScale = this.turretBaseScale(turret)
     sprite.setScale(targetScale * 0.3)
@@ -2918,15 +3115,18 @@ export class GraveyardGame {
     s.range *= 1 + (this.fx.rangePct || 0)
     if (s.aoe > 0) s.aoe *= 1 + (this.fx.aoePct || 0)
     if (s.dot > 0) s.dot *= 1 + (this.fx.dotPct || 0)
-    // Lv3 Evolution I and Lv6 Empowerment II
-    s.evolved = lv >= 3 && !!WEAPON_EVOLUTIONS[turret.weapon.id]
-    s.empowered = lv >= 6 && !!WEAPON_EVOLUTIONS_T2[turret.weapon.id]
+    // Mastery Milestones: Lv5 (Mastery I / Evolution I), Lv10 (Mastery II / Empowerment II),
+    // Lv15 (Overdrive), Lv20 (Apex), Lv25 (Grandmaster).
+    s.masteryTier = Math.floor(lv / 5)
+    s.evolved = lv >= 5 && !!WEAPON_EVOLUTIONS[turret.weapon.id]
+    s.empowered = lv >= 10 && !!WEAPON_EVOLUTIONS_T2[turret.weapon.id]
+    s.apex = lv >= 20
     const id = turret.weapon.id
     if (s.evolved) {
       if (id === 'ballista') s.pierce = (s.pierce || 0) + 2
       if (id === 'cannon' || id === 'mortar') s.cluster = 4
       if (id === 'magma') s.cluster = 3
-      if (id === 'frost') { s.slow = Math.min(0.82, (s.slow || 0) + 0.14); s.damage *= 1.4 }
+      if (id === 'frost') { s.slow = Math.min(0.84, (s.slow || 0) + 0.14); s.damage *= 1.4 }
       if (id === 'harpoon') { s.pierce = (s.pierce || 0) + 3; s.knockback = (s.knockback || 70) * 1.55 }
       if (id === 'tesla') s.chain = (s.chain || 0) + 2
       if (id === 'flamer') { s.arcMul = 1.4; s.dotDur = (s.dotDur || 3) * 1.45 }
@@ -2946,6 +3146,10 @@ export class GraveyardGame {
       if (id === 'flamer') { s.arcMul = 1.7; s.dot *= 1.35 }
       if (id === 'scatter') s.pellets = (s.pellets || 7) + 2
       if (id === 'quake' || id === 'nova' || id === 'holy' || id === 'shredder') s.range *= 1.18
+    }
+    if (s.apex) {
+      if (id === 'cannon' || id === 'mortar' || id === 'magma' || id === 'torpedo') s.cluster = Math.max(s.cluster || 0, 8)
+      if (id === 'flamer') s.arcMul = Math.max(s.arcMul || 1, 1.95)
     }
     return s
   }
@@ -3282,6 +3486,8 @@ export class GraveyardGame {
     const s = turret.stats
     const lv = this.weaponLevel(turret.weapon.id)
     turret.level = lv
+    const activeMs = activeWeaponMasteries(turret.weapon, lv)
+    const nextM = nextWeaponMastery(turret.weapon, lv)
     this.ui.showTurretPanel({
       id: turret.weapon.id,
       name: turret.weapon.name,
@@ -3290,15 +3496,16 @@ export class GraveyardGame {
       aimMode: turret.weapon.aimMode || 'fixed',
       level: lv,
       maxLevel: MAX_WEAPON_LEVEL,
+      masteryTier: Math.floor(lv / 5),
+      inBuild: this.state === 'build',
       biomeBonus: !!(turret.weapon.biome && turret.weapon.biome === this.baseMap?.biome),
       damage: Math.round(s.damage * 10) / 10,
       range: Math.round(s.range),
       rate: Math.round(s.rate * 100) / 100,
-      evolution: lv >= 3 ? (WEAPON_EVOLUTIONS[turret.weapon.id]?.name || null) : null,
-      evo2: lv >= 6 ? (WEAPON_EVOLUTIONS_T2[turret.weapon.id]?.name || null) : null,
-      evoNext: lv < 3
-        ? `Lv3: ${WEAPON_EVOLUTIONS[turret.weapon.id]?.name || 'Evolution'}`
-        : (lv < 6 ? `Lv6: ${WEAPON_EVOLUTIONS_T2[turret.weapon.id]?.name || 'Empowerment'}` : null),
+      evolution: lv >= 5 ? (WEAPON_EVOLUTIONS[turret.weapon.id]?.name || null) : null,
+      evo2: lv >= 10 ? (WEAPON_EVOLUTIONS_T2[turret.weapon.id]?.name || null) : null,
+      topMastery: activeMs.length ? `M${activeMs.length}: ${activeMs[activeMs.length - 1].name}` : null,
+      evoNext: nextM ? `Lv${nextM.level}: ${nextM.name}` : 'MAX MASTERY',
     })
     this.sound.play('click')
   }
@@ -3317,29 +3524,136 @@ export class GraveyardGame {
     this.sound.play('click')
   }
 
-  // --- Keep Defense menu (coins = Keep repair & fortify ONLY) ---
+  // --- Between-wave Upgrade Screen (weapons Lv 1..25 + Keep repair/fortify) ---
+  effectiveWeaponStatsAt(weapon, level) {
+    const dummy = { weapon, level, stats: null }
+    const savedLv = this.weaponLevels[weapon.id]
+    this.weaponLevels[weapon.id] = clamp(level, 1, MAX_WEAPON_LEVEL)
+    const s = this.computeStats(dummy)
+    if (savedLv === undefined) delete this.weaponLevels[weapon.id]
+    else this.weaponLevels[weapon.id] = savedLv
+    return s
+  }
+
+  applyWeaponLevelChange(wid, prevLv, nextLv) {
+    const milestones = weaponMasteryMilestones(wid)
+    const crossed = milestones.filter(m => m.level > prevLv && m.level <= nextLv)
+    const topHit = crossed.length ? crossed[crossed.length - 1] : null
+    const ringColors = [0x8fd8e8, 0xe8c15a, 0xff9a3c, 0x7ed8f2, 0xd48cf2, 0xffe578]
+    const ringCol = ringColors[Math.min(ringColors.length - 1, Math.floor(nextLv / 5))]
+    for (const t of this.turrets) {
+      if (t.weapon.id !== wid) continue
+      t.level = nextLv
+      t.stats = this.computeStats(t)
+      this.applyTurretMilestoneTint(t)
+      const ts = this.turretBaseScale(t)
+      this.scene?.tweens?.killTweensOf?.(t.sprite)
+      t.sprite?.setScale?.(ts * 1.2)
+      this.scene?.tweens?.add?.({ targets: t.sprite, scaleX: ts, scaleY: ts, duration: 180, ease: 'Back.Out' })
+      this.addRing(t.x, t.y, topHit ? 52 : 38, ringCol, 0.38, topHit ? 4.5 : 3.2)
+    }
+    this.drawTurretMeta()
+    if (this.selectedTurret && this.selectedTurret.weapon.id === wid) {
+      this.selectTurret(this.selectedTurret)
+    }
+    return topHit
+  }
+
   upgradePanelData() {
+    const coins = Math.floor(this.coins)
+    const disc = this.fx.upgradeDiscountPct || 0
+    const counts = this.weaponCounts()
+    const weapons = this.runWeapons
+      .map(id => WEAPONS.find(w => w.id === id))
+      .filter(Boolean)
+      .map(w => {
+        const lv = this.weaponLevel(w.id)
+        const nextLv = Math.min(MAX_WEAPON_LEVEL, lv + 1)
+        const curS = this.effectiveWeaponStatsAt(w, lv)
+        const nxtS = lv < MAX_WEAPON_LEVEL ? this.effectiveWeaponStatsAt(w, nextLv) : curS
+        const buy1 = weaponBulkUpgradePlan(w, lv, coins, 1, disc)
+        const buy10 = weaponBulkUpgradePlan(w, lv, coins, 10, disc)
+        const buyMax = weaponBulkUpgradePlan(w, lv, coins, 'max', disc)
+        const activeMs = activeWeaponMasteries(w, lv)
+        const nextM = nextWeaponMastery(w, lv)
+        return {
+          id: w.id,
+          name: w.name,
+          shortName: w.shortName || w.name,
+          kind: w.kind,
+          color: w.color,
+          level: lv,
+          maxLevel: MAX_WEAPON_LEVEL,
+          masteryTier: Math.floor(lv / 5),
+          placedCount: counts[w.id] || 0,
+          dmgNow: Math.round(curS.damage * 10) / 10,
+          dmgNext: Math.round(nxtS.damage * 10) / 10,
+          rateNow: Math.round(curS.rate * 100) / 100,
+          rateNext: Math.round(nxtS.rate * 100) / 100,
+          rangeNow: Math.round(curS.range),
+          rangeNext: Math.round(nxtS.range),
+          buy1,
+          buy10,
+          buyMax,
+          activeMasteries: activeMs,
+          nextMastery: nextM,
+        }
+      })
     const repairCost = this.health >= this.maxHealth ? null : this.keepRepairCost()
     const keepLevel = this.keepUpgrades || 0
     const keepCost = keepLevel >= 12 ? null : this.keepFortifyCost(keepLevel)
     return {
-      coins: Math.floor(this.coins),
+      coins,
+      raid: this.wave,
+      weapons,
       health: this.health,
       maxHealth: this.maxHealth,
       repairCost,
       keepLevel,
       keepCost,
+      nextUnlock: nextWaveUnlockHint(this.wave, this.save, this.baseMap)?.text || null,
     }
   }
 
   openUpgrades() {
-    if (this.state !== 'build') return
+    if (this.state !== 'build' || this.awaitingDraft || this.awaitingEvent) return
+    this.selectTurret(null)
     this.ui.showUpgrades?.(this.upgradePanelData())
     this.sound.play('click')
   }
 
-  buyRunUpgrade(kind) {
-    if (this.state !== 'build') return
+  buyWeaponUpgrade(weaponId, mode = 1) {
+    if (this.state !== 'build' || this.awaitingDraft || this.awaitingEvent) return false
+    if (!this.runWeapons.includes(weaponId)) return false
+    const w = WEAPONS.find(x => x.id === weaponId)
+    if (!w) return false
+    const curLv = this.weaponLevel(weaponId)
+    const parsedMode = mode === 'max' ? 'max' : Math.max(1, Math.floor(Number(mode) || 1))
+    const plan = weaponBulkUpgradePlan(w, curLv, Math.floor(this.coins), parsedMode, this.fx.upgradeDiscountPct || 0)
+    if (!plan.affordable || plan.levels <= 0) {
+      this.sound.play('invalid')
+      return false
+    }
+    this.coins = Math.max(0, this.coins - plan.totalCost)
+    this.weaponLevels[weaponId] = plan.targetLevel
+    const milestoneHit = this.applyWeaponLevelChange(weaponId, curLv, plan.targetLevel)
+    this.sound.play(milestoneHit ? 'legendary' : 'upgrade')
+    if (milestoneHit) {
+      this.ui.toast(`★ ${w.shortName || w.name} Lv${milestoneHit.level} MASTERY: ${milestoneHit.name}!`)
+    }
+    this.refreshHotbar()
+    this.ui.showUpgrades?.(this.upgradePanelData())
+    this.pushHUD()
+    this.persistActiveRun()
+    return true
+  }
+
+  buyRunUpgrade(kind, id, stat) {
+    if (this.state !== 'build' || this.awaitingDraft || this.awaitingEvent) return
+    if (kind === 'weapon') {
+      this.buyWeaponUpgrade(id, stat === 'max' ? 'max' : (Number(stat) || 1))
+      return
+    }
     if (kind === 'repair') {
       const cost = this.keepRepairCost()
       if (this.health >= this.maxHealth || this.coins < cost) { this.sound.play('invalid'); return }
@@ -4469,16 +4783,13 @@ export class GraveyardGame {
         this.addRing(keep[0], keep[1] - 12, 84, 0xfff0b8, 0.44, 3.0)
         this.burst(keep[0], keep[1] - 24, 0xf2cb68, 8, 125)
       }
-      let triggeredStreak = 0
       let rawBonus = 0
       for (let s = prevStreak + 1; s <= this.streak; s++) {
         const b = ECONOMY.streakBonuses[s] || 0
         if (b > 0) {
-          triggeredStreak = s
           rawBonus += b
         } else if (s > ECONOMY.streakRepeatStart
           && (s - ECONOMY.streakRepeatStart) % ECONOMY.streakRepeatEvery === 0) {
-          triggeredStreak = s
           rawBonus += ECONOMY.streakRepeatBonus
         }
       }
@@ -4486,7 +4797,7 @@ export class GraveyardGame {
         const bonus = Math.round(rawBonus * (1 + (this.fx.streakBonusPct || 0)))
         this.coins += bonus
         this.coinsEarned += bonus
-        this.ui.streakBonusTick?.(bonus)
+        this.ui.streakBonusTick?.(bonus, streakTierFor(this.streak))
       }
       if (this.hasRelic('vampiric_keep')) {
         const prevV = this.vampiricKills
@@ -4809,12 +5120,18 @@ export class GraveyardGame {
     const mx = t.x + Math.cos(fireAng) * 26, my = t.y + Math.sin(fireAng) * 26
     switch (w.kind) {
       case 'stream': case 'sniper': case 'acid': case 'gatling': case 'harpoon': case 'venom': case 'cryo': {
-        if (s.empowered && w.id === 'ballista') {
+        if (s.apex && w.id === 'ballista') {
+          for (const off of [-0.18, -0.11, -0.04, 0.04, 0.11, 0.18]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.72)
+          this.addLine(mx, my, mx + Math.cos(fireAng) * s.range * 0.78, my + Math.sin(fireAng) * s.range * 0.78, 0xfff0b0, 4, 0.11)
+        } else if (s.empowered && w.id === 'ballista') {
           for (const off of [-0.16, -0.08, 0, 0.08, 0.16]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.72)
           this.addLine(mx, my, mx + Math.cos(fireAng) * s.range * 0.75, my + Math.sin(fireAng) * s.range * 0.75, 0xffe4a8, 3.5, 0.1)
         } else if (s.evolved && w.id === 'ballista') {
           for (const off of [-0.09, 0, 0.09]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.78)
           this.addLine(mx, my, mx + Math.cos(fireAng) * s.range * 0.7, my + Math.sin(fireAng) * s.range * 0.7, 0xcfe4ff, 3, 0.1)
+        } else if (s.apex && w.id === 'gatling') {
+          const nx = -Math.sin(fireAng) * 11, ny = Math.cos(fireAng) * 11
+          for (const k of [-1.2, -0.4, 0.4, 1.2]) this.spawnProjectile(t, mx + nx * k, my + ny * k, fireAng, dmg * 0.65)
         } else if (s.empowered && w.id === 'gatling') {
           const nx = -Math.sin(fireAng) * 10, ny = Math.cos(fireAng) * 10
           this.spawnProjectile(t, mx + nx, my + ny, fireAng, dmg * 0.65)
@@ -4824,10 +5141,15 @@ export class GraveyardGame {
           const nx = -Math.sin(fireAng) * 9, ny = Math.cos(fireAng) * 9
           this.spawnProjectile(t, mx + nx, my + ny, fireAng, dmg * 0.72)
           this.spawnProjectile(t, mx - nx, my - ny, fireAng, dmg * 0.72)
+        } else if (s.apex && w.id === 'blowdart') {
+          for (const off of [-0.14, -0.05, 0.05, 0.14]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.75)
         } else if (s.empowered && w.id === 'blowdart') {
           for (const off of [-0.11, 0, 0.11]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.75)
         } else if (s.evolved && w.id === 'blowdart') {
           for (const off of [-0.07, 0.07]) this.spawnProjectile(t, mx, my, fireAng + off, dmg * 0.8)
+        } else if (s.apex) {
+          this.spawnProjectile(t, mx, my, fireAng - 0.04, dmg * 0.68)
+          this.spawnProjectile(t, mx, my, fireAng + 0.04, dmg * 0.68)
         } else {
           this.spawnProjectile(t, mx, my, fireAng, dmg)
         }
@@ -6334,25 +6656,33 @@ export class GraveyardGame {
     const g = this.turretMetaGfx
     g.clear()
     const mesa = !!this.baseMap?.mesaMode
+    const tierCols = [0xd9a441, 0xe8c15a, 0xff9a3c, 0x7ed8f2, 0xd48cf2, 0xffe578]
     for (const t of this.turrets) {
       const lv = this.weaponLevel(t.weapon.id)
       t.level = lv
-      if (lv >= 3) {
-        const ringCol = lv >= 6 ? 0xff9a3c : 0xe8c15a
+      const tier = Math.floor(lv / 5) // 0..5 mastery milestones (Lv5/10/15/20/25)
+      if (tier >= 1) {
+        const ringCol = tierCols[Math.min(tierCols.length - 1, tier)]
         const rInner = mesa ? 21 : 29
+        // Subtle flat aura glow disc at milestones (never neon)
+        g.fillStyle(ringCol, tier >= 4 ? 0.16 : tier >= 2 ? 0.12 : 0.08)
+        g.fillCircle(t.x, t.y, rInner + (tier >= 3 ? 5 : 2))
         g.lineStyle(2.4, 0x1b140d, 0.85)
         g.strokeCircle(t.x, t.y, rInner + 2)
-        g.lineStyle(2, ringCol, 0.92)
+        g.lineStyle(2.2, ringCol, 0.94)
         g.strokeCircle(t.x, t.y, rInner)
+        if (tier >= 3) {
+          g.lineStyle(1.6, ringCol, 0.65)
+          g.strokeCircle(t.x, t.y, rInner + 5)
+        }
       }
       if (lv <= 1) continue
-      // Compact tier pips: up to 5 pips (gold for Lv2-5, bright ember for Lv6-10)
-      const tier2 = lv >= 6
-      const pips = tier2 ? (lv - 5) : (lv - 1)
+      // Compact 1..5 pips: shows Mastery milestones unlocked (or 1 pip while Lv2-4)
+      const pips = Math.max(1, tier)
       const gap = mesa ? 6.5 : 8
       const startX = t.x - ((pips - 1) * gap) / 2
       const py = t.y + (mesa ? 19 : 25)
-      const col = lv >= 10 ? 0xffd966 : tier2 ? 0xff9a3c : 0xd9a441
+      const col = tierCols[Math.min(tierCols.length - 1, tier)]
       for (let i = 0; i < pips; i++) {
         g.fillStyle(0x241a10, 1)
         g.fillCircle(startX + i * gap, py, 3.6)
@@ -6624,14 +6954,19 @@ export class GraveyardGame {
       worldH: this.worldH,
       demoMode: this.demoMode,
       streak: this.streak,
+      streakTier: streakTierFor(this.streak),
       runWeapons: [...this.runWeapons],
       weaponLevels: { ...(this.weaponLevels || {}) },
+      maxWeaponLevel: MAX_WEAPON_LEVEL,
+      nextWaveUnlock: nextWaveUnlockHint(this.wave, this.save, this.baseMap)?.text || null,
       runRelics: this.runRelics.map(r => r.id),
       runCurses: (this.runCurses || []).map(c => c.id),
       runAbilities: [...this.runAbilities],
       maxAliveCap: RUN_CONFIG.maxAliveEnemies,
       draftOpen: !!this.awaitingDraft,
       draftChoices: this.currentDraft ? this.currentDraft.map(c => ({ id: c.id, category: c.category, title: c.title })) : [],
+      eventOpen: !!this.awaitingEvent,
+      currentEvent: this.currentEvent ? { id: this.currentEvent.id, title: this.currentEvent.title, options: this.currentEvent.options.map(o => o.id) } : null,
       rerollsLeft: this.draftRerollsLeft,
       allies: this.allies.length,
       ghostVisible: !!this.ghost?.visible,

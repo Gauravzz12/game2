@@ -1209,6 +1209,8 @@ export class UI {
         this.hideDemoConfirm();
         cb.onShopBuyBundle?.(id, 'demo');
         break;
+      case 'shop-buy-cosmetic': cb.onShopBuyCosmetic?.(id); break;
+      case 'shop-equip-cosmetic': cb.onShopEquipCosmetic?.(id); break;
       case 'demo-confirm-cancel':
         this.hideDemoConfirm();
         break;
@@ -1238,6 +1240,7 @@ export class UI {
       case 'discard-run': cb.onDiscardRun?.(); break;
       case 'draft-pick': cb.onDraftPick?.(id); break;
       case 'draft-reroll': cb.onDraftReroll?.(); break;
+      case 'draft-gem-reroll': cb.onDraftGemReroll?.(); break;
       case 'draft-skip': cb.onDraftSkip?.(); break;
       case 'event-pick': cb.onEventPick?.(id); break;
       case 'event-skip': cb.onEventSkip?.(); break;
@@ -1245,6 +1248,7 @@ export class UI {
       case 'perk-pick': cb.onChoosePerk?.(id); break;
       case 'perk-skip': cb.onSkipPerk?.(); break;
       case 'revive-ad': cb.onReviveAd?.(); break;
+      case 'revive-gems': cb.onReviveGems?.(); break;
       case 'revive-decline': cb.onReviveDecline?.(); break;
       case 'turret-close':
         cb.onClosePanel?.();
@@ -1394,7 +1398,10 @@ export class UI {
         ${this._skullsChip(this._save)}
       </div>
       <div class="gd-biome-filters" role="group" aria-label="Filter maps by theme">${pills}</div>
-      <div class="gd-map-grid">${cards || '<p class="gd-screen-sub">No maps with this theme.</p>'}</div>`);
+      <div class="gd-map-grid">${cards || '<p class="gd-screen-sub">No maps with this theme.</p>'}</div>
+      <div class="gd-screen-footer">
+        ${this._backBtn()}
+      </div>`);
   }
 
   _mapUnlocked(map) {
@@ -1500,7 +1507,10 @@ export class UI {
       </div>
       ${nextHtml}
       <div class="gd-meta-tabs" role="tablist" aria-label="Upgrade categories">${tabsHtml}</div>
-      <div class="gd-meta-grid">${cards || '<p class="gd-screen-sub">No upgrades in this category.</p>'}</div>`);
+      <div class="gd-meta-grid">${cards || '<p class="gd-screen-sub">No upgrades in this category.</p>'}</div>
+      <div class="gd-screen-footer">
+        ${this._backBtn()}
+      </div>`);
   }
 
   _metaCard(u) {
@@ -1547,39 +1557,43 @@ export class UI {
     const label = (q) => q.charAt(0).toUpperCase() + q.slice(1);
     this._showScreen('settings', 'gd-screen-dim', `
       <div class="gd-panel gd-panel-narrow">
-        <h2 class="gd-screen-title gd-panel-title">Settings</h2>
-        <div class="gd-setting-row">
-          <label class="gd-setting-label" for="gd-set-music">Music</label>
-          <input id="gd-set-music" type="range" min="0" max="100" step="1" value="${musicPct}" data-setting="music">
-          <span class="gd-setting-value" data-setting-value="music">${musicPct}%</span>
+        <div class="gd-modal-head">
+          <h2 class="gd-screen-title gd-panel-title">Settings</h2>
         </div>
-        <div class="gd-setting-row">
-          <label class="gd-setting-label" for="gd-set-sfx">Sound FX</label>
-          <input id="gd-set-sfx" type="range" min="0" max="100" step="1" value="${sfxPct}" data-setting="sfx">
-          <span class="gd-setting-value" data-setting-value="sfx">${sfxPct}%</span>
+        <div class="gd-modal-body gd-settings-body">
+          <div class="gd-setting-row">
+            <label class="gd-setting-label" for="gd-set-music">Music</label>
+            <input id="gd-set-music" type="range" min="0" max="100" step="1" value="${musicPct}" data-setting="music">
+            <span class="gd-setting-value" data-setting-value="music">${musicPct}%</span>
+          </div>
+          <div class="gd-setting-row">
+            <label class="gd-setting-label" for="gd-set-sfx">Sound FX</label>
+            <input id="gd-set-sfx" type="range" min="0" max="100" step="1" value="${sfxPct}" data-setting="sfx">
+            <span class="gd-setting-value" data-setting-value="sfx">${sfxPct}%</span>
+          </div>
+          <div class="gd-setting-row">
+            <label class="gd-setting-label" for="gd-set-vibration">Vibration on Keep hit</label>
+            <select id="gd-set-vibration" data-setting="vibration">
+              <option value="on" ${s.vibration !== false ? 'selected' : ''}>On</option>
+              <option value="off" ${s.vibration === false ? 'selected' : ''}>Off</option>
+            </select>
+          </div>
+          <div class="gd-setting-row">
+            <label class="gd-setting-label" for="gd-set-adrenaline">Adrenaline FX (slow-mo &amp; vignette)</label>
+            <select id="gd-set-adrenaline" data-setting="adrenalineFx">
+              <option value="on" ${s.adrenalineFx !== false ? 'selected' : ''}>On</option>
+              <option value="off" ${s.adrenalineFx === false ? 'selected' : ''}>Off</option>
+            </select>
+          </div>
+          <div class="gd-setting-row">
+            <label class="gd-setting-label" for="gd-set-quality">Quality</label>
+            <select id="gd-set-quality" data-setting="quality">
+              ${qualities.map((q) => `<option value="${esc(q)}" ${q === s.quality ? 'selected' : ''}>${esc(label(q))}</option>`).join('')}
+            </select>
+          </div>
+          <p class="gd-panel-note">Changes save automatically.</p>
         </div>
-        <div class="gd-setting-row">
-          <label class="gd-setting-label" for="gd-set-vibration">Vibration on Keep hit</label>
-          <select id="gd-set-vibration" data-setting="vibration">
-            <option value="on" ${s.vibration !== false ? 'selected' : ''}>On</option>
-            <option value="off" ${s.vibration === false ? 'selected' : ''}>Off</option>
-          </select>
-        </div>
-        <div class="gd-setting-row">
-          <label class="gd-setting-label" for="gd-set-adrenaline">Adrenaline FX (slow-mo &amp; vignette)</label>
-          <select id="gd-set-adrenaline" data-setting="adrenalineFx">
-            <option value="on" ${s.adrenalineFx !== false ? 'selected' : ''}>On</option>
-            <option value="off" ${s.adrenalineFx === false ? 'selected' : ''}>Off</option>
-          </select>
-        </div>
-        <div class="gd-setting-row">
-          <label class="gd-setting-label" for="gd-set-quality">Quality</label>
-          <select id="gd-set-quality" data-setting="quality">
-            ${qualities.map((q) => `<option value="${esc(q)}" ${q === s.quality ? 'selected' : ''}>${esc(label(q))}</option>`).join('')}
-          </select>
-        </div>
-        <p class="gd-panel-note">Changes save automatically.</p>
-        <div class="gd-panel-actions">${this._backBtn()}</div>
+        <div class="gd-modal-footer gd-panel-actions">${this._backBtn()}</div>
       </div>`);
   }
 
@@ -1676,30 +1690,32 @@ export class UI {
 
     this._showScreen('upgrades', 'gd-screen-dim', `
       <div class="gd-panel gd-upg-panel">
-        <div class="gd-upg-head">
+        <div class="gd-upg-head gd-modal-head">
           <div>
             <h2 class="gd-screen-title gd-panel-title">Upgrades</h2>
             ${data.nextUnlock ? `<div class="gd-upg-unlock-hint">${esc(data.nextUnlock)}</div>` : ''}
           </div>
           <span class="gd-chip gd-upg-balance">${coinSvg(14)}<b>${fmt(coins)}</b></span>
         </div>
-        <div class="gd-upg-list">
-          ${weaponRows || '<p class="gd-upg-note">No weapons unlocked yet.</p>'}
+        <div class="gd-modal-body gd-upg-scroll">
+          <div class="gd-upg-list">
+            ${weaponRows || '<p class="gd-upg-note">No weapons unlocked yet.</p>'}
+          </div>
+          <div class="gd-upg-section-title">Keep Defense</div>
+          <div class="gd-upg-keep-grid">
+            <button type="button" class="gd-upg-btn gd-upg-keep-btn" data-act="buy-upgrade" data-kind="repair" data-id="keep" data-stat="repair"
+              ${data.repairCost == null || data.repairCost > coins ? 'disabled' : ''}>
+              Repair Keep ${fmtHp(data.health)} → ${fmtHp(Math.min(data.maxHealth, data.health + 20))} HP
+              <span>${data.repairCost == null ? 'FULL' : `${coinSvg(10)}${fmt(data.repairCost)}`}</span>
+            </button>
+            <button type="button" class="gd-upg-btn gd-upg-keep-btn" data-act="buy-upgrade" data-kind="keep" data-id="keep" data-stat="maxhp"
+              ${data.keepCost == null || data.keepCost > coins ? 'disabled' : ''}>
+              Fortify Keep ${fmtHp(data.maxHealth)} → ${fmtHp(data.maxHealth + 10)} Max HP (Lv ${fmt(data.keepLevel || 0)})
+              <span>${data.keepCost == null ? 'MAX' : `${coinSvg(10)}${fmt(data.keepCost)}`}</span>
+            </button>
+          </div>
         </div>
-        <div class="gd-upg-section-title">Keep Defense</div>
-        <div class="gd-upg-keep-grid">
-          <button type="button" class="gd-upg-btn gd-upg-keep-btn" data-act="buy-upgrade" data-kind="repair" data-id="keep" data-stat="repair"
-            ${data.repairCost == null || data.repairCost > coins ? 'disabled' : ''}>
-            Repair Keep ${fmtHp(data.health)} → ${fmtHp(Math.min(data.maxHealth, data.health + 20))} HP
-            <span>${data.repairCost == null ? 'FULL' : `${coinSvg(10)}${fmt(data.repairCost)}`}</span>
-          </button>
-          <button type="button" class="gd-upg-btn gd-upg-keep-btn" data-act="buy-upgrade" data-kind="keep" data-id="keep" data-stat="maxhp"
-            ${data.keepCost == null || data.keepCost > coins ? 'disabled' : ''}>
-            Fortify Keep ${fmtHp(data.maxHealth)} → ${fmtHp(data.maxHealth + 10)} Max HP (Lv ${fmt(data.keepLevel || 0)})
-            <span>${data.keepCost == null ? 'MAX' : `${coinSvg(10)}${fmt(data.keepCost)}`}</span>
-          </button>
-        </div>
-        <div class="gd-panel-actions">
+        <div class="gd-modal-footer gd-panel-actions">
           <button type="button" class="gd-btn gd-btn-primary gd-btn-small" data-act="upgrades-close">DONE</button>
         </div>
       </div>`);
@@ -1709,7 +1725,7 @@ export class UI {
     const loop = [
       ['1. PLACE FREE & DRAG-MERGE', 'Place unlocked weapons FREE on mesas. At Lv 5+, drag a weapon onto the SAME weapon (or tap MERGE) to fuse it into Tier I → II → III (max 3), freeing a slot and evolving its model & attack pattern.'],
       ['2. UPGRADE LV 1–25 & LV 13 UNIQUE', 'Spend kill & raid coins in UPGRADE between raids (×1 / ×10 / MAX). Mastery milestones trigger every 5 levels, and Lv 13 unlocks each weapon’s periodic Unique Attack.'],
-      ['3. COMBOS & KILL-CHARGED SKILLS', 'Frozen/Chilled + Blast deals +50% SHATTER damage. Burning + Venom/Acid triggers a TOXIC BLAST AoE. Kills also charge active abilities faster during battle.'],
+      ['3. COMBOS & ACTIVE SKILLS', 'Frozen/Chilled + Blast deals +50% SHATTER damage. Burning + Venom/Acid triggers a TOXIC BLAST AoE. Grave Missile has a fixed 35s cooldown by default — unlock Missile Reload (Meta Shop or Draft Relic) for kill-charged cooldown.'],
       ['4. DRAFTS, STREAKS & EVENTS', 'Clearing each raid grants +1 spot and a 1-of-3 Draft (FREE +1/+3 weapon levels, new weapons, relics, cursed pacts). Killstreaks award bonus coins and every 3 raids offers an optional Event.'],
     ].map(([h, b]) => `<section><h3>${h}</h3><p>${b}</p></section>`).join('');
     const elites = ELITE_MODS.map((m) =>
@@ -1720,15 +1736,19 @@ export class UI {
       .map(([tag, ex]) => `<div class="gd-guide-row"><b class="gd-role-tag">${esc(tag)}</b><span>${esc(ex)}</span></div>`).join('');
     this._showScreen('howto', 'gd-screen-dim', `
       <div class="gd-panel gd-howto-panel">
-        <h2 class="gd-screen-title gd-panel-title">How to Play</h2>
-        <div class="gd-howto">${loop}</div>
-        <h3 class="gd-guide-head">Elite variants</h3>
-        <div class="gd-guide">${elites}</div>
-        <h3 class="gd-guide-head">Know the river</h3>
-        <div class="gd-guide">${enemies}</div>
-        <h3 class="gd-guide-head">Weapon jobs</h3>
-        <div class="gd-guide">${roles}</div>
-        <div class="gd-panel-actions">
+        <div class="gd-modal-head">
+          <h2 class="gd-screen-title gd-panel-title">How to Play</h2>
+        </div>
+        <div class="gd-modal-body gd-howto-body">
+          <div class="gd-howto">${loop}</div>
+          <h3 class="gd-guide-head">Elite variants</h3>
+          <div class="gd-guide">${elites}</div>
+          <h3 class="gd-guide-head">Know the river</h3>
+          <div class="gd-guide">${enemies}</div>
+          <h3 class="gd-guide-head">Weapon jobs</h3>
+          <div class="gd-guide">${roles}</div>
+        </div>
+        <div class="gd-modal-footer gd-panel-actions">
           ${this._backBtn()}
           <button type="button" class="gd-btn gd-btn-primary gd-btn-small" data-act="play">${playSvg(13, '#f5eedc')} PLAY</button>
         </div>
@@ -1739,7 +1759,9 @@ export class UI {
     this._save = save || {};
     const gems = Math.floor(Number(this._save.gems) || 0);
     const ownedSet = new Set(this._save.ownedShopWeapons || []);
+    const ownedCosmetics = new Set(this._save.ownedCosmetics || []);
     const bundles = Array.isArray(data.bundles) ? data.bundles : [];
+    const cosmetics = Array.isArray(data.cosmetics) ? data.cosmetics : [];
     const coinPacks = Array.isArray(data.coinPacks) ? data.coinPacks : [];
     const gemPacks = Array.isArray(data.gemPacks) ? data.gemPacks : [];
     const pendingCoins = Math.floor(Number(this._save.bonusRunCoins) || 0);
@@ -1775,6 +1797,28 @@ export class UI {
                   ${esc(b.bundlePriceLabel)} <span>+${fmt(b.bundleBonusGems || 0)} Gems</span>
                 </button>
               </div>`}
+        </article>`;
+    }).join('');
+
+    const cosmeticHtml = cosmetics.map((c) => {
+      const owned = ownedCosmetics.has(c.id);
+      const equipped = c.slot === 'keep'
+        ? this._save.equippedKeepSkin === c.id
+        : this._save.equippedTurretSkin === c.id;
+      const afford = gems >= c.gemCost;
+      const slotLbl = c.slot === 'keep' ? 'KEEP SKIN' : 'TURRET SKIN';
+      return `
+        <article class="gd-shop-mini gd-shop-cosmetic ${equipped ? 'gd-shop-equipped' : owned ? 'gd-shop-owned' : ''}" data-cosmetic-id="${esc(c.id)}">
+          <span class="gd-shop-mini-tag">${esc(slotLbl)}</span>
+          <span class="gd-cosmetic-swatch" style="background:${esc(c.swatch || '#888')}${c.banner ? `;border-bottom:6px solid ${esc(c.banner)}` : ''}"></span>
+          <div class="gd-shop-mini-name">${esc(c.name)}</div>
+          ${owned
+            ? `<button type="button" class="gd-shop-btn ${equipped ? 'gd-shop-btn-equipped' : 'gd-shop-btn-equip'}" data-act="shop-equip-cosmetic" data-id="${esc(c.id)}">
+                ${equipped ? '✓ EQUIPPED' : 'EQUIP'}
+              </button>`
+            : `<button type="button" class="gd-shop-btn gd-shop-btn-gem" data-act="shop-buy-cosmetic" data-id="${esc(c.id)}" ${afford ? '' : 'disabled'}>
+                ${gemSvg(12)} ${fmt(c.gemCost)}
+              </button>`}
         </article>`;
     }).join('');
 
@@ -1815,16 +1859,20 @@ export class UI {
         ${this._skullsChip(this._save)}
       </div>
       <div class="gd-shop-notice">
-        Simulated Demo Store — No real payments or external checkout. Earn Gems via Achievements, Boss kills, Daily First Clear &amp; Horde Escape.
+        Simulated Demo Store — No real payments or external checkout. Earn rare Gems via Boss kills, Daily First Clear, Fun Modes &amp; Achievements.
         ${pendingCoins > 0 ? `<br><b>Banked Bonus Run Coins: +${fmt(pendingCoins)}c</b> (added at next run start)` : ''}
       </div>
       <div class="gd-shop-scroll">
         <h3 class="gd-shop-sec">Specialised Weapon Bundles</h3>
         <div class="gd-shop-bundles">${bundleHtml}</div>
+        ${cosmeticHtml ? `<h3 class="gd-shop-sec">Keep &amp; Turret Skins (Cosmetic)</h3><div class="gd-shop-mini-grid">${cosmeticHtml}</div>` : ''}
         <h3 class="gd-shop-sec">Coin Packs (Buy with Gems)</h3>
         <div class="gd-shop-mini-grid">${coinHtml}</div>
         <h3 class="gd-shop-sec">Gem Packs (Simulated Demo Purchase)</h3>
         <div class="gd-shop-mini-grid">${gemHtml}</div>
+      </div>
+      <div class="gd-screen-footer">
+        ${this._backBtn()}
       </div>`);
   }
 
@@ -1832,11 +1880,15 @@ export class UI {
     if (!this.el.confirmLayer) return;
     this.el.confirmLayer.innerHTML = `
       <div class="gd-panel gd-confirm-modal">
-        <div class="gd-confirm-kicker">SIMULATED DEMO PURCHASE</div>
-        <h3 class="gd-confirm-title">${esc(title)}</h3>
-        <p class="gd-confirm-desc">${esc(detail)}</p>
-        <div class="gd-confirm-price">${esc(price)} · $0.00 Real Charge</div>
-        <div class="gd-confirm-actions">
+        <div class="gd-modal-head">
+          <div class="gd-confirm-kicker">SIMULATED DEMO PURCHASE</div>
+          <h3 class="gd-confirm-title">${esc(title)}</h3>
+        </div>
+        <div class="gd-modal-body">
+          <p class="gd-confirm-desc">${esc(detail)}</p>
+          <div class="gd-confirm-price">${esc(price)} · $0.00 Real Charge</div>
+        </div>
+        <div class="gd-modal-footer gd-confirm-actions">
           <button type="button" class="gd-btn gd-btn-small" data-act="demo-confirm-cancel">Cancel</button>
           <button type="button" class="gd-btn gd-btn-primary gd-btn-small" data-act="${esc(confirmAct)}" data-id="${esc(confirmId)}">Confirm Demo Buy</button>
         </div>
@@ -1862,6 +1914,7 @@ export class UI {
       const rewardBits = [];
       if (ach.gems) rewardBits.push(`<span class="gd-ach-rew gd-ach-gem">${gemSvg(12)}+${fmt(ach.gems)}</span>`);
       if (ach.fangs) rewardBits.push(`<span class="gd-ach-rew gd-ach-fang">${skullSvg(12, '#eab94e')}+${fmt(ach.fangs)}</span>`);
+      if (ach.coins) rewardBits.push(`<span class="gd-ach-rew gd-ach-coin">${coinSvg(11)}+${fmt(ach.coins)}c</span>`);
       const btnHtml = st.claimable
         ? `<button type="button" class="gd-ach-claim-btn" data-act="ach-claim" data-id="${esc(ach.id)}">CLAIM</button>`
         : st.claimed
@@ -1891,10 +1944,13 @@ export class UI {
           <h2 class="gd-screen-title">Achievements (${completedCount}/${list.length})</h2>
         </div>
         <div class="gd-spacer"></div>
-        ${claimableCount > 0 ? `<button type="button" class="gd-btn gd-btn-gold gd-btn-small" data-act="ach-claim-all">CLAIM ALL (${claimableCount})</button>` : ''}
         ${this._gemsChip(this._save)}
       </div>
-      <div class="gd-ach-list">${cards}</div>`);
+      <div class="gd-ach-list">${cards}</div>
+      <div class="gd-screen-footer">
+        ${this._backBtn()}
+        ${claimableCount > 0 ? `<button type="button" class="gd-btn gd-btn-gold gd-btn-small" data-act="ach-claim-all">CLAIM ALL (${claimableCount})</button>` : ''}
+      </div>`);
   }
 
   showFunModes(save = {}, modes = [], daily = null) {
@@ -1953,7 +2009,10 @@ export class UI {
         <div class="gd-spacer"></div>
         ${this._gemsChip(this._save)}
       </div>
-      <div class="gd-fun-list">${cards}</div>`);
+      <div class="gd-fun-list">${cards}</div>
+      <div class="gd-screen-footer">
+        ${this._backBtn()}
+      </div>`);
   }
 
   showEscapeHUD(snap = {}) {
@@ -1995,20 +2054,24 @@ export class UI {
           <h2 class="gd-report-title">${won ? 'ESCAPED TO KEEP!' : 'SQUASHED!'}</h2>
           <p class="gd-report-sub">Horde Escape Minigame</p>
         </div>
-        <div class="gd-report-grid">
-          <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(snap.score)}</div><div class="gd-report-stat-label">Score</div></div>
-          <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(snap.progressPct)}%</div><div class="gd-report-stat-label">Distance</div></div>
-          <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(snap.nearMisses)}</div><div class="gd-report-stat-label">Near Misses</div></div>
-          <div class="gd-report-stat"><div class="gd-report-stat-value">${fmtNum(snap.survivalSec)}s</div><div class="gd-report-stat-label">Survived</div></div>
+        <div class="gd-modal-body gd-report-body">
+          <div class="gd-report-grid">
+            <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(snap.score)}</div><div class="gd-report-stat-label">Score</div></div>
+            <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(snap.progressPct)}%</div><div class="gd-report-stat-label">Distance</div></div>
+            <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(snap.nearMisses)}</div><div class="gd-report-stat-label">Near Misses</div></div>
+            <div class="gd-report-stat"><div class="gd-report-stat-value">${fmtNum(snap.survivalSec)}s</div><div class="gd-report-stat-label">Survived</div></div>
+          </div>
+          <div class="gd-escape-rewards">
+            <span class="gd-chip gd-chip-gems">${gemSvg(14)}+${fmt(rew.gems)} Gems</span>
+            <span class="gd-chip gd-chip-skulls">${skullSvg(14, '#eab94e')}+${fmt(rew.fangs)} Fangs</span>
+            <span class="gd-chip">${coinSvg(14)}+${fmt(rew.bonusCoins)} Next-Run Coins</span>
+          </div>
         </div>
-        <div class="gd-escape-rewards">
-          <span class="gd-chip gd-chip-gems">${gemSvg(14)}+${fmt(rew.gems)} Gems</span>
-          <span class="gd-chip gd-chip-skulls">${skullSvg(14, '#eab94e')}+${fmt(rew.fangs)} Fangs</span>
-          <span class="gd-chip">${coinSvg(14)}+${fmt(rew.bonusCoins)} Next-Run Coins</span>
-        </div>
-        <div class="gd-report-actions-main">
-          <button type="button" class="gd-btn gd-btn-primary" data-act="escape-restart">↻ PLAY AGAIN</button>
-          <button type="button" class="gd-btn gd-btn-small" data-act="escape-exit">MENU</button>
+        <div class="gd-modal-footer gd-report-footer">
+          <div class="gd-report-actions-main">
+            <button type="button" class="gd-btn gd-btn-primary" data-act="escape-restart">↻ PLAY AGAIN</button>
+            <button type="button" class="gd-btn gd-btn-small" data-act="escape-exit">MENU</button>
+          </div>
         </div>
       </div>`);
   }
@@ -2036,28 +2099,34 @@ export class UI {
     }
     this.el.pause.innerHTML = `
       <div class="gd-panel gd-pause-panel">
-        <h2 class="gd-screen-title gd-panel-title">Paused</h2>
-        <div class="gd-pause-toggles">
-          <button type="button" class="gd-toggle-btn ${!this._muted ? 'gd-toggle-on' : 'gd-ctl-muted'}"
-            data-act="mute-toggle" data-ref="pauseMuteBtn" aria-pressed="${!this._muted ? 'true' : 'false'}">
-            ${soundSvg(this._muted, 17)}<span>${this._muted ? 'Sound Off' : 'Sound On'}</span>
-          </button>
-          <button type="button" class="gd-toggle-btn ${this._minimapOpen ? 'gd-toggle-on' : ''}"
-            data-act="minimap-toggle" data-ref="pauseMapBtn" aria-pressed="${this._minimapOpen ? 'true' : 'false'}">
-            ${mapSvg(17)}<span>${this._minimapOpen ? 'Minimap On' : 'Minimap Off'}</span>
-          </button>
+        <div class="gd-modal-head">
+          <h2 class="gd-screen-title gd-panel-title">Paused</h2>
         </div>
-        ${mechHtml}
-        <div class="gd-pause-menu">
+        <div class="gd-modal-body gd-pause-body">
+          <div class="gd-pause-toggles">
+            <button type="button" class="gd-toggle-btn ${!this._muted ? 'gd-toggle-on' : 'gd-ctl-muted'}"
+              data-act="mute-toggle" data-ref="pauseMuteBtn" aria-pressed="${!this._muted ? 'true' : 'false'}">
+              ${soundSvg(this._muted, 17)}<span>${this._muted ? 'Sound Off' : 'Sound On'}</span>
+            </button>
+            <button type="button" class="gd-toggle-btn ${this._minimapOpen ? 'gd-toggle-on' : ''}"
+              data-act="minimap-toggle" data-ref="pauseMapBtn" aria-pressed="${this._minimapOpen ? 'true' : 'false'}">
+              ${mapSvg(17)}<span>${this._minimapOpen ? 'Minimap On' : 'Minimap Off'}</span>
+            </button>
+          </div>
+          ${mechHtml}
+          <div class="gd-pause-menu">
+            <div class="gd-pause-row2">
+              <button type="button" class="gd-btn gd-btn-small" data-act="shop-open">${gemSvg(13)} Shop</button>
+              <button type="button" class="gd-btn gd-btn-small" data-act="achievements-open">${trophySvg(13)} Trophies</button>
+            </div>
+            <div class="gd-pause-row2">
+              <button type="button" class="gd-btn gd-btn-small" data-act="howto">How to Play</button>
+              <button type="button" class="gd-btn gd-btn-small" data-act="settings-open">Settings</button>
+            </div>
+          </div>
+        </div>
+        <div class="gd-modal-footer gd-pause-footer">
           <button type="button" class="gd-btn gd-btn-primary" data-act="resume">${playSvg(15, '#f5eedc')} RESUME</button>
-          <div class="gd-pause-row2">
-            <button type="button" class="gd-btn gd-btn-small" data-act="shop-open">${gemSvg(13)} Shop</button>
-            <button type="button" class="gd-btn gd-btn-small" data-act="achievements-open">${trophySvg(13)} Trophies</button>
-          </div>
-          <div class="gd-pause-row2">
-            <button type="button" class="gd-btn gd-btn-small" data-act="howto">How to Play</button>
-            <button type="button" class="gd-btn gd-btn-small" data-act="settings-open">Settings</button>
-          </div>
           <div class="gd-pause-row2">
             <button type="button" class="gd-btn gd-btn-small" data-act="restart">↻ Restart</button>
             <button type="button" class="gd-btn gd-btn-danger gd-btn-small" data-act="quit">Quit to Menu</button>
@@ -2122,37 +2191,41 @@ export class UI {
           <h2 class="gd-report-title">${esc(titleText)}</h2>
           <p class="gd-report-sub">${esc(r.mapName || '')}</p>
         </div>
-        ${funBlock}
-        <div class="gd-report-grid">
-          <div class="gd-report-stat"><div class="gd-report-stat-value">R${fmt(raid)}</div><div class="gd-report-stat-label">Raid</div></div>
-          <div class="gd-report-stat ${isNewBest ? 'gd-stat-best' : ''}"><div class="gd-report-stat-value">R${fmt(bestRaid)}</div><div class="gd-report-stat-label">Best</div></div>
-          <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(r.kills)}</div><div class="gd-report-stat-label">Kills</div></div>
-          <div class="gd-report-stat gd-stat-skulls"><div class="gd-report-stat-value">${skullSvg(16, '#eab94e')} +${fmt(r.metaEarned)}</div><div class="gd-report-stat-label">${fmt(totalFangs)} Total</div></div>
+        <div class="gd-modal-body gd-report-body">
+          ${funBlock}
+          <div class="gd-report-grid">
+            <div class="gd-report-stat"><div class="gd-report-stat-value">R${fmt(raid)}</div><div class="gd-report-stat-label">Raid</div></div>
+            <div class="gd-report-stat ${isNewBest ? 'gd-stat-best' : ''}"><div class="gd-report-stat-value">R${fmt(bestRaid)}</div><div class="gd-report-stat-label">Best</div></div>
+            <div class="gd-report-stat"><div class="gd-report-stat-value">${fmt(r.kills)}</div><div class="gd-report-stat-label">Kills</div></div>
+            <div class="gd-report-stat gd-stat-skulls"><div class="gd-report-stat-value">${skullSvg(16, '#eab94e')} +${fmt(r.metaEarned)}</div><div class="gd-report-stat-label">${fmt(totalFangs)} Total</div></div>
+          </div>
+          ${nextHtml}
+          <div class="gd-report-highs">
+            <div class="gd-report-high"><span class="gd-high-val">${fmt(r.bestStreak || 0)}×</span><span class="gd-high-lbl">Best Streak</span></div>
+            <div class="gd-report-high"><span class="gd-high-val">${fmt(r.biggestBlastKills || 0)}</span><span class="gd-high-lbl">Biggest Blast</span></div>
+            <div class="gd-report-high"><span class="gd-high-val">${esc(r.closestCall || '—')}</span><span class="gd-high-lbl">Closest Call</span></div>
+          </div>
+          ${r.defeatSuggestion ? `<p class="gd-report-suggest">${esc(r.defeatSuggestion)}</p>` : ''}
+          ${r.leakSource ? `<p class="gd-report-leak">${esc(r.leakSource)}</p>` : ''}
+          ${r.buildRecap ? `<p class="gd-report-build">${esc(r.buildRecap)}</p>` : ''}
+          ${r.canDoubleFangs ? `
+            <button type="button" class="gd-btn gd-btn-ad-double" data-act="double-skulls">
+              <span class="gd-ad-badge">AD</span> 2× FANGS (+${fmt(r.metaEarned)})
+            </button>` : r.doubledFangs ? `
+            <div class="gd-ad-claimed">✓ 2× FANGS CLAIMED</div>` : ''}
         </div>
-        ${nextHtml}
-        <div class="gd-report-highs">
-          <div class="gd-report-high"><span class="gd-high-val">${fmt(r.bestStreak || 0)}×</span><span class="gd-high-lbl">Best Streak</span></div>
-          <div class="gd-report-high"><span class="gd-high-val">${fmt(r.biggestBlastKills || 0)}</span><span class="gd-high-lbl">Biggest Blast</span></div>
-          <div class="gd-report-high"><span class="gd-high-val">${esc(r.closestCall || '—')}</span><span class="gd-high-lbl">Closest Call</span></div>
-        </div>
-        ${r.defeatSuggestion ? `<p class="gd-report-suggest">${esc(r.defeatSuggestion)}</p>` : ''}
-        ${r.leakSource ? `<p class="gd-report-leak">${esc(r.leakSource)}</p>` : ''}
-        ${r.buildRecap ? `<p class="gd-report-build">${esc(r.buildRecap)}</p>` : ''}
-        ${r.canDoubleFangs ? `
-          <button type="button" class="gd-btn gd-btn-ad-double" data-act="double-skulls">
-            <span class="gd-ad-badge">AD</span> 2× FANGS (+${fmt(r.metaEarned)})
-          </button>` : r.doubledFangs ? `
-          <div class="gd-ad-claimed">✓ 2× FANGS CLAIMED</div>` : ''}
-        <div class="gd-report-actions-main">
-          <button type="button" class="gd-btn gd-btn-gold gd-report-meta" data-act="meta-open">
-            ${skullSvg(17, '#1f1c1a')} META SHOP
-            ${metaHighlight ? '<span class="gd-alert-dot" aria-label="Upgrades available">!</span>' : ''}
-          </button>
-          <button type="button" class="gd-btn gd-btn-primary" data-act="restart">↻ RUN AGAIN</button>
-        </div>
-        <div class="gd-report-actions-sub">
-          <button type="button" class="gd-btn gd-btn-small" data-act="report-maps">Maps</button>
-          <button type="button" class="gd-btn gd-btn-small" data-act="quit">Menu</button>
+        <div class="gd-modal-footer gd-report-footer">
+          <div class="gd-report-actions-main">
+            <button type="button" class="gd-btn gd-btn-gold gd-report-meta" data-act="meta-open">
+              ${skullSvg(17, '#1f1c1a')} META SHOP
+              ${metaHighlight ? '<span class="gd-alert-dot" aria-label="Upgrades available">!</span>' : ''}
+            </button>
+            <button type="button" class="gd-btn gd-btn-primary" data-act="restart">↻ RUN AGAIN</button>
+          </div>
+          <div class="gd-report-actions-sub">
+            <button type="button" class="gd-btn gd-btn-small" data-act="report-maps">Maps</button>
+            <button type="button" class="gd-btn gd-btn-small" data-act="quit">Menu</button>
+          </div>
         </div>
       </div>`);
   }
@@ -2161,6 +2234,8 @@ export class UI {
     const raid = Number(opts.raid ?? opts.wave) || 1;
     const choices = Array.isArray(opts.choices) ? opts.choices : [];
     const rerollsLeft = Math.max(0, Math.floor(Number(opts.rerollsLeft) || 0));
+    const gemRerollCost = Math.max(1, Math.floor(Number(opts.gemRerollCost) || 5));
+    const gems = Math.max(0, Math.floor(Number(opts.gems ?? this._save?.gems) || 0));
     const skipCoins = Math.max(0, Math.round(Number(opts.skipCoins) || 0));
     const buildLean = opts.buildLean ? String(opts.buildLean) : '';
     this.hideTurretPanel();
@@ -2198,18 +2273,26 @@ export class UI {
       ? `<div class="gd-draft-unlock-banner">${esc(opts.unlockedNotice)}</div>`
       : '';
 
+    const rerollBtnHtml = rerollsLeft > 0
+      ? `<button type="button" class="gd-btn gd-btn-small gd-draft-reroll" data-act="draft-reroll">
+          ${rerollSvg(14, '#f5eedc')} REROLL (${rerollsLeft})
+        </button>`
+      : `<button type="button" class="gd-btn gd-btn-small gd-draft-reroll gd-draft-gem-reroll" data-act="draft-gem-reroll" ${gems < gemRerollCost ? 'disabled' : ''}>
+          ${gemSvg(13)} REROLL (${fmt(gemRerollCost)})
+        </button>`;
+
     this._showScreen('draft', 'gd-screen-dim gd-draft-screen', `
       <div class="gd-panel gd-draft-modal">
-        <div class="gd-draft-head">
+        <div class="gd-draft-head gd-modal-head">
           ${unlockedBanner}
           <h2 class="gd-draft-heading">RAID ${fmt(raid)} CLEARED</h2>
           <p class="gd-draft-sub">${opts.spotGranted ? `+1 WEAPON SPOT (now ${fmt(opts.maxSpots)}) · ` : ''}Choose 1 Reward${buildLean ? ` · <span class="gd-build-lean">BUILD: ${esc(buildLean)}</span>` : ''}</p>
         </div>
-        <div class="gd-draft-grid">${cards}</div>
-        <div class="gd-draft-foot">
-          <button type="button" class="gd-btn gd-btn-small gd-draft-reroll" data-act="draft-reroll" ${rerollsLeft <= 0 ? 'disabled' : ''}>
-            ${rerollSvg(14, rerollsLeft <= 0 ? '#8c8172' : '#f5eedc')} REROLL (${rerollsLeft})
-          </button>
+        <div class="gd-modal-body gd-draft-scroll">
+          <div class="gd-draft-grid">${cards}</div>
+        </div>
+        <div class="gd-modal-footer gd-draft-foot">
+          ${rerollBtnHtml}
           <button type="button" class="gd-btn gd-btn-small gd-draft-skip" data-act="draft-skip">
             SKIP (+${fmt(skipCoins)}c)
           </button>
@@ -2237,11 +2320,15 @@ export class UI {
     }).join('');
     this._showScreen('event', 'gd-screen-dim gd-event-screen', `
       <div class="gd-panel gd-event-modal">
-        <div class="gd-event-kicker">BETWEEN-WAVE EVENT</div>
-        <h2 class="gd-draft-heading">${esc(ev.title || 'Roadside Encounter')}</h2>
-        <p class="gd-draft-sub">${esc(ev.subtitle || 'Choose one or skip.')}</p>
-        <div class="gd-event-grid">${cards}</div>
-        <div class="gd-draft-foot">
+        <div class="gd-modal-head">
+          <div class="gd-event-kicker">BETWEEN-WAVE EVENT</div>
+          <h2 class="gd-draft-heading">${esc(ev.title || 'Roadside Encounter')}</h2>
+          <p class="gd-draft-sub">${esc(ev.subtitle || 'Choose one or skip.')}</p>
+        </div>
+        <div class="gd-modal-body gd-draft-scroll">
+          <div class="gd-event-grid">${cards}</div>
+        </div>
+        <div class="gd-modal-footer gd-draft-foot">
           <button type="button" class="gd-btn gd-btn-small gd-draft-skip" data-act="event-skip">SKIP EVENT</button>
         </div>
       </div>`);
@@ -2259,18 +2346,25 @@ export class UI {
     this.hideRewardDraft();
   }
 
-  showReviveOffer(heal = 8, wave = 1) {
+  showReviveOffer(heal = 8, wave = 1, opts = {}) {
     this.hideTurretPanel();
+    const gemCost = Math.max(1, Math.floor(Number(opts?.gemCost) || 12));
+    const gems = Math.max(0, Math.floor(Number(opts?.gems ?? this._save?.gems) || 0));
     this._showScreen('revive', 'gd-screen-dim', `
       <div class="gd-panel gd-revive-modal">
-        <div class="gd-revive-crest">
+        <div class="gd-revive-crest gd-modal-head">
           <h2 class="gd-report-title">KEEP BREACHED!</h2>
           <p class="gd-report-sub">Raid ${fmt(wave)} · One-time Last Stand</p>
         </div>
-        <p class="gd-revive-desc">Restore <strong>${fmt(heal)} Keep HP</strong> and freeze the entire horde for 2.6 seconds.</p>
-        <div class="gd-revive-actions">
+        <div class="gd-modal-body">
+          <p class="gd-revive-desc">Restore <strong>${fmt(heal)} Keep HP</strong> and freeze the entire horde for 2.6 seconds.</p>
+        </div>
+        <div class="gd-modal-footer gd-revive-actions">
           <button type="button" class="gd-btn gd-btn-ad-double" data-act="revive-ad">
             <span class="gd-ad-badge">AD</span> REVIVE (+${fmt(heal)} HP)
+          </button>
+          <button type="button" class="gd-btn gd-btn-gem" data-act="revive-gems" ${gems < gemCost ? 'disabled' : ''}>
+            ${gemSvg(14)} REVIVE (${fmt(gemCost)} GEMS)
           </button>
           <button type="button" class="gd-btn gd-btn-small" data-act="revive-decline">End Run</button>
         </div>
@@ -2774,15 +2868,26 @@ export class UI {
     this.cb.onSelectWeapon?.(id);
   }
 
-  showAbilities(abilities = [], cooldowns = {}, armedId = null, abilityCharge = 0) {
+  showAbilities(abilities = [], cooldowns = {}, armedId = null, abilityCharge = 0, opts = {}) {
     this._abilities = Array.isArray(abilities) ? abilities : [];
     this._cooldowns = cooldowns || {};
     this._armedId = armedId ?? null;
+    const onlyFixedMissile = !!opts?.missileFixedCd
+      && this._abilities.length > 0
+      && this._abilities.every((a) => a.id === 'missile');
     if (this.el.chargeFill && this.el.chargeLbl) {
-      const pct = Math.max(0, Math.min(100, Math.round((Number(abilityCharge) || 0) * 100)));
-      const w = `${pct}%`;
-      if (this.el.chargeFill.style.width !== w) this.el.chargeFill.style.width = w;
-      this._setText(this.el.chargeLbl, `KILL CHARGE ${pct}%`);
+      const wrap = this.el.chargeFill.closest('.gd-charge-wrap');
+      if (wrap) wrap.classList.toggle('gd-charge-fixed', onlyFixedMissile);
+      if (onlyFixedMissile) {
+        const cdSec = Math.round(Number(this._abilities[0]?.cooldown) || 35);
+        if (this.el.chargeFill.style.width !== '0%') this.el.chargeFill.style.width = '0%';
+        this._setText(this.el.chargeLbl, `MISSILE · FIXED ${cdSec}s CD`);
+      } else {
+        const pct = Math.max(0, Math.min(100, Math.round((Number(abilityCharge) || 0) * 100)));
+        const w = `${pct}%`;
+        if (this.el.chargeFill.style.width !== w) this.el.chargeFill.style.width = w;
+        this._setText(this.el.chargeLbl, `KILL CHARGE ${pct}%`);
+      }
     }
     const sig = this._abilities.map((a) => a.id).join('|');
     if (sig !== this._abilitySig) {

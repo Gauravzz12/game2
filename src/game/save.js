@@ -7,7 +7,7 @@ const LEGACY_KEYS = ['horde-defense-save-v4', 'horde-defense-save-v3', 'horde-de
 
 export function defaultSave() {
   return {
-    version: 5,
+    version: 6,
     meta: 0, // skulls/fangs, earned win or lose
     gems: 0, // gems currency (achievements, bosses, daily first clear, escape, simulated shop)
     bonusRunCoins: 0, // coin packs purchased in shop applied to next run
@@ -17,6 +17,9 @@ export function defaultSave() {
     bestWave: {},
     weaponsUnlocked: [],
     ownedShopWeapons: [],
+    ownedCosmetics: [],
+    equippedKeepSkin: null,
+    equippedTurretSkin: null,
     mapLayouts: {}, // { [mapId]: [{ weaponId, x, y, angle, mergeTier }] } in landscape coords
     achievements: {}, // { [achId]: { unlockedAt, claimed } }
     achStats: {
@@ -28,6 +31,14 @@ export function defaultSave() {
       escapeBestScore: 0,
       shopBuys: 0,
       maxRaid: 0,
+      flyingKills: 0,
+      burrowerKills: 0,
+      ghostKills: 0,
+      bestStreak: 0,
+      noLeakRaids: 0,
+      closeCallWins: 0,
+      coinsEarned: 0,
+      rareDraftPicks: 0,
     },
     funModes: {
       escape: { bestScore: 0, wins: 0 },
@@ -70,7 +81,7 @@ function mergeSave(parsed) {
   return {
     ...base,
     ...parsed,
-    version: 5,
+    version: 6,
     meta: typeof parsed.meta === 'number' && Number.isFinite(parsed.meta) ? parsed.meta : base.meta,
     gems: typeof parsed.gems === 'number' && Number.isFinite(parsed.gems) && parsed.gems >= 0 ? Math.floor(parsed.gems) : base.gems,
     bonusRunCoins: typeof parsed.bonusRunCoins === 'number' && Number.isFinite(parsed.bonusRunCoins) && parsed.bonusRunCoins >= 0 ? Math.floor(parsed.bonusRunCoins) : 0,
@@ -88,6 +99,9 @@ function mergeSave(parsed) {
     unlockedMaps: Array.isArray(parsed.unlockedMaps) ? [...parsed.unlockedMaps] : [],
     weaponsUnlocked: Array.isArray(parsed.weaponsUnlocked) ? [...parsed.weaponsUnlocked] : [],
     ownedShopWeapons: Array.isArray(parsed.ownedShopWeapons) ? [...new Set(parsed.ownedShopWeapons.filter(Boolean))] : [],
+    ownedCosmetics: Array.isArray(parsed.ownedCosmetics) ? [...new Set(parsed.ownedCosmetics.filter(Boolean))] : [],
+    equippedKeepSkin: typeof parsed.equippedKeepSkin === 'string' && parsed.equippedKeepSkin ? parsed.equippedKeepSkin : null,
+    equippedTurretSkin: typeof parsed.equippedTurretSkin === 'string' && parsed.equippedTurretSkin ? parsed.equippedTurretSkin : null,
     mapLayouts,
     achievements: parsed.achievements && typeof parsed.achievements === 'object' ? { ...parsed.achievements } : {},
     achStats: {
@@ -252,6 +266,7 @@ export function metaEffects(save, metaUpgrades) {
     startSpots: 0,
     startWeapons: 0,
     draftRerolls: 0,
+    missileKillReload: 0,
   }
   for (const up of metaUpgrades || []) {
     const lvl = metaLevel(save, up.id)

@@ -3305,3 +3305,209 @@
   align-items: center;
   gap: 8px;
 }
+
+/* ---------- Modal & Full-Screen Sticky-Footer Layout (A1: 390x844 & 360x640) ---------- */
+.gd-screen-dim {
+  overflow: hidden;
+  padding: max(10px, var(--safe-t)) max(10px, var(--safe-r)) max(10px, var(--safe-b)) max(10px, var(--safe-l));
+}
+.gd-pause {
+  padding: max(10px, var(--safe-t)) max(10px, var(--safe-r)) max(10px, var(--safe-b)) max(10px, var(--safe-l));
+}
+.gd-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - max(20px, var(--safe-t) + var(--safe-b) + 16px));
+  overflow: hidden;
+  padding: 0;
+}
+.gd-modal-head {
+  flex: 0 0 auto;
+  padding: 14px 16px 8px;
+}
+.gd-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 16px 12px;
+}
+.gd-modal-footer {
+  flex: 0 0 auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: var(--panel-wood);
+  border-top: 2.5px solid var(--ink);
+  padding: 10px 16px max(12px, var(--safe-b));
+  margin-top: 0;
+}
+
+/* Report (Defeat / Victory / Escape Result) */
+.gd-report {
+  width: min(500px, 95vw);
+  text-align: center;
+  padding: 0;
+  overflow: hidden;
+}
+.gd-report-crest {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 12px 16px 10px;
+  border-bottom: 3.5px solid var(--ink);
+  background: var(--crimson);
+}
+.gd-report-body {
+  padding: 10px 16px 10px;
+}
+.gd-report-footer {
+  padding: 10px 14px max(12px, var(--safe-b));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gd-report-footer .gd-report-actions-main { margin-bottom: 0; }
+
+/* Pause Modal */
+.gd-pause-panel { width: min(390px, 95vw); text-align: center; padding: 0; }
+.gd-pause-body { padding: 4px 16px 10px; }
+.gd-pause-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px max(12px, var(--safe-b));
+}
+
+/* Draft & Event Modals */
+.gd-draft-modal, .gd-event-modal {
+  padding: 0;
+  overflow: hidden;
+  max-height: calc(100dvh - max(20px, var(--safe-t) + var(--safe-b) + 16px));
+}
+.gd-draft-modal .gd-draft-head, .gd-event-modal .gd-modal-head {
+  padding: 12px 14px 8px;
+  margin-bottom: 0;
+}
+.gd-draft-scroll {
+  padding: 4px 14px 10px;
+}
+.gd-draft-modal .gd-draft-foot, .gd-event-modal .gd-draft-foot {
+  background: #151e26;
+  border-top: 2.5px solid var(--slate-line);
+  margin-top: 0;
+  padding: 10px 14px max(12px, var(--safe-b));
+}
+.gd-draft-gem-reroll { background: #265466; border-color: #0e141a; color: #dff8ff; }
+.gd-draft-gem-reroll:hover:not(:disabled) { background: #316c82; }
+
+/* Revive Modal */
+.gd-revive-modal { width: min(390px, 95vw); padding: 0; text-align: center; }
+.gd-revive-crest { padding: 14px 16px 10px; background: var(--crimson); border-bottom: 3px solid var(--ink); }
+.gd-revive-actions { display: flex; flex-direction: column; gap: 8px; }
+
+/* Upgrades / Armory Modal */
+.gd-upg-panel {
+  width: min(470px, 95vw);
+  max-height: calc(100dvh - max(20px, var(--safe-t) + var(--safe-b) + 16px));
+  padding: 0;
+  overflow: hidden;
+}
+.gd-upg-panel .gd-upg-head {
+  padding: 12px 14px 8px;
+  margin-bottom: 0;
+  border-bottom: 2px solid var(--ink);
+}
+.gd-upg-scroll { padding: 8px 13px 10px; }
+
+/* Settings, HowTo, Confirm Modals */
+.gd-panel-narrow, .gd-howto-panel, .gd-confirm-modal { padding: 0; }
+.gd-howto-panel { max-height: calc(100dvh - max(20px, var(--safe-t) + var(--safe-b) + 16px)); overflow: hidden; }
+.gd-howto-body { padding: 4px 16px 12px; }
+.gd-settings-body { padding: 4px 16px 12px; }
+.gd-confirm-modal .gd-modal-head { padding: 14px 16px 6px; }
+.gd-confirm-modal .gd-modal-body { padding: 4px 16px 10px; }
+
+/* Full-screen menus (Shop, Meta, Achievements, Fun Modes, Map Select) */
+.gd-map-screen,
+.gd-meta-screen,
+.gd-shop-screen,
+.gd-ach-screen,
+.gd-fun-screen {
+  overflow: hidden;
+  height: 100dvh;
+  padding: max(10px, var(--safe-t)) max(12px, var(--safe-r)) 0 max(12px, var(--safe-l));
+}
+.gd-map-screen .gd-screen-head,
+.gd-meta-screen .gd-screen-head,
+.gd-shop-screen .gd-screen-head,
+.gd-ach-screen .gd-screen-head,
+.gd-fun-screen .gd-screen-head {
+  flex: 0 0 auto;
+}
+.gd-fun-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+  padding-bottom: 12px;
+}
+.gd-screen-footer {
+  flex: 0 0 auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  width: min(1040px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 0 max(10px, var(--safe-b));
+  border-top: 2.5px solid var(--ink);
+  background: inherit;
+}
+.gd-screen-footer .gd-btn { flex: 1; max-width: 240px; min-height: 42px; }
+
+/* Map card footer safety at shorter heights (360x640) */
+.gd-map-card { max-height: 100%; }
+.gd-map-body { min-height: 0; overflow-y: auto; }
+.gd-map-play, .gd-map-lock { flex: 0 0 auto; margin-top: auto; }
+
+/* Shop cosmetics & achievement coin reward */
+.gd-cosmetic-swatch {
+  width: 34px;
+  height: 28px;
+  border-radius: 7px;
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+}
+.gd-shop-cosmetic.gd-shop-equipped { border-color: var(--gold); background: #2c281c; }
+.gd-shop-btn-equip { background: #3e6448; color: var(--cream); }
+.gd-shop-btn-equip:hover { background: #4c7a58; }
+.gd-shop-btn-equipped { background: #b88b2a; color: #161008; }
+.gd-ach-coin { color: #f6d878; }
+
+/* Fixed missile cooldown bar style (A4) */
+.gd-charge-wrap.gd-charge-fixed {
+  border-color: #465868;
+  background: #141d26;
+}
+.gd-charge-wrap.gd-charge-fixed .gd-charge-lbl {
+  color: #b7c6d4;
+}
+
+/* Compact adjustments for short screens (e.g. 360x640) */
+@media (max-height: 700px) {
+  .gd-report-crest { padding: 8px 14px 7px; }
+  .gd-report-title { font-size: 24px; }
+  .gd-report-grid { gap: 5px; margin-bottom: 6px; }
+  .gd-report-stat { padding: 6px 4px; }
+  .gd-report-stat-value { font-size: 16px; }
+  .gd-report-highs { margin-bottom: 6px; }
+  .gd-report-footer .gd-btn { min-height: 40px; padding: 6px 10px; font-size: 13.5px; }
+  .gd-map-preview { height: 96px; }
+  .gd-map-body { padding: 8px 10px 9px; gap: 4px; }
+  .gd-map-play { min-height: 40px; font-size: 14px; }
+  .gd-modal-footer { padding: 8px 12px max(8px, var(--safe-b)); }
+  .gd-screen-footer { padding: 6px 0 max(8px, var(--safe-b)); }
+}

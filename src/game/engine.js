@@ -19,6 +19,7 @@ import {
   WEAPON_EVOLUTIONS, WEAPON_EVOLUTIONS_T2, RELIC_SYNERGIES,
   envConfigFor, raidPhaseAt, computeBuildLean, nextMetaUnlock,
   SHOP_COIN_PACKS, SHOP_GEM_PACKS, SHOP_WEAPON_BUNDLES,
+  GEM_SINKS, SHOP_COSMETICS,
   ACHIEVEMENTS, achievementStatus, specialDamageMultiplier,
   FUN_MODES, getDailyChallenge,
 } from '../data/gameData.js'
@@ -78,6 +79,7 @@ const ZERO_FX = {
   upgradeDiscountPct: 0, streakBonusPct: 0,
   startSpots: 0, startWeapons: 0, draftRerolls: 0,
   blastDmgPct: 0, eliteHpPct: 0, enemySpeedPct: 0, extraLeakDmg: 0,
+  missileKillReload: 0,
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -289,6 +291,7 @@ export class GraveyardGame {
       onDoubleFangs: () => this.watchAdDoubleFangs(),
       onDraftPick: (id) => this.pickDraftCard(id),
       onDraftReroll: () => this.rerollDraft(),
+      onDraftGemReroll: () => this.rerollDraftWithGems(),
       onDraftSkip: () => this.skipDraft(),
       onEventPick: (optionId) => this.pickBetweenWaveEventOption(optionId),
       onEventSkip: () => this.skipBetweenWaveEvent(),
@@ -296,11 +299,14 @@ export class GraveyardGame {
       onChoosePerk: (id) => this.pickDraftCard(id),
       onSkipPerk: () => this.skipDraft(),
       onReviveAd: () => this.watchAdRevive(),
+      onReviveGems: () => this.reviveWithGems(),
       onReviveDecline: () => this.declineRevive(),
       onShopOpen: () => this.openShop(),
       onShopBuyCoins: (id) => this.buyCoinPack(id),
       onShopBuyGems: (id) => this.buyGemPackSimulated(id),
       onShopBuyBundle: (id, method) => this.buyWeaponBundle(id, method),
+      onShopBuyCosmetic: (id) => this.buyCosmetic(id),
+      onShopEquipCosmetic: (id) => this.equipCosmetic(id),
       onAchievementsOpen: () => this.openAchievements(),
       onClaimAchievement: (id) => this.claimAchievement(id),
       onClaimAllAchievements: () => this.claimAllAchievements(),
@@ -487,12 +493,19 @@ export class GraveyardGame {
       this._keepSig = sig
       this.keepSprite.setTexture(key).setPosition(keep[0], keep[1]).setDisplaySize(196, 196)
     }
+    const keepSkin = this.save?.equippedKeepSkin
+      ? SHOP_COSMETICS.find(c => c.id === this.save.equippedKeepSkin && c.slot === 'keep')
+      : null
+    if (keepSkin?.tint) this.keepSprite.setTint(keepSkin.tint)
+    else this.keepSprite.clearTint()
     // Animated pennant wave above the roof
     const g = this.keepFlag
     if (g) {
       const fx0 = keep[0], fy0 = keep[1] - 104
       const wave = Math.sin(this.time * 6) * 4
-      const col = [0xb64432, 0xc96a2e, 0xe87872, 0xf2cc4b, 0x9db8c4, 0xe8668b][tier] || 0xb64432
+      const col = keepSkin?.banner
+        ? hexToInt(keepSkin.banner, 0xb64432)
+        : ([0xb64432, 0xc96a2e, 0xe87872, 0xf2cc4b, 0x9db8c4, 0xe8668b][tier] || 0xb64432)
       g.clear()
       g.lineStyle(2.4, 0x2c241c, 1); g.beginPath(); g.moveTo(fx0, fy0 + 16); g.lineTo(fx0, fy0 - 8); g.strokePath()
       g.fillStyle(col, 1)
@@ -849,11 +862,18 @@ export class GraveyardGame {
     }
     const lv = this.weaponLevel(t.weapon?.id)
     const tier = Math.floor(lv / 5)
-    // Flat subtle warm/arcane milestone tints (never neon)
+    // Flat subtle warm/arcane milestone tints (never neon); equipped turret cosmetic takes priority
+    const skin = this.save?.equippedTurretSkin
+      ? SHOP_COSMETICS.find(c => c.id === this.save.equippedTurretSkin && c.slot === 'turret')
+      : null
     const tints = [null, 0xfff3d4, 0xffe2b4, 0xdcf4ff, 0xefd8ff, 0xfff0a8]
-    const col = tints[Math.min(tints.length - 1, tier)]
+    const col = skin?.tint || tints[Math.min(tints.length - 1, tier)]
     if (col) t.sprite.setTint(col)
     else t.sprite.clearTint()
+  }
+
+  hasMissileKillReload() {
+    return Boolean((this.fx?.missileKillReload || 0) > 0 || this.hasRelic?.('missile_reload'))
   }
 
   closeBuildOverlays(keep = null) {
@@ -1693,7 +1713,13 @@ export class GraveyardGame {
   }
 
   refreshAbilities() {
-    this.ui.showAbilities(this.activeAbilityDefs(), this.abilityFractions(), this.armedAbility, this.abilityCharge || 0)
+    this.ui.showAbilities(
+      this.activeAbilityDefs(),
+      this.abilityFractions(),
+      this.armedAbility,
+      this.abilityCharge || 0,
+      { missileFixedCd: !this.hasMissileKillReload() }
+    )
   }
 
   grantRelic(relic) {
@@ -1876,6 +1902,8 @@ export class GraveyardGame {
       raid: this.wave,
       choices,
       rerollsLeft: this.draftRerollsLeft,
+      gemRerollCost: GEM_SINKS.draftRerollCost,
+      gems: Math.floor(Number(this.save?.gems) || 0),
       skipCoins,
       spotGranted: !!this.spotGrantedThisClear,
       maxSpots: this.maxSpots,
@@ -1988,6 +2016,12 @@ export class GraveyardGame {
       }
       this.ui.toast(card.title || 'Supply claimed!')
     }
+    if (card.rarity === 'epic' || card.rarity === 'legendary') {
+      this.save.achStats = this.save.achStats || {}
+      this.save.achStats.rareDraftPicks = (this.save.achStats.rareDraftPicks || 0) + 1
+      storeSave(this.save)
+      this.checkAchievements()
+    }
     this.sound.play('upgrade')
     this.closeRewardDraft()
     this.persistActiveRun()
@@ -1999,6 +2033,23 @@ export class GraveyardGame {
     this.sound.play('click')
     this.openRewardDraft(true)
     this.persistActiveRun()
+  }
+
+  rerollDraftWithGems() {
+    if (!this.awaitingDraft) return false
+    const cost = GEM_SINKS.draftRerollCost
+    if ((this.save?.gems || 0) < cost) {
+      this.sound.play('invalid')
+      this.ui.toast(`Need ${cost} Gems to reroll`)
+      return false
+    }
+    this.save.gems -= cost
+    storeSave(this.save)
+    this.sound.play('coin')
+    this.ui.toast(`Rerolled draft (-${cost} Gems)`)
+    this.openRewardDraft(true)
+    this.persistActiveRun()
+    return true
   }
 
   skipDraft() {
@@ -2065,14 +2116,7 @@ export class GraveyardGame {
     this.ui.toast(`Rewards doubled! +${Math.round(bonus)} Fangs`)
   }
 
-  async watchAdRevive() {
-    if (!this.awaitingRevive) return
-    const heal = Math.max(4, Math.ceil(this.maxHealth * ECONOMY.reviveHpPct))
-    const res = await showRewardedAd('revive', {
-      title: 'Last Stand Revive',
-      rewardLabel: `Restore ${heal} HP & freeze horde`,
-    })
-    if (!res.rewarded) return
+  _executeRevive(heal) {
     this.reviveUsed = true
     this.awaitingRevive = false
     this.paused = false
@@ -2088,6 +2132,32 @@ export class GraveyardGame {
     this.sound.play('waveClear')
     this.ui.showBanner?.('LAST STAND!', `+${heal} HP · HORDE FROZEN`, 'win')
     this.pushHUD()
+  }
+
+  async watchAdRevive() {
+    if (!this.awaitingRevive) return
+    const heal = Math.max(4, Math.ceil(this.maxHealth * ECONOMY.reviveHpPct))
+    const res = await showRewardedAd('revive', {
+      title: 'Last Stand Revive',
+      rewardLabel: `Restore ${heal} HP & freeze horde`,
+    })
+    if (!res.rewarded) return
+    this._executeRevive(heal)
+  }
+
+  reviveWithGems() {
+    if (!this.awaitingRevive) return false
+    const cost = GEM_SINKS.reviveCost
+    if ((this.save?.gems || 0) < cost) {
+      this.sound.play('invalid')
+      this.ui.toast(`Need ${cost} Gems to revive`)
+      return false
+    }
+    const heal = Math.max(4, Math.ceil(this.maxHealth * ECONOMY.reviveHpPct))
+    this.save.gems -= cost
+    storeSave(this.save)
+    this._executeRevive(heal)
+    return true
   }
 
   declineRevive() {
@@ -2107,6 +2177,8 @@ export class GraveyardGame {
     this.funModeMeta = null
     this.funScore = 0
     this.funWaveStartMs = 0
+    this._coinsTrackedForAch = 0
+    this.waveLeaks = 0
     this.runRelics = []
     this.runCurses = []
     this.recomputeFx()
@@ -2236,6 +2308,7 @@ export class GraveyardGame {
   startWave() {
     if (this.state !== 'build' || this.awaitingDraft || this.awaitingEvent) return
     this.wave++
+    this.waveLeaks = 0
     this.plan = wavePlan(this.map, this.wave)
     const modNote = this.nextRaidMod?.label || ''
     if (this.nextRaidMod) {
@@ -2376,11 +2449,22 @@ export class GraveyardGame {
     if (this.wave > best) this.save.bestWave[this.baseMap.id] = this.wave
     this.save.achStats = this.save.achStats || {}
     if (this.wave > (this.save.achStats.maxRaid || 0)) this.save.achStats.maxRaid = this.wave
+    if ((this.waveLeaks || 0) === 0) {
+      this.save.achStats.noLeakRaids = (this.save.achStats.noLeakRaids || 0) + 1
+    }
+    if (this.health > 0 && this.health <= 15) {
+      this.save.achStats.closeCallWins = (this.save.achStats.closeCallWins || 0) + 1
+    }
+    const coinsDelta = Math.max(0, Math.floor((this.coinsEarned || 0) - (this._coinsTrackedForAch || 0)))
+    if (coinsDelta > 0) {
+      this._coinsTrackedForAch = (this._coinsTrackedForAch || 0) + coinsDelta
+      this.save.achStats.coinsEarned = (this.save.achStats.coinsEarned || 0) + coinsDelta
+    }
     const todayStr = new Date().toISOString().slice(0, 10)
     let dailyGemBonus = 0
     if (this.save.dailyFirstClearDate !== todayStr) {
       this.save.dailyFirstClearDate = todayStr
-      dailyGemBonus = 10
+      dailyGemBonus = 3
       this.save.gems = (this.save.gems || 0) + dailyGemBonus
     }
     storeSave(this.save)
@@ -2554,6 +2638,15 @@ export class GraveyardGame {
     this.metaEarned += consolation
     this.save.meta += consolation
     this.save.stats.kills += this.kills
+    this.save.achStats = this.save.achStats || {}
+    if ((this.bestStreak || 0) > (this.save.achStats.bestStreak || 0)) {
+      this.save.achStats.bestStreak = Math.floor(this.bestStreak)
+    }
+    const remCoinsDelta = Math.max(0, Math.floor((this.coinsEarned || 0) - (this._coinsTrackedForAch || 0)))
+    if (remCoinsDelta > 0) {
+      this._coinsTrackedForAch = (this._coinsTrackedForAch || 0) + remCoinsDelta
+      this.save.achStats.coinsEarned = (this.save.achStats.coinsEarned || 0) + remCoinsDelta
+    }
     let funSummary = null
     if (this.funMode) {
       const modeDef = FUN_MODES.find(m => m.id === this.funMode)
@@ -2573,10 +2666,10 @@ export class GraveyardGame {
       }
       this.save.funModes[this.funMode] = rec
       const funGems = this.funMode === 'daily_challenge'
-        ? (victory ? 20 : Math.min(8, Math.max(2, Math.floor(finalScore / 250))))
+        ? (victory ? 5 : (finalScore >= 700 ? 2 : finalScore >= 350 ? 1 : 0))
         : this.funMode === 'boss_rush'
-          ? (victory ? 18 : Math.min(10, Math.max(2, Math.floor(finalScore / 300))))
-          : Math.min(15, Math.max(2, Math.floor(finalScore / 250)))
+          ? (victory ? 4 : (finalScore >= 800 ? 2 : finalScore >= 400 ? 1 : 0))
+          : Math.min(3, Math.floor(finalScore / 750))
       const funCoins = victory ? (this.funMode === 'daily_challenge' ? 120 : 100) : Math.max(25, Math.min(80, Math.round(finalScore / 15)))
       this.save.gems = (this.save.gems || 0) + funGems
       this.save.bonusRunCoins = (this.save.bonusRunCoins || 0) + funCoins
@@ -4610,8 +4703,55 @@ export class GraveyardGame {
       coinPacks: SHOP_COIN_PACKS,
       gemPacks: SHOP_GEM_PACKS,
       bundles: SHOP_WEAPON_BUNDLES,
+      cosmetics: SHOP_COSMETICS,
       inRun: this.state === 'build' || this.state === 'battle',
     })
+  }
+
+  buyCosmetic(cosmeticId) {
+    const item = SHOP_COSMETICS.find(c => c.id === cosmeticId)
+    if (!item) return false
+    const owned = new Set(this.save.ownedCosmetics || [])
+    if (owned.has(item.id)) return this.equipCosmetic(item.id)
+    if ((this.save.gems || 0) < item.gemCost) {
+      this.sound.play('invalid')
+      this.ui.toast(`Need ${item.gemCost} Gems`)
+      return false
+    }
+    this.save.gems -= item.gemCost
+    owned.add(item.id)
+    this.save.ownedCosmetics = [...owned]
+    if (item.slot === 'keep') this.save.equippedKeepSkin = item.id
+    else if (item.slot === 'turret') this.save.equippedTurretSkin = item.id
+    this.save.achStats = this.save.achStats || {}
+    this.save.achStats.shopBuys = (this.save.achStats.shopBuys || 0) + 1
+    storeSave(this.save)
+    this.refreshKeepVisual?.()
+    for (const t of this.turrets || []) this.applyTurretMilestoneTint(t)
+    this.sound.play('legendary')
+    this.ui.toast(`Unlocked & equipped ${item.name}!`)
+    this.openShop()
+    return true
+  }
+
+  equipCosmetic(cosmeticId) {
+    const item = SHOP_COSMETICS.find(c => c.id === cosmeticId)
+    if (!item) return false
+    const owned = new Set(this.save.ownedCosmetics || [])
+    if (!owned.has(item.id)) return false
+    if (item.slot === 'keep') {
+      this.save.equippedKeepSkin = this.save.equippedKeepSkin === item.id ? null : item.id
+    } else if (item.slot === 'turret') {
+      this.save.equippedTurretSkin = this.save.equippedTurretSkin === item.id ? null : item.id
+    }
+    storeSave(this.save)
+    this.refreshKeepVisual?.()
+    for (const t of this.turrets || []) this.applyTurretMilestoneTint(t)
+    this.sound.play('click')
+    const equippedNow = (item.slot === 'keep' ? this.save.equippedKeepSkin : this.save.equippedTurretSkin) === item.id
+    this.ui.toast(equippedNow ? `Equipped ${item.name}` : `Unequipped ${item.name}`)
+    this.openShop()
+    return true
   }
 
   buyCoinPack(packId) {
@@ -4749,11 +4889,20 @@ export class GraveyardGame {
     }
     this.save.gems = (this.save.gems || 0) + (ach.gems || 0)
     this.save.meta = (this.save.meta || 0) + (ach.fangs || 0)
+    if (ach.coins) {
+      if (this.state === 'build' || this.state === 'battle') {
+        this.coins += ach.coins
+        this.pushHUD()
+      } else {
+        this.save.bonusRunCoins = (this.save.bonusRunCoins || 0) + ach.coins
+      }
+    }
     storeSave(this.save)
     this.sound.play('upgrade')
     const bits = []
     if (ach.gems) bits.push(`+${ach.gems} Gems`)
     if (ach.fangs) bits.push(`+${ach.fangs} Fangs`)
+    if (ach.coins) bits.push(`+${ach.coins}c`)
     this.ui.toast(`Claimed ${ach.name}: ${bits.join(' · ')}`)
     this.ui.showAchievements?.(this.save, ACHIEVEMENTS)
     return true
@@ -4762,6 +4911,7 @@ export class GraveyardGame {
   claimAllAchievements() {
     let gems = 0
     let fangs = 0
+    let coins = 0
     let count = 0
     this.save.achievements = this.save.achievements || {}
     for (const ach of ACHIEVEMENTS) {
@@ -4773,14 +4923,27 @@ export class GraveyardGame {
       }
       gems += ach.gems || 0
       fangs += ach.fangs || 0
+      coins += ach.coins || 0
       count++
     }
     if (!count) return 0
     this.save.gems = (this.save.gems || 0) + gems
     this.save.meta = (this.save.meta || 0) + fangs
+    if (coins > 0) {
+      if (this.state === 'build' || this.state === 'battle') {
+        this.coins += coins
+        this.pushHUD()
+      } else {
+        this.save.bonusRunCoins = (this.save.bonusRunCoins || 0) + coins
+      }
+    }
     storeSave(this.save)
     this.sound.play('legendary')
-    this.ui.toast(`Claimed ${count}: +${gems} Gems${fangs ? ` · +${fangs} Fangs` : ''}`)
+    const bits = []
+    if (gems) bits.push(`+${gems} Gems`)
+    if (fangs) bits.push(`+${fangs} Fangs`)
+    if (coins) bits.push(`+${coins}c`)
+    this.ui.toast(`Claimed ${count}: ${bits.join(' · ')}`)
     this.ui.showAchievements?.(this.save, ACHIEVEMENTS)
     return count
   }
@@ -5815,6 +5978,7 @@ export class GraveyardGame {
     this.leakBy = this.leakBy || {}
     this.leakBy[e.def.behavior] = (this.leakBy[e.def.behavior] || 0) + leakDmg
     this.leaks = (this.leaks || 0) + 1
+    this.waveLeaks = (this.waveLeaks || 0) + 1
     if (leakDmg > 0) {
       this.recentLeakCount = (this.recentLeakCount || 0) + 1
       this.recentLeakTimer = 3.5
@@ -5846,7 +6010,10 @@ export class GraveyardGame {
         this.awaitingRevive = true
         this.paused = true
         const heal = Math.max(4, Math.ceil(this.maxHealth * ECONOMY.reviveHpPct))
-        this.ui.showReviveOffer?.(heal, this.wave)
+        this.ui.showReviveOffer?.(heal, this.wave, {
+          gemCost: GEM_SINKS.reviveCost,
+          gems: Math.floor(Number(this.save?.gems) || 0),
+        })
       } else if (!this.awaitingRevive) {
         this.endRun()
       }
@@ -6010,33 +6177,54 @@ export class GraveyardGame {
       if (this.hasRelic('necro_banner') && Math.floor(this.kills / 6) > Math.floor(prevKills / 6) && this.allies.length < 18) {
         this.spawnAllySkeleton(e)
       }
-      // Special Mechanic: Kills charge active abilities faster!
+      // Special-enemy & streak achievement metrics
+      if (e.def?.behavior === 'flying') {
+        this.save.achStats = this.save.achStats || {}
+        this.save.achStats.flyingKills = (this.save.achStats.flyingKills || 0) + 1
+      } else if (e.def?.behavior === 'burrower') {
+        this.save.achStats = this.save.achStats || {}
+        this.save.achStats.burrowerKills = (this.save.achStats.burrowerKills || 0) + 1
+      } else if (e.def?.behavior === 'ghost') {
+        this.save.achStats = this.save.achStats || {}
+        this.save.achStats.ghostKills = (this.save.achStats.ghostKills || 0) + 1
+      }
+      if (this.streak > (this.save.achStats?.bestStreak || 0)) {
+        this.save.achStats = this.save.achStats || {}
+        this.save.achStats.bestStreak = Math.floor(this.streak)
+      }
+      // Kill-charged ability cooldown reduction:
+      // Grave Missile has a FIXED cooldown by default; kills only reduce missile cooldown
+      // once the player unlocks Missile Reload (meta upgrade or rare draft relic).
       if (this.state === 'battle' && this.runAbilities?.length) {
-        const shaveBudget = Math.max(0, ABILITY_KILL_CHARGE.maxShavePerSec - (this._cdShavedThisSec || 0))
-        if (shaveBudget > 0) {
-          const shave = Math.min(shaveBudget, count * ABILITY_KILL_CHARGE.cdShavePerKill)
-          this._cdShavedThisSec = (this._cdShavedThisSec || 0) + shave
-          for (const aid of this.runAbilities) {
-            if ((this.abilityCd[aid] || 0) > 0) {
-              this.abilityCd[aid] = Math.max(0, this.abilityCd[aid] - shave)
+        const missileKillReload = this.hasMissileKillReload()
+        const eligibleAids = this.runAbilities.filter(aid => aid !== 'missile' || missileKillReload)
+        if (eligibleAids.length > 0) {
+          const shaveBudget = Math.max(0, ABILITY_KILL_CHARGE.maxShavePerSec - (this._cdShavedThisSec || 0))
+          if (shaveBudget > 0) {
+            const shave = Math.min(shaveBudget, count * ABILITY_KILL_CHARGE.cdShavePerKill)
+            this._cdShavedThisSec = (this._cdShavedThisSec || 0) + shave
+            for (const aid of eligibleAids) {
+              if ((this.abilityCd[aid] || 0) > 0) {
+                this.abilityCd[aid] = Math.max(0, this.abilityCd[aid] - shave)
+              }
             }
           }
-        }
-        this.abilityCharge = (this.abilityCharge || 0) + count * ABILITY_KILL_CHARGE.chargePerKill
-        if (this.abilityCharge >= 1) {
-          this.abilityCharge = 0
-          let anyShaved = false
-          for (const aid of this.runAbilities) {
-            if ((this.abilityCd[aid] || 0) > 0) {
-              this.abilityCd[aid] = Math.max(0, this.abilityCd[aid] - ABILITY_KILL_CHARGE.overchargeShaveSec)
-              anyShaved = true
+          this.abilityCharge = (this.abilityCharge || 0) + count * ABILITY_KILL_CHARGE.chargePerKill
+          if (this.abilityCharge >= 1) {
+            this.abilityCharge = 0
+            let anyShaved = false
+            for (const aid of eligibleAids) {
+              if ((this.abilityCd[aid] || 0) > 0) {
+                this.abilityCd[aid] = Math.max(0, this.abilityCd[aid] - ABILITY_KILL_CHARGE.overchargeShaveSec)
+                anyShaved = true
+              }
             }
-          }
-          if (anyShaved) {
-            const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
-            this.addRing(keep[0], keep[1] - 20, 96, 0x9ce8ff, 0.42, 3.5)
-            this.floatText(keep[0], keep[1] - 44, 'SKILL CHARGE -4s!', '#9ce8ff')
-            this.sound.play('ready', { volume: 0.7 })
+            if (anyShaved) {
+              const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
+              this.addRing(keep[0], keep[1] - 20, 96, 0x9ce8ff, 0.42, 3.5)
+              this.floatText(keep[0], keep[1] - 44, 'SKILL CHARGE -4s!', '#9ce8ff')
+              this.sound.play('ready', { volume: 0.7 })
+            }
           }
         }
       }
@@ -6141,12 +6329,13 @@ export class GraveyardGame {
       this.addRing(e.x, e.y, 190, 0xffe27c, 0.55, 7)
       this.shake(300, 0.0075)
       this.playAt('killGolden', e.x, { volume: 1.15 })
-      this.floatText(e.x, e.y - 36, `+${bossBonus}c · +${fangBounty} Fangs · +${e.isMiniBoss ? 2 : 5} Gems!`, '#ffe27c')
+      const bossGemDrop = e.isMiniBoss ? 0 : 2
+      this.floatText(e.x, e.y - 36, `+${bossBonus}c · +${fangBounty} Fangs${bossGemDrop > 0 ? ` · +${bossGemDrop} Gems!` : ''}`, '#ffe27c')
       this.coins += bossBonus
       this.coinsEarned += bossBonus
       this.metaEarned += fangBounty
       this.save.meta += fangBounty
-      this.save.gems = (this.save.gems || 0) + (e.isMiniBoss ? 2 : 5)
+      if (bossGemDrop > 0) this.save.gems = (this.save.gems || 0) + bossGemDrop
       this.save.achStats = this.save.achStats || {}
       this.save.achStats.bossesKilled = (this.save.achStats.bossesKilled || 0) + 1
       storeSave(this.save)
@@ -8649,9 +8838,14 @@ export class GraveyardGame {
       combos: { ...(this.comboStats || { shatter: 0, toxic: 0 }) },
       uniqueAttacksFired: this.uniqueAttacksFired || 0,
       abilityCharge: Math.round((this.abilityCharge || 0) * 100),
+      missileKillReload: this.hasMissileKillReload(),
+      missileCd: Math.round((this.abilityCd?.missile || 0) * 100) / 100,
       mergeHintShown: !!this._hintSeen?.merge,
       gems: Math.floor(Number(this.save?.gems) || 0),
       ownedShopWeapons: [...(this.save?.ownedShopWeapons || [])],
+      ownedCosmetics: [...(this.save?.ownedCosmetics || [])],
+      equippedKeepSkin: this.save?.equippedKeepSkin || null,
+      equippedTurretSkin: this.save?.equippedTurretSkin || null,
       savedLayoutCount: (this.save?.mapLayouts?.[this.baseMap?.id] || []).length,
       unclaimedAchievements: this.unclaimedAchievementsCount(),
       tutorialStep: this.save?.tutorialStep || 0,

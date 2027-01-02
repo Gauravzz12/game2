@@ -494,7 +494,7 @@ export class HordeEscapeMode {
     this.joy = null
     const winBonus = this.won ? 200 : 0
     this.score = Math.round(this.distancePct * 5 + this.time * 4 + this.nearMisses * 25 + winBonus)
-    const gems = this.won ? 8 : Math.min(4, Math.max(1, Math.floor(this.score / 110)))
+    const gems = this.won ? 2 : (this.score >= 350 ? 1 : 0)
     const fangs = Math.max(6, Math.round(this.score / 22))
     const bonusCoins = Math.max(15, Math.round(this.score / 8))
     this.rewards = { gems, fangs, bonusCoins }

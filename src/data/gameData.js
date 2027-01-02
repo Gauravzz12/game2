@@ -2069,8 +2069,8 @@ export const ENEMIES = [
 export const ABILITIES = [
   {
     id: 'missile', name: 'Grave Missile', kind: 'missile', cooldown: 35,
-    radius: 155, damage: 230,
-    desc: 'One heavy missile where you tap. The reliable lane-saver.',
+    radius: 155, damage: 230, fixedCooldown: true,
+    desc: 'One heavy missile where you tap. Fixed 35s cooldown (unlock Missile Reload for kill-charged cooldown).',
   },
   {
     id: 'soul_nova', name: 'Soul Nova', kind: 'nova', cooldown: 50,
@@ -2185,6 +2185,10 @@ export const META_UPGRADES = [
   {
     id: 'eager_spirits', name: 'Eager Spirits', max: 5, baseCost: 45, growth: 1.55,
     desc: 'Abilities recharge 7% faster.', perLevel: { abilityCdPct: 7 },
+  },
+  {
+    id: 'missile_reload', name: 'Missile Reload', max: 1, baseCost: 110, growth: 1,
+    desc: 'Kills reduce Grave Missile cooldown and build Kill Charge.', perLevel: { missileKillReload: 1 },
   },
   {
     id: 'scrap_dealer', name: 'Boss Hunter', max: 4, baseCost: 40, growth: 1.55,
@@ -2909,6 +2913,7 @@ export const RELICS = [
   { id: 'rapid_gears', name: 'Rapid Gears', icon: 'gear', tag: 'OFFENSE', desc: 'All weapons fire +18% faster.', fx: { ratePct: 0.18 } },
   { id: 'long_optics', name: 'Brass Optics', icon: 'optics', tag: 'TACTICS', desc: 'All weapons gain +15% range and +12% blast radius.', fx: { rangePct: 0.15, aoePct: 0.12 } },
   { id: 'ability_surge', name: 'Relic Surge', icon: 'surge', tag: 'TACTICS', desc: 'Abilities recharge 22% faster and deal +25% damage.', fx: { abilityCdPct: 0.22, abilityDmgPct: 0.25 } },
+  { id: 'missile_reload', name: 'Missile Reload', icon: 'surge', tag: 'TACTICS', desc: 'Kills reduce Grave Missile cooldown and build Kill Charge.', fx: { missileKillReload: 1 } },
 ];
 
 export const RUN_PERKS = RELICS;
@@ -3754,18 +3759,40 @@ export function generateDraftChoices(ctx = {}) {
 
 // ---------------------------------------------------------------------------
 // SHOP & GEMS (Simulated Demo Store — NO real payments, NO external checkout)
+//
+// GEM ECONOMY & PRICING TABLE (rebalanced: 3–5x rarer earn, meaningful sinks):
+//  EARN SOURCES:
+//   - Full Boss kill:         +2 Gems  (Mini-boss: 0 Gems, coins+Fangs only)
+//   - Daily First Clear:      +3 Gems  (once per UTC day)
+//   - Horde Escape:           +2 Gems on win (0–1 on loss if score >= 350)
+//   - Boss Rush:              +4 Gems on win (0–2 on loss)
+//   - Endless Night:          0–3 Gems by score (1 per 750 pts, max 3)
+//   - Daily Challenge:        +5 Gems on win (0–2 on loss)
+//   - Achievements (34):      mostly Fangs + Coins; milestone tiers give 2–8 Gems (91 total)
+//  GEM SINKS & PRICES:
+//   - Draft Extra Reroll:     5 Gems   (when free rerolls are 0)
+//   - Keep Breach Revive:     12 Gems  (instant no-ad Last Stand)
+//   - Coin Packs:             40 / 95 / 200 Gems  (+250 / +700 / +1,800 run coins)
+//   - Cosmetics (skins):      120 – 260 Gems      (Keep & Turret flat tint/banner)
+//   - Specialised Weapons:    250 / 350 / 450 Gems (All-3 Relic Pack: 850 Gems)
+//   - Demo Money Gem Packs:   +100 / +300 / +800 Gems (SIMULATED $0.00 real charge)
 // ---------------------------------------------------------------------------
 
+export const GEM_SINKS = {
+  draftRerollCost: 5,
+  reviveCost: 12,
+};
+
 export const SHOP_COIN_PACKS = [
-  { id: 'coins_small',  name: 'Coin Pouch',     coins: 150,  gemCost: 15, desc: '+150 run coins (applied now or at next run start).' },
-  { id: 'coins_medium', name: 'War Chest',      coins: 400,  gemCost: 35, desc: '+400 run coins for rapid weapon upgrades.' },
-  { id: 'coins_large',  name: 'Royal Treasury', coins: 1000, gemCost: 75, desc: '+1,000 run coins to supercharge your arsenal.' },
+  { id: 'coins_small',  name: 'Coin Pouch',     coins: 250,  gemCost: 40,  desc: '+250 run coins (applied now or at next run start).' },
+  { id: 'coins_medium', name: 'War Chest',      coins: 700,  gemCost: 95,  desc: '+700 run coins for rapid weapon upgrades.' },
+  { id: 'coins_large',  name: 'Royal Treasury', coins: 1800, gemCost: 200, desc: '+1,800 run coins to supercharge your arsenal.' },
 ];
 
 export const SHOP_GEM_PACKS = [
-  { id: 'gems_handful', name: 'Handful of Gems', gems: 50,  priceLabel: '$0.99 DEMO', tag: 'STARTER',   desc: 'Simulated demo pack. Grants +50 Gems immediately.' },
-  { id: 'gems_pouch',   name: 'Pouch of Gems',   gems: 160, priceLabel: '$2.99 DEMO', tag: 'POPULAR',   desc: 'Simulated demo pack. Grants +160 Gems immediately.' },
-  { id: 'gems_chest',   name: 'Vault of Gems',   gems: 420, priceLabel: '$6.99 DEMO', tag: 'BEST VALUE', desc: 'Simulated demo pack. Grants +420 Gems immediately.' },
+  { id: 'gems_handful', name: 'Handful of Gems', gems: 100, priceLabel: '$0.99 DEMO', tag: 'STARTER',    desc: 'Simulated demo pack. Grants +100 Gems immediately.' },
+  { id: 'gems_pouch',   name: 'Pouch of Gems',   gems: 300, priceLabel: '$2.99 DEMO', tag: 'POPULAR',    desc: 'Simulated demo pack. Grants +300 Gems immediately.' },
+  { id: 'gems_chest',   name: 'Vault of Gems',   gems: 800, priceLabel: '$6.99 DEMO', tag: 'BEST VALUE', desc: 'Simulated demo pack. Grants +800 Gems immediately.' },
 ];
 
 export const SHOP_WEAPON_BUNDLES = [
@@ -3773,9 +3800,9 @@ export const SHOP_WEAPON_BUNDLES = [
     id: 'bundle_crystal_ballista',
     name: 'Crystal Ballista',
     weaponIds: ['crystal_ballista'],
-    gemCost: 40,
-    bundlePriceLabel: '$1.99 DEMO',
-    bundleBonusGems: 20,
+    gemCost: 250,
+    bundlePriceLabel: '$2.99 DEMO',
+    bundleBonusGems: 60,
     tag: 'SIDEGRADE',
     desc: 'Frost-tipped crystal bolts (Pierce 3 + 25% Slow). Usable from Raid 1.',
   },
@@ -3783,9 +3810,9 @@ export const SHOP_WEAPON_BUNDLES = [
     id: 'bundle_golden_cannon',
     name: 'Golden Cannon',
     weaponIds: ['golden_cannon'],
-    gemCost: 60,
-    bundlePriceLabel: '$2.99 DEMO',
-    bundleBonusGems: 30,
+    gemCost: 350,
+    bundlePriceLabel: '$3.99 DEMO',
+    bundleBonusGems: 90,
     tag: 'SIDEGRADE',
     desc: 'Wider blast cannon (AOE 106) with +15% coin bounty. Unlocks after Raid 1.',
   },
@@ -3793,9 +3820,9 @@ export const SHOP_WEAPON_BUNDLES = [
     id: 'bundle_obsidian_tesla',
     name: 'Obsidian Coil',
     weaponIds: ['obsidian_tesla'],
-    gemCost: 75,
-    bundlePriceLabel: '$3.49 DEMO',
-    bundleBonusGems: 40,
+    gemCost: 450,
+    bundlePriceLabel: '$4.99 DEMO',
+    bundleBonusGems: 120,
     tag: 'SIDEGRADE',
     desc: 'Volcanic lightning spire (Chain 6 + Burn DoT). Unlocks after Raid 2.',
   },
@@ -3803,36 +3830,140 @@ export const SHOP_WEAPON_BUNDLES = [
     id: 'bundle_arsenal_all',
     name: 'Relic Arsenal Pack',
     weaponIds: ['crystal_ballista', 'golden_cannon', 'obsidian_tesla'],
-    gemCost: 140,
-    bundlePriceLabel: '$4.99 DEMO',
-    bundleBonusGems: 100,
+    gemCost: 850,
+    bundlePriceLabel: '$9.99 DEMO',
+    bundleBonusGems: 250,
     tag: 'ALL 3 + GEMS',
-    desc: 'Unlocks all 3 specialised sidegrade weapons (+100 bonus Gems on demo bundle).',
+    desc: 'Unlocks all 3 specialised sidegrade weapons (+250 bonus Gems on demo bundle).',
+  },
+];
+
+export const SHOP_COSMETICS = [
+  {
+    id: 'keep_ironclad',
+    slot: 'keep',
+    name: 'Ironclad Keep',
+    gemCost: 120,
+    tint: 0x9eb4c4,
+    swatch: '#7e9bb0',
+    banner: '#3a6b8c',
+    desc: 'Cold slate-steel tint & navy banner trim for your Keep.',
+  },
+  {
+    id: 'keep_crimson',
+    slot: 'keep',
+    name: 'Crimson Bastion',
+    gemCost: 180,
+    tint: 0xe6988a,
+    swatch: '#c45a4c',
+    banner: '#a83226',
+    desc: 'War-banner crimson stone tint for your Keep.',
+  },
+  {
+    id: 'keep_gilded',
+    slot: 'keep',
+    name: 'Gilded Keep',
+    gemCost: 220,
+    tint: 0xf4d884,
+    swatch: '#d9ae44',
+    banner: '#c48f22',
+    desc: 'Royal gilded stonework tint & gold banner for your Keep.',
+  },
+  {
+    id: 'turret_bronze',
+    slot: 'turret',
+    name: 'Forge Bronze',
+    gemCost: 140,
+    tint: 0xe8c494,
+    swatch: '#c89b62',
+    desc: 'Warm hammered-bronze finish across all placed turrets.',
+  },
+  {
+    id: 'turret_jade',
+    slot: 'turret',
+    name: 'Jade Watch',
+    gemCost: 190,
+    tint: 0xa4deb8,
+    swatch: '#5fa87c',
+    desc: 'Muted jade patina finish across all placed turrets.',
+  },
+  {
+    id: 'turret_obsidian',
+    slot: 'turret',
+    name: 'Obsidian Steel',
+    gemCost: 260,
+    tint: 0xbcb0dc,
+    swatch: '#7a6ca4',
+    desc: 'Tempered dark-slate finish across all placed turrets.',
   },
 ];
 
 // ---------------------------------------------------------------------------
-// ACHIEVEMENTS — 12 persistent milestones rewarding Gems & Fangs
+// ACHIEVEMENTS — 34 tiered persistent milestones (mostly Fangs & Coins, few Gems)
 // ---------------------------------------------------------------------------
 
 export const ACHIEVEMENTS = [
-  { id: 'first_blood',   name: 'First Blood',   desc: 'Slay 100 goblins across all runs.',      target: 100,   metric: 'kills',       gems: 10, fangs: 0 },
-  { id: 'horde_slayer',  name: 'Horde Slayer',  desc: 'Slay 2,500 goblins across all runs.',    target: 2500,  metric: 'kills',       gems: 20, fangs: 30 },
-  { id: 'river_reaper',  name: 'River Reaper',  desc: 'Slay 15,000 goblins across all runs.',   target: 15000, metric: 'kills',       gems: 35, fangs: 60 },
-  { id: 'raid_1_clear',  name: 'First Stand',   desc: 'Clear Raid 1 on any map.',               target: 1,     metric: 'maxRaid',     gems: 15, fangs: 10 },
-  { id: 'raid_5_clear',  name: 'Hold the Line', desc: 'Reach Raid 5 on any map.',               target: 5,     metric: 'maxRaid',     gems: 25, fangs: 40 },
-  { id: 'raid_10_clear', name: 'Mesa Veteran',  desc: 'Reach Raid 10 on any map.',              target: 10,    metric: 'maxRaid',     gems: 50, fangs: 80 },
-  { id: 'first_merge',   name: 'Forge Fusion',  desc: 'Merge two turrets into a higher tier.',  target: 1,     metric: 'merges',      gems: 15, fangs: 15 },
-  { id: 'master_smith',  name: 'Master Smith',  desc: 'Buy 25 weapon upgrades with coins.',     target: 25,    metric: 'upgrades',    gems: 20, fangs: 25 },
-  { id: 'boss_bane',     name: 'Boss Bane',     desc: 'Defeat 3 bosses or mini-bosses.',        target: 3,     metric: 'bossesKilled',gems: 25, fangs: 40 },
-  { id: 'realm_walker',  name: 'Realm Walker',  desc: 'Play on 3 different maps.',              target: 3,     metric: 'mapsPlayed',  gems: 20, fangs: 20 },
-  { id: 'escape_artist', name: 'Escape Artist', desc: 'Reach the Keep in Horde Escape.',        target: 1,     metric: 'escapeWins',  gems: 25, fangs: 25 },
-  { id: 'escape_runner', name: 'Dodge Master',  desc: 'Score 500+ in a Horde Escape run.',      target: 500,   metric: 'escapeBest',  gems: 20, fangs: 30 },
+  // Kills tiers (4)
+  { id: 'first_blood',      name: 'First Blood',      desc: 'Slay 100 goblins across all runs.',               target: 100,   metric: 'kills',          gems: 0, fangs: 15,  coins: 40 },
+  { id: 'horde_slayer',     name: 'Horde Slayer',     desc: 'Slay 2,500 goblins across all runs.',             target: 2500,  metric: 'kills',          gems: 2, fangs: 40,  coins: 80 },
+  { id: 'river_reaper',     name: 'River Reaper',     desc: 'Slay 15,000 goblins across all runs.',            target: 15000, metric: 'kills',          gems: 4, fangs: 80,  coins: 150 },
+  { id: 'goblin_calamity',  name: 'Goblin Calamity',  desc: 'Slay 50,000 goblins across all runs.',            target: 50000, metric: 'kills',          gems: 8, fangs: 150, coins: 250 },
+
+  // Raids reached & cleared (4)
+  { id: 'raid_1_clear',     name: 'First Stand',      desc: 'Clear Raid 1 on any map.',                        target: 1,     metric: 'maxRaid',        gems: 2, fangs: 15,  coins: 40 },
+  { id: 'raid_5_clear',     name: 'Hold the Line',    desc: 'Reach Raid 5 on any map.',                        target: 5,     metric: 'maxRaid',        gems: 3, fangs: 45,  coins: 100 },
+  { id: 'raid_10_clear',    name: 'Mesa Veteran',     desc: 'Reach Raid 10 on any map.',                       target: 10,    metric: 'maxRaid',        gems: 6, fangs: 100, coins: 200 },
+  { id: 'raids_total_50',   name: 'Seasoned Warden',  desc: 'Clear 50 total raids across all runs.',           target: 50,    metric: 'totalRaids',     gems: 5, fangs: 90,  coins: 180 },
+
+  // Merges (3)
+  { id: 'first_merge',      name: 'Forge Fusion',     desc: 'Merge two turrets into a higher tier.',           target: 1,     metric: 'merges',         gems: 0, fangs: 20,  coins: 50 },
+  { id: 'forge_master',     name: 'Forge Master',     desc: 'Complete 10 turret merges.',                      target: 10,    metric: 'merges',         gems: 3, fangs: 50,  coins: 100 },
+  { id: 'tier3_architect',  name: 'Master Architect', desc: 'Complete 25 turret merges.',                      target: 25,    metric: 'merges',         gems: 5, fangs: 90,  coins: 180 },
+
+  // Upgrades bought (3)
+  { id: 'apprentice_smith', name: 'Apprentice Smith', desc: 'Buy 10 weapon upgrades with coins.',              target: 10,    metric: 'upgrades',       gems: 0, fangs: 20,  coins: 50 },
+  { id: 'master_smith',     name: 'Master Smith',     desc: 'Buy 25 weapon upgrades with coins.',              target: 25,    metric: 'upgrades',       gems: 2, fangs: 40,  coins: 90 },
+  { id: 'grand_blacksmith', name: 'Grand Blacksmith', desc: 'Buy 100 weapon upgrades with coins.',             target: 100,   metric: 'upgrades',       gems: 5, fangs: 100, coins: 200 },
+
+  // Bosses (2)
+  { id: 'boss_bane',        name: 'Boss Bane',        desc: 'Defeat 3 bosses or mini-bosses.',                 target: 3,     metric: 'bossesKilled',   gems: 3, fangs: 45,  coins: 100 },
+  { id: 'giant_slayer',     name: 'Giant Slayer',     desc: 'Defeat 15 bosses or mini-bosses.',                target: 15,    metric: 'bossesKilled',   gems: 6, fangs: 110, coins: 220 },
+
+  // Maps played & cleared (3)
+  { id: 'realm_walker',     name: 'Realm Walker',     desc: 'Play on 3 different maps.',                       target: 3,     metric: 'mapsPlayed',     gems: 2, fangs: 30,  coins: 60 },
+  { id: 'world_explorer',   name: 'World Explorer',   desc: 'Play on 8 different maps.',                       target: 8,     metric: 'mapsPlayed',     gems: 4, fangs: 70,  coins: 140 },
+  { id: 'map_conqueror',    name: 'Map Conqueror',    desc: 'Reach Raid 5+ on 3 different maps.',              target: 3,     metric: 'mapsCleared',    gems: 5, fangs: 80,  coins: 160 },
+
+  // Fun Modes (5)
+  { id: 'escape_artist',    name: 'Escape Artist',    desc: 'Reach the Keep in Horde Escape.',                 target: 1,     metric: 'escapeWins',     gems: 3, fangs: 30,  coins: 75 },
+  { id: 'escape_runner',    name: 'Dodge Master',     desc: 'Score 500+ in a Horde Escape run.',               target: 500,   metric: 'escapeBest',     gems: 2, fangs: 35,  coins: 80 },
+  { id: 'boss_rush_victor', name: 'Rush Conqueror',   desc: 'Clear all 5 rounds in Boss Rush.',                target: 1,     metric: 'bossRushWins',   gems: 4, fangs: 60,  coins: 120 },
+  { id: 'endless_survivor', name: 'Night Watcher',    desc: 'Reach Raid 5 in Endless Night.',                  target: 5,     metric: 'endlessBestWave',gems: 4, fangs: 60,  coins: 120 },
+  { id: 'daily_champion',   name: 'Daily Champion',   desc: 'Clear a Daily Challenge run.',                    target: 1,     metric: 'dailyWins',      gems: 3, fangs: 50,  coins: 100 },
+
+  // Special-Enemy Counters (3)
+  { id: 'sky_warden',       name: 'Sky Warden',       desc: 'Slay 50 Winged/Flying goblins.',                  target: 50,    metric: 'flyingKills',    gems: 2, fangs: 35,  coins: 80 },
+  { id: 'earth_shaker',     name: 'Earth Shaker',     desc: 'Slay 50 Burrower goblins.',                       target: 50,    metric: 'burrowerKills',  gems: 2, fangs: 35,  coins: 80 },
+  { id: 'spirit_breaker',   name: 'Spirit Breaker',   desc: 'Slay 50 Ghost/Sneak goblins.',                    target: 50,    metric: 'ghostKills',     gems: 2, fangs: 35,  coins: 80 },
+
+  // Streaks (2)
+  { id: 'streak_100',       name: 'Unbroken Tide',    desc: 'Reach a 100× killstreak in a raid.',              target: 100,   metric: 'bestStreak',     gems: 0, fangs: 25,  coins: 60 },
+  { id: 'streak_500',       name: 'Relentless Storm', desc: 'Reach a 500× killstreak in a raid.',              target: 500,   metric: 'bestStreak',     gems: 4, fangs: 75,  coins: 150 },
+
+  // Tactical Feats (2)
+  { id: 'flawless_wall',    name: 'Flawless Wall',    desc: 'Clear a raid with zero Keep leaks.',              target: 1,     metric: 'noLeakRaids',    gems: 2, fangs: 30,  coins: 75 },
+  { id: 'close_call',       name: 'Edge of Ruin',     desc: 'Clear a raid with 15 or less Keep HP remaining.', target: 1,     metric: 'closeCallWins',  gems: 3, fangs: 45,  coins: 100 },
+
+  // Economy & Draft Rarity (3)
+  { id: 'gold_baron',       name: 'Gold Baron',       desc: 'Earn 5,000 total run coins across all runs.',     target: 5000,  metric: 'coinsEarned',    gems: 0, fangs: 30,  coins: 80 },
+  { id: 'treasury_lord',    name: 'Treasury Lord',    desc: 'Earn 25,000 total run coins across all runs.',    target: 25000, metric: 'coinsEarned',    gems: 4, fangs: 80,  coins: 180 },
+  { id: 'epic_drafter',     name: 'Relic Seeker',     desc: 'Pick 5 Epic or Legendary draft cards.',           target: 5,     metric: 'rareDraftPicks', gems: 3, fangs: 50,  coins: 100 },
 ];
 
 export function achievementValue(ach, save = {}) {
   const stats = save?.stats || {};
   const aStats = save?.achStats || {};
+  const fm = save?.funModes || {};
   switch (ach?.metric) {
     case 'kills': return Math.max(0, Math.floor(Number(stats.kills) || 0));
     case 'maxRaid': {
@@ -3840,12 +3971,28 @@ export function achievementValue(ach, save = {}) {
       const fromAch = Math.max(0, Math.floor(Number(aStats.maxRaid) || 0));
       return Math.max(fromBest, fromAch);
     }
+    case 'totalRaids': return Math.max(0, Math.floor(Number(stats.waves) || 0));
     case 'merges': return Math.max(0, Math.floor(Number(aStats.merges) || 0));
     case 'upgrades': return Math.max(0, Math.floor(Number(aStats.upgrades) || 0));
     case 'bossesKilled': return Math.max(0, Math.floor(Number(aStats.bossesKilled) || 0));
     case 'mapsPlayed': return Array.isArray(aStats.mapsPlayed) ? aStats.mapsPlayed.length : 0;
-    case 'escapeWins': return Math.max(0, Math.floor(Number(aStats.escapeWins) || 0));
-    case 'escapeBest': return Math.max(0, Math.floor(Number(aStats.escapeBestScore) || 0));
+    case 'mapsCleared': {
+      const bw = save?.bestWave && typeof save.bestWave === 'object' ? save.bestWave : {};
+      return Object.values(bw).filter((v) => (Number(v) || 0) >= 5).length;
+    }
+    case 'escapeWins': return Math.max(0, Math.floor(Number(aStats.escapeWins) || Number(fm.escape?.wins) || 0));
+    case 'escapeBest': return Math.max(0, Math.floor(Number(aStats.escapeBestScore) || Number(fm.escape?.bestScore) || 0));
+    case 'bossRushWins': return Math.max(0, Math.floor(Number(fm.boss_rush?.wins) || 0));
+    case 'endlessBestWave': return Math.max(0, Math.floor(Number(fm.endless_night?.bestWave) || 0));
+    case 'dailyWins': return Math.max(0, Math.floor(Number(fm.daily_challenge?.wins) || 0));
+    case 'flyingKills': return Math.max(0, Math.floor(Number(aStats.flyingKills) || 0));
+    case 'burrowerKills': return Math.max(0, Math.floor(Number(aStats.burrowerKills) || 0));
+    case 'ghostKills': return Math.max(0, Math.floor(Number(aStats.ghostKills) || 0));
+    case 'bestStreak': return Math.max(0, Math.floor(Number(aStats.bestStreak) || 0));
+    case 'noLeakRaids': return Math.max(0, Math.floor(Number(aStats.noLeakRaids) || 0));
+    case 'closeCallWins': return Math.max(0, Math.floor(Number(aStats.closeCallWins) || 0));
+    case 'coinsEarned': return Math.max(0, Math.floor(Number(aStats.coinsEarned) || 0));
+    case 'rareDraftPicks': return Math.max(0, Math.floor(Number(aStats.rareDraftPicks) || 0));
     default: return 0;
   }
 }
@@ -3870,7 +4017,7 @@ export const FUN_MODES = [
     name: 'Horde Escape',
     tag: 'ARCADE',
     accent: '#59a66b',
-    rewardText: 'Up to 15 Gems + Fangs',
+    rewardText: 'Up to 2 Gems + Fangs',
     desc: 'Take control of one goblin inside the horde river. Dodge turret barrages and sprint to the Keep.',
   },
   {
@@ -3878,7 +4025,7 @@ export const FUN_MODES = [
     name: 'Boss Rush',
     tag: 'TIMED · 5 ROUNDS',
     accent: '#c95c32',
-    rewardText: 'Up to 18 Gems + 100c',
+    rewardText: 'Up to 4 Gems + 100c',
     desc: 'Unnamed big goblins march back-to-back inside escort swarms. Full starter arsenal — beat the clock for high score.',
   },
   {
@@ -3886,7 +4033,7 @@ export const FUN_MODES = [
     name: 'Endless Night',
     tag: 'SURVIVAL · NO DRAFT',
     accent: '#7d68b8',
-    rewardText: 'Gems + Fangs by score',
+    rewardText: 'Up to 3 Gems + Fangs',
     desc: 'Pure escalating raids with no drafts and a pre-unlocked kit. Hold the Keep as long as you can.',
   },
   {
@@ -3894,7 +4041,7 @@ export const FUN_MODES = [
     name: 'Daily Challenge',
     tag: 'DAILY SEED · 5 RAIDS',
     accent: '#d4a642',
-    rewardText: '20 Gems + 120c daily',
+    rewardText: '5 Gems + 120c daily',
     desc: 'Every day rolls a shared map and two special modifiers. Clear 5 raids for today’s bounty.',
   },
 ];

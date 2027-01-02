@@ -630,35 +630,40 @@ if (!r2Unlock.runWeapons.includes('frost') || !r2Unlock.runWeapons.includes('gat
   throw new Error('Raid 2 wave-gate unlock failed: ' + JSON.stringify(r2Unlock))
 }
 
-// 8. Shop + Gems + Simulated Bundle Purchase Audit
+// 8. Shop + Gems + Simulated Bundle & Cosmetic Purchase Audit (rebalanced A2 pricing)
 const shopAudit = await page.evaluate(() => {
   const g = window.__game
   g.openShop()
   const notice = document.querySelector('.gd-shop-notice')?.textContent || ''
   const gemsBefore = g.snapshot().gems
-  const simBuyOk = g.buyGemPackSimulated('gems_handful') // +50 gems
+  const simBuyOk = g.buyGemPackSimulated('gems_handful') // +100 gems
   const gemsAfterSim = g.snapshot().gems
-  const coinBuyOk = g.buyCoinPack('coins_small') // -15 gems, +150 coins
+  g.buyGemPackSimulated('gems_chest') // +800 gems so we can test coin pack (40), weapon (250), cosmetic (120)
+  const coinBuyOk = g.buyCoinPack('coins_small') // -40 gems, +250 coins
   const gemsAfterCoin = g.snapshot().gems
-  const bundleBuyOk = g.buyWeaponBundle('bundle_crystal_ballista', 'gems') // -40 gems
+  const bundleBuyOk = g.buyWeaponBundle('bundle_crystal_ballista', 'gems') // -250 gems
+  const cosmeticBuyOk = g.buyCosmetic('keep_ironclad') // -120 gems
   const owned = g.snapshot().ownedShopWeapons
+  const ownedCosmetics = g.snapshot().ownedCosmetics
+  const equippedKeepSkin = g.snapshot().equippedKeepSkin
   const equippedInRun = g.runWeapons.includes('crystal_ballista')
   g.ui.hideScreens()
   return {
     hasDemoNotice: notice.includes('Simulated Demo'),
-    gemsBefore, simBuyOk, gemsAfterSim, coinBuyOk, gemsAfterCoin, bundleBuyOk, owned, equippedInRun,
+    gemsBefore, simBuyOk, gemsAfterSim, coinBuyOk, gemsAfterCoin, bundleBuyOk, cosmeticBuyOk,
+    owned, ownedCosmetics, equippedKeepSkin, equippedInRun,
   }
 })
 await page.evaluate(()=>window.__game.openShop()); await page.waitForTimeout(400); await shot('shop.png')
 console.log('shop & gems audit:', JSON.stringify(shopAudit))
-if (!shopAudit.hasDemoNotice || !shopAudit.simBuyOk || shopAudit.gemsAfterSim !== shopAudit.gemsBefore + 50) {
+if (!shopAudit.hasDemoNotice || !shopAudit.simBuyOk || shopAudit.gemsAfterSim !== shopAudit.gemsBefore + 100) {
   throw new Error('Simulated gem pack buy failed: ' + JSON.stringify(shopAudit))
 }
-if (!shopAudit.coinBuyOk || !shopAudit.bundleBuyOk || !shopAudit.owned.includes('crystal_ballista') || !shopAudit.equippedInRun) {
-  throw new Error('Shop coin/bundle buy failed: ' + JSON.stringify(shopAudit))
+if (!shopAudit.coinBuyOk || !shopAudit.bundleBuyOk || !shopAudit.cosmeticBuyOk || !shopAudit.owned.includes('crystal_ballista') || !shopAudit.ownedCosmetics.includes('keep_ironclad') || shopAudit.equippedKeepSkin !== 'keep_ironclad' || !shopAudit.equippedInRun) {
+  throw new Error('Shop coin/bundle/cosmetic buy failed: ' + JSON.stringify(shopAudit))
 }
 
-// 9. Achievements Progress & Claim Audit
+// 9. Achievements Progress & Claim Audit (A3: 30+ tiered achievements)
 const achAudit = await page.evaluate(() => {
   const g = window.__game
   g.openAchievements()
@@ -672,8 +677,8 @@ const achAudit = await page.evaluate(() => {
 })
 await page.evaluate(()=>window.__game.openAchievements()); await page.waitForTimeout(400); await shot('achievements.png')
 console.log('achievements audit:', JSON.stringify(achAudit))
-if (achAudit.cardCount < 10 || !achAudit.claimed || achAudit.gemsAfter <= achAudit.gemsBefore || achAudit.claimedAgain !== false) {
-  throw new Error('Achievements check failed: ' + JSON.stringify(achAudit))
+if (achAudit.cardCount < 30 || !achAudit.claimed || achAudit.gemsAfter <= achAudit.gemsBefore || achAudit.claimedAgain !== false) {
+  throw new Error('Achievements check failed (expected >=30): ' + JSON.stringify(achAudit))
 }
 
 // 10. Horde Escape Minigame Audit (start -> move -> damage -> end -> exit)
@@ -845,10 +850,182 @@ for (const modeId of ['boss_rush', 'endless_night', 'daily_challenge']) {
     }
   }, modeId)
   console.log('fun mode audit:', JSON.stringify(modeAudit))
-  if (modeAudit.startedMode !== modeId || modeAudit.startState !== 'build' || !modeAudit.inBattle || !modeAudit.hasBossInRush || !modeAudit.noDraftInEndless || modeAudit.endState !== 'report' || modeAudit.score <= 0 || modeAudit.savedBest < modeAudit.score || modeAudit.gemsGained <= 0) {
+  const expectGems = modeId !== 'endless_night' ? (modeAudit.gemsGained > 0 && modeAudit.gemsGained <= 6) : (modeAudit.gemsGained >= 0 && modeAudit.gemsGained <= 4)
+  if (modeAudit.startedMode !== modeId || modeAudit.startState !== 'build' || !modeAudit.inBattle || !modeAudit.hasBossInRush || !modeAudit.noDraftInEndless || modeAudit.endState !== 'report' || modeAudit.score <= 0 || modeAudit.savedBest < modeAudit.score || !expectGems) {
     throw new Error(`Fun mode ${modeId} audit failed: ${JSON.stringify(modeAudit)}`)
   }
 }
+
+// 14. CHECKPOINT A AUDIT: A1 Sticky-Footer Menu Visibility (390x844 & 360x640), A2 Gem Sinks & Pricing, A4 Fixed Missile Cooldown
+await page.evaluate(() => {
+  const g = window.__game
+  g.startRun('boot-hill')
+  g.startWave()
+})
+await waitFor('missile test enemies spawned', st => st.state === 'battle' && st.enemies >= 60, 15000)
+const missileAudit = await page.evaluate(() => {
+  const g = window.__game
+  // Default: missileKillReload MUST be false
+  const defaultFlag = g.snapshot().missileKillReload
+  // Put missile on cooldown (35s) and kill 30 real enemies
+  g.abilityCd.missile = 35
+  g.abilityCharge = 0
+  g.refreshAbilities()
+  const chargeLabelDefault = document.querySelector('.gd-charge-lbl')?.textContent?.trim() || ''
+  const toKill = g.enemies.filter(e => !e.dead).slice(0, 30)
+  for (const e of toKill) g.killEnemy(e)
+  const cdAfterKillsDefault = g.abilityCd.missile
+  const chargeAfterKillsDefault = g.abilityCharge
+
+  // Now grant missile_reload relic -> kills MUST reduce missile cooldown!
+  g.grantRelic({ id: 'missile_reload', name: 'Missile Reload', fx: { missileKillReload: 1 } })
+  const unlockedFlag = g.snapshot().missileKillReload
+  g.abilityCd.missile = 35
+  g._cdShavedThisSec = 0
+  const moreKills = g.enemies.filter(e => !e.dead).slice(0, 20)
+  for (const e of moreKills) g.killEnemy(e)
+  const cdAfterKillsUnlocked = g.abilityCd.missile
+  return {
+    killedDefault: toKill.length, killedUnlocked: moreKills.length,
+    defaultFlag, chargeLabelDefault, cdAfterKillsDefault, chargeAfterKillsDefault,
+    unlockedFlag, cdAfterKillsUnlocked,
+  }
+})
+console.log('A4 missile cooldown audit:', JSON.stringify(missileAudit))
+if (missileAudit.killedDefault < 20 || missileAudit.killedUnlocked < 15) {
+  throw new Error('Not enough enemies killed in missile test: ' + JSON.stringify(missileAudit))
+}
+if (missileAudit.defaultFlag !== false) throw new Error('Missile kill reload should be OFF by default!')
+if (!missileAudit.chargeLabelDefault.includes('FIXED')) throw new Error('Missile fixed cooldown not labelled plainly: ' + missileAudit.chargeLabelDefault)
+if (missileAudit.cdAfterKillsDefault !== 35 || missileAudit.chargeAfterKillsDefault !== 0) {
+  throw new Error('Kills reduced missile cooldown by default! ' + JSON.stringify(missileAudit))
+}
+if (missileAudit.unlockedFlag !== true || !(missileAudit.cdAfterKillsUnlocked < 35)) {
+  throw new Error('Unlocking Missile Reload did not enable kill cooldown reduction! ' + JSON.stringify(missileAudit))
+}
+
+// A2 Gem Sinks: Gem Draft Reroll & Gem Revive
+const gemSinksAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.save.gems = Math.max(g.save.gems || 0, 50)
+  g.startRun('boot-hill')
+  g.startWave()
+  // Trigger Keep Breach revive offer -> revive with 12 Gems
+  g.health = 1
+  const gemsPreRevive = g.save.gems
+  g.awaitingRevive = true
+  g.paused = true
+  const revivedWithGems = g.reviveWithGems()
+  const gemsPostRevive = g.save.gems
+  // Clear raid 1 -> open draft with 0 free rerolls -> reroll with 5 Gems
+  g.draftRerollsLeft = 0
+  g.spawnLeft = 0
+  for (const e of [...g.enemies]) g.killEnemy(e)
+  g.waveCleared()
+  const gemsPreReroll = g.save.gems
+  const rerolledWithGems = g.rerollDraftWithGems()
+  const gemsPostReroll = g.save.gems
+  g.skipDraft()
+  return {
+    revivedWithGems, reviveCostPaid: gemsPreRevive - gemsPostRevive,
+    rerolledWithGems, rerollCostPaid: gemsPreReroll - gemsPostReroll,
+  }
+})
+console.log('A2 gem sinks audit:', JSON.stringify(gemSinksAudit))
+if (!gemSinksAudit.revivedWithGems || gemSinksAudit.reviveCostPaid !== 12) {
+  throw new Error('Gem revive sink failed: ' + JSON.stringify(gemSinksAudit))
+}
+if (!gemSinksAudit.rerolledWithGems || gemSinksAudit.rerollCostPaid !== 5) {
+  throw new Error('Gem draft reroll sink failed: ' + JSON.stringify(gemSinksAudit))
+}
+
+// A1 Menu Sticky-Footer Visibility Audit at BOTH 390x844 AND 360x640
+async function auditMenusAtViewport(width, height) {
+  await page.setViewportSize({ width, height })
+  await page.waitForTimeout(150)
+  const checkButtonsInViewport = (selectors) => page.evaluate((sels) => {
+    const vh = window.innerHeight
+    const vw = window.innerWidth
+    const results = {}
+    for (const sel of sels) {
+      const el = document.querySelector(sel)
+      if (!el) { results[sel] = { ok: false, reason: 'missing' }; continue }
+      const r = el.getBoundingClientRect()
+      const ok = r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= vh + 1 && r.left >= 0 && r.right <= vw + 1
+      results[sel] = { ok, top: Math.round(r.top), bottom: Math.round(r.bottom), vh }
+    }
+    return results
+  }, selectors)
+
+  // 1. Defeat Report (KEEP FALLEN) with all optional blocks populated (worst-case height!)
+  await page.evaluate(() => {
+    const g = window.__game
+    g.ui.showReport({
+      victory: false,
+      mapName: 'Boot Hill',
+      raid: 4, bestRaid: 7, isNewBest: false, kills: 1840, metaEarned: 42, totalFangs: 120,
+      bestStreak: 164, biggestBlastKills: 28, closestCall: '12 HP (R3)',
+      defeatSuggestion: 'Suggestion: Upgrade Siege Cannon and place Frost Spire at the central choke to slow runners.',
+      leakSource: 'Most leaks: Runner Goblin (68%)',
+      buildRecap: 'Build: Ballista Lv6 · Cannon Lv5 · Frost Lv3',
+      canDoubleFangs: true,
+      nextUnlock: { upgrade: { name: 'Tesla Spire', desc: 'Chain lightning turret.' }, current: 30, cost: 45, pct: 67, affordable: false },
+    })
+  })
+  await page.waitForTimeout(150)
+  const reportCheck = await checkButtonsInViewport([
+    '.gd-report-footer [data-act="meta-open"]',
+    '.gd-report-footer [data-act="restart"]',
+    '.gd-report-footer [data-act="report-maps"]',
+    '.gd-report-footer [data-act="quit"]',
+  ])
+  if (width === 390) await shot('defeat-menu-390.png')
+  if (width === 360) await shot('defeat-menu-360.png')
+
+  // 2. Pause Modal
+  await page.evaluate(() => { window.__game.ui.hideScreens(); window.__game.ui.showPause() })
+  await page.waitForTimeout(100)
+  const pauseCheck = await checkButtonsInViewport([
+    '.gd-pause-footer [data-act="resume"]',
+    '.gd-pause-footer [data-act="restart"]',
+    '.gd-pause-footer [data-act="quit"]',
+  ])
+
+  // 3. Settings Modal
+  await page.evaluate(() => { window.__game.ui.hidePause(); window.__game.ui.showSettings(window.__game.save.settings) })
+  await page.waitForTimeout(100)
+  const settingsCheck = await checkButtonsInViewport(['.gd-modal-footer [data-act="back"]'])
+
+  // 4. Upgrades Modal
+  await page.evaluate(() => { window.__game.openUpgrades() })
+  await page.waitForTimeout(100)
+  const upgCheck = await checkButtonsInViewport(['.gd-modal-footer [data-act="upgrades-close"]'])
+
+  // 5. Shop, Meta, Achievements, Fun Modes, Map Select sticky footers
+  await page.evaluate(() => { window.__game.openShop() })
+  await page.waitForTimeout(100)
+  const shopCheck = await checkButtonsInViewport(['.gd-screen-footer [data-act="back"]'])
+
+  await page.evaluate(() => { window.__game.openAchievements() })
+  await page.waitForTimeout(100)
+  const achCheck = await checkButtonsInViewport(['.gd-screen-footer [data-act="back"]'])
+
+  await page.evaluate(() => { window.__game.openFunModes() })
+  await page.waitForTimeout(100)
+  const funCheck = await checkButtonsInViewport(['.gd-screen-footer [data-act="back"]'])
+
+  await page.evaluate(() => { window.__game.ui.hideScreens() })
+
+  const all = { reportCheck, pauseCheck, settingsCheck, upgCheck, shopCheck, achCheck, funCheck }
+  for (const [k, group] of Object.entries(all)) {
+    for (const [sel, r] of Object.entries(group)) {
+      if (!r.ok) throw new Error(`Menu button clipped/invisible at ${width}x${height} (${k} -> ${sel}): ${JSON.stringify(r)}`)
+    }
+  }
+  console.log(`A1 menu visibility OK at ${width}x${height}`)
+}
+await auditMenusAtViewport(390, 844)
+await auditMenusAtViewport(360, 640)
 
 console.log('page errors:', errors.length ? errors : 'none')
 await browser.close()

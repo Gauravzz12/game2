@@ -823,6 +823,7 @@ export class UI {
     this._settings = { music: 0.8, sfx: 0.8, quality: 'high' };
     this._settingsScale = 1;
     this._toastTimer = null;
+    this._toastQueue = [];
     this._bannerTimer = null;
     this._hintQueue = [];
     this._hintTimer = null;
@@ -1063,11 +1064,16 @@ export class UI {
   }
 
   _showScreen(name, className, html) {
+    const loader = typeof document !== 'undefined' ? document.getElementById('gd-boot-loader') : null;
+    if (loader) loader.remove();
     this._screen = name;
     this.el.screen.className = `gd-screen ${className}`;
     this.el.screen.innerHTML = html;
     this.el.screen.hidden = false;
     this.el.screen.scrollTop = 0;
+    this.el.screen.classList.remove('gd-screen-enter');
+    void this.el.screen.offsetWidth;
+    this.el.screen.classList.add('gd-screen-enter');
     this.cb.onModalChange?.(true);
   }
 
@@ -3486,15 +3492,35 @@ export class UI {
   toast(msg) {
     if (!msg) return;
     const text = String(msg).replace(/\d+\.\d{3,}/g, (m) => fmtHp(Number(m)));
+    if (this.el.toast.classList.contains('gd-toast-show') && this.el.toast.textContent !== text) {
+      this._toastQueue = this._toastQueue || [];
+      if (this._toastQueue.length < 3 && !this._toastQueue.includes(text)) {
+        this._toastQueue.push(text);
+        return;
+      }
+    }
+    this._showToastNow(text);
+  }
+
+  _showToastNow(text) {
     this.el.toast.textContent = text;
+    this.el.toast.classList.remove('gd-toast-show');
+    void this.el.toast.offsetWidth;
     this.el.toast.classList.add('gd-toast-show');
     clearTimeout(this._toastTimer);
-    const ms = text.length > 36 ? 2600 : 1500;
-    this._toastTimer = setTimeout(() => this.el.toast.classList.remove('gd-toast-show'), ms);
+    const ms = text.length > 36 ? 2500 : 1550;
+    this._toastTimer = setTimeout(() => {
+      this.el.toast.classList.remove('gd-toast-show');
+      if (this._toastQueue && this._toastQueue.length) {
+        const next = this._toastQueue.shift();
+        setTimeout(() => this._showToastNow(next), 120);
+      }
+    }, ms);
   }
 
   clearToast() {
     clearTimeout(this._toastTimer);
+    if (this._toastQueue) this._toastQueue.length = 0;
     if (this.el.toast) this.el.toast.classList.remove('gd-toast-show');
   }
 

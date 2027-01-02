@@ -22,9 +22,31 @@
       #game canvas {
         display: block;
       }
+      #gd-boot-loader {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #1b1f23;
+        color: #f5eedc;
+        font: 900 13px/1 "Trebuchet MS", system-ui, sans-serif;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        z-index: 99;
+        pointer-events: none;
+      }
+      #gd-boot-loader span {
+        padding: 10px 18px;
+        border: 2.5px solid #385368;
+        border-radius: 10px;
+        background: #121c24;
+        box-shadow: 0 4px 0 #0a0f14;
+      }
     </style>
   </head>
   <body>
+    <div id="gd-boot-loader" role="status" aria-live="polite"><span>LOADING…</span></div>
     <div id="game"></div>
     <div id="ui"></div>
     <script type="module" src="/src/main.js"></script>

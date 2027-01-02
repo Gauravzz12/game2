@@ -30,6 +30,17 @@
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
+  /* Consistent spacing & type scale tokens */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 22px;
 }
 
 #ui {
@@ -4480,3 +4491,77 @@
 
 /* Missile icon tucked at bottom-right edge, never over Keep */
 .gd-hud.gd-in-battle .gd-dock-battle-minimal{position:fixed;right:calc(14px + var(--safe-r));bottom:calc(20px + var(--safe-b));width:auto;z-index:30}
+
+/* ---- Polish19 Unit 5: Tactile press feedback, screen transitions, >=44px touch targets, safe-area & focus-visible ---- */
+#ui button {
+  transition: transform 75ms ease, box-shadow 75ms ease, background-color 110ms ease, border-color 110ms ease;
+}
+#ui button:not(:disabled):active {
+  transform: scale(0.96) translateY(2px);
+}
+#ui button:focus-visible,
+#ui [tabindex]:focus-visible {
+  outline: 3px solid var(--gold) !important;
+  outline-offset: 2px;
+}
+
+/* Smooth fade/slide screen transitions */
+.gd-screen.gd-screen-enter {
+  animation: gd-screen-in 0.19s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes gd-screen-in {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* Enhanced toast pop styling */
+.gd-toast {
+  border-color: var(--gold);
+  padding: 7px 14px;
+  font-size: var(--fs-sm);
+  letter-spacing: 0.02em;
+  box-shadow: inset 0 1px 0 rgba(255, 246, 218, 0.16), 0 4px 0 rgba(10, 14, 20, 0.85);
+}
+.gd-toast.gd-toast-show {
+  animation: gd-toast-pop 0.2s cubic-bezier(0.22, 1.24, 0.36, 1) both;
+}
+@keyframes gd-toast-pop {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(0.94); }
+  100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+/* Minimal crisp raid progress bar along bottom edge of top HUD */
+.gd-wave-progress {
+  height: 4px;
+  background: rgba(10, 18, 26, 0.82);
+  border-top: 1px solid rgba(255, 246, 218, 0.08);
+}
+.gd-wave-progress-fill {
+  background: var(--gold);
+  box-shadow: none;
+}
+
+/* >=44px touch targets audit for all main interactive buttons */
+.gd-btn { min-height: 46px; }
+.gd-btn-small { min-height: 44px; padding: 6px 13px; }
+.gd-start-wave { min-height: 48px; }
+.gd-util-btn { min-width: 44px; min-height: 44px; }
+.gd-ctl-pause { min-width: 44px !important; min-height: 44px !important; height: 44px !important; }
+.gd-speed-seg { min-height: 44px; align-items: stretch; }
+.gd-speed-btn { min-width: 34px; min-height: 42px; padding: 0 8px !important; font-size: 12px !important; display: inline-flex; align-items: center; justify-content: center; }
+.gd-screen-footer {
+  padding-bottom: max(12px, var(--safe-b));
+}
+.gd-modal-footer {
+  padding-bottom: max(10px, var(--safe-b));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gd-screen.gd-screen-enter,
+  .gd-toast.gd-toast-show {
+    animation: none !important;
+  }
+  #ui button {
+    transition: none !important;
+  }
+}

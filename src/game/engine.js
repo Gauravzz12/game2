@@ -10506,10 +10506,10 @@ export class GraveyardGame {
     if (!this.scene || this.demoMode) return null
     this.destroyHero()
     const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
-    const sx = clamp(keep[0], 50, this.worldW - 50)
-    const sy = clamp(keep[1] - 84, 50, this.worldH - 50)
+    const sx = clamp(keep[0] - 92, 50, this.worldW - 50)
+    const sy = clamp(keep[1] - 70, 50, this.worldH - 50)
     const maxHp = this.heroMaxHp()
-    const sprite = this.scene.add.image(sx, sy, 'hero_warden').setDepth(10.5).setScale(0.84)
+    const sprite = this.scene.add.image(sx, sy, 'hero_warden').setDepth(10.5).setScale(1.05)
     this.hero = {
       x: sx, y: sy,
       angle: -Math.PI / 2,

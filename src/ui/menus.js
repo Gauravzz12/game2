@@ -2616,9 +2616,7 @@ export class UI {
       const rarityPip = showRarity
         ? `<span class="gd-card-rarity-pip gd-rarity-${esc(rarity)}">${esc(cat === 'duo_boon' ? 'DUO' : rarity.toUpperCase())}</span>`
         : '';
-      const comboNote = (c.synergy && /COMBO|DUO/i.test(c.synergy))
-        ? `<span class="gd-card-combo-pip">${esc(String(c.synergy).replace(/^COMBO READY:\s*/i, 'COMBO: ').split('(')[0].trim())}</span>`
-        : '';
+      const comboNote = ''; // minimum details: combo shown at pick moment, not on card
       return `
         <button type="button" class="gd-draft-card gd-card-showcase ${cat === 'duo_boon' ? 'gd-card-duo' : ''} ${cat === 'pom' ? 'gd-card-pom' : ''} gd-draft-reveal" style="--card-idx:${idx};--card-col:${col}" data-act="draft-pick" data-id="${esc(c.id)}" data-cat="${esc(cat)}" data-rarity="${esc(rarity)}">
           <div class="gd-card-art" style="background:${col}24;border-color:${col}">${draftIconHtml(c)}</div>

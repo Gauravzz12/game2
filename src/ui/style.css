@@ -93,7 +93,11 @@
     0 1px 0 var(--ink);
 }
 .gd-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
-.gd-btn svg { flex: none; display: block; }
+.gd-btn svg, .gd-ico { flex: none; display: inline-block; vertical-align: -0.14em; }
+.gd-wave-chip { display: inline-flex; align-items: center; gap: 5px; }
+.gd-reward-reason { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.gd-prog-done { display: inline-flex; align-items: center; gap: 3px; }
+.gd-fun-title-wrap { display: inline-flex; align-items: center; gap: 6px; }
 
 .gd-btn-primary { background: var(--emerald); }
 .gd-btn-primary:hover { background: var(--emerald-hi); }

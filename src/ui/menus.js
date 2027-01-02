@@ -3,6 +3,7 @@
 // No CSS gradients, no neon, no emojis as game art — real sprite data URLs with crisp inline SVG fallbacks.
 
 import { getWeaponIconDataUrl } from '../art/textures.js';
+import { uiIcon, elementSvg, rewardTypeSvg, funModeSvg } from './icons.js';
 import {
   isRealmUnlocked, realmUnlockStatus, ENEMY_GUIDE, ELITE_MODS, WEAPONS, weaponRole,
   goblinStyleFor, nextMetaUnlock, metaCurrentNext, MAX_WEAPON_LEVEL, streakTierFor, achievementStatus,
@@ -423,10 +424,8 @@ function draftIconHtml(card = {}) {
     return weaponIconHtml({ id: wId, kind: wMatch.kind || card.kind, color: card.color || wMatch.color }, wMatch.kind || 'stream', card.color || wMatch.color);
   }
   if (cat === 'element') {
-    if (iconKey === 'flame' || p.elementId === 'ember') return relicSvg('volatile_burn', 34);
-    if (iconKey === 'frost' || p.elementId === 'rime') return relicSvg('frost_shatter', 34);
-    if (iconKey === 'lightning' || p.elementId === 'storm') return relicSvg('chain_spark', 34);
-    return iconSvg('acid', card.color || '#6b8e3d');
+    const elId = p.elementId || iconKey;
+    return elementSvg(elId, 34);
   }
   if (cat === 'keep_boon') return heartSvg(30);
   if (cat === 'overdrive_boon') return relicSvg('overcharge_bolts', 34);
@@ -835,7 +834,7 @@ export class UI {
       <div class="gd-hud" hidden>
         <div class="gd-hud-top">
           <div class="gd-hud-left">
-            <span class="gd-top-pill gd-wave-chip" data-ref="wave">RAID 1</span>
+            <span class="gd-top-pill gd-wave-chip">${uiIcon('raid', 12)}<span data-ref="wave">RAID 1</span></span>
             <div class="gd-top-pill gd-hp-pill" data-ref="healthBox">
               <div class="gd-health-fill" data-ref="healthFill"></div>
               <span class="gd-health-text">${heartSvg(11)}<span data-ref="healthLabel">100/100</span><span class="gd-hp-tick" data-ref="hpTick" hidden></span></span>
@@ -871,8 +870,8 @@ export class UI {
           <button type="button" class="gd-aim-btn gd-aim-rot" data-act="turret-rotate" data-id="1" aria-label="Rotate aim right">▶</button>
           <button type="button" class="gd-aim-btn gd-aim-rot gd-aim-flip" data-act="turret-flip" title="Flip 180°" aria-label="Flip aim 180 degrees">⇄</button>
           <button type="button" class="gd-aim-btn gd-aim-rot gd-aim-snap" data-act="turret-snap" title="Snap to road" aria-label="Snap aim to lane">◎</button>
-          <button type="button" class="gd-aim-btn gd-aim-confirm" data-act="weapon-confirm" data-ref="aimConfirm" hidden aria-label="Confirm placement">✓ PLACE</button>
-          <button type="button" class="gd-aim-btn gd-aim-cancel" data-act="weapon-cancel" data-ref="aimCancel" aria-label="Cancel placement">✕ CANCEL</button>
+          <button type="button" class="gd-aim-btn gd-aim-confirm" data-act="weapon-confirm" data-ref="aimConfirm" hidden aria-label="Confirm placement">${uiIcon('check', 13)} PLACE</button>
+          <button type="button" class="gd-aim-btn gd-aim-cancel" data-act="weapon-cancel" data-ref="aimCancel" aria-label="Cancel placement">${uiIcon('close', 13)} CANCEL</button>
         </div>
 
         <div class="gd-turret-panel" data-ref="turretPanel" hidden></div>
@@ -893,7 +892,7 @@ export class UI {
               <span class="gd-run-howto-lbl">Perfect clear → 2 rewards</span>
             </div>
           </div>
-          <button type="button" class="gd-run-howto-close" data-act="dismiss-run-howto" aria-label="Dismiss tip">✕</button>
+          <button type="button" class="gd-run-howto-close" data-act="dismiss-run-howto" aria-label="Dismiss tip">${uiIcon('close', 13)}</button>
         </div>
 
         <div class="gd-dock gd-dock-minimal">
@@ -1373,7 +1372,7 @@ export class UI {
           ${maxBest > 0 ? `<span class="gd-chip gd-chip-best">${crownSvg(15, '#eab94e')}<span>R${fmt(maxBest)}</span><span class="gd-chip-label">BEST</span></span>` : ''}
         </div>
         <div class="gd-title-utils">
-          <button type="button" class="gd-util-btn" data-act="howto" aria-label="How to Play" title="How to Play">?</button>
+          <button type="button" class="gd-util-btn" data-act="howto" aria-label="How to Play" title="How to Play">${uiIcon('help', 20)}</button>
           <button type="button" class="gd-util-btn" data-act="settings-open" aria-label="Settings" title="Settings">${gearSvg(20)}</button>
         </div>
       </div>
@@ -1389,19 +1388,19 @@ export class UI {
         <button type="button" class="gd-btn gd-btn-primary gd-title-play" data-act="play">${playSvg(22, '#f5eedc')} PLAY</button>
         <div class="gd-title-subrow">
           <button type="button" class="gd-btn gd-btn-gold gd-title-meta" data-act="meta-open">
-            ${skullSvg(17, '#1f1c1a')} UPGRADES
+            ${uiIcon('meta', 17)} UPGRADES
             ${hasAffordable ? '<span class="gd-alert-dot" aria-label="Upgrades available">!</span>' : ''}
           </button>
           <button type="button" class="gd-btn gd-btn-gem gd-title-shop" data-act="shop-open">
-            ${gemSvg(16)} SHOP
+            ${uiIcon('shop', 16)} SHOP
           </button>
         </div>
         <div class="gd-title-subrow">
           <button type="button" class="gd-btn gd-btn-escape gd-title-escape" data-act="fun-modes-open">
-            ${runnerSvg(16)} MODES
+            ${uiIcon('modes', 16)} MODES
           </button>
           <button type="button" class="gd-btn gd-btn-ach gd-title-ach" data-act="achievements-open">
-            ${trophySvg(15)} AWARDS
+            ${uiIcon('trophy', 15)} AWARDS
             ${unclaimedAch > 0 ? `<span class="gd-alert-dot" aria-label="${unclaimedAch} rewards ready">${unclaimedAch}</span>` : ''}
           </button>
         </div>
@@ -1669,7 +1668,7 @@ export class UI {
       const b10 = w.buy10 || {};
       const bMax = w.buyMax || {};
       const mTier = Number(w.masteryTier) || 0;
-      const masteryBadge = mTier > 0 ? `<span class="gd-upg-mbadge gd-mtier-${mTier}">★M${mTier}</span>` : '';
+      const masteryBadge = mTier > 0 ? `<span class="gd-upg-mbadge gd-mtier-${mTier}">${uiIcon('star', 11)}M${mTier}</span>` : '';
       const statText = maxed
         ? `DMG <b>${fmtNum(w.dmgNow)}</b> · ${fmtNum(w.rateNow)}/s · MAXED`
         : `DMG <b>${fmtNum(w.dmgNow)}</b> → <b class="gd-upg-next">${fmtNum(w.dmgNext)}</b> · ${fmtNum(w.rateNow)}→${fmtNum(w.rateNext)}/s`;
@@ -1680,14 +1679,14 @@ export class UI {
         : Math.max(6, Math.min(100, Math.round(((lv - prevMilestoneLv) / Math.max(1, nextMilestoneLv - prevMilestoneLv)) * 100)));
       const milestoneLine = w.nextMastery
         ? `Next Lv${w.nextMastery.level}: <b>${esc(w.nextMastery.name)}</b>`
-        : '★ Grandmaster Mastery Unlocked';
+        : `${uiIcon('star', 12)} Grandmaster Mastery Unlocked`;
       const uniqueLine = w.uniqueDesc
-        ? `<div class="gd-upg-uniq ${w.uniqueUnlocked ? 'gd-upg-uniq-on' : ''}">${w.uniqueUnlocked ? '★ ' : ''}${esc(w.uniqueDesc)}</div>`
+        ? `<div class="gd-upg-uniq ${w.uniqueUnlocked ? 'gd-upg-uniq-on' : ''}">${w.uniqueUnlocked ? uiIcon('star', 12) + ' ' : ''}${esc(w.uniqueDesc)}</div>`
         : '';
       const comboLine = w.comboTag
         ? `<div class="gd-upg-combo">${esc(w.comboTag)}</div>`
         : '';
-      const mergeBadge = w.mergeUnlocked ? '<span class="gd-upg-merge-ok">MERGE✓</span>' : '';
+      const mergeBadge = w.mergeUnlocked ? `<span class="gd-upg-merge-ok">${uiIcon('check', 11)} MERGE</span>` : '';
       const x10Label = b10.levels > 0 && b10.levels < 10 ? `×${b10.levels}` : '×10';
       const maxLabel = bMax.affordable && bMax.levels > 0 ? `MAX (+${bMax.levels})` : 'MAX';
       return `
@@ -1846,7 +1845,7 @@ export class UI {
             </div>
           </div>
           ${allOwned
-            ? '<div class="gd-shop-owned-pill">✓ OWNED — Equip in runs subject to spots</div>'
+            ? `<div class="gd-shop-owned-pill">${uiIcon('check', 12)} OWNED — Equip in runs subject to spots</div>`
             : `<div class="gd-shop-actions">
                 <button type="button" class="gd-shop-btn gd-shop-btn-gem" data-act="shop-buy-bundle-gems" data-id="${esc(b.id)}" ${affordGems ? '' : 'disabled'}>
                   ${gemSvg(13)} ${fmt(b.gemCost)} GEMS
@@ -1874,7 +1873,7 @@ export class UI {
           <div class="gd-shop-mini-name">${esc(c.name)}</div>
           ${owned
             ? `<button type="button" class="gd-shop-btn ${equipped ? 'gd-shop-btn-equipped' : 'gd-shop-btn-equip'}" data-act="shop-equip-cosmetic" data-id="${esc(c.id)}">
-                ${equipped ? '✓ EQUIPPED' : 'EQUIP'}
+                ${equipped ? `${uiIcon('check', 12)} EQUIPPED` : 'EQUIP'}
               </button>`
             : `<button type="button" class="gd-shop-btn gd-shop-btn-gem" data-act="shop-buy-cosmetic" data-id="${esc(c.id)}" ${afford ? '' : 'disabled'}>
                 ${gemSvg(12)} ${fmt(c.gemCost)}
@@ -1978,7 +1977,7 @@ export class UI {
       const btnHtml = st.claimable
         ? `<button type="button" class="gd-ach-claim-btn" data-act="ach-claim" data-id="${esc(ach.id)}">CLAIM</button>`
         : st.claimed
-          ? '<span class="gd-ach-done">CLAIMED ✓</span>'
+          ? `<span class="gd-ach-done">${uiIcon('check', 12)} CLAIMED</span>`
           : `<span class="gd-ach-pct">${st.pct}%</span>`;
       return `
         <article class="gd-ach-card ${st.claimable ? 'gd-ach-ready' : st.claimed ? 'gd-ach-claimed' : ''}" data-ach-id="${esc(ach.id)}">
@@ -2031,7 +2030,7 @@ export class UI {
           <div class="gd-fun-daily-meta">
             <span class="gd-fun-daily-date">${esc(daily.dateStr)} · ${esc(daily.mapName)}</span>
             <div class="gd-fun-mods">${mods}</div>
-            ${clearedToday ? '<span class="gd-fun-done">✓ PLAYED TODAY</span>' : ''}
+            ${clearedToday ? `<span class="gd-fun-done">${uiIcon('check', 12)} PLAYED TODAY</span>` : ''}
           </div>`;
       }
       const statLine = m.id === 'escape'
@@ -2045,6 +2044,7 @@ export class UI {
         <article class="gd-fun-card" data-fun-id="${esc(m.id)}" style="border-left:4px solid ${esc(m.accent || '#d4a642')}">
           <div class="gd-fun-head">
             <div class="gd-fun-title-wrap">
+              ${funModeSvg(m.id, 18)}
               <h3 class="gd-fun-name">${esc(m.name)}</h3>
               <span class="gd-fun-tag">${esc(m.tag || 'MODE')}</span>
             </div>
@@ -2352,15 +2352,16 @@ export class UI {
       reasonText += ` · Pick ${pickIndex} of ${totalPicks}`;
     }
     const toneClass = perfectClear ? 'gd-perfect-banner gd-reward-reason' : (bossCleared ? 'gd-reward-reason gd-reason-boss' : 'gd-reward-reason');
+    const reasonIco = perfectClear ? rewardTypeSvg('perfect', 15) : (bossCleared ? rewardTypeSvg('boss', 15) : uiIcon('check', 14));
     const progHtml = `
       <div class="gd-reward-progress" aria-label="Run progress">
-        <span class="gd-prog-step gd-prog-done">Raid ${fmt(raid)} cleared ✓</span>
+        <span class="gd-prog-step gd-prog-done">${uiIcon('check', 11)} Raid ${fmt(raid)} cleared</span>
         <span class="gd-prog-arrow">→</span>
         <span class="gd-prog-step gd-prog-now">Reward${totalPicks > 1 ? ` ${pickIndex}/${totalPicks}` : ''}</span>
         <span class="gd-prog-arrow">→</span>
         <span class="gd-prog-step">Raid ${fmt(raid + 1)}</span>
       </div>`;
-    return `<div class="${toneClass}" data-ref="rewardReason">${esc(reasonText)}</div>${progHtml}`;
+    return `<div class="${toneClass}" data-ref="rewardReason">${reasonIco}<span>${esc(reasonText)}</span></div>${progHtml}`;
   }
 
   showStartBoons(opts = {}) {
@@ -2457,7 +2458,7 @@ export class UI {
       const active = gRank > 0 || wList.length > 0;
       const status = gRank > 0 ? `ALL R${gRank}${wList.length ? ` + ${wList.join(', ')}` : ''}` : (wList.length ? wList.join(', ') : 'Inactive');
       return `<div class="gd-combo-el-pill ${active ? 'gd-el-on' : ''}" style="border-color:${el.color}">
-        <span class="gd-guide-dot" style="background:${el.color}"></span>
+        ${elementSvg(el.id, 15)}
         <b>${esc(el.name)}</b><span>${esc(status)}</span>
       </div>`;
     }).join('');
@@ -2514,8 +2515,8 @@ export class UI {
     const doorHtml = doors.map((d, idx) => {
       const col = d.color || '#b8764a';
       const iconHtml = d.id === 'weapon'
-        ? weaponIconHtml({ id: 'ballista', kind: 'stream', color: col }, 'stream', col)
-        : relicSvg('volatile_burn', 40);
+        ? rewardTypeSvg('weapon', 40)
+        : rewardTypeSvg('boon', 40);
       const shortSub = d.id === 'weapon'
         ? 'Pick 1 of 3: new weapon, weapon level-up, or Ballista pierce.'
         : 'Pick 1 of 3: element powers, Keep HP, or Missile upgrades.';
@@ -2628,7 +2629,7 @@ export class UI {
         <div class="gd-modal-footer gd-draft-foot">
           ${rerollBtnHtml}
           <button type="button" class="gd-btn gd-btn-small gd-draft-skip" data-act="draft-skip">
-            Skip (+${fmt(skipFangs)} ${skullSvg(12, '#eab94e')})
+            ${uiIcon('skip', 13)} Skip (+${fmt(skipFangs)} ${skullSvg(12, '#eab94e')})
           </button>
         </div>
       </div>`);
@@ -2649,7 +2650,7 @@ export class UI {
           <span class="gd-event-tag">${esc(tag)}</span>
           <span class="gd-event-title">${esc(opt.title || '')}</span>
           <span class="gd-event-up">+ ${esc(opt.upside || '')}</span>
-          <span class="gd-event-down">${isRisk || (opt.downside && opt.downside !== 'No downside') ? '⚠ ' : ''}${esc(opt.downside || '')}</span>
+          <span class="gd-event-down">${isRisk || (opt.downside && opt.downside !== 'No downside') ? uiIcon('warn', 12) + ' ' : ''}${esc(opt.downside || '')}</span>
         </button>`;
     }).join('');
     this._showScreen('event', 'gd-screen-dim gd-event-screen', `
@@ -3189,10 +3190,13 @@ export class UI {
     if (this.el.aimConfirm) {
       this.el.aimConfirm.hidden = !pending;
       if (pending) {
-        const placeLbl = isMove
-          ? '✓ PLACE'
-          : (pOpts.cost != null ? `✓ PLACE · ${fmt(pOpts.cost)}c` : '✓ PLACE');
-        this._setText(this.el.aimConfirm, placeLbl);
+        const placeHtml = isMove
+          ? `${uiIcon('check', 13)} PLACE`
+          : (pOpts.cost != null ? `${uiIcon('check', 13)} PLACE · ${fmt(pOpts.cost)}c` : `${uiIcon('check', 13)} PLACE`);
+        if (this._lastAimConfirmHtml !== placeHtml) {
+          this._lastAimConfirmHtml = placeHtml;
+          this.el.aimConfirm.innerHTML = placeHtml;
+        }
       }
     }
     if (this.el.aimBarLabel) {
@@ -3340,7 +3344,7 @@ export class UI {
             ${t.biomeBonus ? '<span class="gd-biome-bonus">+MAP</span>' : ''}
           </span>
         </div>
-        <button type="button" class="gd-turret-close" data-act="turret-close" aria-label="Close turret panel">✕</button>
+        <button type="button" class="gd-turret-close" data-act="turret-close" aria-label="Close turret panel">${uiIcon('close', 13)}</button>
       </div>
       <div class="gd-turret-statline">
         <span><b>${fmtNum(t.damage)}</b> DMG</span>

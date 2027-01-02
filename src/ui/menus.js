@@ -878,6 +878,31 @@ export class UI {
         <div class="gd-turret-panel" data-ref="turretPanel" hidden></div>
         <div class="gd-hint" data-ref="hint" hidden></div>
 
+        <div class="gd-hero-controls" data-ref="heroControls" aria-label="Hero controls" hidden>
+          <div class="gd-hero-joy" data-ref="heroJoy" role="slider" aria-label="Move hero">
+            <div class="gd-hero-joy-ring"></div>
+            <div class="gd-hero-joy-knob" data-ref="heroJoyKnob"></div>
+          </div>
+          <div class="gd-hero-actions">
+            <button type="button" class="gd-hero-btn gd-hero-dash" data-ref="heroDash" aria-label="Dash">
+              <svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 18h10l6-6-4-4-5 5H5"/>
+                <path d="M4 11h5"/>
+                <path d="M3 15h4"/>
+              </svg>
+              <span class="gd-hero-cd" data-ref="heroDashCd"></span>
+            </button>
+            <button type="button" class="gd-hero-btn gd-hero-atk" data-ref="heroAtk" aria-label="Attack">
+              <svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 5l2 2-10 10-4 1 1-4L21 5z"/>
+                <path d="M7 17l4 4"/>
+                <path d="M5 23l3-3"/>
+                <path d="M12 6c4-1 8 1 10 5" stroke-width="2"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
         <div class="gd-dock gd-dock-minimal">
           <div class="gd-dock-build gd-dock-build-minimal">
             <button type="button" class="gd-start-wave gd-start-raid-pill" data-act="start-wave" data-ref="startWave">
@@ -943,6 +968,8 @@ export class UI {
       startWave: q('startWave'), startWaveSub: q('startWaveSub'),
       speedBtn: q('speedBtn'), counters: q('counters'), phaseChip: q('phaseChip'), comingVal: q('comingVal'), aliveVal: q('aliveVal'), killedVal: q('killedVal'), killedWrap: q('killedWrap'),
       minimapBox: q('minimapBox'), minimapCanvas: q('minimapCanvas'),
+      heroControls: q('heroControls'), heroJoy: q('heroJoy'), heroJoyKnob: q('heroJoyKnob'),
+      heroDash: q('heroDash'), heroDashCd: q('heroDashCd'), heroAtk: q('heroAtk'),
     };
 
     this._onClick = (e) => {
@@ -964,6 +991,84 @@ export class UI {
       const fy = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
       this.cb.onMinimapJump?.(fx, fy);
     };
+
+    // Hero virtual joystick (pointer capture for smooth touch + mouse drag)
+    if (this.el.heroJoy) {
+      let joyPid = null;
+      const maxR = 30;
+      const setKnob = (dx, dy) => {
+        if (this.el.heroJoyKnob) {
+          this.el.heroJoyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        }
+      };
+      const updateJoy = (ev) => {
+        const r = this.el.heroJoy.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        let dx = ev.clientX - cx;
+        let dy = ev.clientY - cy;
+        const d = Math.hypot(dx, dy);
+        if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+        setKnob(dx, dy);
+        this.cb.onHeroMove?.(dx / maxR, dy / maxR);
+      };
+      this.el.heroJoy.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        joyPid = ev.pointerId;
+        this.el.heroJoy.classList.add('gd-joy-active');
+        this.el.heroJoy.setPointerCapture?.(ev.pointerId);
+        updateJoy(ev);
+      });
+      this.el.heroJoy.addEventListener('pointermove', (ev) => {
+        if (joyPid !== ev.pointerId) return;
+        ev.preventDefault();
+        updateJoy(ev);
+      });
+      const endJoy = (ev) => {
+        if (joyPid !== ev.pointerId) return;
+        joyPid = null;
+        this.el.heroJoy.classList.remove('gd-joy-active');
+        setKnob(0, 0);
+        this.cb.onHeroMove?.(0, 0);
+      };
+      this.el.heroJoy.addEventListener('pointerup', endJoy);
+      this.el.heroJoy.addEventListener('pointercancel', endJoy);
+    }
+
+    // Hero Attack button (press & hold)
+    if (this.el.heroAtk) {
+      let atkPid = null;
+      this.el.heroAtk.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        atkPid = ev.pointerId;
+        this.el.heroAtk.classList.add('gd-hero-pressed');
+        this.el.heroAtk.setPointerCapture?.(ev.pointerId);
+        this.cb.onHeroAttack?.(true);
+      });
+      const endAtk = (ev) => {
+        if (atkPid !== ev.pointerId) return;
+        atkPid = null;
+        this.el.heroAtk.classList.remove('gd-hero-pressed');
+        this.cb.onHeroAttack?.(false);
+      };
+      this.el.heroAtk.addEventListener('pointerup', endAtk);
+      this.el.heroAtk.addEventListener('pointercancel', endAtk);
+    }
+
+    // Hero Dash button
+    if (this.el.heroDash) {
+      this.el.heroDash.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.el.heroDash.classList.add('gd-hero-pressed');
+        this.cb.onHeroDash?.();
+      });
+      const endDash = () => this.el.heroDash.classList.remove('gd-hero-pressed');
+      this.el.heroDash.addEventListener('pointerup', endDash);
+      this.el.heroDash.addEventListener('pointercancel', endDash);
+    }
     this.el.minimapCanvas.addEventListener('pointerdown', (ev) => {
       ev.stopPropagation();
       mapDragging = true;
@@ -1043,6 +1148,7 @@ export class UI {
     this.el.screen.innerHTML = html;
     this.el.screen.hidden = false;
     this.el.screen.scrollTop = 0;
+    if (this.el.heroControls) this.el.heroControls.hidden = true;
     this.cb.onModalChange?.(true);
   }
 
@@ -2096,15 +2202,36 @@ export class UI {
       </div>`);
   }
 
+  updateHeroControls(hero) {
+    if (!this.el.heroControls) return;
+    const canShow = !!hero && this.el.screen.hidden && this.el.pause.hidden && !this.el.hud.hidden;
+    this.el.heroControls.hidden = !canShow;
+    if (!hero) return;
+    const cd = Math.max(0, Number(hero.dashCd) || 0);
+    const maxCd = Math.max(0.1, Number(hero.dashMaxCd) || 1.05);
+    const pct = Math.round((cd / maxCd) * 100);
+    if (this.el.heroDash) {
+      this.el.heroDash.classList.toggle('gd-hero-cooling', cd > 0.04 || !hero.alive);
+    }
+    if (this.el.heroDashCd) {
+      this.el.heroDashCd.style.height = `${pct}%`;
+    }
+    if (this.el.heroAtk) {
+      this.el.heroAtk.classList.toggle('gd-hero-dead', !hero.alive);
+    }
+  }
+
   hideScreens() {
     this.el.screen.hidden = true;
     this.el.pause.hidden = true;
     this.hideDemoConfirm();
     this._screen = null;
+    if (this.el.heroControls && !this.el.hud.hidden) this.el.heroControls.hidden = false;
     this.cb.onModalChange?.(false);
   }
 
   showPause() {
+    if (this.el.heroControls) this.el.heroControls.hidden = true;
     const rawMech = String(this._hudState.mechanic || '').trim();
     let mechHtml = '';
     if (rawMech) {

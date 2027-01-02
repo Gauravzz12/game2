@@ -368,6 +368,70 @@ function allySkeletonSheet() {
   return c;
 }
 
+// Hero Warden: top-down/3/4 earthy hooded ranger-knight with bronze-gold trim
+// and a bone-steel glaive pointing RIGHT (+x) so facing reads clearly.
+function heroWardenCanvas() {
+  const c = mkCanvas(96, 96);
+  const ctx = c.getContext('2d');
+  ctx.scale(2, 2); // 48x48 logical
+  const cx = 24, cy = 24;
+  // Ground shadow
+  ell(ctx, cx, cy + 12, 11.5, 4.4, 'rgba(8,10,14,0.38)');
+  // Flowing muted cloak behind shoulders (left side since facing right)
+  poly(ctx, [
+    [cx - 3, cy - 8],
+    [cx - 14, cy - 5],
+    [cx - 16, cy + 6],
+    [cx - 10, cy + 11],
+    [cx + 1, cy + 8],
+  ], '#5b3a2e', OUTLINE, 1.8);
+  // Cloak highlight fold
+  poly(ctx, [
+    [cx - 5, cy - 4],
+    [cx - 12, cy - 1],
+    [cx - 11, cy + 5],
+    [cx - 4, cy + 4],
+  ], '#7a4f3d');
+  // Torso / iron-leather cuirass
+  ell(ctx, cx, cy + 2, 8.6, 8.0, '#3c4a46', OUTLINE, 1.8);
+  // Bronze-gold pauldrons
+  circ(ctx, cx - 2.5, cy - 5.2, 4.2, '#b98b3e', OUTLINE, 1.5);
+  circ(ctx, cx - 2.5, cy + 8.0, 4.0, '#b98b3e', OUTLINE, 1.5);
+  // Glaive haft + bone-steel crescent blade pointing RIGHT (+x)
+  ctx.save();
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 4.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - 5, cy + 6); ctx.lineTo(cx + 15, cy + 1); ctx.stroke();
+  ctx.strokeStyle = '#7c5a38';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(cx - 5, cy + 6); ctx.lineTo(cx + 15, cy + 1); ctx.stroke();
+  // Blade head
+  poly(ctx, [
+    [cx + 12, cy - 2.5],
+    [cx + 22.5, cy - 0.8],
+    [cx + 18.5, cy + 5.2],
+    [cx + 12.5, cy + 3.8],
+  ], '#ece4d0', OUTLINE, 1.4);
+  ctx.restore();
+  // Hooded head + gold circlet rim
+  circ(ctx, cx + 1.2, cy - 0.5, 6.8, '#2d3738', OUTLINE, 1.8);
+  circ(ctx, cx + 2.2, cy - 0.5, 5.2, '#d9b568', OUTLINE, 1.2);
+  // Hood cowl over back of head
+  ctx.beginPath();
+  ctx.arc(cx + 0.5, cy - 0.5, 6.9, Math.PI * 0.55, Math.PI * 1.48);
+  ctx.closePath();
+  ctx.fillStyle = '#4e352a';
+  ctx.fill();
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  // Bright bone-gold visor eyes pointing right
+  circ(ctx, cx + 4.4, cy - 2.1, 1.2, '#f6ebd0');
+  circ(ctx, cx + 4.4, cy + 1.1, 1.2, '#f6ebd0');
+  return c;
+}
+
 // ------------------------------------------------------------------ turrets
 // 72x72 canvas centered at (36,36).
 // Directed kinds point RIGHT (+x).
@@ -1953,6 +2017,9 @@ export function createTextures(scene, data) {
   }
   if (!scene.textures.exists('ally_skeleton')) {
     addSheet(scene, 'ally_skeleton', allySkeletonSheet(), 72, 88);
+  }
+  if (!scene.textures.exists('hero_warden')) {
+    addCanvas(scene, 'hero_warden', heroWardenCanvas());
   }
 
   const seenWeapon = new Set();

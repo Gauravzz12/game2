@@ -2077,7 +2077,6 @@ export class GraveyardGame {
     this.paused = false
     this.ui.hideStartBoons?.()
     this.sound.play('draftPick')
-    this.ui.toast(`Keepsake: ${ks.name} — ${ks.subtitle}`)
     this.refreshAbilities()
     this.updateGuidedHint()
     this.pushHUD()
@@ -5703,23 +5702,7 @@ export class GraveyardGame {
   }
 
   updateGuidedHint() {
-    if (this.state !== 'build' || this.demoMode || this.awaitingStartBoon || this.awaitingDoors || this.awaitingDraft || this.awaitingEvent) return
-    const step = Math.max(0, Math.floor(Number(this.save.tutorialStep) || 0))
-    if (step >= 4) return
-    if (step === 0) {
-      if (this.turrets.length >= 3) {
-        this.save.tutorialStep = 1
-        storeSave(this.save)
-      }
-    }
-    const curStep = Math.max(0, Math.floor(Number(this.save.tutorialStep) || 0))
-    if (curStep === 1 && this.wave === 0) {
-      this.ui.setHint('Tap any pre-placed weapon to move or aim it toward the channel')
-    } else if (curStep === 2 && this.wave === 0) {
-      this.ui.setHint('Tap START RAID 1 when ready! 0 leaks = 2 rewards')
-    } else if (curStep === 3 && this.wave >= 1) {
-      this.ui.setHint('Reposition your new weapons before starting the next raid')
-    }
+    this.ui.setHint('')
   }
 
   // ---------- Shop, Gems & Simulated Bundles ----------

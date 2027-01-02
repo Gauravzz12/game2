@@ -844,17 +844,6 @@ export class UI {
               <div class="gd-health-fill gd-health-fill-2" data-ref="healthFill2"></div>
               <span class="gd-health-text">${heartSvg(11)}<span data-ref="healthLabel2">E 100/100</span></span>
             </div>
-            <div class="gd-top-pill gd-spots-chip" data-ref="spotsChip" aria-label="Weapons deployed">
-              <span class="gd-spot-ico">${spotPinSvg(12, '#e8b84b')}</span>
-              <span data-ref="spotsVal">3/4</span>
-            </div>
-          </div>
-          <div class="gd-hud-counters" data-ref="counters" hidden>
-            <span class="gd-phase-chip" data-ref="phaseChip" data-tone="surge" hidden></span>
-            <span>COMING <b data-ref="comingVal">0</b></span>
-            <span>ALIVE <b data-ref="aliveVal">0</b></span>
-            <span class="gd-killed-wrap" data-ref="killedWrap">KILLED <b data-ref="killedVal">0</b></span>
-            <span class="gd-streak-chip" data-ref="streakBox" hidden><b data-ref="streakNum">0×</b><span class="gd-streak-tier" data-ref="streakTier"></span><span class="gd-streak-bonus" data-ref="streakBonus" hidden></span></span>
           </div>
           <div class="gd-hud-right">
             <button type="button" class="gd-ctl-btn gd-ctl-pause" data-act="pause" aria-label="Pause and menu">${pauseSvg(13)}</button>
@@ -864,31 +853,6 @@ export class UI {
           </div>
           <div class="gd-wave-progress" data-ref="waveProgress" hidden>
             <div class="gd-wave-progress-fill" data-ref="waveProgressFill"></div>
-          </div>
-        </div>
-
-        <div class="gd-hud-sub">
-          <div class="gd-sub-left">
-            <div class="gd-relic-bar" data-ref="relicBar" aria-label="Owned relics" hidden></div>
-            <div class="gd-sub-chip gd-meta-chip" data-ref="metaLine" hidden>
-              ${skullSvg(11, '#eab94e')}+<span data-ref="metaEarned">0</span>
-            </div>
-            <span class="gd-sub-chip gd-obj-chip" data-ref="objChip" hidden></span>
-            <span class="gd-sub-chip gd-mercy-chip" data-ref="mercyChip" hidden></span>
-            <span class="gd-sub-chip gd-overdrive-chip" data-ref="overdriveChip" hidden></span>
-            <span class="gd-sub-chip gd-weather-chip" data-ref="weatherChip" hidden></span>
-            <span class="gd-sub-chip gd-keepsake-chip" data-ref="keepsakeChip" hidden></span>
-            <span class="gd-sub-chip gd-heat-chip" data-ref="heatChip" hidden></span>
-            <button type="button" class="gd-sub-chip gd-combos-chip" data-act="build-combos" data-ref="buildComboBtn" hidden>COMBOS</button>
-          </div>
-          <div class="gd-sub-right">
-            <span class="gd-sub-chip gd-reward-preview-chip" data-ref="rewardPreview" title="Next cleared raid reward doors (0 leaks = 2 rewards)" hidden>
-              <span class="gd-rp-icons" data-ref="rewardPreviewIcons">${iconSvg('stream', '#b8764a')}${relicSvg('volatile_burn', 12)}</span>
-              <span data-ref="rewardPreviewText">NEXT: ARSENAL / BOONS</span>
-            </span>
-            <span class="gd-sub-chip gd-threat-chip" data-ref="threatChip" hidden></span>
-            <span class="gd-sub-chip gd-rem-chip" data-ref="remainingLine" hidden>${skullSvg(11, '#ef9c88')}<span data-ref="remaining">0</span></span>
-            <span class="gd-sub-chip gd-kills-chip">K:<span data-ref="kills">0</span></span>
           </div>
         </div>
 
@@ -922,15 +886,7 @@ export class UI {
           </div>
 
           <div class="gd-dock-battle gd-dock-battle-minimal">
-            <div class="gd-charge-wrap" data-ref="chargeWrap" title="Kills charge abilities faster when Missile Reload is unlocked" hidden>
-              <div class="gd-charge-bar"><div class="gd-charge-fill" data-ref="chargeFill"></div></div>
-              <span class="gd-charge-lbl" data-ref="chargeLbl">CHARGE 0%</span>
-            </div>
             <div class="gd-abilities" data-ref="abilities"></div>
-            <div class="gd-kills-compat" data-ref="killsBox" hidden>
-              <span data-ref="killsBattle">0</span>
-              <span data-ref="pctBattle">0%</span>
-            </div>
           </div>
         </div>
       </div>
@@ -2324,34 +2280,27 @@ export class UI {
     const patrons = Array.isArray(opts.patrons) ? opts.patrons : [];
     const mapName = opts.mapName || 'Mesa';
     const heatLevel = Number(opts.heatLevel) || 0;
-    const heatTag = heatLevel > 0 ? ` · HEAT ${heatLevel} (+${opts.heatCfg?.fangsPct || 0}% FANGS)` : '';
+    const heatTag = heatLevel > 0 ? ` · HEAT ${heatLevel}` : '';
     this.hideTurretPanel();
     this.clearToast();
     const cards = patrons.map((raw, idx) => {
       const c = raw || {};
       const color = c.color || '#b8764a';
+      const oneLine = String(c.subtitle || c.desc || '').split('·')[0].trim();
       return `
-        <button type="button" class="gd-draft-card gd-patron-card gd-draft-reveal" style="--card-idx:${idx}" data-act="start-boon-pick" data-id="${esc(c.id)}" data-rarity="rare">
-          <div class="gd-draft-stripe" style="background:${color}">
-            <span class="gd-draft-tag">${esc(c.tag || 'PATRON')}</span>
-            <span class="gd-draft-rarity gd-rarity-rare">STARTING BOON</span>
-          </div>
-          <div class="gd-draft-body">
-            <div class="gd-draft-icon" style="border-color:${color}">${draftIconHtml(c)}</div>
-            <div class="gd-draft-text">
-              <span class="gd-draft-title">${esc(c.title || 'Patron')}</span>
-              ${c.subtitle ? `<span class="gd-draft-subtitle">${esc(c.subtitle)}</span>` : ''}
-              <span class="gd-draft-desc">${esc(c.desc || '')}</span>
-            </div>
+        <button type="button" class="gd-draft-card gd-patron-card gd-card-showcase gd-draft-reveal" style="--card-idx:${idx};--card-col:${color}" data-act="start-boon-pick" data-id="${esc(c.id)}" data-rarity="rare">
+          <div class="gd-card-art" style="background:${color}22;border-color:${color}">${draftIconHtml(c)}</div>
+          <div class="gd-card-meta">
+            <span class="gd-draft-title">${esc(c.title || 'Patron')}</span>
+            <span class="gd-card-oneline">${esc(oneLine)}</span>
           </div>
         </button>`;
     }).join('');
     this._showScreen('start_boon', 'gd-screen-dim gd-draft-screen gd-start-boon-screen', `
       <div class="gd-panel gd-draft-modal gd-start-boon-modal">
         <div class="gd-draft-head gd-modal-head">
-          <div class="gd-event-kicker">${esc(mapName.toUpperCase())} · STEP 1/2${esc(heatTag)}</div>
-          <h2 class="gd-draft-heading">CHOOSE YOUR PATRON</h2>
-          <p class="gd-draft-sub">Pick 1 of 3 starting boons · Starter weapons are pre-placed on the mesa</p>
+          <div class="gd-event-kicker">${esc(mapName.toUpperCase())}${esc(heatTag)}</div>
+          <h2 class="gd-draft-heading">CHOOSE PATRON</h2>
         </div>
         <div class="gd-modal-body gd-draft-scroll">
           <div class="gd-draft-grid">${cards}</div>
@@ -2362,35 +2311,25 @@ export class UI {
   showKeepsakeChoice(opts = {}) {
     const keepsakes = Array.isArray(opts.keepsakes) ? opts.keepsakes : [];
     const mapName = opts.mapName || 'Mesa';
-    const patronName = opts.patron?.name || 'Patron';
-    const heatLevel = Number(opts.heatLevel) || 0;
-    const heatTag = heatLevel > 0 ? ` · HEAT ${heatLevel}` : '';
     this.hideTurretPanel();
     this.clearToast();
     const cards = keepsakes.map((ks, idx) => {
       const color = ks.color || '#c9a24b';
+      const oneLine = String(ks.subtitle || ks.desc || '').split('·')[0].trim();
       return `
-        <button type="button" class="gd-draft-card gd-keepsake-card gd-draft-reveal" style="--card-idx:${idx}" data-act="keepsake-pick" data-id="${esc(ks.id)}" data-rarity="epic">
-          <div class="gd-draft-stripe" style="background:${color}">
-            <span class="gd-draft-tag">${esc(ks.tag || 'KEEPSAKE')}</span>
-            <span class="gd-draft-rarity gd-rarity-epic">KEEPSAKE</span>
-          </div>
-          <div class="gd-draft-body">
-            <div class="gd-draft-icon" style="border-color:${color}">${draftIconHtml({ iconKey: ks.iconKey, color })}</div>
-            <div class="gd-draft-text">
-              <span class="gd-draft-title">${esc(ks.name || 'Keepsake')}</span>
-              <span class="gd-draft-subtitle">${esc(ks.subtitle || '')}</span>
-              <span class="gd-draft-desc">${esc(ks.desc || '')}</span>
-            </div>
+        <button type="button" class="gd-draft-card gd-keepsake-card gd-card-showcase gd-draft-reveal" style="--card-idx:${idx};--card-col:${color}" data-act="keepsake-pick" data-id="${esc(ks.id)}" data-rarity="epic">
+          <div class="gd-card-art" style="background:${color}22;border-color:${color}">${draftIconHtml({ iconKey: ks.iconKey, color })}</div>
+          <div class="gd-card-meta">
+            <span class="gd-draft-title">${esc(ks.name || 'Keepsake')}</span>
+            <span class="gd-card-oneline">${esc(oneLine)}</span>
           </div>
         </button>`;
     }).join('');
     this._showScreen('keepsake', 'gd-screen-dim gd-draft-screen gd-keepsake-screen', `
       <div class="gd-panel gd-draft-modal gd-start-boon-modal">
         <div class="gd-draft-head gd-modal-head">
-          <div class="gd-event-kicker">${esc(mapName.toUpperCase())} · STEP 2/2${esc(heatTag)}</div>
-          <h2 class="gd-draft-heading">CHOOSE A KEEPSAKE</h2>
-          <p class="gd-draft-sub">Patron: ${esc(patronName)} · Pick 1 of 3 run keepsakes</p>
+          <div class="gd-event-kicker">${esc(mapName.toUpperCase())}</div>
+          <h2 class="gd-draft-heading">CHOOSE KEEPSAKE</h2>
         </div>
         <div class="gd-modal-body gd-draft-scroll">
           <div class="gd-draft-grid">${cards}</div>
@@ -2703,40 +2642,13 @@ export class UI {
     if (this.el.spotsChip) this.el.spotsChip.classList.remove('gd-spots-full');
     this.el.hud.classList.add('gd-in-build');
     this.el.startWave.hidden = false;
-    this.el.waveProgress.hidden = true;
-    this.el.remainingLine.hidden = true;
+    if (this.el.waveProgress) this.el.waveProgress.hidden = true;
+    if (this.el.remainingLine) this.el.remainingLine.hidden = true;
     if (this.el.streakBox) this.el.streakBox.hidden = true;
   }
 
-  // Streak bonus: silent tiny +coins tick in HUD + brief chip color pulse.
-  // No center banner, no sound, never covers the map.
-  streakBonusTick(bonus, tier = 0) {
-    if (bonus > 0) {
-      if (this.el.coinTick) {
-        this._setText(this.el.coinTick, `+${fmt(bonus)}c`);
-        this.el.coinTick.hidden = false;
-        this.el.coinTick.classList.remove('gd-coin-tick-show');
-        void this.el.coinTick.offsetWidth;
-        this.el.coinTick.classList.add('gd-coin-tick-show');
-        clearTimeout(this._coinTickTimer);
-        this._coinTickTimer = setTimeout(() => { if (this.el.coinTick) this.el.coinTick.hidden = true; }, 1600);
-      }
-      if (this.el.streakBonus) {
-        this._setText(this.el.streakBonus, ` +${fmt(bonus)}c`);
-        this.el.streakBonus.hidden = false;
-        clearTimeout(this._streakBonusTimer);
-        this._streakBonusTimer = setTimeout(() => { if (this.el.streakBonus) this.el.streakBonus.hidden = true; }, 1800);
-      }
-    }
-    if (this.el.streakTier && tier > 0) {
-      this._setText(this.el.streakTier, ` T${tier}`);
-    }
-    if (this.el.streakBox) {
-      this.el.streakBox.classList.remove('gd-streak-pulse');
-      void this.el.streakBox.offsetWidth;
-      this.el.streakBox.classList.add('gd-streak-pulse');
-    }
-  }
+  // Streak bonus: kept silent in simplified HUD (no gameplay clutter).
+  streakBonusTick() {}
 
   // Leak feedback: aggregated tiny -HP tick by the heart + pill pulse.
   // No center toast, no per-leak spam, never covers counters/map.
@@ -2813,12 +2725,12 @@ export class UI {
       }
     }
     if (s.kills != null) {
-      this._setText(this.el.kills, fmt(s.kills));
-      this._setText(this.el.killsBattle, fmt(s.kills));
+      if (this.el.kills) this._setText(this.el.kills, fmt(s.kills));
+      if (this.el.killsBattle) this._setText(this.el.killsBattle, fmt(s.kills));
     }
-    if (s.metaEarned != null) {
+    if (s.metaEarned != null && this.el.metaLine) {
       this.el.metaLine.hidden = !(Number(s.metaEarned) > 0);
-      this._setText(this.el.metaEarned, fmt(s.metaEarned));
+      if (this.el.metaEarned) this._setText(this.el.metaEarned, fmt(s.metaEarned));
     }
     if (s.usedSpots != null || s.maxSpots != null) {
       this._updateSpotsChip(this._hudState.usedSpots, this._hudState.maxSpots);
@@ -2924,8 +2836,8 @@ export class UI {
       this.el.startWave.hidden = !inBuild;
       this.el.hud.classList.toggle('gd-in-build', inBuild);
       this.el.hud.classList.toggle('gd-in-battle', inBattle);
-      this.el.remainingLine.hidden = !inBattle;
-      this.el.waveProgress.hidden = !inBattle;
+      if (this.el.remainingLine) this.el.remainingLine.hidden = !inBattle;
+      if (this.el.waveProgress) this.el.waveProgress.hidden = !inBattle;
       if (this.el.rewardPreview) {
         const rp = this._hudState.nextRewardPreview;
         this.el.rewardPreview.hidden = !inBuild || !rp;
@@ -2972,20 +2884,17 @@ export class UI {
     }
 
     if (s.remaining != null || s.coming != null || s.alive != null) {
-      this.el.remainingLine.hidden = true;
+      if (this.el.remainingLine) this.el.remainingLine.hidden = true;
       if (this.el.counters) {
-        this.el.counters.hidden = !inBattle;
-        this._setText(this.el.comingVal, fmtK(this._hudState.coming));
-        this._setText(this.el.aliveVal, fmtK(this._hudState.alive));
-        this._setText(this.el.killedVal, fmtK(this._hudState.kills));
+        this.el.counters.hidden = true;
       }
     }
 
     if (s.waveProgress != null) {
       const wp = Math.max(0, Math.min(1, Number(s.waveProgress) || 0));
       const pw = `${Math.round(wp * 1000) / 10}%`;
-      if (this.el.waveProgressFill.style.width !== pw) this.el.waveProgressFill.style.width = pw;
-      this._setText(this.el.pctBattle, `${Math.round(wp * 100)}%`);
+      if (this.el.waveProgressFill && this.el.waveProgressFill.style.width !== pw) this.el.waveProgressFill.style.width = pw;
+      if (this.el.pctBattle) this._setText(this.el.pctBattle, `${Math.round(wp * 100)}%`);
     }
 
     if (s.streak != null || s.kills != null || s.state != null) {
@@ -3236,48 +3145,20 @@ export class UI {
     this.cb.onSelectWeapon?.(id);
   }
 
-  showAbilities(abilities = [], cooldowns = {}, armedId = null, abilityCharge = 0, opts = {}) {
+  showAbilities(abilities = [], cooldowns = {}, armedId = null) {
     this._abilities = Array.isArray(abilities) ? abilities : [];
     this._cooldowns = cooldowns || {};
     this._armedId = armedId ?? null;
-    const onlyFixedMissile = !!opts?.missileFixedCd
-      && this._abilities.length > 0
-      && this._abilities.every((a) => a.id === 'missile');
-    if (this.el.chargeFill && this.el.chargeLbl) {
-      const wrap = this.el.chargeFill.closest('.gd-charge-wrap');
-      if (wrap) {
-        wrap.classList.toggle('gd-charge-fixed', onlyFixedMissile);
-        wrap.hidden = onlyFixedMissile;
-      }
-      if (onlyFixedMissile) {
-        const cdSec = Math.round(Number(this._abilities[0]?.cooldown) || 35);
-        if (this.el.chargeFill.style.width !== '0%') this.el.chargeFill.style.width = '0%';
-        this._setText(this.el.chargeLbl, `MISSILE · FIXED ${cdSec}s CD`);
-      } else {
-        const pct = Math.max(0, Math.min(100, Math.round((Number(abilityCharge) || 0) * 100)));
-        const w = `${pct}%`;
-        if (this.el.chargeFill.style.width !== w) this.el.chargeFill.style.width = w;
-        this._setText(this.el.chargeLbl, `KILL CHARGE ${pct}%`);
-      }
-    }
     const sig = this._abilities.map((a) => a.id).join('|');
     if (sig !== this._abilitySig) {
       this._abilitySig = sig;
-      this.el.abilities.innerHTML =
-        `<button type="button" class="gd-auto-btn ${this._autoAbilities ? 'gd-auto-on' : ''}" data-act="auto-toggle" aria-pressed="${this._autoAbilities ? 'true' : 'false'}" title="Auto-cast ready skills">AUTO</button>` +
-        this._abilities.map((a) => `
+      this.el.abilities.innerHTML = this._abilities.map((a) => `
         <button type="button" class="gd-ability gd-ab-${esc(a.kind || 'missile')}" data-act="ability" data-id="${esc(a.id)}"
-          title="${esc([a.name, a.desc].filter(Boolean).join(' — '))}" aria-label="${esc(a.name || a.id)}">
+          title="${esc(a.name || a.id)}" aria-label="${esc(a.name || a.id)}">
           <span class="gd-ability-icon">${iconSvg(a.kind, a.color)}</span>
-          <span class="gd-ability-name">${esc(ABILITY_SHORT[a.id] || (a.name || a.id).split(' ').pop())}</span>
           <span class="gd-ability-cd"></span>
           <span class="gd-ability-cd-text"></span>
         </button>`).join('');
-    }
-    const autoBtn = this.el.abilities.querySelector('.gd-auto-btn');
-    if (autoBtn) {
-      autoBtn.classList.toggle('gd-auto-on', this._autoAbilities);
-      autoBtn.setAttribute('aria-pressed', this._autoAbilities ? 'true' : 'false');
     }
     for (const btn of this.el.abilities.querySelectorAll('.gd-ability')) {
       const a = this._abilities.find((x) => String(x.id) === btn.dataset.id);

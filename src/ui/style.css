@@ -1844,11 +1844,11 @@
 
 .gd-ability {
   position: relative;
-  width: 54px;
-  height: 54px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   border: 2.5px solid var(--slate-btn-line);
-  border-radius: 14px;
+  border-radius: 50%;
   background: var(--slate-hud);
   color: var(--cream);
   overflow: hidden;
@@ -1858,21 +1858,9 @@
     0 4px 0 #0a1016;
 }
 .gd-ability:active { transform: translateY(2px); box-shadow: 0 2px 0 #0a1016; }
-.gd-ability-icon { position: absolute; inset: 5px 9px 15px; }
+.gd-ability-icon { position: absolute; inset: 9px; }
 .gd-ability-icon svg { display: block; width: 100%; height: 100%; }
-.gd-ability-name {
-  position: absolute;
-  left: 1px;
-  right: 1px;
-  bottom: 2px;
-  font-size: 8.5px;
-  font-weight: 900;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-  text-align: center;
-  text-shadow: 0 1px 0 var(--ink);
-  white-space: nowrap;
-}
+.gd-ability-name { display: none; }
 .gd-ability-cd {
   position: absolute;
   left: 0;
@@ -3948,4 +3936,56 @@
 .gd-rep-duo {
   background: #332333;
   color: #ecd8ec;
+}
+
+/* ---------- Unit 1/5: Showcase Cards (big art, color wash, 1 short line) ---------- */
+.gd-card-showcase {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #231e18;
+  border: 2.5px solid var(--card-col, #8b6f4e);
+  border-radius: 12px;
+  text-align: left;
+  box-shadow: 0 4px 0 #0e0b08;
+}
+.gd-card-showcase .gd-card-art {
+  width: 60px;
+  height: 60px;
+  flex: 0 0 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--card-col, #8b6f4e);
+  border-radius: 10px;
+  padding: 6px;
+}
+.gd-card-showcase .gd-card-art svg {
+  width: 44px;
+  height: 44px;
+  display: block;
+}
+.gd-card-showcase .gd-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.gd-card-showcase .gd-draft-title {
+  font-size: 16px;
+  font-weight: 900;
+  color: #f5eedc;
+  letter-spacing: 0.02em;
+}
+.gd-card-showcase .gd-card-oneline {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #d7c7ad;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

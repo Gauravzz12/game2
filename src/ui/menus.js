@@ -856,9 +856,15 @@ export class UI {
         </div>
 
         <div class="gd-banner" data-ref="banner" data-tone="wave" role="status" aria-live="polite" hidden>
-          <div class="gd-banner-title" data-ref="bannerTitle"></div>
-          <div class="gd-banner-sub" data-ref="bannerSub" hidden></div>
+          <div class="gd-banner-row">
+            <span class="gd-banner-ico" data-ref="bannerIcon"></span>
+            <div class="gd-banner-text">
+              <div class="gd-banner-title" data-ref="bannerTitle"></div>
+              <div class="gd-banner-sub" data-ref="bannerSub" hidden></div>
+            </div>
+          </div>
         </div>
+        <div class="gd-edge-pulse" data-ref="edgePulse" hidden></div>
 
         <div class="gd-minimap-box" data-ref="minimapBox" hidden>
           <canvas class="gd-minimap-canvas" data-ref="minimapCanvas" width="192" height="108"></canvas>
@@ -953,7 +959,8 @@ export class UI {
       wave: q('wave'), remainingLine: q('remainingLine'), remaining: q('remaining'),
       streakBox: q('streakBox'), streakNum: q('streakNum'), streakTier: q('streakTier'), streakBonus: q('streakBonus'), coinTick: q('coinTick'),
       killsBox: q('killsBox'), killsBattle: q('killsBattle'), pctBattle: q('pctBattle'),
-      banner: q('banner'), bannerTitle: q('bannerTitle'), bannerSub: q('bannerSub'),
+      banner: q('banner'), bannerIcon: q('bannerIcon'), bannerTitle: q('bannerTitle'), bannerSub: q('bannerSub'),
+      edgePulse: q('edgePulse'),
       abilities: q('abilities'), chargeWrap: q('chargeWrap'), chargeFill: q('chargeFill'), chargeLbl: q('chargeLbl'),
       aimBar: q('aimBar'), aimBarLabel: q('aimBarLabel'), aimConfirm: q('aimConfirm'), turretPanel: q('turretPanel'), hint: q('hint'),
       runHowto: q('runHowto'),
@@ -1277,6 +1284,7 @@ export class UI {
   _pickWithAnim(btn, fn) {
     if (!btn || this._pickingCard) { fn?.(); return; }
     this._pickingCard = true;
+    this.cb.onUiSfx?.('pick');
     btn.classList.add('gd-card-picked');
     const grid = btn.closest('.gd-draft-grid, .gd-doors-grid');
     if (grid) {
@@ -2814,9 +2822,11 @@ export class UI {
       this.el.hpTick.classList.add('gd-hp-tick-show');
     }
     if (this.el.healthBox) {
-      this.el.healthBox.classList.remove('gd-hp-pulse');
+      this.el.healthBox.classList.remove('gd-hp-pulse', 'gd-hp-shake');
       void this.el.healthBox.offsetWidth;
-      this.el.healthBox.classList.add('gd-hp-pulse');
+      this.el.healthBox.classList.add('gd-hp-pulse', 'gd-hp-shake');
+      clearTimeout(this._hpShakeTimer);
+      this._hpShakeTimer = setTimeout(() => this.el.healthBox?.classList.remove('gd-hp-shake'), 320);
     }
     clearTimeout(this._leakTickTimer);
     this._leakTickTimer = setTimeout(() => {
@@ -2825,11 +2835,35 @@ export class UI {
     }, 1400);
   }
 
+  pulseEdge(tone = 'surge') {
+    const el = this.el?.edgePulse;
+    if (!el) return;
+    el.dataset.tone = tone;
+    el.classList.remove('gd-edge-pulse-on');
+    el.hidden = false;
+    void el.offsetWidth;
+    el.classList.add('gd-edge-pulse-on');
+    clearTimeout(this._edgePulseTimer);
+    this._edgePulseTimer = setTimeout(() => {
+      el.classList.remove('gd-edge-pulse-on');
+      el.hidden = true;
+    }, 760);
+  }
+
   showBanner(title, sub = '', tone = 'wave') {
     const el = this.el.banner;
     if (!el || !title) return;
-    const safeTone = ['wave', 'boss', 'win'].includes(tone) ? tone : 'wave';
+    const safeTone = ['wave', 'surge', 'boss', 'win'].includes(tone) ? tone : 'wave';
     el.dataset.tone = safeTone;
+    if (this.el.bannerIcon) {
+      this.el.bannerIcon.innerHTML = safeTone === 'boss'
+        ? uiIcon('boss', 28)
+        : safeTone === 'surge'
+          ? uiIcon('surge', 26)
+          : safeTone === 'win'
+            ? rewardTypeSvg('perfect', 26)
+            : uiIcon('raid', 26);
+    }
     this._setText(this.el.bannerTitle, title);
     const hasSub = Boolean(sub);
     this.el.bannerSub.hidden = !hasSub;
@@ -2843,7 +2877,7 @@ export class UI {
     this._bannerTimer = setTimeout(() => {
       el.classList.remove('gd-banner-show');
       el.hidden = true;
-    }, 1100);
+    }, 1450);
   }
 
   _updateSpotsChip(used, max) {
@@ -2986,6 +3020,9 @@ export class UI {
       this.el.startWave.hidden = !inBuild;
       this.el.hud.classList.toggle('gd-in-build', inBuild);
       this.el.hud.classList.toggle('gd-in-battle', inBattle);
+      const hpNow = Number(this._hudState.health);
+      const hpMax = Math.max(1, Number(this._hudState.maxHealth) || 100);
+      this.el.hud.classList.toggle('gd-low-hp-edge', inBattle && Number.isFinite(hpNow) && hpNow > 0 && hpNow <= hpMax * 0.30);
       if (this.el.remainingLine) this.el.remainingLine.hidden = !inBattle;
       if (this.el.waveProgress) this.el.waveProgress.hidden = !inBattle;
       if (this.el.rewardPreview) {

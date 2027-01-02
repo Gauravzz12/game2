@@ -331,6 +331,10 @@ export class GraveyardGame {
       onEscapeRestart: () => this.startEscape(this.escape?.mapId || 'boot-hill'),
       onFunModesOpen: () => this.openFunModes(),
       onFunModeStart: (modeId, opts) => this.startFunMode(modeId, opts),
+      onUiSfx: (kind) => {
+        if (kind === 'pick') this.sound.play('upgrade')
+        else if (kind === 'banner') this.sound.play('click')
+      },
       onModalChange: (open) => {
         if (this.state === 'battle') {
           if (open && !this.paused) {
@@ -3111,11 +3115,11 @@ export class GraveyardGame {
     this.sound.play('horn')
     if (this.plan.boss) this.sound.play('boss')
     this.sound.startMusic(this.plan.boss ? 'boss' : 'battle')
-    const baseSub = this.plan.event === 'elite-surge' ? 'ELITE SURGE — HEAVY BRANCH + BONUS ELITE FANGS'
-      : this.plan.event === 'golden-rush' ? 'GOLDEN SURGE — CATCH GOLD GOBLINS FOR BIG COINS'
-      : (this.plan.eliteChance > 0 ? `+${this.plan.armorBonus} ARMOR · ${Math.round(this.plan.eliteChance * 100)}% ELITES` : 'HOLD THE MESA!')
-    const sub = modNote ? `${baseSub} · ${modNote}` : baseSub
-    this.ui.showBanner?.(`RAID ${this.wave}`, sub, 'wave')
+    const baseSub = this.plan.event === 'elite-surge' ? 'SURGE'
+      : this.plan.event === 'golden-rush' ? 'GOLD'
+      : (this.plan.boss ? 'HEAVY' : (this.plan.eliteChance > 0 ? 'ELITES' : ''))
+    const sub = modNote ? (baseSub ? `${baseSub} · ${modNote}` : modNote) : baseSub
+    this.ui.showBanner?.(`RAID ${this.wave}`, sub, this.plan.event === 'elite-surge' ? 'surge' : 'wave')
     // NO pre-fill: enemies ONLY enter from spawn gates at map edges and
     // visibly flow in / through forks. Solid river comes from spawn rate.
     this.branchCounts = {}
@@ -6630,6 +6634,8 @@ export class GraveyardGame {
         this.raidPhase = phase
         if (phase.tone === 'surge' || phase.tone === 'elite' || phase.tone === 'final') {
           this.sound.play('surgeDrum')
+          this.ui.showBanner?.(phase.tone === 'final' ? 'FINAL SURGE' : 'SURGE', 'INCOMING', 'surge')
+          this.ui.pulseEdge?.('surge')
         }
         this.pushHUD()
       }
@@ -6673,6 +6679,12 @@ export class GraveyardGame {
         if (isBoss || isMini) {
           const kind = isBoss ? 'boss' : 'mini'
           this.decorateBoss(e, kind)
+          if (isBoss && !this._bossWarned) {
+            this._bossWarned = true
+            this.sound.play('boss')
+            this.ui.showBanner?.('Something big approaches', '', 'boss')
+            this.ui.pulseEdge?.('boss')
+          }
           // Escort swarm from the same gate, before AND after in the
           // stream, so the boss is always inside the river — never alone.
           this.spawnEscort(e.edgeId, isBoss ? 220 : 120)

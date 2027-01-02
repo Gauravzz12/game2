@@ -6378,12 +6378,12 @@ export class GraveyardGame {
     const route = edge?.pts || this.map.routes?.[0] || [[0, 0], [this.worldW, this.worldH / 2]]
     this.spawnCounts = this.spawnCounts || {}
     if (edgeId) this.spawnCounts[edgeId] = (this.spawnCounts[edgeId] || 0) + 1
-    this.riverLaneIdx = (this.riverLaneIdx || 0) + 1
-    const baseLane = RIVER_LANES[this.riverLaneIdx % RIVER_LANES.length]
-    const laneFrac = clamp(baseLane + (Math.random() - 0.5) * 0.05, -0.94, 0.94)
+    this.riverLaneIdx = ((this.riverLaneIdx || 0) + 7) % RIVER_LANES.length
+    const baseLane = RIVER_LANES[this.riverLaneIdx]
+    const laneFrac = clamp(baseLane + (Math.random() - 0.5) * 0.06, -0.94, 0.94)
     // Gate mouth: arc-length 0 is offscreen at the gate; small stagger so
-    // packs pour in as a stream, never materialise mid-map.
-    const spawnS = Math.random() * 20
+    // packs pour in as a continuous river, never materialising mid-map.
+    const spawnS = Math.random() * 14
     const startPos = edge ? this.sampleEdge(edge, spawnS, laneFrac) : null
     const sx = startPos ? startPos.x : route[0][0]
     const sy = startPos ? startPos.y : route[0][1]
@@ -6414,13 +6414,14 @@ export class GraveyardGame {
         if (!elite) elite = avail[0]
       }
     }
-    // Smaller dense horde patches (~36% smaller than old 0.85 -> ~4-5px on phone),
-    // while elites, brutes, splitters, and bosses stay visibly larger.
+    // Readable goblin bodies (~8-11px at 390px phone width) packed shoulder-to-shoulder
+    // into a solid channel river, with heavies/elites/bosses proportionally larger.
     const isHeavy = def.behavior === 'brute' || def.behavior === 'splitter' || def.behavior === 'boss'
-    const scaleFactor = elite ? 0.78 : isHeavy ? 0.76 : 0.54
+    const scaleFactor = elite ? 1.06 : isHeavy ? 1.02 : 0.82
     const baseScale = (def.scale || 1) * scaleFactor * (elite ? elite.scaleMul : 1)
     sprite.setScale(baseScale)
-    sprite.setFrame(Math.floor(Math.random() * 4))
+    const initFrame = Math.floor(Math.random() * 4)
+    sprite.setFrame(initFrame)
     const hordeHex = this.map?.palette?.horde || '#f5f1e2'
     const variantTint = variantTintPre
     let patchTint
@@ -6456,7 +6457,7 @@ export class GraveyardGame {
       burrowed: false, burrowTimer: def.behavior === 'burrower' ? (2.2 + Math.random() * 1.4) : 0,
       dead: false, golden: false,
       flashing: false, flashUntil: 0,
-      _animPaused: false, _flipX: false, _tintKey: 'patch', _patchTint: patchTint,
+      _animPaused: false, _flipX: false, _frame: initFrame, _tintKey: 'patch', _patchTint: patchTint,
     }
     if (def.behavior === 'ghost') sprite.setAlpha(0.68)
     else sprite.setAlpha(1)
@@ -6500,8 +6501,8 @@ export class GraveyardGame {
     e._patchTint = style.tint
     e.sprite.setTint(style.tint)
     e._tintKey = 'patch'
-    const power = 1 + Math.min(0.9, Math.max(0, (this.wave || 1) - 3) * 0.06)
-    e.sprite.setScale((kind === 'boss' ? 2.7 : 1.8) * power)
+    const power = 1 + Math.min(0.8, Math.max(0, (this.wave || 1) - 3) * 0.05)
+    e.sprite.setScale((kind === 'boss' ? 2.35 : 1.65) * power)
     this.addRing(e.x, e.y, kind === 'boss' ? 90 : 62, style.tint, 0.5, 5)
     return e
   }
@@ -6529,7 +6530,8 @@ export class GraveyardGame {
     this.spawnTimer -= dt
     const routes = this.map.routes || []
     if (!routes.length) return
-    while (this.spawnTimer <= 0 && this.spawnLeft > 0) {
+    let spawnedThisTick = 0
+    while (this.spawnTimer <= 0 && this.spawnLeft > 0 && spawnedThisTick < 48) {
       if (this.enemies.length >= maxAlive) break
       const spawnedNow = this.plan.total - this.spawnLeft
       const phaseFrac = spawnedNow / Math.max(1, this.plan.total)
@@ -6541,11 +6543,12 @@ export class GraveyardGame {
         }
         this.pushHUD()
       }
-      // Spawn dense mini-squads across ALL routes simultaneously for wall-to-wall horde rivers!
-      const pack = Math.min(this.spawnLeft, 120, maxAlive - this.enemies.length)
+      // Continuous wall-to-wall micro-rows across all river lanes (no 3s clump gaps!)
+      const pack = Math.min(this.spawnLeft, 6, maxAlive - this.enemies.length, 48 - spawnedThisTick)
       if (pack <= 0) break
-      const effInterval = this.plan.interval / Math.max(0.35, phase.rateMul || 1)
+      const effInterval = this.plan.interval / Math.max(0.5, phase.rateMul || 1)
       this.spawnTimer += effInterval * pack
+      spawnedThisTick += pack
       for (let p = 0; p < pack && this.spawnLeft > 0; p++) {
         if (this.enemies.length >= maxAlive) break
         this.spawnLeft--
@@ -6782,6 +6785,8 @@ export class GraveyardGame {
         this.leakEnemy(e); continue
       }
       e.sprite.setPosition(e.x, e.y)
+      const gf = ((this.time * 9 + e.jostlePhase * 2) | 0) & 3
+      if (gf !== e._frame) { e._frame = gf; e.sprite.setFrame(gf) }
       if (!e.flashing) {
         let tintKey = 'patch'
         let tintCol = e._patchTint || 0xffffff

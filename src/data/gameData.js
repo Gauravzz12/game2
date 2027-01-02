@@ -2612,21 +2612,20 @@ export function wavePlan(map, raid) {
   let eliteChance;
 
   if (r === 1) {
-    total = Math.round(920 * (1 + tier * 0.05));
-    spawnWindow = 24;
-    hpMul = 0.26 * (1 + tier * 0.10);
-    rewardMul = 0.11;
-    speedMul = 0.98 + tier * 0.025;
+    total = Math.round(1350 * (1 + tier * 0.05));
+    spawnWindow = 22;
+    hpMul = 0.145 * (1 + tier * 0.10);
+    rewardMul = 0.078;
+    speedMul = 0.96 + tier * 0.025;
     armorBonus = 0;
     eliteChance = 0;
   } else if (r === 2) {
-    // Gentler R2: survivable-ish even without upgrades (leaks heavily, not instant 0% wipe),
-    // clean clear with Lv2-3 upgrades or 4th spot Cannon.
-    total = Math.round(1080 * (1 + tier * 0.04));
-    spawnWindow = 25;
-    hpMul = 0.30 * (1 + tier * 0.12);
-    rewardMul = 0.072;
-    speedMul = 1.00 + tier * 0.025;
+    // Gentler R2: survivable-ish even without upgrades, clean clear with upgrades/hero/pierce.
+    total = Math.round(1480 * (1 + tier * 0.04));
+    spawnWindow = 24;
+    hpMul = 0.175 * (1 + tier * 0.12);
+    rewardMul = 0.054;
+    speedMul = 0.98 + tier * 0.025;
     armorBonus = 0;
     eliteChance = 0.015;
   } else if (r === 3) {
@@ -2718,10 +2717,10 @@ export function wavePlan(map, raid) {
 // ---------------------------------------------------------------------------
 
 export const RAID_PHASES = [
-  { id: 'opening', start: 0.00, end: 0.22, rateMul: 1.00, eliteMul: 0.90, bias: null,     label: '',             tone: 'calm' },
-  { id: 'lull1',   start: 0.22, end: 0.30, rateMul: 0.45, eliteMul: 0.60, bias: null,     label: 'LULL',         tone: 'lull' },
+  { id: 'opening', start: 0.00, end: 0.22, rateMul: 1.45, eliteMul: 0.90, bias: null,     label: '',             tone: 'calm' },
+  { id: 'lull1',   start: 0.22, end: 0.30, rateMul: 0.78, eliteMul: 0.60, bias: null,     label: 'LULL',         tone: 'lull' },
   { id: 'surge1',  start: 0.30, end: 0.56, rateMul: 1.55, eliteMul: 1.15, bias: 'swarm',  label: 'SURGE!',       tone: 'surge' },
-  { id: 'lull2',   start: 0.56, end: 0.63, rateMul: 0.42, eliteMul: 0.70, bias: null,     label: 'LULL',         tone: 'lull' },
+  { id: 'lull2',   start: 0.56, end: 0.63, rateMul: 0.75, eliteMul: 0.70, bias: null,     label: 'LULL',         tone: 'lull' },
   { id: 'elite',   start: 0.63, end: 0.84, rateMul: 1.38, eliteMul: 2.10, bias: 'heavy',  label: 'ELITE SPIKE!', tone: 'elite' },
   { id: 'final',   start: 0.84, end: 1.01, rateMul: 1.72, eliteMul: 1.50, bias: 'swarm',  label: 'FINAL SURGE!', tone: 'final' },
 ];

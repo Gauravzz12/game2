@@ -1362,12 +1362,12 @@
   text-transform: uppercase;
   color: var(--gold);
 }
-.gd-banner.gd-banner-show { animation: gd-banner-pop 1.45s cubic-bezier(0.22, 1.24, 0.36, 1) both; }
+.gd-banner.gd-banner-show { animation: gd-banner-pop 1.85s cubic-bezier(0.22, 1.24, 0.36, 1) both; }
 @keyframes gd-banner-pop {
   0% { opacity: 0; transform: translate(-50%, -66%) scale(0.72); }
-  14% { opacity: 1; transform: translate(-50%, -50%) scale(1.07); }
-  22% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1.07); }
+  19% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   100% { opacity: 0; transform: translate(-50%, -42%) scale(0.93); }
 }
 
@@ -2681,7 +2681,7 @@
 .gd-in-battle .gd-kills-chip,.gd-in-battle .gd-spots-chip,.gd-in-build .gd-kills-chip{display:none}
 .gd-in-build .gd-sub-right{flex-wrap:nowrap;max-width:100%}
 .gd-in-battle .gd-coins-chip{display:none}
-.gd-banner{transform:scale(.72);transform-origin:top center}
+.gd-banner{transform-origin:center center}
 @media (max-width:560px){
   .gd-hud-counters{position:absolute;top:calc(40px + var(--safe-t));left:50%;transform:translateX(-50%);background:rgba(13,22,30,.90);border:1.5px solid var(--slate-line);border-radius:7px;padding:2px 8px;pointer-events:none;z-index:6}
   .gd-in-battle .gd-hud-sub{top:calc(68px + var(--safe-t))}

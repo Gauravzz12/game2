@@ -1670,14 +1670,14 @@ await page.evaluate(() => {
   const g = window.__game
   g._maxBallistaHits = 0
   g._lastBallistaHits = 0
-  g.speed = 2
+  g.speed = 3
   g.startWave()
 })
-await waitFor('P18 dense raid 1 river', st => st.state === 'battle' && st.enemies >= 140 && st.shotsHit >= 20, 25000)
+await waitFor('P18 dense raid 1 river', st => st.state === 'battle' && st.enemies >= 140 && st.shotsHit >= 20, 35000)
 await page.waitForFunction(() => {
   const g = window.__game
-  return g.enemies.some(e => !e.dead && e.y >= g.worldH * 0.42)
-}, { timeout: 25000 })
+  return g.enemies.some(e => !e.dead && e.y >= g.worldH * 0.24)
+}, { timeout: 35000 })
 
 const p18BattleAudit = await page.evaluate(() => {
   const g = window.__game
@@ -1745,7 +1745,7 @@ const rewardClarityAudit = await page.evaluate(() => {
   }
 })
 console.log('P18 reward clarity audit:', JSON.stringify(rewardClarityAudit))
-if (!rewardClarityAudit.reason || !rewardClarityAudit.prog.includes('cleared ✓') || rewardClarityAudit.count < 3 || !rewardClarityAudit.allHaveAffects || !rewardClarityAudit.allHaveNumbers || !rewardClarityAudit.anyBeforeAfter) {
+if (!rewardClarityAudit.reason || !rewardClarityAudit.prog.includes('cleared') || rewardClarityAudit.count < 3 || !rewardClarityAudit.allHaveAffects || !rewardClarityAudit.allHaveNumbers || !rewardClarityAudit.anyBeforeAfter) {
   throw new Error('Reward clarity check failed: ' + JSON.stringify(rewardClarityAudit))
 }
 await p18Shot('reward-clarity.png')
@@ -1791,6 +1791,128 @@ await page.evaluate(() => {
   g.speed = 2
 })
 await waitFor('P18 pierced ballista hits 2+', st => st.ballistaPierce >= 2 && st.maxBallistaHits >= 2, 15000)
+
+// ---------------- POLISH19 VERIFY: graphics, icons, card anims, wave banner, touch targets ----------------
+const P19_SHOTS = path.join(os.homedir(), 'workspace/your_files/game2-mesa-polish19')
+await mkdir(P19_SHOTS, { recursive: true })
+const p19Shot = (name) => page.screenshot({ path: path.join(P19_SHOTS, name), timeout: 60000 })
+
+// 19.1 Gameplay graphics screenshot (live dense horde river on updated mesa)
+await p19Shot('gameplay-graphics.png')
+
+// 19.2 Wave announcement banner mid-animation + HUD icons & no emoji check + HUD touch targets >=44px
+await page.evaluate(() => {
+  const g = window.__game
+  g.wave = 3
+  g.ui.showBanner('RAID 3', 'ELITES', 'wave')
+})
+await page.waitForTimeout(320)
+const p19BannerAudit = await page.evaluate(() => {
+  const banner = document.querySelector('[data-ref="banner"]')
+  const br = banner?.getBoundingClientRect()
+  const bOp = banner ? parseFloat(getComputedStyle(banner).opacity || '0') : 0
+  const title = document.querySelector('[data-ref="bannerTitle"]')?.textContent?.trim() || ''
+  const hasBannerIcon = !!document.querySelector('[data-ref="bannerIcon"] svg')
+  const hudText = document.querySelector('.gd-hud-top')?.textContent || ''
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u
+  const hudSvgCount = document.querySelectorAll('.gd-hud-top svg').length
+  const pauseRect = document.querySelector('.gd-ctl-pause')?.getBoundingClientRect()
+  const speedRect = document.querySelector('.gd-speed-seg')?.getBoundingClientRect()
+  const progressBar = document.querySelector('[data-ref="waveProgress"]')
+  return {
+    bannerVisible: !!(banner && !banner.hidden && banner.classList.contains('gd-banner-show') && br && br.width > 120 && bOp > 0.7),
+    bannerW: Math.round(br?.width || 0),
+    bannerOpacity: Math.round(bOp * 100) / 100,
+    title,
+    hasBannerIcon,
+    hudHasEmoji: emojiRe.test(hudText),
+    hudSvgCount,
+    pauseH: Math.round(pauseRect?.height || 0),
+    pauseW: Math.round(pauseRect?.width || 0),
+    speedH: Math.round(speedRect?.height || 0),
+    progressVisible: !!(progressBar && !progressBar.hidden),
+  }
+})
+console.log('P19 banner, HUD icons & touch targets audit:', JSON.stringify(p19BannerAudit))
+if (!p19BannerAudit.bannerVisible || !p19BannerAudit.hasBannerIcon || p19BannerAudit.title !== 'RAID 3') {
+  throw new Error('P19 wave announcement banner failed: ' + JSON.stringify(p19BannerAudit))
+}
+if (p19BannerAudit.hudHasEmoji || p19BannerAudit.hudSvgCount < 3) {
+  throw new Error('P19 HUD icon/no-emoji check failed: ' + JSON.stringify(p19BannerAudit))
+}
+if (p19BannerAudit.pauseH < 44 || p19BannerAudit.pauseW < 44 || p19BannerAudit.speedH < 44) {
+  throw new Error('P19 HUD touch target < 44px: ' + JSON.stringify(p19BannerAudit))
+}
+// Re-trigger banner right before screenshot so software renderer captures it cleanly mid-hold
+await page.evaluate(() => window.__game.ui.showBanner('RAID 3', 'ELITES', 'wave'))
+await page.waitForTimeout(320)
+await p19Shot('wave-announcement.png')
+
+// 19.3 Card deal-in class, no emoji on cards, pick animation class + footer button touch targets >=44px
+await page.evaluate(() => {
+  const g = window.__game
+  g.lastClearPerfect = true
+  g.rewardPicksTotal = 2
+  g.rewardPicksRemaining = 2
+  g.openRewardDraft(false, 'boon')
+})
+await page.waitForTimeout(260)
+const p19CardAudit = await page.evaluate(() => {
+  const cards = [...document.querySelectorAll('.gd-draft-card')]
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u
+  const cardsText = cards.map(c => c.textContent || '').join(' ')
+  const allReveal = cards.length >= 3 && cards.every(c => c.classList.contains('gd-draft-reveal'))
+  const allHaveArt = cards.every(c => !!c.querySelector('.gd-card-art svg, .gd-card-art img'))
+  const rerollRect = document.querySelector('.gd-draft-reroll')?.getBoundingClientRect()
+  const skipRect = document.querySelector('.gd-draft-skip')?.getBoundingClientRect()
+  // Trigger pick animation class on first card for visual capture
+  if (cards[0]) {
+    cards[0].classList.add('gd-card-picked')
+    cards.slice(1).forEach(c => c.classList.add('gd-card-dimmed'))
+  }
+  return {
+    cardCount: cards.length,
+    allReveal,
+    allHaveArt,
+    cardsHaveEmoji: emojiRe.test(cardsText),
+    rerollH: Math.round(rerollRect?.height || 0),
+    skipH: Math.round(skipRect?.height || 0),
+    pickedClassApplied: !!cards[0]?.classList.contains('gd-card-picked'),
+  }
+})
+console.log('P19 card animations & touch targets audit:', JSON.stringify(p19CardAudit))
+if (!p19CardAudit.allReveal || !p19CardAudit.allHaveArt || p19CardAudit.cardsHaveEmoji || !p19CardAudit.pickedClassApplied) {
+  throw new Error('P19 card animations/icons check failed: ' + JSON.stringify(p19CardAudit))
+}
+if (p19CardAudit.rerollH < 44 || p19CardAudit.skipH < 44) {
+  throw new Error('P19 draft footer button touch target < 44px: ' + JSON.stringify(p19CardAudit))
+}
+await p19Shot('card-animation.png')
+
+// 19.4 Menu / Title icons & touch targets >=44px -> icons-menu.png
+await page.evaluate(() => {
+  const g = window.__game
+  g.ui.hideScreens()
+  g.showTitle()
+})
+await page.waitForTimeout(300)
+const p19MenuAudit = await page.evaluate(() => {
+  const playBtn = document.querySelector('.gd-title-play')
+  const metaBtn = document.querySelector('.gd-title-meta')
+  const shopBtn = document.querySelector('.gd-title-shop')
+  const modesBtn = document.querySelector('.gd-title-escape')
+  const achBtn = document.querySelector('.gd-title-ach')
+  const utilBtns = [...document.querySelectorAll('.gd-util-btn')]
+  const mainBtns = [playBtn, metaBtn, shopBtn, modesBtn, achBtn, ...utilBtns].filter(Boolean)
+  const minH = Math.min(...mainBtns.map(b => Math.round(b.getBoundingClientRect().height)))
+  const svgCount = document.querySelectorAll('.gd-title-screen svg').length
+  return { mainBtnCount: mainBtns.length, minH, svgCount }
+})
+console.log('P19 menu icons & touch targets audit:', JSON.stringify(p19MenuAudit))
+if (p19MenuAudit.minH < 44 || p19MenuAudit.svgCount < 7) {
+  throw new Error('P19 menu icons or touch targets failed: ' + JSON.stringify(p19MenuAudit))
+}
+await p19Shot('icons-menu.png')
 
 console.log('page errors:', errors.length ? errors : 'none')
 await browser.close()

@@ -2883,7 +2883,7 @@ export class UI {
     this._bannerTimer = setTimeout(() => {
       el.classList.remove('gd-banner-show');
       el.hidden = true;
-    }, 1450);
+    }, 1850);
   }
 
   _updateSpotsChip(used, max) {

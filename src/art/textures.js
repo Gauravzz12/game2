@@ -247,31 +247,40 @@ function behaviorOf(enemy) {
 // dark outline. Reads at ~14px on phone; horde = solid colored river first.
 function drawEnemyFrame(ctx, ox, behavior, frame, tint, id, opts) {
   // Readable goblin figure (Orc Problem / Goblin Mode style): distinct head,
-  // pointed ears, body blob, marching feet, and subtle dark ink edge so
-  // shoulder-to-shoulder hordes read as dense living figures, not specks.
-  const bob = [0, -1.4, 0, -1.4][frame];
-  const sway = [-0.9, 0, 0.9, 0][frame];
-  const lStride = [1.8, 0, -1.6, 0][frame];
-  const rStride = [-1.6, 0, 1.8, 0][frame];
+  // pointed ears, body blob, expressive marching gait, and crisp dark ink outline
+  // + top-rim highlight so shoulder-to-shoulder hordes pop against dark channels.
+  const bob = [0, -1.9, 0, -1.9][frame];
+  const sway = [-1.15, 0, 1.15, 0][frame];
+  const lStride = [2.2, 0.2, -1.9, -0.2][frame];
+  const rStride = [-1.9, -0.2, 2.2, 0.2][frame];
+  const earDip = [0.6, -0.5, 0.6, -0.5][frame];
   const cx = ox + 18 + sway;
-  const big = behavior === 'boss' ? 1.38 : behavior === 'brute' ? 1.22 : 1;
+  const big = behavior === 'boss' ? 1.42 : behavior === 'brute' ? 1.24 : 1;
   const body = opts?.body || null;
-  const edge = 'rgba(14, 18, 26, 0.62)';
+  const bodyFill = body || '#f2eee2';
+  const bodyShade = shade(bodyFill, -0.11);
+  const bodyHi = shade(bodyFill, 0.14);
+  const edge = '#10141c';
   ctx.save();
-  // Ground contact shadow
-  ell(ctx, cx, 33.4, 5.4 * big, 1.9 * big, 'rgba(8,10,16,0.28)');
-  // Marching feet
-  ell(ctx, cx - 2.6 * big, 31.6 + lStride * 0.7, 2.0 * big, 1.5 * big, body || '#dcd6c8', edge, 0.9);
-  ell(ctx, cx + 2.6 * big, 31.6 + rStride * 0.7, 2.0 * big, 1.5 * big, body || '#dcd6c8', edge, 0.9);
+  // Ground contact shadow (crisp flat ellipse)
+  ell(ctx, cx, 33.8, 5.8 * big, 2.1 * big, 'rgba(6,8,14,0.44)');
+  // Marching feet with alternating stride
+  ell(ctx, cx - 2.8 * big, 31.6 + lStride * 0.8, 2.1 * big, 1.6 * big, bodyShade, edge, 1.15);
+  ell(ctx, cx + 2.8 * big, 31.6 + rStride * 0.8, 2.1 * big, 1.6 * big, bodyShade, edge, 1.15);
+  // Swinging stub arms for clear walk gait
+  ell(ctx, cx - 5.6 * big, 25.8 + bob - lStride * 0.45, 1.7 * big, 2.4 * big, bodyShade, edge, 1.0);
+  ell(ctx, cx + 5.6 * big, 25.8 + bob - rStride * 0.45, 1.7 * big, 2.4 * big, bodyShade, edge, 1.0);
   // Pointed ears
-  poly(ctx, [[cx - 4.2 * big, 18.2 + bob], [cx - 9.6 * big, 13.4 + bob], [cx - 3.0 * big, 21.8 + bob]], body || '#e8e4da', edge, 1.0);
-  poly(ctx, [[cx + 4.2 * big, 18.2 + bob], [cx + 9.6 * big, 13.4 + bob], [cx + 3.0 * big, 21.8 + bob]], body || '#e8e4da', edge, 1.0);
-  // Body + Head with crisp subtle outline
-  ell(ctx, cx, 26.2 + bob, 6.0 * big, 5.3 * big, body || '#f2eee2', edge, 1.05);
-  circ(ctx, cx, 18.2 + bob, 5.1 * big, body || '#ffffff', edge, 1.1);
+  poly(ctx, [[cx - 4.2 * big, 18.2 + bob], [cx - 9.8 * big, 13.0 + bob + earDip], [cx - 3.0 * big, 21.8 + bob]], bodyFill, edge, 1.25);
+  poly(ctx, [[cx + 4.2 * big, 18.2 + bob], [cx + 9.8 * big, 13.0 + bob + earDip], [cx + 3.0 * big, 21.8 + bob]], bodyFill, edge, 1.25);
+  // Body + lower shade crescent + Head with crisp ink outline & sunlit crown highlight
+  ell(ctx, cx, 26.2 + bob, 6.0 * big, 5.3 * big, bodyFill, edge, 1.35);
+  ell(ctx, cx, 28.0 + bob, 4.8 * big, 2.6 * big, bodyShade);
+  circ(ctx, cx, 18.2 + bob, 5.1 * big, body || '#ffffff', edge, 1.4);
+  arcStroke(ctx, cx, 18.2 + bob, 3.8 * big, Math.PI * 1.15, Math.PI * 1.85, bodyHi, 1.3);
   // Tiny dark eye dots so faces read at 8-11px on phone
-  circ(ctx, cx - 1.8 * big, 18.4 + bob, 0.85 * big, '#1a1e26');
-  circ(ctx, cx + 1.8 * big, 18.4 + bob, 0.85 * big, '#1a1e26');
+  circ(ctx, cx - 1.8 * big, 18.4 + bob, 0.9 * big, '#12161e');
+  circ(ctx, cx + 1.8 * big, 18.4 + bob, 0.9 * big, '#12161e');
   // Per-map marking: crisp accessory so each map's river reads distinct.
   if (opts?.mark && opts?.markType) {
     const m = opts.mark;
@@ -409,11 +418,14 @@ function turretBase(ctx, cx, cy, kind, accent) {
     beam: { rim: '#927e5a', deck: '#5e4a32', deckHi: '#7c6242', bolt: BRASS_LIGHT },
   }[kind] || { rim: STONE, deck: WOOD, deckHi: WOOD_LIGHT, bolt: accent || IRON_LIGHT };
 
-  shadow(ctx, cx, cy + 25, 27, 6.5, 0.34);
+  // Grounded contact shadow (two-step flat shadow anchors turret firmly on mesa)
+  shadow(ctx, cx, cy + 25.5, 29.5, 8.2, 0.34);
+  shadow(ctx, cx, cy + 24.5, 22.0, 5.2, 0.28);
 
   if (kind === 'quake' || kind === 'nova' || kind === 'coral') {
     drawBaseOct(ctx, cx, cy + 3, 29, shade(theme.rim, -0.18), OUTLINE, 2.5);
     drawBaseOct(ctx, cx, cy, 29, theme.rim, OUTLINE, 2.5);
+    arcStroke(ctx, cx, cy, 26.8, Math.PI * 1.12, Math.PI * 1.88, shade(theme.rim, 0.16), 2.0);
     drawBaseOct(ctx, cx, cy, 23, theme.deck, OUTLINE, 2);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
@@ -424,6 +436,7 @@ function turretBase(ctx, cx, cy, kind, accent) {
 
   circ(ctx, cx, cy + 2.5, 28, shade(theme.rim, -0.18), OUTLINE, 2.5);
   circ(ctx, cx, cy, 28, theme.rim, OUTLINE, 2.5);
+  arcStroke(ctx, cx, cy, 26.4, Math.PI * 1.12, Math.PI * 1.88, shade(theme.rim, 0.18), 2.1);
   circ(ctx, cx, cy, 23.2, shade(theme.rim, 0.06), STONE_DARK, 1.4);
   // deck planks inside clipping circle
   ctx.save();
@@ -3290,9 +3303,17 @@ function drawMesaKeep(ctx, x, y, biome, pal, opts = {}) {
   line(ctx, x - 9, y + 16, x + 9, y + 16, '#3b3f42', 2);
   circ(ctx, x + 4.5, y + 20, 1.8, BRASS_LIGHT, OUTLINE, 0.9);
 
-  // Flanking flat warm window slits (NO glow halo)
-  rrect(ctx, x - 20, y - 10, 6, 10, 1.5, '#f2cb68', OUTLINE, 1.4);
-  rrect(ctx, x + 14, y - 10, 6, 10, 1.5, '#f2cb68', OUTLINE, 1.4);
+  // Flanking flat warm window slits with stone sills & mullions (NO glow halo)
+  const winCol = damage >= 2 ? '#261e18' : '#f2cb68';
+  const winHi = damage >= 2 ? '#3a2c22' : '#fff0b8';
+  for (const wx of [x - 20, x + 14]) {
+    rrect(ctx, wx - 1, y + 0, 8, 2.5, 1, '#847f70', OUTLINE, 1);
+    rrect(ctx, wx, y - 10, 6, 10, 1.5, winCol, OUTLINE, 1.4);
+    ctx.fillStyle = winHi;
+    ctx.fillRect(wx + 1, y - 9, 2, 4);
+    line(ctx, wx + 3, y - 9.5, wx + 3, y - 0.5, OUTLINE, 1.0);
+    line(ctx, wx + 0.5, y - 5, wx + 5.5, y - 5, OUTLINE, 1.0);
+  }
 
   // Stone parapet overhang + merlons
   rrect(ctx, x - 32, y - 28, 64, 10, 2, '#d0cbb5', OUTLINE, 2);
@@ -3306,8 +3327,10 @@ function drawMesaKeep(ctx, x, y, biome, pal, opts = {}) {
   rrect(ctx, x - 20, y - 50, 40, 24, 2, '#c6c1aa', OUTLINE, 2);
   ctx.fillStyle = '#9e9984';
   ctx.fillRect(x + 6, y - 49, 13, 22);
-  rrect(ctx, x - 11, y - 43, 5.5, 9, 1.2, '#f2cb68', OUTLINE, 1.3);
-  rrect(ctx, x + 5.5, y - 43, 5.5, 9, 1.2, '#f2cb68', OUTLINE, 1.3);
+  for (const wx of [x - 11, x + 5.5]) {
+    rrect(ctx, wx, y - 43, 5.5, 9, 1.2, winCol, OUTLINE, 1.3);
+    line(ctx, wx + 2.75, y - 42.5, wx + 2.75, y - 34.5, OUTLINE, 0.9);
+  }
 
   // Biome-adaptive conical roof with crisp flat facet highlight
   poly(ctx, [[x - 26, y - 48], [x, y - 82], [x + 26, y - 48]], kt.roof, OUTLINE, 2.2);
@@ -3320,10 +3343,13 @@ function drawMesaKeep(ctx, x, y, biome, pal, opts = {}) {
   for (const bx of [-24, -12, 12, 24]) line(ctx, x + bx, y - 21, x + bx, y + 27, 'rgba(70,64,50,0.35)', 1.1);
   for (const sgn of [-1, 1]) {
     poly(ctx, [[x + sgn * 28, y + 28], [x + sgn * 36, y + 28], [x + sgn * 28, y - 6]], '#a39d88', OUTLINE, 1.6);
-    // hanging banner on each flank
-    rrect(ctx, x + sgn * 44 - 5, y - 2, 10, 22, 1.5, kt.pennant, OUTLINE, 1.4);
-    poly(ctx, [[x + sgn * 44 - 5, y + 20], [x + sgn * 44 + 5, y + 20], [x + sgn * 44, y + 27]], kt.pennant, OUTLINE, 1.4);
-    circ(ctx, x + sgn * 44, y + 7, 2.6, '#f2cb68', OUTLINE, 1);
+    // hanging heraldic banner on each flank with crossbar rod & gold trim
+    const bx = x + sgn * 44;
+    line(ctx, bx - 7, y - 3, bx + 7, y - 3, '#3b2b1a', 2.4);
+    rrect(ctx, bx - 5.5, y - 2, 11, 22, 1.5, kt.pennant, OUTLINE, 1.4);
+    poly(ctx, [[bx - 5.5, y + 20], [bx + 5.5, y + 20], [bx, y + 28]], kt.pennant, OUTLINE, 1.4);
+    poly(ctx, [[bx - 3.2, y + 4], [bx, y + 10], [bx + 3.2, y + 4], [bx, y + 7]], '#f2cb68');
+    line(ctx, bx - 4, y + 16, bx + 4, y + 16, '#f2cb68', 1.4);
   }
   if (tier >= 1) { // gold trim + roof finials
     line(ctx, x - 32, y - 28, x + 32, y - 28, '#e2bc5a', 3);
@@ -3343,12 +3369,14 @@ function drawMesaKeep(ctx, x, y, biome, pal, opts = {}) {
     ell(ctx, x + 16, y + 18, 13, 8, 'rgba(30,20,14,0.5)');
     ell(ctx, x - 20, y - 2, 9, 13, 'rgba(30,20,14,0.4)');
   }
-  if (damage >= 2) { // broken merlon, dark windows, ember cracks
+  if (damage >= 2) { // broken merlon, dark windows, ember cracks, fallen rubble
     rrect(ctx, x - 16, y - 31, 9, 5, 1, '#6e695a', OUTLINE, 1.4);
-    rrect(ctx, x - 20, y - 10, 6, 10, 1.5, '#241c14', OUTLINE, 1.4);
     line(ctx, x - 6, y + 24, x + 2, y + 10, '#e07830', 2.2);
     line(ctx, x + 2, y + 10, x - 2, y - 2, '#f0a040', 1.8);
     ell(ctx, x, y - 52, 16, 7, 'rgba(24,16,10,0.55)');
+    // fallen masonry rubble at keep base
+    poly(ctx, [[x - 34, y + 29], [x - 28, y + 24], [x - 22, y + 30]], '#8b8672', OUTLINE, 1.3);
+    poly(ctx, [[x + 22, y + 30], [x + 29, y + 25], [x + 35, y + 30]], '#787362', OUTLINE, 1.3);
   }
 
   // Tiny flagpole + biome-adaptive pennant
@@ -3953,12 +3981,30 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   }
   pmCtx.globalCompositeOperation = 'source-over';
 
-  // -- Plateau Top: bright inner flat tone + subtle biome surface texture + crisp rim band & top highlight
+  // -- Plateau Top: bright inner flat tone + subtle terrace elevation contour + biome surface texture + crisp rim band & top highlight
   const innerMask = mesaErodeMask(platMask, Math.round(11 * SS), SW, SH);
+  const terraceMask = mesaErodeMask(platMask, Math.round(28 * SS), SW, SH);
   const platTop = mkCanvas(SW, SH);
   const ptCtx = platTop.getContext('2d');
   ptCtx.fillStyle = pal.topInner || shade(pal.wall, 0.14);
   ptCtx.fillRect(0, 0, SW, SH);
+
+  // Subtle inner stepped mesa terrace (gives wide plateaus layered elevation without hurting placement clarity)
+  const terraceHi = mesaTintMask(terraceMask, shade(pal.topInner || pal.wall, 0.06), SW, SH);
+  const terraceRim = mkCanvas(SW, SH);
+  const trCtx = terraceRim.getContext('2d');
+  trCtx.drawImage(terraceMask, 0, Math.round(3 * SS));
+  trCtx.globalCompositeOperation = 'destination-out';
+  trCtx.drawImage(terraceMask, 0, 0);
+  trCtx.globalCompositeOperation = 'source-in';
+  trCtx.fillStyle = shade(pal.wall, -0.14);
+  trCtx.fillRect(0, 0, SW, SH);
+  ptCtx.save();
+  ptCtx.globalAlpha = 0.72;
+  ptCtx.drawImage(terraceHi, 0, 0);
+  ptCtx.globalAlpha = 0.34;
+  ptCtx.drawImage(terraceRim, 0, 0);
+  ptCtx.restore();
 
   // Subtle biome surface variation strictly inside mesa interiors (supersampled crisp)
   ptCtx.save();
@@ -4011,8 +4057,35 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   ptCtx.drawImage(platMask, 0, 0);
   ptCtx.globalCompositeOperation = 'source-over';
 
-  // -- Layer 2: Soft stepped drop shadow into channel (zero gradients)
+  // -- Layer 2: Channel depth (lighter stepped bank edges + darker center trench) & drop shadow (zero gradients)
   const CLIFF_H = Math.round((terrainType === 'islands' ? 18 : terrainType === 'forest' ? 22 : terrainType === 'icelake' ? 28 : terrainType === 'city' ? 38 : 44) * SS);
+  // Flat stepped bank-edge bands hugging the channel shoreline so the river reads with real recessed depth
+  const bankOuterMask = mesaDilateMask(platMask, Math.round(20 * SS), SW, SH);
+  const bankOuterTint = mesaTintMask(bankOuterMask, pal.pathEdge || shade(pal.path, 0.06), SW, SH);
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  ctx.drawImage(bankOuterTint, 0, Math.round(CLIFF_H * 0.45));
+  const bankInnerMask = mesaDilateMask(platMask, Math.round(9 * SS), SW, SH);
+  const bankInnerTint = mesaTintMask(bankInnerMask, shade(pal.pathEdge || pal.path, 0.05), SW, SH);
+  ctx.globalAlpha = 0.50;
+  ctx.drawImage(bankInnerTint, 0, Math.round(CLIFF_H * 0.62));
+  ctx.restore();
+  // Deeper center trench line down the middle of each channel
+  ctx.save();
+  ctx.scale(SS, SS);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = shade(pal.path, -0.05);
+  for (const spline of allSplines) {
+    if (!spline || spline.length < 2) continue;
+    ctx.lineWidth = Math.max(18, (m.channelW || CHANNEL_BASE_W) * 0.34);
+    ctx.beginPath();
+    ctx.moveTo(spline[0].x, spline[0].y);
+    for (let i = 1; i < spline.length; i++) ctx.lineTo(spline[i].x, spline[i].y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
   if (terrainType === 'islands') {
     // Crisp flat coastal shallow-water & pale seafoam ring around every island
     const shoalMask = mesaDilateMask(platMask, Math.round(14 * SS), SW, SH);
@@ -4061,12 +4134,15 @@ function drawMesaMapTexture(scene, map, opts = {}) {
   crCtx.drawImage(mesaStrataBand(platMask, yBand2, CLIFF_H, band2Col, SW, SH), 0, 0);
   crCtx.drawImage(mesaStrataBand(platMask, yBand3, CLIFF_H, band3Col, SW, SH), 0, 0);
 
-  // Thin dark strata terrace seams between bands
+  // Thin dark strata terrace seams + subtle sunlit ledge highlights between bands
   crCtx.save();
-  crCtx.globalAlpha = 0.42;
-  crCtx.drawImage(mesaShiftBand(platMask, yBand2 + Math.round(2.5 * SS), yBand2, seamCol, SW, SH), 0, 0);
-  crCtx.drawImage(mesaShiftBand(platMask, yBand3 + Math.round(2.5 * SS), yBand3, seamCol, SW, SH), 0, 0);
-  crCtx.globalAlpha = 0.68;
+  crCtx.globalAlpha = 0.46;
+  crCtx.drawImage(mesaShiftBand(platMask, yBand2 + Math.round(2.6 * SS), yBand2, seamCol, SW, SH), 0, 0);
+  crCtx.drawImage(mesaShiftBand(platMask, yBand3 + Math.round(2.6 * SS), yBand3, seamCol, SW, SH), 0, 0);
+  crCtx.globalAlpha = 0.18;
+  crCtx.drawImage(mesaShiftBand(platMask, yBand2, Math.max(1, yBand2 - Math.round(2.2 * SS)), '#fff6dc', SW, SH), 0, 0);
+  crCtx.drawImage(mesaShiftBand(platMask, yBand3, Math.max(1, yBand3 - Math.round(2.0 * SS)), '#fff6dc', SW, SH), 0, 0);
+  crCtx.globalAlpha = 0.72;
   crCtx.drawImage(mesaShiftBand(platMask, CLIFF_H, yFoot, footCol, SW, SH), 0, 0);
   crCtx.restore();
 

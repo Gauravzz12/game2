@@ -43,6 +43,8 @@
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
+  /* Subtle flat translucent viewport vignette frame (zero gradients, zero per-frame cost) */
+  box-shadow: inset 0 0 0 6px rgba(10, 14, 20, 0.24), inset 0 0 42px rgba(6, 10, 16, 0.32);
 }
 
 #ui *, #ui *::before, #ui *::after { box-sizing: border-box; }

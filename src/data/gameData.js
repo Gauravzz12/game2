@@ -1515,10 +1515,10 @@ export const WEAPONS = [
     id: 'ballista', name: 'Ballista', shortName: 'Ballista', kind: 'stream', aimMode: 'fixed',
     biome: 'graveyard', biomeNative: false, cost: 50, maxPlaced: 4, unlockWave: 0,
     range: 340, damage: 6, rate: 4, arc: 62, sweep: 0, projSpeed: 980,
-    aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 2,
+    aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
     unlock: null, color: '#2f7fe0',
-    desc: 'Cheap, fast fixed-lane bolts that punch through two goblins. The backbone of every line.',
+    desc: 'Fast single-target bolts. Unlock Pierce cards to punch through the horde.',
   },
   // Clear Raid 1 (unlockWave: 1)
   {
@@ -1851,7 +1851,7 @@ export function nextWaveUnlockHint(clearedRaids = 0, save = {}, map = null) {
 
 // Weapon roles — every turret has one clear job, shown on cards/panels.
 export const WEAPON_ROLES = {
-  ballista: ['PIERCE', 'Bolts punch through a line. Best down a straight channel.'],
+  ballista: ['SINGLE', 'Hits 1 foe fast. Stack Pierce cards to punch lines.'],
   cannon: ['BLAST', 'Big AoE explosion. Best where the river packs at forks/chokes.'],
   frost: ['SLOW', 'Chills a whole zone. Put before your kill zone so guns get more shots.'],
   gatling: ['SHRED', 'Rapid single-target fire. Melts the front of the river.'],
@@ -2802,7 +2802,7 @@ export const MERGE_TIERS = [
 
 export const MERGE_PATTERNS = {
   cannon:      ['1 Heavy Shell',    '3-Shell Salvo',    'Cluster Rain',      'Mega Shell'],
-  ballista:    ['1 Pierce Bolt',    '3-Bolt Fan',       '5-Bolt Pierce Fan', 'Rail Lance'],
+  ballista:    ['1 Bolt',           '3-Bolt Fan',       '5-Bolt Fan',        'Rail Lance'],
   tesla:       ['Chain Arc',        'Chain+ (+2)',      'Forked Lightning',  'Storm Nova'],
   frost:       ['Frost Pulse',      'Wide Deep Chill',  'Glacial Wave',      'Blizzard Freeze'],
   flamer:      ['Flame Cone',       'Long Scorch Cone', 'Twin Split Jets',   'Triple Inferno Jets'],
@@ -4832,6 +4832,17 @@ function applyRarityToTypedCard(card, rarity, raid, ctx = {}) {
     out.title = `Forge ${w.shortName || w.name} ${tInfo.roman}`;
     out.subtitle = `${pat}${p.bonusLevels ? ` · +${p.bonusLevels} Lv` : ''}`;
     out.desc = `Elevates a placed ${w.name} to Merge Tier ${tInfo.roman} (${pat}) with no copy lost.`;
+  } else if (out.category === 'pierce_boon') {
+    const addPierce = (rarity === 'epic' || rarity === 'legendary') ? 2 : 1;
+    const dmgPct = rarity === 'legendary' ? 0.15 : rarity === 'rare' ? 0.08 : 0;
+    p.addPierce = addPierce;
+    p.dmgPct = dmgPct;
+    out.tag = `PIERCE +${addPierce}`;
+    out.title = `Piercing Bolts +${addPierce}`;
+    out.subtitle = dmgPct > 0
+      ? `Bolts pierce +${addPierce} · +${Math.round(dmgPct * 100)}% DMG`
+      : `Bolts pierce +${addPierce} extra ${addPierce > 1 ? 'foes' : 'foe'}`;
+    out.desc = `Stackable: bolts pass through +${addPierce} extra ${addPierce > 1 ? 'foes' : 'foe'}.`;
   } else if (out.category === 'deploy_weapon' && p.weaponId) {
     const w = resolveWeapon(p.weaponId);
     const extraLv = rarity === 'legendary' ? 3 : rarity === 'epic' ? 2 : rarity === 'rare' ? 1 : 0;
@@ -5026,6 +5037,23 @@ export function generateTypedDraftChoices(rewardType = 'weapon', ctx = {}) {
       });
     }
 
+    // 4b. Piercing Bolts (+1/+2 stackable pierce upgrade for Ballista & bolt weapons)
+    pool.push({
+      card: {
+        id: 'pierce_bolts',
+        category: 'pierce_boon',
+        tag: 'PIERCE +1',
+        title: 'Piercing Bolts +1',
+        subtitle: 'Bolts pierce +1 extra foe',
+        desc: 'Stackable: bolts pass through extra foes with a golden trail.',
+        rarity: 'rare',
+        iconKey: 'ballista',
+        color: '#c9a648',
+        payload: { addPierce: 1 },
+      },
+      weight: 2.8,
+    });
+
     // 4. Deploy another copy (+Spot + auto-place) of an owned weapon
     if (remainingSpots > 0) {
       for (const wid of ownedWeapons) {
@@ -5209,6 +5237,24 @@ export function generateTypedDraftChoices(rewardType = 'weapon', ctx = {}) {
         payload: { maxHp: 20, heal: 35 },
       },
       weight: 1.7,
+    });
+
+    // 4b. Piercing Bolts (+1/+2 stackable pierce upgrade in boon pool too)
+    pool.push({
+      card: {
+        id: 'pierce_bolts_boon',
+        category: 'pierce_boon',
+        tag: 'PIERCE +1',
+        patronName: doorPatron.shortName,
+        title: 'Piercing Bolts +1',
+        subtitle: 'Bolts pierce +1 extra foe',
+        desc: 'Stackable: bolts pass through extra foes with a golden trail.',
+        rarity: 'rare',
+        iconKey: 'ballista',
+        color: '#c9a648',
+        payload: { addPierce: 1 },
+      },
+      weight: 2.2,
     });
 
     // 4. Overdrive Surge

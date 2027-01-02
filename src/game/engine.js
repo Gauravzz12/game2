@@ -2376,6 +2376,16 @@ export class GraveyardGame {
         this.saveMapLayout()
         this.ui.toast(`Forged ${target.weapon.shortName || target.weapon.name} Tier ${tierInfo.roman} — ${pat}!`)
       }
+    } else if (card.category === 'pierce_boon') {
+      const add = Math.max(1, Number(p.addPierce) || 1)
+      this.runPierceBonus = (this.runPierceBonus || 0) + add
+      if (p.dmgPct) {
+        this.runBoonFx = this.runBoonFx || {}
+        this.runBoonFx.damagePct = (this.runBoonFx.damagePct || 0) + p.dmgPct
+      }
+      this.recomputeFx()
+      for (const t of this.turrets || []) t.stats = this.computeStats(t)
+      this.ui.toast(`Piercing Bolts +${add} (Total Pierce +${this.runPierceBonus})!`)
     } else if (card.category === 'add_spot') {
       const amt = p.amount || 1
       this.maxSpots = Math.min(RUN_CONFIG.maxSpotsCap, this.maxSpots + amt)
@@ -2768,6 +2778,7 @@ export class GraveyardGame {
     this.runKeepsake = null
     this.runHeat = clamp(Math.floor(Number(this.save?.selectedHeat) || 0), 0, HEAT_LEVELS.length - 1)
     this.runElements = {}
+    this.runPierceBonus = 0
     this.weaponElements = {}
     this.runDuos = []
     this.runBoonFx = {}
@@ -3505,6 +3516,13 @@ export class GraveyardGame {
       runHeat: this.runHeat || 0,
       heatCfg: heatConfig(this.runHeat || 0),
       runElements: { ...(this.runElements || {}) },
+      runPierceBonus: this.runPierceBonus || 0,
+      ballistaPierce: (() => {
+        const b = (this.turrets || []).find(t => t.weapon?.id === 'ballista')
+        return b ? (b.stats?.pierce || 0) : 0
+      })(),
+      lastBallistaHits: this._lastBallistaHits || 0,
+      maxBallistaHits: this._maxBallistaHits || 0,
       weaponElements: JSON.parse(JSON.stringify(this.weaponElements || {})),
       activeCombos: activeElementCombos(this.runElements, this.weaponElements).map(c => ({
         id: c.id,
@@ -3586,6 +3604,13 @@ export class GraveyardGame {
       runKeepsake: this.runKeepsake || null,
       runHeat: this.runHeat || 0,
       runElements: { ...(this.runElements || {}) },
+      runPierceBonus: this.runPierceBonus || 0,
+      ballistaPierce: (() => {
+        const b = (this.turrets || []).find(t => t.weapon?.id === 'ballista')
+        return b ? (b.stats?.pierce || 0) : 0
+      })(),
+      lastBallistaHits: this._lastBallistaHits || 0,
+      maxBallistaHits: this._maxBallistaHits || 0,
       weaponElements: JSON.parse(JSON.stringify(this.weaponElements || {})),
       runDuos: [...(this.runDuos || [])],
       firstDraftDone: !!this.firstDraftDone,
@@ -3663,6 +3688,7 @@ export class GraveyardGame {
     this.runKeepsake = saved.runKeepsake || null
     this.runHeat = clamp(Math.floor(Number(saved.runHeat) || 0), 0, HEAT_LEVELS.length - 1)
     this.runElements = saved.runElements && typeof saved.runElements === 'object' ? { ...saved.runElements } : {}
+    this.runPierceBonus = Math.max(0, Number(saved.runPierceBonus) || 0)
     this.weaponElements = saved.weaponElements && typeof saved.weaponElements === 'object' ? JSON.parse(JSON.stringify(saved.weaponElements)) : {}
     this.runDuos = Array.isArray(saved.runDuos) ? [...saved.runDuos] : []
     this.firstDraftDone = !!saved.firstDraftDone
@@ -4773,6 +4799,10 @@ export class GraveyardGame {
     }
     if (s.aoe > 0) s.aoe *= 1 + (this.fx.aoePct || 0)
     if (s.dot > 0) s.dot *= 1 + (this.fx.dotPct || 0)
+    // Stackable Pierce upgrade cards apply to bolt/projectile weapons (Ballista starts at 0 = single-target).
+    if ((this.runPierceBonus || 0) > 0 && (turret.weapon.kind === 'stream' || turret.weapon.kind === 'sniper' || turret.weapon.kind === 'harpoon' || turret.weapon.kind === 'cryo' || turret.weapon.kind === 'venom' || turret.weapon.kind === 'scatter')) {
+      s.pierce = (s.pierce || 0) + this.runPierceBonus
+    }
     // Mastery Milestones: Lv5 (Mastery I / Evolution I), Lv10 (Mastery II / Empowerment II),
     // Lv15 (Overdrive), Lv20 (Apex), Lv25 (Grandmaster).
     s.masteryTier = Math.floor(lv / 5)
@@ -4781,7 +4811,6 @@ export class GraveyardGame {
     s.apex = lv >= 20
     const id = turret.weapon.id
     if (s.evolved) {
-      if (id === 'ballista') s.pierce = (s.pierce || 0) + 2
       if (id === 'cannon' || id === 'mortar') s.cluster = 4
       if (id === 'magma') s.cluster = 3
       if (id === 'frost') { s.slow = Math.min(0.84, (s.slow || 0) + 0.14); s.damage *= 1.4 }
@@ -4795,7 +4824,6 @@ export class GraveyardGame {
       if (id === 'quake' || id === 'holy') s.stunDur = (s.stunDur || 0.8) * 1.35
     }
     if (s.empowered) {
-      if (id === 'ballista') s.pierce = (s.pierce || 0) + 2
       if (id === 'cannon' || id === 'mortar' || id === 'magma') s.cluster = 6
       if (id === 'torpedo') s.cluster = 4
       if (id === 'frost') s.stunDur = 0.55
@@ -8629,9 +8657,10 @@ export class GraveyardGame {
     }
     const flyDist = Math.max(40, Math.hypot(tx - x, ty - y))
     const aoeVal = (s.aoe || 0) * (opts.aoeMul || 1)
+    const pierceVal = (s.pierce || 0) + (opts.pierceAdd || 0)
     this.projectiles.push({
       sprite, x, y, prevX: x, prevY: y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-      speed, dmg, kind: w.kind, weaponId: w.id, elemHex, aoe: aoeVal, pierce: (s.pierce || 0) + (opts.pierceAdd || 0),
+      speed, dmg, kind: w.kind, weaponId: w.id, elemHex, aoe: aoeVal, pierce: pierceVal, initialPierce: pierceVal, hitsCount: 0,
       slow: s.slow || 0, slowDur: s.slowDur || 0, dot: s.dot || 0, dotDur: s.dotDur || 0,
       stunDur: s.stunDur || 0,
       knockback: w.kind === 'harpoon' ? 70 : (s.knockback || 0),
@@ -8766,7 +8795,9 @@ export class GraveyardGame {
           p.trailTimer = 0.055
           this.spawnPuff(p.x, p.y, 0.14 + mt * 0.03, 0.22 + mt * 0.05, 0.18, 0x9ce264, 0.52)
         } else if ((p.kind === 'stream' || p.kind === 'sniper' || p.kind === 'gatling' || p.kind === 'harpoon' || p.kind === 'scatter') && this.arcLines.length < 130) {
+          const hasPierce = (p.initialPierce || 0) > 0 && p.kind === 'stream'
           const tCol = p.elemHex ? p.elemHex
+            : hasPierce ? 0xe8c456
             : p.railLance ? 0xfff09c
             : p.kind === 'sniper' ? 0xfff6d8
             : p.kind === 'gatling' ? 0xf5d482
@@ -8776,8 +8807,8 @@ export class GraveyardGame {
           this.addLine(
             p.prevX, p.prevY, p.x, p.y,
             tCol,
-            (p.railLance ? 6 : p.kind === 'sniper' ? 4.5 : 3) + mt * 0.85,
-            p.railLance || p.kind === 'sniper' ? 0.15 : 0.095
+            (p.railLance ? 6 : p.kind === 'sniper' ? 4.5 : hasPierce ? 4.2 : 3) + mt * 0.85,
+            p.railLance || p.kind === 'sniper' ? 0.15 : hasPierce ? 0.16 : 0.095
           )
         }
 
@@ -8875,13 +8906,26 @@ export class GraveyardGame {
             this.burst(e.x, e.y, impCol, 4 + (p.mergeTier || 0) * 2, 150)
           }
           this.damageEnemy(e, p.dmg, p.kind, p.weaponId)
-          // Modest micro-cleave in tight packs (capped at 4 neighbors) so durable
-          // goblins survive multiple ballista hits and AoE weapons truly carve holes.
-          let cleaved = 0
-          for (const t of this.enemiesNear(e.x, e.y, 14)) {
-            if (t !== e && !t.dead) {
-              this.damageEnemy(t, p.dmg * 0.2, 'aoe', p.weaponId)
-              if (++cleaved >= 4) break
+          p.hitsCount = (p.hitsCount || 0) + 1
+          if (p.weaponId === 'ballista') {
+            this._lastBallistaHits = p.hitsCount
+            this._maxBallistaHits = Math.max(this._maxBallistaHits || 0, p.hitsCount)
+          }
+          if (p.initialPierce > 0 && p.kind === 'stream') {
+            // Visible bolt pierce trail + impact pop when Pierce upgrade is unlocked
+            const trailCol = p.elemHex || 0xe8c456
+            this.addLine(p.prevX, p.prevY, e.x, e.y, trailCol, 2.8, 0.14)
+            this.addRing(e.x, e.y, 16, trailCol, 0.15, 2.0)
+          }
+          // Ballista is strictly single-target by default (pierce only via upgrade cards).
+          // Other non-AoE projectiles keep a modest micro-cleave in tight packs.
+          if (p.weaponId !== 'ballista') {
+            let cleaved = 0
+            for (const t of this.enemiesNear(e.x, e.y, 14)) {
+              if (t !== e && !t.dead) {
+                this.damageEnemy(t, p.dmg * 0.2, 'aoe', p.weaponId)
+                if (++cleaved >= 4) break
+              }
             }
           }
           if (p.pierce > 0) { p.pierce-- } else { p.dead = true; break }
@@ -10270,6 +10314,13 @@ export class GraveyardGame {
       runHeat: this.runHeat || 0,
       heatCfg: heatConfig(this.runHeat || 0),
       runElements: { ...(this.runElements || {}) },
+      runPierceBonus: this.runPierceBonus || 0,
+      ballistaPierce: (() => {
+        const b = (this.turrets || []).find(t => t.weapon?.id === 'ballista')
+        return b ? (b.stats?.pierce || 0) : 0
+      })(),
+      lastBallistaHits: this._lastBallistaHits || 0,
+      maxBallistaHits: this._maxBallistaHits || 0,
       weaponElements: this.weaponElements || {},
       activeCombos: activeElementCombos(this.runElements, this.weaponElements),
       runDuos: (this.runDuos || []).map(id => DUO_BOONS.find(d => d.id === id)).filter(Boolean),
@@ -10565,6 +10616,13 @@ export class GraveyardGame {
       runHeat: this.runHeat || 0,
       heatCfg: heatConfig(this.runHeat || 0),
       runElements: { ...(this.runElements || {}) },
+      runPierceBonus: this.runPierceBonus || 0,
+      ballistaPierce: (() => {
+        const b = (this.turrets || []).find(t => t.weapon?.id === 'ballista')
+        return b ? (b.stats?.pierce || 0) : 0
+      })(),
+      lastBallistaHits: this._lastBallistaHits || 0,
+      maxBallistaHits: this._maxBallistaHits || 0,
       weaponElements: JSON.parse(JSON.stringify(this.weaponElements || {})),
       runDuos: [...(this.runDuos || [])],
       activeCombos: activeElementCombos(this.runElements, this.weaponElements).map(c => c.id),

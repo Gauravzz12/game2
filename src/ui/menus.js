@@ -878,6 +878,24 @@ export class UI {
         <div class="gd-turret-panel" data-ref="turretPanel" hidden></div>
         <div class="gd-hint" data-ref="hint" hidden></div>
 
+        <div class="gd-run-howto" data-ref="runHowto" hidden role="region" aria-label="How this run works">
+          <div class="gd-run-howto-steps">
+            <div class="gd-run-howto-step">
+              <span class="gd-run-howto-ico"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17V7l2-2V3h2v2h4V3h2v2l2 2v10H4z"/></svg></span>
+              <span class="gd-run-howto-lbl">Defend the Keep</span>
+            </div>
+            <div class="gd-run-howto-step">
+              <span class="gd-run-howto-ico"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="2"/><path d="M7 8h6M7 12h4"/></svg></span>
+              <span class="gd-run-howto-lbl">Clear raid → pick reward</span>
+            </div>
+            <div class="gd-run-howto-step">
+              <span class="gd-run-howto-ico"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 7.8l5-.7L10 2.5z"/></svg></span>
+              <span class="gd-run-howto-lbl">Perfect clear → 2 rewards</span>
+            </div>
+          </div>
+          <button type="button" class="gd-run-howto-close" data-act="dismiss-run-howto" aria-label="Dismiss tip">✕</button>
+        </div>
+
         <div class="gd-dock gd-dock-minimal">
           <div class="gd-dock-build gd-dock-build-minimal">
             <button type="button" class="gd-start-wave gd-start-raid-pill" data-act="start-wave" data-ref="startWave">
@@ -939,6 +957,7 @@ export class UI {
       banner: q('banner'), bannerTitle: q('bannerTitle'), bannerSub: q('bannerSub'),
       abilities: q('abilities'), chargeWrap: q('chargeWrap'), chargeFill: q('chargeFill'), chargeLbl: q('chargeLbl'),
       aimBar: q('aimBar'), aimBarLabel: q('aimBarLabel'), aimConfirm: q('aimConfirm'), turretPanel: q('turretPanel'), hint: q('hint'),
+      runHowto: q('runHowto'),
       hotbar: q('hotbar'), hotbarMore: q('hotbarMore'),
       startWave: q('startWave'), startWaveSub: q('startWaveSub'),
       speedBtn: q('speedBtn'), counters: q('counters'), phaseChip: q('phaseChip'), comingVal: q('comingVal'), aliveVal: q('aliveVal'), killedVal: q('killedVal'), killedWrap: q('killedWrap'),
@@ -1078,6 +1097,9 @@ export class UI {
       case 'biome-filter':
         this._biomeFilter = BIOME_FILTERS.includes(id) ? id : 'all';
         if (this._screen === 'maps') this.showMapSelect(this._save, this._maps);
+        break;
+      case 'dismiss-run-howto':
+        this.hideRunHowto();
         break;
       case 'howto':
         this._returnTo = !this.el.pause.hidden ? 'pause' : 'title';
@@ -1740,23 +1762,36 @@ export class UI {
       </div>`);
   }
 
+  showRunHowto() {
+    if (this.el.runHowto) this.el.runHowto.hidden = false;
+  }
+
+  hideRunHowto() {
+    if (this.el.runHowto) this.el.runHowto.hidden = true;
+  }
+
   showHowTo() {
-    const loop = [
-      ['1. PATRON, KEEPSAKE & BOUNTY HEAT', 'Choose optional Bounty Heat (0–5) on Map Select for harder raids and up to +100% Fangs & +20% Luck. Each run starts by picking 1 of 3 Patrons and 1 of 3 Keepsakes. Basic weapons are pre-placed on the mesa — tap to move, aim, or drag-merge Lv 5+ turrets.'],
-      ['2. PATRON REWARD DOORS & PERFECT DOUBLE', 'Clearing a raid opens two Patron Doors: Arsenal (Vael) or Boons & Elements (Sera, Orin, Mirek, Bram). Clear with 0 leaks for a PERFECT CLEAR and pick TWO rewards!'],
-      ['3. 6 ELEMENTS, 10 DUAL COMBOS, DUO BOONS & POMS', 'Infuse all weapons or a chosen weapon type with Ember, Rime, Storm, Blight, Holy, or Void. Combining 2 elements triggers automatic Dual-Element Combos in combat and unlocks epic/legendary Duo Boons. Pom of Power cards upgrade an existing element or boon (+1).'],
-      ['4. PERMANENT UPGRADES', 'Every run banks Fangs (win or lose). Spend Fangs in UPGRADES on Base Damage, Keep HP, Luck, Element Potency, Warhead Forge, Revive Pact, Overdrive Fury, and Weapon Unlocks.'],
-    ].map(([h, b]) => `<section><h3>${h}</h3><p>${b}</p></section>`).join('');
+    const quickSteps = `
+      <div class="gd-howto-quick">
+        <div class="gd-run-howto-step">
+          <span class="gd-run-howto-ico"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17V7l2-2V3h2v2h4V3h2v2l2 2v10H4z"/></svg></span>
+          <span class="gd-run-howto-lbl">Defend the Keep</span>
+        </div>
+        <div class="gd-run-howto-step">
+          <span class="gd-run-howto-ico"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="2"/><path d="M7 8h6M7 12h4"/></svg></span>
+          <span class="gd-run-howto-lbl">Clear raid → pick reward</span>
+        </div>
+        <div class="gd-run-howto-step">
+          <span class="gd-run-howto-ico"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L2.8 7.8l5-.7L10 2.5z"/></svg></span>
+          <span class="gd-run-howto-lbl">Perfect clear → 2 rewards</span>
+        </div>
+      </div>`;
     const elemsHtml = ELEMENT_INFUSIONS.map((el) =>
       `<div class="gd-guide-row"><span class="gd-guide-dot" style="background:${el.color}"></span><b>${esc(el.name)} (${esc(el.tag)})</b><span>${esc(el.desc)}</span></div>`).join('');
     const combosHtml = DUAL_ELEMENT_COMBOS.map((c) => {
       const pair = c.elements.map((id) => elementById(id)?.name || id).join(' + ');
       return `<div class="gd-guide-row"><span class="gd-guide-dot" style="background:${c.color}"></span><b>${esc(c.name)}</b><span><b>${esc(pair)}</b> — ${esc(c.shortDesc.replace(/^[^:]+:\s*/, ''))}</span></div>`;
     }).join('');
-    const elites = ELITE_MODS.map((m) =>
-      `<div class="gd-guide-row"><span class="gd-guide-dot" style="background:${m.ringColor}"></span><b>${esc(m.name)}</b><span>${esc(m.desc)} (${esc(m.tell)})</span></div>`).join('');
-    const enemies = ENEMY_GUIDE.map((g) =>
-      `<div class="gd-guide-row"><span class="gd-guide-dot" style="background:${g.color}"></span><b>${esc(g.name)}</b><span>${esc(g.desc)}</span></div>`).join('');
     const roles = [...new Map(WEAPONS.map((w) => [weaponRole(w).tag, weaponRole(w).explain])).entries()]
       .map(([tag, ex]) => `<div class="gd-guide-row"><b class="gd-role-tag">${esc(tag)}</b><span>${esc(ex)}</span></div>`).join('');
     this._showScreen('howto', 'gd-screen-dim', `
@@ -1765,16 +1800,12 @@ export class UI {
           <h2 class="gd-screen-title gd-panel-title">How to Play</h2>
         </div>
         <div class="gd-modal-body gd-howto-body">
-          <div class="gd-howto">${loop}</div>
+          ${quickSteps}
           <h3 class="gd-guide-head">6 Elements</h3>
           <div class="gd-guide">${elemsHtml}</div>
-          <h3 class="gd-guide-head">10 Dual-Element Combos</h3>
+          <h3 class="gd-guide-head">Dual-Element Combos</h3>
           <div class="gd-guide">${combosHtml}</div>
-          <h3 class="gd-guide-head">Elite variants</h3>
-          <div class="gd-guide">${elites}</div>
-          <h3 class="gd-guide-head">Know the river</h3>
-          <div class="gd-guide">${enemies}</div>
-          <h3 class="gd-guide-head">Weapon jobs</h3>
+          <h3 class="gd-guide-head">Weapon Jobs</h3>
           <div class="gd-guide">${roles}</div>
         </div>
         <div class="gd-modal-footer gd-panel-actions">
@@ -2684,6 +2715,7 @@ export class UI {
   showHUD() {
     this.hideScreens();
     this.hideTurretPanel();
+    this.hideRunHowto();
     this._clearBanner();
     this.clearToast();
     this.el.hud.hidden = false;

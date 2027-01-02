@@ -2079,6 +2079,7 @@ export class GraveyardGame {
     this.sound.play('draftPick')
     this.refreshAbilities()
     this.updateGuidedHint()
+    if (this.wave === 0) this.ui.showRunHowto?.()
     this.pushHUD()
     this.persistActiveRun()
   }
@@ -3001,6 +3002,7 @@ export class GraveyardGame {
 
   startWave(isRestart = false) {
     if (this.state !== 'build' || this.awaitingStartBoon || this.awaitingKeepsake || this.awaitingDoors || this.awaitingDraft || this.awaitingEvent) return
+    this.ui.hideRunHowto?.()
     if (!isRestart) {
       this.wave++
       this.waveStartSnapshot = {

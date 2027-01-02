@@ -116,8 +116,8 @@ if (noHotbarAudit.startBoonOpen || noHotbarAudit.runPatron !== 'vael' || noHotba
 if (noHotbarAudit.hotbarVisible || noHotbarAudit.upgradeBarVisible) {
   throw new Error('Hotbar or UPGRADE bar must be absent/hidden in gameplay: ' + JSON.stringify(noHotbarAudit))
 }
-if (!noHotbarAudit.startRaidVisible || !noHotbarAudit.rewardPreviewVisible) {
-  throw new Error('Minimal HUD missing START RAID or next-reward preview: ' + JSON.stringify(noHotbarAudit))
+if (!noHotbarAudit.startRaidVisible || noHotbarAudit.rewardPreviewVisible) {
+  throw new Error('Minimal HUD must show START RAID and hide NEXT reward preview: ' + JSON.stringify(noHotbarAudit))
 }
 await page.waitForTimeout(250)
 await shot('gameplay-no-hotbar.png')
@@ -1047,7 +1047,7 @@ if (missileAudit.killedDefault < 20 || missileAudit.killedUnlocked < 15) {
   throw new Error('Not enough enemies killed in missile test: ' + JSON.stringify(missileAudit))
 }
 if (missileAudit.defaultFlag !== false) throw new Error('Missile kill reload should be OFF by default!')
-if (!missileAudit.chargeLabelDefault.includes('FIXED')) throw new Error('Missile fixed cooldown not labelled plainly: ' + missileAudit.chargeLabelDefault)
+if (missileAudit.chargeLabelDefault !== '') throw new Error('Clean HUD must not show missile charge label text: ' + missileAudit.chargeLabelDefault)
 if (missileAudit.cdAfterKillsDefault !== 35 || missileAudit.chargeAfterKillsDefault !== 0) {
   throw new Error('Kills reduced missile cooldown by default! ' + JSON.stringify(missileAudit))
 }
@@ -1198,11 +1198,11 @@ const mercyAudit = await page.evaluate(() => {
   return { mercy, mercyChipText, objChipBuild, threatText, hp: g.health }
 })
 console.log('B1 mercy & objective build audit:', JSON.stringify(mercyAudit))
-if (!mercyAudit.mercy || mercyAudit.mercy.level < 1 || !mercyAudit.mercyChipText.includes('Mercy')) {
-  throw new Error('Mercy bonus failed after 2 deaths: ' + JSON.stringify(mercyAudit))
+if (!mercyAudit.mercy || mercyAudit.mercy.level < 1 || mercyAudit.mercyChipText !== '') {
+  throw new Error('Mercy bonus failed or cluttered HUD chip still present: ' + JSON.stringify(mercyAudit))
 }
-if (!mercyAudit.objChipBuild.includes('OBJ:')) {
-  throw new Error('Raid objective pill missing in build HUD: ' + JSON.stringify(mercyAudit))
+if (mercyAudit.objChipBuild !== '') {
+  throw new Error('Clean HUD must not show OBJ chip in build HUD: ' + JSON.stringify(mercyAudit))
 }
 
 // B1b + B3: Start Raid 2 with objective visible + trigger Last-Stand Overdrive screenshot
@@ -1222,8 +1222,8 @@ const objBattleAudit = await page.evaluate(() => {
   }
 })
 console.log('B1 raid objective battle audit:', JSON.stringify(objBattleAudit))
-if (!objBattleAudit.activeObjective || !objBattleAudit.objChipBattle.includes('OBJ:') || !objBattleAudit.missileFixed) {
-  throw new Error('Raid objective or missile fixed check failed: ' + JSON.stringify(objBattleAudit))
+if (!objBattleAudit.activeObjective || objBattleAudit.objChipBattle !== '' || !objBattleAudit.missileFixed) {
+  throw new Error('Raid objective active / clean HUD absent OBJ / missile fixed check failed: ' + JSON.stringify(objBattleAudit))
 }
 await page.waitForTimeout(250)
 await shot('raid-objective.png')
@@ -1242,7 +1242,7 @@ const overdriveAudit = await page.evaluate(() => {
   }
 })
 console.log('B3 last-stand overdrive audit:', JSON.stringify(overdriveAudit))
-if (!(overdriveAudit.overdriveTimer > 0) || !overdriveAudit.overdriveChip.includes('OVERDRIVE') || !overdriveAudit.hudHasClass) {
+if (!(overdriveAudit.overdriveTimer > 0) || overdriveAudit.overdriveChip !== '') {
   throw new Error('Last-Stand Overdrive failed: ' + JSON.stringify(overdriveAudit))
 }
 await page.waitForTimeout(250)
@@ -1497,8 +1497,8 @@ console.log('U2-2b keepsake & heat modifier audit:', JSON.stringify(keepsakeAppl
 if (keepsakeApplyAudit.runKeepsake !== 'lucky_die' || keepsakeApplyAudit.rerollsAfter !== keepsakeApplyAudit.rerollsBefore + 2) {
   throw new Error('Keepsake lucky_die did not apply +2 rerolls: ' + JSON.stringify(keepsakeApplyAudit))
 }
-if (!keepsakeApplyAudit.ksChip.includes('KS:') || !keepsakeApplyAudit.heatChip.includes('HEAT 3')) {
-  throw new Error('Keepsake or Heat HUD chip missing: ' + JSON.stringify(keepsakeApplyAudit))
+if (keepsakeApplyAudit.ksChip !== '' || keepsakeApplyAudit.heatChip !== '') {
+  throw new Error('Clean HUD must not show keepsake or heat chips: ' + JSON.stringify(keepsakeApplyAudit))
 }
 
 // U2-3: Pom of Power + Duo Boon (duo-boon.png)
@@ -1599,6 +1599,183 @@ await page.waitForTimeout(400)
 await shot('element-combos.png')
 
 await page.evaluate(() => { const g=window.__game; g.ui.showReviveOffer(78, g.wave, { gemCost: 12 }) }); await page.waitForTimeout(400); await shot('revive-dialog.png')
+
+// ---- Polish17 Full Verification & 390x844 Screenshots ----
+const POLISH17_DIR = '/home/hatch/workspace/your_files/game2-mesa-polish17'
+await mkdir(POLISH17_DIR, { recursive: true })
+const p17Shot = async (name) => {
+  await page.screenshot({ path: path.join(POLISH17_DIR, name) })
+  console.log('P17 shot:', path.join(POLISH17_DIR, name))
+}
+await page.setViewportSize({ width: 390, height: 844 })
+await page.waitForTimeout(250)
+
+// 1. Main menu screenshot
+await page.evaluate(() => { window.__game.showTitle() })
+await page.waitForTimeout(350)
+await p17Shot('main-menu.png')
+
+// 2. Patron showcase cards (one-line, no text walls)
+await page.evaluate(() => {
+  const g = window.__game
+  g.save.selectedHeat = 0
+  g.startRun('boot-hill')
+})
+await page.waitForTimeout(450)
+const patronCardsAudit = await page.evaluate(() => {
+  const cards = [...document.querySelectorAll('.gd-patron-card')]
+  return {
+    count: cards.length,
+    allShowcase: cards.every(c => c.classList.contains('gd-card-showcase')),
+    allOneLine: cards.every(c => !!c.querySelector('.gd-card-oneline') && !c.querySelector('.gd-draft-desc')),
+  }
+})
+console.log('P17 patron cards audit:', JSON.stringify(patronCardsAudit))
+if (patronCardsAudit.count < 3 || !patronCardsAudit.allShowcase || !patronCardsAudit.allOneLine) {
+  throw new Error('Patron cards must be showcase one-line cards: ' + JSON.stringify(patronCardsAudit))
+}
+await p17Shot('patron-cards.png')
+
+// 3. Clean HUD + Enemy size/density + Base single-target Ballista + Hero move/dash/attack
+await page.evaluate(() => {
+  const g = window.__game
+  g.pickStartBoon('patron_vael')
+  g.pickKeepsake('lucky_die')
+  g._maxBallistaHits = 0
+  g._lastBallistaHits = 0
+  g.speed = 2
+  g.startWave()
+})
+await waitFor('P17 dense raid 1 river', st => st.state === 'battle' && st.enemies >= 260 && st.shotsHit >= 25, 25000)
+await page.waitForFunction(() => {
+  const g = window.__game
+  return g.enemies.some(e => !e.dead && e.y >= g.worldH * 0.44)
+}, { timeout: 25000 })
+
+const p17BattleAudit = await page.evaluate(() => {
+  const g = window.__game
+  const s = g.snapshot()
+  const normalE = g.enemies.find(e => !e.dead && !e.elite && e.def?.behavior === 'normal')
+  const hiddenRefs = ['objChip', 'keepsakeChip', 'rewardPreview', 'mercyChip', 'comingVal', 'aliveVal', 'chargeLbl']
+  const clutterPresent = hiddenRefs.filter(r => !!document.querySelector(`[data-ref="${r}"]`))
+  const joy = document.querySelector('[data-ref="heroJoy"]')
+  const atk = document.querySelector('[data-ref="heroAtk"]')
+  const dash = document.querySelector('[data-ref="heroDash"]')
+  const vis = (el) => {
+    if (!el || el.hidden) return false
+    const cs = getComputedStyle(el)
+    return cs.display !== 'none' && cs.visibility !== 'hidden'
+  }
+  return {
+    enemies: s.enemies,
+    enemyScale: normalE ? Math.round((normalE.sprite?.scaleX || 0) * 100) / 100 : 0,
+    ballistaBasePierce: s.ballistaPierce,
+    baseMaxBallistaHits: s.maxBallistaHits,
+    clutterPresent,
+    hero: s.hero,
+    controlsVisible: vis(joy) && vis(atk) && vis(dash),
+    controlsIconOnly: (atk?.textContent?.trim() || '') === '' && (dash?.textContent?.trim() || '') === '',
+  }
+})
+console.log('P17 battle/HUD/base-ballista audit:', JSON.stringify(p17BattleAudit))
+if (p17BattleAudit.clutterPresent.length > 0) {
+  throw new Error('Clean HUD still has removed clutter elements: ' + JSON.stringify(p17BattleAudit.clutterPresent))
+}
+if (p17BattleAudit.enemies < 80 || p17BattleAudit.enemyScale < 0.78) {
+  throw new Error('Horde not dense or big enough: ' + JSON.stringify(p17BattleAudit))
+}
+if (p17BattleAudit.ballistaBasePierce !== 0 || p17BattleAudit.baseMaxBallistaHits > 1) {
+  throw new Error('Base ballista must be single-target (pierce 0, max 1 hit): ' + JSON.stringify(p17BattleAudit))
+}
+if (!p17BattleAudit.hero?.alive || !p17BattleAudit.controlsVisible || !p17BattleAudit.controlsIconOnly) {
+  throw new Error('Hero or icon-only thumb controls check failed: ' + JSON.stringify(p17BattleAudit))
+}
+await p17Shot('gameplay-clean-hud.png')
+
+// 4. Hero move, dash, melee cleave attack + hero-attack.png
+const heroBefore = await page.evaluate(() => {
+  const g = window.__game
+  g.speed = 1
+  const h = g.snapshot().hero
+  g.heroMove(0, -1)
+  return h
+})
+await page.waitForTimeout(420)
+await page.evaluate(() => {
+  const g = window.__game
+  g.heroMove(0, 0)
+  g.heroDash()
+})
+await page.waitForTimeout(220)
+// Position hero right next to dense river cluster for an unmistakable cleave attack screenshot
+const heroCombatAudit = await page.evaluate((hb) => {
+  const g = window.__game
+  const movedDist = Math.hypot((g.hero?.x || 0) - hb.x, (g.hero?.y || 0) - hb.y)
+  // Pick a goblin in the heart of the mid-channel river so hero cleave reads dead-center
+  const midTargets = g.enemies.filter(e => !e.dead && e.y >= g.worldH * 0.34 && e.y <= g.worldH * 0.65)
+  const target = midTargets.sort((a, b) => Math.abs(a.y - g.worldH * 0.48) - Math.abs(b.y - g.worldH * 0.48))[0] || g.enemies[0]
+  if (target && g.hero) {
+    g.hero.x = target.x
+    g.hero.y = Math.min(g.worldH - 160, target.y + 38)
+    g.hero.attackCd = 0
+  }
+  g.heroAttack()
+  g.drawHeroFx()
+  return {
+    movedDist: Math.round(movedDist),
+    hero: g.snapshot().hero,
+  }
+}, heroBefore)
+console.log('P17 hero move/dash/attack audit:', JSON.stringify(heroCombatAudit))
+if (heroCombatAudit.movedDist < 30 || heroCombatAudit.hero.dashCount < 1 || heroCombatAudit.hero.attackCount < 1) {
+  throw new Error('Hero move/dash/attack failed: ' + JSON.stringify(heroCombatAudit))
+}
+await p17Shot('hero-attack.png')
+
+// 5. Pierce +2 upgrade card -> verify Ballista now hits 2+ enemies per bolt
+await page.evaluate(() => {
+  const g = window.__game
+  g.currentDraft = [{
+    id: 'pierce_bolts',
+    category: 'pierce_boon',
+    tag: 'PIERCE +2',
+    title: 'Piercing Bolts +2',
+    subtitle: 'Bolts pierce +2 extra foes',
+    rarity: 'epic',
+    payload: { addPierce: 2 },
+  }]
+  g.pickDraftCard('pierce_bolts')
+  g._maxBallistaHits = 0
+  g.speed = 2
+})
+await waitFor('P17 pierced ballista hits 2+', st => st.ballistaPierce >= 2 && st.maxBallistaHits >= 2, 15000)
+const pierceAudit = await page.evaluate(() => {
+  const s = window.__game.snapshot()
+  return { runPierceBonus: s.runPierceBonus, ballistaPierce: s.ballistaPierce, maxBallistaHits: s.maxBallistaHits }
+})
+console.log('P17 pierce upgrade audit:', JSON.stringify(pierceAudit))
+
+// 6. Card choice showcase screenshot (one-line cards)
+await page.evaluate(() => {
+  const g = window.__game
+  g.wave = Math.max(1, g.wave)
+  g.openRewardDraft(false, 'weapon')
+})
+await page.waitForTimeout(450)
+const cardChoiceAudit = await page.evaluate(() => {
+  const cards = [...document.querySelectorAll('.gd-draft-card')]
+  return {
+    count: cards.length,
+    allShowcase: cards.every(c => c.classList.contains('gd-card-showcase')),
+    allOneLine: cards.every(c => !!c.querySelector('.gd-card-oneline') && !c.querySelector('.gd-draft-desc')),
+  }
+})
+console.log('P17 card-choice audit:', JSON.stringify(cardChoiceAudit))
+if (cardChoiceAudit.count < 3 || !cardChoiceAudit.allShowcase || !cardChoiceAudit.allOneLine) {
+  throw new Error('Reward draft cards must be showcase one-line cards: ' + JSON.stringify(cardChoiceAudit))
+}
+await p17Shot('card-choice.png')
+
 console.log('page errors:', errors.length ? errors : 'none')
 await browser.close()
 if (server) server.close()

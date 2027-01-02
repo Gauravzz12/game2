@@ -2737,21 +2737,26 @@
   background: rgba(12, 16, 22, 0.62);
   pointer-events: none;
 }
-/* Keep battle abilities centered above the bottom edge so they never collide with hero buttons */
+/* Keep battle abilities tucked cleanly above right-side hero buttons so Keep stays 100% uncovered */
 .gd-hud.gd-in-battle .gd-dock.gd-dock-minimal {
   background: transparent;
   border: 0;
   box-shadow: none;
-  padding-bottom: calc(18px + var(--safe-b));
+  padding-bottom: calc(92px + var(--safe-b));
+  padding-right: calc(14px + var(--safe-r));
   pointer-events: none;
+  justify-content: flex-end !important;
 }
-.gd-dock-battle-minimal {
+.gd-hud.gd-in-battle .gd-dock-battle-minimal {
+  width: 100%;
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   pointer-events: none;
 }
 .gd-dock-battle-minimal .gd-abilities {
   pointer-events: auto;
+  margin: 0 !important;
+  justify-content: flex-end !important;
   gap: 8px;
 }
 

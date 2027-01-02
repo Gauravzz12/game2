@@ -10640,7 +10640,7 @@ export class GraveyardGame {
       halfArc,
       color: elem.hex,
       t: 0,
-      dur: 0.17,
+      dur: 0.26,
       dir: (h.attackCount % 2 === 0) ? 1 : -1,
     })
     // Compute boon/element-scaled melee damage

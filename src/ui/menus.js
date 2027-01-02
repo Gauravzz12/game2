@@ -1284,10 +1284,65 @@ export class UI {
         if (b !== btn) b.classList.add('gd-card-dimmed');
       });
     }
+    this._spawnCardFlyer(btn);
     setTimeout(() => {
       this._pickingCard = false;
       fn?.();
     }, 140);
+  }
+
+  _spawnCardFlyer(btn) {
+    if (typeof window === 'undefined' || !this.root) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+    const art = btn.querySelector('.gd-card-art');
+    if (!art) return;
+    const r = art.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const cat = String(btn.dataset.cat || '');
+    const affects = btn.querySelector('[data-affects]')?.dataset?.affects || '';
+    let targetEl = this.el?.wave || this.el?.healthBox;
+    if (cat === 'keep_boon' || affects === 'keep') targetEl = this.el?.healthBox;
+    else if (cat === 'ability' || affects === 'missile') targetEl = this.el?.abilities || this.el?.startWave;
+    const tr = targetEl?.getBoundingClientRect?.();
+    const tx = tr && tr.width ? (tr.left + tr.width * 0.5) : window.innerWidth * 0.5;
+    const ty = tr && tr.height ? (tr.top + tr.height * 0.5) : 34;
+
+    const flyer = document.createElement('div');
+    flyer.className = 'gd-card-flyer';
+    flyer.innerHTML = art.innerHTML;
+    flyer.style.left = `${Math.round(r.left + r.width * 0.5)}px`;
+    flyer.style.top = `${Math.round(r.top + r.height * 0.5)}px`;
+    flyer.style.borderColor = getComputedStyle(art).borderColor || '#eab94e';
+    this.root.appendChild(flyer);
+    requestAnimationFrame(() => {
+      flyer.style.transform = `translate(${Math.round(tx - (r.left + r.width * 0.5))}px, ${Math.round(ty - (r.top + r.height * 0.5))}px) scale(0.45)`;
+      flyer.style.opacity = '0';
+    });
+    setTimeout(() => flyer.remove(), 420);
+  }
+
+  _spawnPerfectConfetti() {
+    if (typeof window === 'undefined' || !this.root) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+    const layer = document.createElement('div');
+    layer.className = 'gd-confetti-layer';
+    const colors = ['#eab94e', '#f5eedc', '#5da34c', '#4d97be', '#d65040'];
+    for (let i = 0; i < 18; i++) {
+      const p = document.createElement('span');
+      p.className = i % 3 === 0 ? 'gd-confetti-bit gd-confetti-diamond' : 'gd-confetti-bit';
+      const dx = (Math.random() - 0.5) * 260;
+      const dy = 70 + Math.random() * 170;
+      const rot = Math.round((Math.random() - 0.5) * 420);
+      p.style.left = `${18 + Math.random() * 64}%`;
+      p.style.background = colors[i % colors.length];
+      p.style.setProperty('--cx', `${Math.round(dx)}px`);
+      p.style.setProperty('--cy', `${Math.round(dy)}px`);
+      p.style.setProperty('--cr', `${rot}deg`);
+      p.style.animationDelay = `${Math.round(Math.random() * 140)}ms`;
+      layer.appendChild(p);
+    }
+    this.root.appendChild(layer);
+    setTimeout(() => layer.remove(), 1050);
   }
 
   _back() {
@@ -2547,6 +2602,7 @@ export class UI {
           <div class="gd-doors-grid">${doorHtml}</div>
         </div>
       </div>`);
+    if (opts.perfectClear) this._spawnPerfectConfetti();
   }
 
   hideRewardDoors() {

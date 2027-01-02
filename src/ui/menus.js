@@ -1333,13 +1333,13 @@ export class UI {
       case 'double-skulls': cb.onDoubleFangs?.(); break;
       case 'resume-run': cb.onResumeRun?.(); break;
       case 'discard-run': cb.onDiscardRun?.(); break;
-      case 'start-boon-pick': cb.onStartBoonPick?.(id); break;
-      case 'keepsake-pick': cb.onKeepsakePick?.(id); break;
+      case 'start-boon-pick': this._pickWithAnim(btn, () => cb.onStartBoonPick?.(id)); break;
+      case 'keepsake-pick': this._pickWithAnim(btn, () => cb.onKeepsakePick?.(id)); break;
       case 'heat-select': cb.onSelectHeat?.(Number(id) || 0); break;
       case 'build-combos': this.showBuildCombos(); break;
       case 'close-combos': this.hideScreens(); break;
-      case 'reward-door-pick': cb.onRewardDoorPick?.(id); break;
-      case 'draft-pick': cb.onDraftPick?.(id); break;
+      case 'reward-door-pick': this._pickWithAnim(btn, () => cb.onRewardDoorPick?.(id)); break;
+      case 'draft-pick': this._pickWithAnim(btn, () => cb.onDraftPick?.(id)); break;
       case 'draft-reroll': cb.onDraftReroll?.(); break;
       case 'draft-gem-reroll': cb.onDraftGemReroll?.(); break;
       case 'draft-skip': cb.onDraftSkip?.(); break;
@@ -1357,6 +1357,22 @@ export class UI {
         break;
       default: break;
     }
+  }
+
+  _pickWithAnim(btn, fn) {
+    if (!btn || this._pickingCard) { fn?.(); return; }
+    this._pickingCard = true;
+    btn.classList.add('gd-card-picked');
+    const grid = btn.closest('.gd-draft-grid, .gd-doors-grid');
+    if (grid) {
+      grid.querySelectorAll('button').forEach((b) => {
+        if (b !== btn) b.classList.add('gd-card-dimmed');
+      });
+    }
+    setTimeout(() => {
+      this._pickingCard = false;
+      fn?.();
+    }, 140);
   }
 
   _back() {
@@ -1466,10 +1482,10 @@ export class UI {
         </div>
         <div class="gd-title-subrow">
           <button type="button" class="gd-btn gd-btn-escape gd-title-escape" data-act="fun-modes-open">
-            ${runnerSvg(16)} FUN MODES
+            ${runnerSvg(16)} MODES
           </button>
           <button type="button" class="gd-btn gd-btn-ach gd-title-ach" data-act="achievements-open">
-            ${trophySvg(15)} ACHIEVEMENTS
+            ${trophySvg(15)} AWARDS
             ${unclaimedAch > 0 ? `<span class="gd-alert-dot" aria-label="${unclaimedAch} rewards ready">${unclaimedAch}</span>` : ''}
           </button>
         </div>
@@ -1506,10 +1522,9 @@ export class UI {
       </div>
       <div class="gd-heat-bar" role="group" aria-label="Select Heat bounty level">
         <div class="gd-heat-head">
-          <span class="gd-heat-title">BOUNTY HEAT: <b>${esc(hCfg.name)} (${esc(hCfg.label)})</b></span>
+          <span class="gd-heat-title">HEAT <b>${esc(hCfg.label)}</b></span>
           <div class="gd-heat-pills">${heatBtns}</div>
         </div>
-        <div class="gd-heat-summary">${esc(hCfg.summary)}</div>
       </div>
       <div class="gd-biome-filters" role="group" aria-label="Filter maps by theme">${pills}</div>
       <div class="gd-map-grid">${cards || '<p class="gd-screen-sub">No maps with this theme.</p>'}</div>
@@ -1566,17 +1581,13 @@ export class UI {
         <div class="gd-map-body">
           <div class="gd-map-top-row">
             <div class="gd-map-name">${esc(map.name || map.id)}</div>
-            ${best > 0 ? `<span class="gd-map-best">BEST R${fmt(best)}</span>` : ''}
+            ${best > 0 ? `<span class="gd-map-best">R${fmt(best)}</span>` : ''}
           </div>
-          ${identityLine}
-          <div class="gd-map-desc">${esc(map.desc || '')}</div>
           <div class="gd-map-meta">
-            <span class="gd-map-skull-mult">${skullSvg(12, '#eab94e')} <span class="gd-map-meta-label">FANGS</span> ×${fmtNum(skullMult)}</span>
-            ${map.startCoins != null ? `<span><span class="gd-map-meta-label">COINS</span> ${fmt(map.startCoins)}</span>` : ''}
-            ${map.health != null ? `<span><span class="gd-map-meta-label">HP</span> ${fmt(map.health)}</span>` : ''}
+            <span class="gd-map-skull-mult">${skullSvg(12, '#eab94e')} ×${fmtNum(skullMult)}</span>
           </div>
           ${unlocked
-            ? `<button type="button" class="gd-map-play" data-act="map" data-id="${esc(map.id)}">${playSvg(14, '#f5eedc')} START RUN</button>`
+            ? `<button type="button" class="gd-map-play" data-act="map" data-id="${esc(map.id)}">${playSvg(14, '#f5eedc')} PLAY</button>`
             : `<div class="gd-map-lock">
                  <div class="gd-map-lock-row">${lockSvg(13)}<span>${esc(lockText)}</span></div>
                  <div class="gd-map-lock-bar" aria-hidden="true"><div class="gd-map-lock-fill" style="width:${lockPct}%"></div></div>
@@ -1644,7 +1655,6 @@ export class UI {
 
     return `
       <article class="gd-meta-card gd-cat-${cat} ${maxed ? 'gd-meta-maxed' : afford ? 'gd-meta-afford' : ''}" data-meta-id="${esc(u.id)}">
-        <div class="gd-meta-banner">${META_CAT_LABELS[cat] || 'UPGRADE'}</div>
         <div class="gd-meta-body">
           <div class="gd-meta-icon">${metaIconSvg(u)}</div>
           <div class="gd-meta-name">${esc(u.name || u.id)}</div>
@@ -1652,11 +1662,10 @@ export class UI {
             <div class="gd-meta-prog"><div class="gd-meta-prog-fill" style="width:${fillPct}%"></div></div>
             <span class="gd-meta-lvl">${level}/${max}</span>
           </div>
-          ${cn.label ? `<div class="gd-meta-cur-next ${cn.maxed ? 'gd-cn-max' : ''}">${esc(cn.label)}</div>` : ''}
-          <div class="gd-meta-desc">${esc(statLine)}</div>
+          <div class="gd-meta-cur-next ${cn.maxed ? 'gd-cn-max' : ''}">${esc(cn.label || perLevelText(u.perLevel) || statLine)}</div>
           <button type="button" class="gd-meta-buy ${maxed ? 'gd-maxed' : isUnlock && afford ? 'gd-buy-gold' : ''}"
             data-act="meta-buy" data-id="${esc(u.id)}" ${maxed || !afford ? 'disabled' : ''}>
-            ${maxed ? `${starSvg(true, 13)} MAXED` : `BUY ${skullSvg(13, afford ? (isUnlock ? '#1f1c1a' : '#f5eedc') : '#9d9382')} ${fmt(cost)}`}
+            ${maxed ? `${starSvg(true, 13)} MAX` : `${skullSvg(13, afford ? (isUnlock ? '#1f1c1a' : '#f5eedc') : '#9d9382')} ${fmt(cost)}`}
           </button>
         </div>
       </article>`;
@@ -2547,24 +2556,14 @@ export class UI {
       const col = d.color || '#b8764a';
       const iconHtml = d.id === 'weapon'
         ? weaponIconHtml({ id: 'ballista', kind: 'stream', color: col }, 'stream', col)
-        : relicSvg('volatile_burn', 36);
-      const pickedNote = lastType && lastType === d.id
-        ? '<span class="gd-door-note">Picked 1st — can pick again</span>'
-        : (lastType ? '<span class="gd-door-note gd-door-note-alt">Other Patron Door</span>' : '');
+        : relicSvg('volatile_burn', 40);
+      const shortSub = d.id === 'weapon' ? 'Weapons & Pierce' : 'Elements & Powers';
       return `
-        <button type="button" class="gd-door-card gd-draft-reveal" style="--card-idx:${idx};--door-col:${col}" data-act="reward-door-pick" data-id="${esc(d.id)}">
-          <div class="gd-door-stripe" style="background:${col}">
-            <span class="gd-draft-tag">${esc(d.tag || d.title)}</span>
-            <span class="gd-door-patron">${esc(d.patron || '')}</span>
-          </div>
-          <div class="gd-door-body">
-            <div class="gd-door-icon" style="border-color:${col}">${iconHtml}</div>
-            <div class="gd-door-text">
-              <span class="gd-door-title">${esc(d.title || 'Reward')}</span>
-              <span class="gd-door-sub">${esc(d.subtitle || '')}</span>
-              <span class="gd-door-desc">${esc(d.desc || '')}</span>
-              ${pickedNote}
-            </div>
+        <button type="button" class="gd-draft-card gd-door-showcase gd-card-showcase gd-draft-reveal" style="--card-idx:${idx};--card-col:${col}" data-act="reward-door-pick" data-id="${esc(d.id)}" data-rarity="rare">
+          <div class="gd-card-art" style="background:${col}24;border-color:${col}">${iconHtml}</div>
+          <div class="gd-card-meta">
+            <span class="gd-draft-title">${esc(d.id === 'weapon' ? 'ARSENAL' : (d.patron || 'BOONS').toUpperCase())}</span>
+            <span class="gd-card-oneline">${esc(shortSub)}</span>
           </div>
         </button>`;
     }).join('');
@@ -2574,8 +2573,7 @@ export class UI {
         <div class="gd-draft-head gd-modal-head">
           ${perfectBanner}
           ${unlockedBanner}
-          <h2 class="gd-draft-heading">RAID ${fmt(raid)} CLEARED</h2>
-          <p class="gd-draft-sub">${perfectClear ? `Choose Reward Door (${pickIndex}/${totalPicks})` : 'Choose Your Reward Door'}</p>
+          <h2 class="gd-draft-heading">RAID ${fmt(raid)} CLEAR</h2>
         </div>
         <div class="gd-modal-body gd-draft-scroll">
           <div class="gd-doors-grid">${doorHtml}</div>
@@ -2599,8 +2597,8 @@ export class UI {
     const pickIndex = Math.max(1, Number(opts.pickIndex) || 1);
     const totalPicks = Math.max(1, Number(opts.totalPicks) || 1);
     const roomTitle = opts.rewardType === 'weapon'
-      ? `${String(opts.patron?.shortName || 'VAEL').toUpperCase()} · ARSENAL`
-      : (opts.rewardType === 'boon' ? `${String(opts.patron?.shortName || 'BOON').toUpperCase()} · BOONS & ELEMENTS` : `RAID ${fmt(raid)} CLEARED`);
+      ? 'ARSENAL'
+      : (opts.rewardType === 'boon' ? `${String(opts.patron?.shortName || 'BOON').toUpperCase()} BOONS` : `RAID ${fmt(raid)} CLEAR`);
     this.hideTurretPanel();
     this.clearToast();
     this._hudState.nextRaid = raid + 1;
@@ -2610,32 +2608,33 @@ export class UI {
       const c = raw || {};
       const cat = String(c.category || 'relic').toLowerCase();
       const meta = DRAFT_CAT_META[cat] || { label: c.tag || 'REWARD', color: '#b8764a' };
+      const col = c.color || meta.color;
       const title = c.title || c.name || c.id || 'Reward';
-      const subtitle = c.subtitle || '';
       const rarity = String(c.rarity || 'common').toLowerCase();
-      const rarityBadge = `<span class="gd-draft-rarity gd-rarity-${esc(rarity)}">${esc(rarity.toUpperCase())}</span>`;
-      const patronLabel = c.patronName ? `<span class="gd-draft-patron">${esc(c.patronName)}</span>` : '';
+      const oneLine = String(c.subtitle || c.desc || '').replace(/\s+/g, ' ').trim();
+      const showRarity = rarity !== 'common';
+      const rarityPip = showRarity
+        ? `<span class="gd-card-rarity-pip gd-rarity-${esc(rarity)}">${esc(cat === 'duo_boon' ? 'DUO' : rarity.toUpperCase())}</span>`
+        : '';
+      const comboNote = (c.synergy && /COMBO|DUO/i.test(c.synergy))
+        ? `<span class="gd-card-combo-pip">${esc(String(c.synergy).replace(/^COMBO READY:\s*/i, 'COMBO: ').split('(')[0].trim())}</span>`
+        : '';
       return `
-        <button type="button" class="gd-draft-card ${cat === 'duo_boon' ? 'gd-card-duo' : ''} ${cat === 'pom' ? 'gd-card-pom' : ''} gd-draft-reveal" style="--card-idx:${idx}" data-act="draft-pick" data-id="${esc(c.id)}" data-cat="${esc(cat)}" data-rarity="${esc(rarity)}">
-          <div class="gd-draft-stripe" style="background:${c.color || meta.color}">
-            <span class="gd-draft-tag">${esc(c.tag || meta.label)}</span>
-            ${patronLabel}
-            ${rarityBadge}
-          </div>
-          <div class="gd-draft-body">
-            <div class="gd-draft-icon" style="border-color:${c.color || meta.color}">${draftIconHtml(c)}</div>
-            <div class="gd-draft-text">
+        <button type="button" class="gd-draft-card gd-card-showcase ${cat === 'duo_boon' ? 'gd-card-duo' : ''} ${cat === 'pom' ? 'gd-card-pom' : ''} gd-draft-reveal" style="--card-idx:${idx};--card-col:${col}" data-act="draft-pick" data-id="${esc(c.id)}" data-cat="${esc(cat)}" data-rarity="${esc(rarity)}">
+          <div class="gd-card-art" style="background:${col}24;border-color:${col}">${draftIconHtml(c)}</div>
+          <div class="gd-card-meta">
+            <div class="gd-card-title-row">
               <span class="gd-draft-title">${esc(title)}</span>
-              ${subtitle ? `<span class="gd-draft-subtitle">${esc(subtitle)}</span>` : ''}
-              <span class="gd-draft-desc">${esc(c.desc || '')}</span>
-              ${c.synergy ? `<span class="gd-draft-synergy ${cat === 'cursed' ? 'gd-draft-curse-note' : ''}">${esc(c.synergy)}</span>` : ''}
+              ${rarityPip}
             </div>
+            <span class="gd-card-oneline">${esc(oneLine)}</span>
+            ${comboNote}
           </div>
         </button>`;
     }).join('');
 
     const perfectBanner = perfectClear
-      ? `<div class="gd-perfect-banner">PERFECT CLEAR — 2 rewards${totalPicks > 1 ? ` · Pick ${pickIndex} of ${totalPicks}` : ''}</div>`
+      ? `<div class="gd-perfect-banner">PERFECT 2×${totalPicks > 1 ? ` · ${pickIndex}/${totalPicks}` : ''}</div>`
       : '';
     const unlockedBanner = opts.unlockedNotice
       ? `<div class="gd-draft-unlock-banner">${esc(opts.unlockedNotice)}</div>`
@@ -2643,10 +2642,10 @@ export class UI {
 
     const rerollBtnHtml = rerollsLeft > 0
       ? `<button type="button" class="gd-btn gd-btn-small gd-draft-reroll" data-act="draft-reroll">
-          ${rerollSvg(14, '#f5eedc')} REROLL (${rerollsLeft})
+          ${rerollSvg(14, '#f5eedc')} ${rerollsLeft}
         </button>`
       : `<button type="button" class="gd-btn gd-btn-small gd-draft-reroll gd-draft-gem-reroll" data-act="draft-gem-reroll" ${gems < gemRerollCost ? 'disabled' : ''}>
-          ${gemSvg(13)} REROLL (${fmt(gemRerollCost)})
+          ${gemSvg(13)} ${fmt(gemRerollCost)}
         </button>`;
 
     this._showScreen('draft', 'gd-screen-dim gd-draft-screen', `
@@ -2655,7 +2654,6 @@ export class UI {
           ${perfectBanner}
           ${unlockedBanner}
           <h2 class="gd-draft-heading">${esc(roomTitle)}</h2>
-          <p class="gd-draft-sub">Choose 1 of 3${totalPicks > 1 ? ` · Pick ${pickIndex}/${totalPicks}` : ''}${buildLean ? ` · <span class="gd-build-lean">BUILD: ${esc(buildLean)}</span>` : ''}</p>
         </div>
         <div class="gd-modal-body gd-draft-scroll">
           <div class="gd-draft-grid">${cards}</div>
@@ -2663,7 +2661,7 @@ export class UI {
         <div class="gd-modal-footer gd-draft-foot">
           ${rerollBtnHtml}
           <button type="button" class="gd-btn gd-btn-small gd-draft-skip" data-act="draft-skip">
-            SKIP (+${fmt(skipFangs)} Fangs)
+            +${fmt(skipFangs)} ${skullSvg(12, '#eab94e')}
           </button>
         </div>
       </div>`);

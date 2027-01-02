@@ -2754,6 +2754,103 @@
   pointer-events: auto;
   gap: 8px;
 }
+
+/* ---- Showcase Cards (Hades-style: big art, element tint, rarity frame, 1 line, stagger + pick pop) ---- */
+@keyframes gd-card-in {
+  0% { opacity: 0; transform: translateY(18px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.gd-card-showcase {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 14px !important;
+  padding: 12px 14px !important;
+  text-align: left !important;
+  background: #1f2429 !important;
+  border: 2.5px solid var(--card-col, #6b737b) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 248, 224, 0.12), 0 4px 0 #0c1014 !important;
+  transition: transform 0.12s ease, opacity 0.12s ease, border-color 0.12s ease;
+}
+.gd-card-showcase.gd-draft-reveal {
+  animation: gd-card-in 0.26s cubic-bezier(0.2, 0.9, 0.25, 1) calc(var(--card-idx, 0) * 70ms) both;
+}
+.gd-card-showcase[data-rarity="rare"] { border-color: #4f88c2 !important; }
+.gd-card-showcase[data-rarity="epic"] { border-color: #9e6aa0 !important; }
+.gd-card-showcase[data-rarity="legendary"] { border-color: #d8ac42 !important; }
+.gd-card-showcase[data-rarity="cursed"] { border-color: #b84a4e !important; }
+.gd-card-showcase.gd-card-picked {
+  transform: scale(1.04) !important;
+  border-color: #f3d87a !important;
+  background: #2c333b !important;
+}
+.gd-card-showcase.gd-card-dimmed {
+  opacity: 0.35 !important;
+  transform: scale(0.96) !important;
+}
+.gd-card-art {
+  flex: 0 0 60px;
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
+  border: 2px solid var(--card-col, #8a7e68);
+  display: grid;
+  place-items: center;
+}
+.gd-card-art svg, .gd-card-art img {
+  width: 38px;
+  height: 38px;
+  display: block;
+}
+.gd-card-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gd-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.gd-card-showcase .gd-draft-title {
+  font-size: 16px;
+  line-height: 1.15;
+  color: #f4ebd4;
+}
+.gd-card-oneline {
+  font-size: 13px;
+  line-height: 1.25;
+  color: #cfc3a6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gd-card-rarity-pip {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #2c3540;
+  color: #e6dac0;
+}
+.gd-card-rarity-pip.gd-rarity-rare { background: #2c4a6b; color: #c8e0f8; }
+.gd-card-rarity-pip.gd-rarity-epic { background: #4f3554; color: #e8cef0; }
+.gd-card-rarity-pip.gd-rarity-legendary { background: #6b531c; color: #f6e09e; }
+.gd-card-rarity-pip.gd-rarity-cursed { background: #5e2428; color: #f2b4b8; }
+.gd-card-combo-pip {
+  align-self: flex-start;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #3b4b2c;
+  color: #d8ebb4;
+}
 .gd-hud.gd-placing .gd-hotbar { max-height: 44px; opacity: .92; }
 .gd-hud.gd-placing .gd-hotbar > * { transform: scale(.72); transform-origin: bottom left; }
 .gd-hud.gd-placing .gd-hint { display: none; }

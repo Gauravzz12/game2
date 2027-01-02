@@ -2633,116 +2633,13 @@
 .gd-hud.gd-placing .gd-dock-build { padding-top: 3px; padding-bottom: 3px; background: transparent; }
 .gd-hud.gd-placing .gd-upgrades-btn,
 .gd-hud.gd-placing .gd-start-wave { display: none; }
-.gd-hud.gd-placing .gd-hero-controls { display: none; }
 
-/* ---- Hero Warden Thumb Controls (icons only, flat muted earthy) ---- */
-.gd-hero-controls {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 26;
-}
-.gd-hud[hidden] .gd-hero-controls { display: none; }
-
-.gd-hero-joy {
-  position: fixed;
-  left: calc(12px + var(--safe-l));
-  bottom: calc(16px + var(--safe-b));
-  width: 96px;
-  height: 96px;
-  display: grid;
-  place-items: center;
-  pointer-events: auto;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.gd-hero-joy-ring {
-  position: absolute;
-  width: 78px;
-  height: 78px;
-  border-radius: 50%;
-  background: rgba(24, 28, 34, 0.56);
-  border: 2.5px solid rgba(214, 198, 162, 0.55);
-  box-shadow: 0 3px 0 rgba(10, 14, 20, 0.65);
-}
-.gd-hero-joy.gd-joy-active .gd-hero-joy-ring {
-  background: rgba(34, 42, 48, 0.72);
-  border-color: #e2c068;
-}
-.gd-hero-joy-knob {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: #c8b68e;
-  border: 2.5px solid #16181c;
-  box-shadow: inset 0 2px 0 rgba(255, 248, 226, 0.35), 0 2px 0 rgba(10, 14, 20, 0.7);
-  transition: transform 0.04s linear;
-}
-.gd-hero-joy.gd-joy-active .gd-hero-joy-knob {
-  background: #e2c068;
-}
-
-.gd-hero-actions {
-  position: fixed;
-  right: calc(12px + var(--safe-r));
-  bottom: calc(16px + var(--safe-b));
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  pointer-events: none;
-}
-.gd-hero-btn {
-  position: relative;
-  overflow: hidden;
-  border-radius: 50%;
-  border: 2.5px solid #14161a;
-  display: grid;
-  place-items: center;
-  color: #f4ebd4;
-  pointer-events: auto;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  box-shadow: inset 0 2px 0 rgba(255, 246, 220, 0.22), 0 4px 0 #0a0f15;
-  cursor: pointer;
-}
-.gd-hero-atk {
-  width: 66px;
-  height: 66px;
-  background: #9e4736;
-}
-.gd-hero-dash {
-  width: 52px;
-  height: 52px;
-  margin-bottom: 6px;
-  background: #3c6472;
-}
-.gd-hero-btn.gd-hero-pressed {
-  transform: translateY(2px) scale(0.95);
-  box-shadow: 0 1px 0 #0a0f15;
-}
-.gd-hero-btn.gd-hero-cooling {
-  opacity: 0.68;
-}
-.gd-hero-btn.gd-hero-dead {
-  opacity: 0.4;
-}
-.gd-hero-cd {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 0%;
-  background: rgba(12, 16, 22, 0.62);
-  pointer-events: none;
-}
-/* Keep battle abilities tucked cleanly above right-side hero buttons so Keep stays 100% uncovered */
+/* Keep battle abilities tucked cleanly at right edge so Keep stays 100% uncovered */
 .gd-hud.gd-in-battle .gd-dock.gd-dock-minimal {
   background: transparent;
   border: 0;
   box-shadow: none;
-  padding-bottom: calc(92px + var(--safe-b));
+  padding-bottom: calc(20px + var(--safe-b));
   padding-right: calc(14px + var(--safe-r));
   pointer-events: none;
   justify-content: flex-end !important;
@@ -4213,5 +4110,5 @@
   text-overflow: ellipsis;
 }
 
-/* Reviewer fix: missile icon right edge above hero buttons, never over Keep/hero */
-.gd-hud.gd-in-battle .gd-dock-battle-minimal{position:fixed;right:calc(14px + var(--safe-r));bottom:calc(96px + var(--safe-b));width:auto;z-index:30}
+/* Missile icon tucked at bottom-right edge, never over Keep */
+.gd-hud.gd-in-battle .gd-dock-battle-minimal{position:fixed;right:calc(14px + var(--safe-r));bottom:calc(20px + var(--safe-b));width:auto;z-index:30}

@@ -331,9 +331,6 @@ export class GraveyardGame {
       onEscapeRestart: () => this.startEscape(this.escape?.mapId || 'boot-hill'),
       onFunModesOpen: () => this.openFunModes(),
       onFunModeStart: (modeId, opts) => this.startFunMode(modeId, opts),
-      onHeroMove: (vx, vy) => this.setHeroInput(vx, vy),
-      onHeroAttack: (down) => this.setHeroAttackHeld(down),
-      onHeroDash: () => this.triggerHeroDash(),
       onModalChange: (open) => {
         if (this.state === 'battle') {
           if (open && !this.paused) {
@@ -1269,12 +1266,7 @@ export class GraveyardGame {
     this.projLayer = scene.add.container(0, 0).setDepth(8)
     this.envAmbientLayer = scene.add.container(0, 0).setDepth(9.2)
     this.arcGfx = scene.add.graphics().setDepth(9.5)
-    this.heroGfx = scene.add.graphics().setDepth(10.6)
     this.fxLayer = scene.add.container(0, 0).setDepth(10)
-    this.hero = null
-    this.heroInput = { vx: 0, vy: 0 }
-    this.heroKeys = { up: false, down: false, left: false, right: false }
-    this.heroAttackHeld = false
     this.ghostGfx = scene.add.graphics().setDepth(12)
     this.ghost = scene.add.image(0, 0, `turret_${WEAPONS[0].id}`).setDepth(13).setVisible(false).setAlpha(0.85)
 
@@ -1331,7 +1323,6 @@ export class GraveyardGame {
     this.paused = false
     this._autoPausedByModal = false
     this.ui.setMinimapOpen?.(false)
-    this.destroyHero()
     this.ui.hideScreens()
     this.startTitleDemo()
     this.ui.showTitle(this.save, {
@@ -1538,7 +1529,6 @@ export class GraveyardGame {
   }
 
   clearBattlefield() {
-    this.destroyHero()
     for (const e of this.enemies) { e.sprite.destroy(); if (e.nameLabel) e.nameLabel.destroy() }
     for (const ally of this.allies || []) ally.sprite?.destroy?.()
     for (const t of this.turrets) t.sprite.destroy()
@@ -3113,13 +3103,6 @@ export class GraveyardGame {
     this.nearBreachActive = false
     this.slowMoTimer = 0
     this.recentLeakCount = 0
-    if (this.hero) {
-      this.hero.alive = true
-      this.hero.respawnTimer = 0
-      this.hero.hp = this.hero.maxHp
-      this.hero.invulnUntil = this.time + 0.5
-      if (this.hero.sprite) this.hero.sprite.setVisible(true).setAlpha(1)
-    }
     const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
     this.spawnCoinFountain(keep[0], keep[1] - 28, Math.min(26, 14 + this.wave * 2))
     const bonus = Math.round((ECONOMY.waveClearBase + this.wave * ECONOMY.waveClearPerWave) * (1 + this.fx.coinPct))
@@ -3534,19 +3517,6 @@ export class GraveyardGame {
       heatCfg: heatConfig(this.runHeat || 0),
       runElements: { ...(this.runElements || {}) },
       runPierceBonus: this.runPierceBonus || 0,
-      hero: this.hero ? {
-        x: Math.round(this.hero.x),
-        y: Math.round(this.hero.y),
-        hp: Math.round(this.hero.hp),
-        maxHp: Math.round(this.hero.maxHp),
-        alive: !!this.hero.alive,
-        dashing: (this.hero.dashTimer || 0) > 0,
-        attacking: (this.hero.slashes?.length || 0) > 0,
-        respawnTimer: Math.round((this.hero.respawnTimer || 0) * 10) / 10,
-        attackCount: this.hero.attackCount || 0,
-        dashCount: this.hero.dashCount || 0,
-        heroKills: this.hero.heroKills || 0,
-      } : null,
       ballistaPierce: (() => {
         const b = (this.turrets || []).find(t => t.weapon?.id === 'ballista')
         return b ? (b.stats?.pierce || 0) : 0
@@ -3635,19 +3605,6 @@ export class GraveyardGame {
       runHeat: this.runHeat || 0,
       runElements: { ...(this.runElements || {}) },
       runPierceBonus: this.runPierceBonus || 0,
-      hero: this.hero ? {
-        x: Math.round(this.hero.x),
-        y: Math.round(this.hero.y),
-        hp: Math.round(this.hero.hp),
-        maxHp: Math.round(this.hero.maxHp),
-        alive: !!this.hero.alive,
-        dashing: (this.hero.dashTimer || 0) > 0,
-        attacking: (this.hero.slashes?.length || 0) > 0,
-        respawnTimer: Math.round((this.hero.respawnTimer || 0) * 10) / 10,
-        attackCount: this.hero.attackCount || 0,
-        dashCount: this.hero.dashCount || 0,
-        heroKills: this.hero.heroKills || 0,
-      } : null,
       ballistaPierce: (() => {
         const b = (this.turrets || []).find(t => t.weapon?.id === 'ballista')
         return b ? (b.stats?.pierce || 0) : 0
@@ -4185,12 +4142,6 @@ export class GraveyardGame {
       }
       if (this.state === 'menu' || this.state === 'report') return
       const k = ev.key.toLowerCase()
-      if (k === 'w' || k === 'arrowup') { this.heroKeys.up = true; return }
-      if (k === 's' || k === 'arrowdown') { this.heroKeys.down = true; return }
-      if (k === 'a' || k === 'arrowleft') { this.heroKeys.left = true; return }
-      if (k === 'd' || k === 'arrowright') { this.heroKeys.right = true; return }
-      if (k === 'j') { this.heroAttackHeld = true; this.triggerHeroAttack(); return }
-      if (k === 'k' || k === 'shift') { this.triggerHeroDash(); return }
       if (k >= '1' && k <= '8') {
         const list = (this.visibleHotbarWeapons && this.visibleHotbarWeapons.length)
           ? this.visibleHotbarWeapons
@@ -4205,8 +4156,7 @@ export class GraveyardGame {
         ev.preventDefault()
         if (this.movingTurret) this.confirmMoveTurret()
         else if (this.pendingPlace) this.confirmPendingPlacement()
-        else if (this.state === 'battle') this.triggerHeroDash()
-        else this.startWave()
+        else if (this.state === 'build') this.startWave()
       } else if (k === 'escape') {
         if (this.mergeSelectSource) { this.cancelMergeSelect() }
         else if (this.movingTurret) this.cancelMoveTurret()
@@ -4223,12 +4173,6 @@ export class GraveyardGame {
     })
     scene.input.keyboard.on('keyup', (ev) => {
       if (this.state === 'escape') { this.escape.onKey(ev.key, false); return }
-      const k = ev.key.toLowerCase()
-      if (k === 'w' || k === 'arrowup') this.heroKeys.up = false
-      else if (k === 's' || k === 'arrowdown') this.heroKeys.down = false
-      else if (k === 'a' || k === 'arrowleft') this.heroKeys.left = false
-      else if (k === 'd' || k === 'arrowright') this.heroKeys.right = false
-      else if (k === 'j') this.heroAttackHeld = false
     })
     scene.input.mouse?.disableContextMenu()
   }
@@ -10371,19 +10315,6 @@ export class GraveyardGame {
       heatCfg: heatConfig(this.runHeat || 0),
       runElements: { ...(this.runElements || {}) },
       runPierceBonus: this.runPierceBonus || 0,
-      hero: this.hero ? {
-        x: Math.round(this.hero.x),
-        y: Math.round(this.hero.y),
-        hp: Math.round(this.hero.hp),
-        maxHp: Math.round(this.hero.maxHp),
-        alive: !!this.hero.alive,
-        dashing: (this.hero.dashTimer || 0) > 0,
-        attacking: (this.hero.slashes?.length || 0) > 0,
-        respawnTimer: Math.round((this.hero.respawnTimer || 0) * 10) / 10,
-        attackCount: this.hero.attackCount || 0,
-        dashCount: this.hero.dashCount || 0,
-        heroKills: this.hero.heroKills || 0,
-      } : null,
       ballistaPierce: (() => {
         const b = (this.turrets || []).find(t => t.weapon?.id === 'ballista')
         return b ? (b.stats?.pierce || 0) : 0
@@ -10486,399 +10417,6 @@ export class GraveyardGame {
         this.fireAbility(a.id, target.x, target.y)
         break
       }
-    }
-  }
-
-  // ---------- Hero Warden (Hades-style controllable hero) ----------
-  destroyHero() {
-    if (this.hero?.sprite) this.hero.sprite.destroy()
-    this.hero = null
-    this.heroGfx?.clear()
-    this.heroInput = { vx: 0, vy: 0 }
-    this.heroAttackHeld = false
-  }
-
-  heroMaxHp() {
-    return 100 + Math.round((this.fx?.health || 0) * 1.5)
-  }
-
-  spawnHero() {
-    if (!this.scene || this.demoMode) return null
-    this.destroyHero()
-    const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
-    const sx = clamp(keep[0] - 92, 50, this.worldW - 50)
-    const sy = clamp(keep[1] - 70, 50, this.worldH - 50)
-    const maxHp = this.heroMaxHp()
-    const sprite = this.scene.add.image(sx, sy, 'hero_warden').setDepth(10.5).setScale(1.05)
-    this.hero = {
-      x: sx, y: sy,
-      angle: -Math.PI / 2,
-      hp: maxHp, maxHp,
-      alive: true,
-      respawnTimer: 0,
-      invulnUntil: this.time + 0.8,
-      contactCd: 0,
-      attackCd: 0,
-      dashCd: 0,
-      dashMaxCd: 1.05,
-      dashTimer: 0,
-      dashVx: 0, dashVy: 0,
-      walkPhase: 0,
-      lunge: 0,
-      sprite,
-      slashes: [],
-      trails: [],
-      attackCount: 0,
-      dashCount: 0,
-      heroKills: 0,
-    }
-    sprite.setRotation(this.hero.angle)
-    return this.hero
-  }
-
-  heroCanStandAt(x, y) {
-    if (x < 36 || y < 36 || x > this.worldW - 36 || y > this.worldH - 36) return false
-    const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
-    if (Math.hypot(x - keep[0], y - keep[1]) < 118) return true
-    if (this.isDualKeep() && this.map?.keepPos2 && Math.hypot(x - this.map.keepPos2[0], y - this.map.keepPos2[1]) < 118) return true
-    const c = this.mesaClearanceAt(x, y)
-    // Walkable on channel floor (c <= -4) OR mesa top (c >= 18), not sheer cliff walls
-    return c <= -4 || c >= 18
-  }
-
-  setHeroInput(vx, vy) {
-    const m = Math.hypot(vx || 0, vy || 0)
-    if (m > 1) {
-      this.heroInput = { vx: vx / m, vy: vy / m }
-    } else {
-      this.heroInput = { vx: vx || 0, vy: vy || 0 }
-    }
-  }
-
-  setHeroAttackHeld(down) {
-    this.heroAttackHeld = !!down
-    if (down) this.triggerHeroAttack()
-  }
-
-  heroMove(vx, vy) {
-    this.setHeroInput(vx, vy)
-  }
-
-  heroAttack() {
-    return this.triggerHeroAttack()
-  }
-
-  heroDash() {
-    return this.triggerHeroDash()
-  }
-
-  heroDamage(amt) {
-    return this.damageHero(amt)
-  }
-
-  _heroElementAccent() {
-    const els = this.runElements || {}
-    if ((els.flame || 0) > 0) return { id: 'flame', hex: 0xe6843c }
-    if ((els.frost || 0) > 0) return { id: 'frost', hex: 0x8ad4e6 }
-    if ((els.storm || 0) > 0) return { id: 'storm', hex: 0xe8d068 }
-    if ((els.venom || 0) > 0) return { id: 'venom', hex: 0x8cc854 }
-    if ((els.stone || 0) > 0) return { id: 'stone', hex: 0xc2a878 }
-    if ((els.shadow || 0) > 0) return { id: 'shadow', hex: 0xa688c8 }
-    return { id: null, hex: 0xefe3c2 }
-  }
-
-  triggerHeroDash() {
-    if (!this.hero || !this.hero.alive || this.paused) return false
-    if (this.state !== 'battle' && this.state !== 'build') return false
-    if (this.hero.dashCd > 0 || this.hero.dashTimer > 0) return false
-    const h = this.hero
-    let dx = (this.heroInput?.vx || 0) + (this.heroKeys.right ? 1 : 0) - (this.heroKeys.left ? 1 : 0)
-    let dy = (this.heroInput?.vy || 0) + (this.heroKeys.down ? 1 : 0) - (this.heroKeys.up ? 1 : 0)
-    const mag = Math.hypot(dx, dy)
-    if (mag > 0.1) { dx /= mag; dy /= mag; h.angle = Math.atan2(dy, dx) }
-    else { dx = Math.cos(h.angle); dy = Math.sin(h.angle) }
-    const speed = 1120
-    h.dashVx = dx * speed
-    h.dashVy = dy * speed
-    h.dashTimer = 0.15
-    h.dashCd = h.dashMaxCd
-    h.invulnUntil = Math.max(h.invulnUntil || 0, this.time + 0.24)
-    h.dashCount = (h.dashCount || 0) + 1
-    this.addRing(h.x, h.y, 34, 0xdfd3b4, 0.22, 2.6)
-    this.burst(h.x, h.y, 0xcab892, 6, 110)
-    this.sound.play('click')
-    return true
-  }
-
-  triggerHeroAttack() {
-    if (!this.hero || !this.hero.alive || this.paused) return false
-    if (this.state !== 'battle' && this.state !== 'build') return false
-    const h = this.hero
-    if (h.attackCd > 0) return false
-    const range = 122 * (1 + Math.min(0.35, (this.fx?.rangePct || 0) * 0.5))
-    const rateBoost = 1 + Math.min(0.65, (this.fx?.ratePct || 0) * 0.6)
-    h.attackCd = 0.34 / rateBoost
-    h.attackCount = (h.attackCount || 0) + 1
-    // Snap facing to nearest living enemy in range (Hades-style assist)
-    let nearest = null
-    let bestD2 = (range * 1.45) ** 2
-    for (const e of this.enemies) {
-      if (e.dead) continue
-      const d2 = dist2(h.x, h.y, e.x, e.y)
-      if (d2 < bestD2) { bestD2 = d2; nearest = e }
-    }
-    if (nearest) {
-      h.angle = Math.atan2(nearest.y - h.y, nearest.x - h.x)
-    }
-    h.lunge = 10
-    const elem = this._heroElementAccent()
-    const halfArc = 1.20 // ~138 degree wide melee cleave
-    h.slashes.push({
-      x: h.x, y: h.y,
-      angle: h.angle,
-      radius: range,
-      halfArc,
-      color: elem.hex,
-      t: 0,
-      dur: 0.26,
-      dir: (h.attackCount % 2 === 0) ? 1 : -1,
-    })
-    // Compute boon/element-scaled melee damage
-    const elTotal = Object.values(this.runElements || {}).reduce((a, b) => a + (Number(b) || 0), 0)
-    let dmg = (17 + Math.max(0, (this.wave || 1) - 1) * 3.5)
-      * (1 + (this.fx?.damagePct || 0))
-      * (1 + elTotal * 0.10)
-    const els = this.runElements || {}
-    const critChance = (this.fx?.critChancePct || 0) + ((els.shadow || 0) > 0 ? 0.20 : 0)
-    const isCrit = critChance > 0 && Math.random() < critChance
-    if (isCrit) dmg *= 1.85
-    let hits = 0
-    for (const e of this.enemiesNear(h.x, h.y, range + 14)) {
-      if (e.dead) continue
-      const angTo = Math.atan2(e.y - h.y, e.x - h.x)
-      let diff = angTo - h.angle
-      while (diff > Math.PI) diff -= Math.PI * 2
-      while (diff < -Math.PI) diff += Math.PI * 2
-      if (Math.abs(diff) > halfArc && dist2(h.x, h.y, e.x, e.y) > 36 * 36) continue
-      const wasAlive = !e.dead
-      this.damageEnemy(e, dmg, 'melee', 'hero')
-      if (wasAlive && e.dead) h.heroKills = (h.heroKills || 0) + 1
-      hits++
-      // Knockback + Elemental procs from run boons
-      this.pushEnemyBack(e, (els.stone || 0) > 0 ? 68 : 34)
-      if ((els.stone || 0) > 0) e.stunUntil = Math.max(e.stunUntil || 0, this.time + 0.35)
-      if ((els.flame || 0) > 0) this.applyElementalDot(e, dmg * 0.35, 2.5, 'fire')
-      if ((els.venom || 0) > 0) this.applyElementalDot(e, dmg * 0.35, 3.0, 'acid')
-      if ((els.frost || 0) > 0) this.applySlow(e, 0.42, 2.0)
-      if ((els.storm || 0) > 0 && hits <= 3) {
-        for (const nb of this.enemiesNear(e.x, e.y, 110)) {
-          if (nb !== e && !nb.dead) {
-            this.addLine(e.x, e.y, nb.x, nb.y, 0xe8d068, 2.2, 0.12)
-            this.damageEnemy(nb, dmg * 0.45, 'zap', 'hero')
-            break
-          }
-        }
-      }
-      if (hits <= 6) this.burst(e.x, e.y, elem.hex, 3, 120)
-    }
-    this.playAt(hits > 0 ? 'hit' : 'click', h.x)
-    return true
-  }
-
-  damageHero(amount) {
-    const h = this.hero
-    if (!h || !h.alive) return false
-    if (this.time < (h.invulnUntil || 0) || h.dashTimer > 0) return false
-    h.hp = Math.max(0, h.hp - Math.max(1, Number(amount) || 0))
-    h.invulnUntil = this.time + 0.48
-    this.burst(h.x, h.y, 0xd85a4a, 6, 130)
-    if (h.hp <= 0) {
-      h.alive = false
-      h.respawnTimer = 4.5
-      if (h.sprite) h.sprite.setVisible(false)
-      this.addRing(h.x, h.y, 52, 0xd85a4a, 0.38, 3.5)
-      this.burst(h.x, h.y, 0xe8c456, 12, 160)
-      this.sound.play('leak')
-    }
-    return true
-  }
-
-  updateHero(dt) {
-    if (this.demoMode || (this.state !== 'battle' && this.state !== 'build')) {
-      this.heroGfx?.clear()
-      return
-    }
-    if (!this.hero) this.spawnHero()
-    const h = this.hero
-    if (!h) return
-    h.maxHp = this.heroMaxHp()
-    if (h.hp > h.maxHp) h.hp = h.maxHp
-
-    // Decay slashes and dash trails
-    for (let i = h.slashes.length - 1; i >= 0; i--) {
-      h.slashes[i].t += dt
-      if (h.slashes[i].t >= h.slashes[i].dur) h.slashes.splice(i, 1)
-    }
-    for (let i = h.trails.length - 1; i >= 0; i--) {
-      h.trails[i].t += dt
-      if (h.trails[i].t >= h.trails[i].dur) h.trails.splice(i, 1)
-    }
-
-    if (!h.alive) {
-      h.respawnTimer = Math.max(0, (h.respawnTimer || 0) - dt)
-      if (h.respawnTimer <= 0) {
-        const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
-        h.x = clamp(keep[0], 50, this.worldW - 50)
-        h.y = clamp(keep[1] - 84, 50, this.worldH - 50)
-        h.hp = h.maxHp
-        h.alive = true
-        h.invulnUntil = this.time + 1.8
-        if (h.sprite) h.sprite.setVisible(true).setAlpha(1)
-        this.addRing(h.x, h.y, 48, 0xe8c456, 0.35, 3.2)
-      }
-      this.drawHeroFx()
-      this.ui.updateHeroControls?.(this.hero)
-      return
-    }
-
-    h.attackCd = Math.max(0, (h.attackCd || 0) - dt)
-    h.dashCd = Math.max(0, (h.dashCd || 0) - dt)
-    h.lunge = Math.max(0, (h.lunge || 0) - dt * 55)
-
-    // Continuous attack if button/key held
-    if (this.heroAttackHeld && h.attackCd <= 0) {
-      this.triggerHeroAttack()
-    }
-
-    let moving = false
-    if (h.dashTimer > 0) {
-      h.dashTimer = Math.max(0, h.dashTimer - dt)
-      const nx = clamp(h.x + h.dashVx * dt, 36, this.worldW - 36)
-      const ny = clamp(h.y + h.dashVy * dt, 36, this.worldH - 36)
-      h.trails.push({ x: h.x, y: h.y, angle: h.angle, t: 0, dur: 0.22 })
-      h.x = nx
-      h.y = ny
-      moving = true
-      // If dash finishes on a sheer cliff band, gently nudge onto nearest walkable ground
-      if (h.dashTimer <= 0 && !this.heroCanStandAt(h.x, h.y)) {
-        for (let r = 10; r <= 36; r += 8) {
-          let nudged = false
-          for (let a = 0; a < 8; a++) {
-            const ang = (a / 8) * Math.PI * 2
-            const tx = h.x + Math.cos(ang) * r
-            const ty = h.y + Math.sin(ang) * r
-            if (this.heroCanStandAt(tx, ty)) { h.x = tx; h.y = ty; nudged = true; break }
-          }
-          if (nudged) break
-        }
-      }
-    } else {
-      let ix = (this.heroInput?.vx || 0) + (this.heroKeys.right ? 1 : 0) - (this.heroKeys.left ? 1 : 0)
-      let iy = (this.heroInput?.vy || 0) + (this.heroKeys.down ? 1 : 0) - (this.heroKeys.up ? 1 : 0)
-      const mag = Math.hypot(ix, iy)
-      if (mag > 0.08) {
-        const capMag = Math.min(1, mag)
-        ix = (ix / mag) * capMag
-        iy = (iy / mag) * capMag
-        const moveSpd = 245 * (1 + Math.min(0.4, (this.fx?.ratePct || 0) * 0.3))
-        const nx = h.x + ix * moveSpd * dt
-        const ny = h.y + iy * moveSpd * dt
-        if (this.heroCanStandAt(nx, ny)) {
-          h.x = nx; h.y = ny
-        } else if (this.heroCanStandAt(nx, h.y)) {
-          h.x = nx
-        } else if (this.heroCanStandAt(h.x, ny)) {
-          h.y = ny
-        }
-        h.angle = Math.atan2(iy, ix)
-        h.walkPhase = (h.walkPhase || 0) + dt * 14 * capMag
-        moving = true
-      }
-    }
-
-    // Contact damage from enemies during battle
-    if (this.state === 'battle' && this.time >= (h.invulnUntil || 0) && h.dashTimer <= 0) {
-      for (const e of this.enemiesNear(h.x, h.y, 26)) {
-        if (!e.dead && !e.burrowed) {
-          this.damageHero(6 + Math.max(0, (this.wave || 1) - 1) * 1.4)
-          break
-        }
-      }
-    }
-
-    // Update hero sprite position with bob + lunge + lean + invuln blink
-    if (h.sprite) {
-      const bob = moving ? Math.sin(h.walkPhase || 0) * 3.2 : Math.sin(this.time * 3.2) * 1.1
-      const lean = moving ? Math.sin(h.walkPhase || 0) * 0.09 : 0
-      const lx = Math.cos(h.angle) * (h.lunge || 0)
-      const ly = Math.sin(h.angle) * (h.lunge || 0)
-      h.sprite.setPosition(h.x + lx, h.y + ly + bob)
-      h.sprite.setRotation(h.angle + lean)
-      const invuln = this.time < (h.invulnUntil || 0)
-      h.sprite.setAlpha(invuln ? (Math.sin(this.time * 34) > 0 ? 0.55 : 0.95) : 1)
-    }
-
-    this.drawHeroFx()
-    this.ui.updateHeroControls?.(h)
-  }
-
-  drawHeroFx() {
-    const g = this.heroGfx
-    if (!g) return
-    g.clear()
-    const h = this.hero
-    if (!h) return
-    // Dash afterimage trail
-    for (const tr of h.trails || []) {
-      const a = (1 - tr.t / tr.dur) * 0.38
-      g.fillStyle(0xdfd3b4, a)
-      g.fillCircle(tr.x, tr.y, 14 * (1 - tr.t / tr.dur * 0.4))
-    }
-    // Melee cleave arc VFX
-    for (const sl of h.slashes || []) {
-      const p = clamp(sl.t / sl.dur, 0, 1)
-      const alpha = (1 - p) * 0.85
-      const rOuter = sl.radius * (0.86 + p * 0.16)
-      const rInner = rOuter * 0.44
-      const startA = sl.angle - sl.halfArc
-      const endA = sl.angle + sl.halfArc
-      // Outer earthy-bone crescent fill
-      g.fillStyle(sl.color || 0xefe3c2, alpha * 0.32)
-      g.beginPath()
-      g.arc(sl.x, sl.y, rOuter, startA, endA, false)
-      g.arc(sl.x, sl.y, rInner, endA, startA, true)
-      g.closePath()
-      g.fillPath()
-      // Crisp bright outer edge sweep
-      g.lineStyle(5.5 * (1 - p * 0.45), sl.color || 0xefe3c2, alpha)
-      g.beginPath()
-      g.arc(sl.x, sl.y, rOuter, startA, endA, false)
-      g.strokePath()
-    }
-    if (h.alive) {
-      // Subtle grounded ring under hero so hero reads instantly in dense hordes
-      g.lineStyle(2.2, 0xe8c456, 0.55)
-      g.strokeCircle(h.x, h.y + 4, 22)
-      // Small Hero HP bar above hero ONLY
-      const bw = 42, bh = 5.5
-      const bx = h.x - bw / 2
-      const by = h.y - 34
-      const frac = clamp(h.hp / Math.max(1, h.maxHp), 0, 1)
-      g.fillStyle(0x14181e, 0.82)
-      g.fillRoundedRect(bx - 1, by - 1, bw + 2, bh + 2, 2.5)
-      g.fillStyle(frac > 0.35 ? 0x82b868 : 0xd85a4a, 0.96)
-      if (frac > 0) g.fillRoundedRect(bx, by, bw * frac, bh, 2)
-    } else if (h.respawnTimer > 0) {
-      // Respawn radial ring at Keep
-      const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
-      const rx = keep[0], ry = keep[1] - 84
-      const prog = 1 - clamp(h.respawnTimer / 4.5, 0, 1)
-      g.lineStyle(3.5, 0x1a2028, 0.75)
-      g.strokeCircle(rx, ry, 20)
-      g.lineStyle(3.5, 0xe8c456, 0.95)
-      g.beginPath()
-      g.arc(rx, ry, 20, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2, false)
-      g.strokePath()
     }
   }
 
@@ -11017,7 +10555,6 @@ export class GraveyardGame {
     }
     this.updateEnemies(dt)
     this.updateAllies(dt)
-    this.updateHero(dt)
     this.updateTurrets(dt)
     this.updateProjectiles(dt)
     this.updateEffects(dt)
@@ -11080,19 +10617,6 @@ export class GraveyardGame {
       heatCfg: heatConfig(this.runHeat || 0),
       runElements: { ...(this.runElements || {}) },
       runPierceBonus: this.runPierceBonus || 0,
-      hero: this.hero ? {
-        x: Math.round(this.hero.x),
-        y: Math.round(this.hero.y),
-        hp: Math.round(this.hero.hp),
-        maxHp: Math.round(this.hero.maxHp),
-        alive: !!this.hero.alive,
-        dashing: (this.hero.dashTimer || 0) > 0,
-        attacking: (this.hero.slashes?.length || 0) > 0,
-        respawnTimer: Math.round((this.hero.respawnTimer || 0) * 10) / 10,
-        attackCount: this.hero.attackCount || 0,
-        dashCount: this.hero.dashCount || 0,
-        heroKills: this.hero.heroKills || 0,
-      } : null,
       ballistaPierce: (() => {
         const b = (this.turrets || []).find(t => t.weapon?.id === 'ballista')
         return b ? (b.stats?.pierce || 0) : 0

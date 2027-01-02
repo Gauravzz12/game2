@@ -1514,7 +1514,7 @@ export const WEAPONS = [
   {
     id: 'ballista', name: 'Ballista', shortName: 'Ballista', kind: 'stream', aimMode: 'fixed',
     biome: 'graveyard', biomeNative: false, cost: 50, maxPlaced: 4, unlockWave: 0,
-    range: 340, damage: 6, rate: 4, arc: 62, sweep: 0, projSpeed: 980,
+    range: 340, damage: 6, rate: 7, arc: 62, sweep: 0, projSpeed: 980,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
     unlock: null, color: '#2f7fe0',
@@ -2612,20 +2612,20 @@ export function wavePlan(map, raid) {
   let eliteChance;
 
   if (r === 1) {
-    total = Math.round(1450 * (1 + tier * 0.05));
-    spawnWindow = 21;
+    total = Math.round(680 * (1 + tier * 0.05));
+    spawnWindow = 18;
     hpMul = 0.14 * (1 + tier * 0.10);
-    rewardMul = 0.072;
-    speedMul = 1.12 + tier * 0.025;
+    rewardMul = 0.13;
+    speedMul = 0.88 + tier * 0.025;
     armorBonus = 0;
     eliteChance = 0;
   } else if (r === 2) {
-    // Gentler R2: survivable-ish even without upgrades, clean clear with upgrades/hero/pierce.
-    total = Math.round(1480 * (1 + tier * 0.04));
-    spawnWindow = 24;
+    // Gentler R2: survivable-ish even without upgrades, clean clear with upgrades/pierce/cannon.
+    total = Math.round(1050 * (1 + tier * 0.04));
+    spawnWindow = 22;
     hpMul = 0.175 * (1 + tier * 0.12);
-    rewardMul = 0.054;
-    speedMul = 0.98 + tier * 0.025;
+    rewardMul = 0.072;
+    speedMul = 0.94 + tier * 0.025;
     armorBonus = 0;
     eliteChance = 0.015;
   } else if (r === 3) {

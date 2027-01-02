@@ -1658,26 +1658,21 @@ const p17BattleAudit = await page.evaluate(() => {
   const normalE = g.enemies.find(e => !e.dead && !e.elite && e.def?.behavior === 'normal')
   const hiddenRefs = ['objChip', 'keepsakeChip', 'rewardPreview', 'mercyChip', 'comingVal', 'aliveVal', 'chargeLbl']
   const clutterPresent = hiddenRefs.filter(r => !!document.querySelector(`[data-ref="${r}"]`))
-  const joy = document.querySelector('[data-ref="heroJoy"]')
-  const atk = document.querySelector('[data-ref="heroAtk"]')
-  const dash = document.querySelector('[data-ref="heroDash"]')
-  const vis = (el) => {
-    if (!el || el.hidden) return false
-    const cs = getComputedStyle(el)
-    return cs.display !== 'none' && cs.visibility !== 'hidden'
-  }
+  const heroControlsEl = document.querySelector('[data-ref="heroControls"], [data-ref="heroJoy"], [data-ref="heroAtk"], [data-ref="heroDash"], .gd-hero-controls')
+  const missileBtn = document.querySelector('.gd-dock-battle-minimal .gd-ab')
   return {
     enemies: s.enemies,
     enemyScale: normalE ? Math.round((normalE.sprite?.scaleX || 0) * 100) / 100 : 0,
     ballistaBasePierce: s.ballistaPierce,
     baseMaxBallistaHits: s.maxBallistaHits,
     clutterPresent,
-    hero: s.hero,
-    controlsVisible: vis(joy) && vis(atk) && vis(dash),
-    controlsIconOnly: (atk?.textContent?.trim() || '') === '' && (dash?.textContent?.trim() || '') === '',
+    hasHeroInSnapshot: 'hero' in s && s.hero != null,
+    hasHeroObj: !!g.hero,
+    hasHeroControls: !!heroControlsEl,
+    hasMissileBtn: !!missileBtn,
   }
 })
-console.log('P17 battle/HUD/base-ballista audit:', JSON.stringify(p17BattleAudit))
+console.log('P18 battle/HUD/no-hero/base-ballista audit:', JSON.stringify(p17BattleAudit))
 if (p17BattleAudit.clutterPresent.length > 0) {
   throw new Error('Clean HUD still has removed clutter elements: ' + JSON.stringify(p17BattleAudit.clutterPresent))
 }
@@ -1687,50 +1682,10 @@ if (p17BattleAudit.enemies < 80 || p17BattleAudit.enemyScale < 0.78) {
 if (p17BattleAudit.ballistaBasePierce !== 0 || p17BattleAudit.baseMaxBallistaHits > 1) {
   throw new Error('Base ballista must be single-target (pierce 0, max 1 hit): ' + JSON.stringify(p17BattleAudit))
 }
-if (!p17BattleAudit.hero?.alive || !p17BattleAudit.controlsVisible || !p17BattleAudit.controlsIconOnly) {
-  throw new Error('Hero or icon-only thumb controls check failed: ' + JSON.stringify(p17BattleAudit))
+if (p17BattleAudit.hasHeroInSnapshot || p17BattleAudit.hasHeroObj || p17BattleAudit.hasHeroControls || !p17BattleAudit.hasMissileBtn) {
+  throw new Error('Hero must be fully removed and missile button present: ' + JSON.stringify(p17BattleAudit))
 }
 await p17Shot('gameplay-clean-hud.png')
-
-// 4. Hero move, dash, melee cleave attack + hero-attack.png
-const heroBefore = await page.evaluate(() => {
-  const g = window.__game
-  g.speed = 1
-  const h = g.snapshot().hero
-  g.heroMove(0, -1)
-  return h
-})
-await page.waitForTimeout(420)
-await page.evaluate(() => {
-  const g = window.__game
-  g.heroMove(0, 0)
-  g.heroDash()
-})
-await page.waitForTimeout(220)
-// Position hero right next to dense river cluster for an unmistakable cleave attack screenshot
-const heroCombatAudit = await page.evaluate((hb) => {
-  const g = window.__game
-  const movedDist = Math.hypot((g.hero?.x || 0) - hb.x, (g.hero?.y || 0) - hb.y)
-  // Pick a goblin in the heart of the mid-channel river so hero cleave reads dead-center
-  const midTargets = g.enemies.filter(e => !e.dead && e.y >= g.worldH * 0.34 && e.y <= g.worldH * 0.65)
-  const target = midTargets.sort((a, b) => Math.abs(a.y - g.worldH * 0.48) - Math.abs(b.y - g.worldH * 0.48))[0] || g.enemies[0]
-  if (target && g.hero) {
-    g.hero.x = target.x
-    g.hero.y = Math.min(g.worldH - 160, target.y + 38)
-    g.hero.attackCd = 0
-  }
-  g.heroAttack()
-  g.drawHeroFx()
-  return {
-    movedDist: Math.round(movedDist),
-    hero: g.snapshot().hero,
-  }
-}, heroBefore)
-console.log('P17 hero move/dash/attack audit:', JSON.stringify(heroCombatAudit))
-if (heroCombatAudit.movedDist < 30 || heroCombatAudit.hero.dashCount < 1 || heroCombatAudit.hero.attackCount < 1) {
-  throw new Error('Hero move/dash/attack failed: ' + JSON.stringify(heroCombatAudit))
-}
-await p17Shot('hero-attack.png')
 
 // 5. Pierce +2 upgrade card -> verify Ballista now hits 2+ enemies per bolt
 await page.evaluate(() => {

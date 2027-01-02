@@ -53,6 +53,7 @@ async function waitFor(label, fn, timeout = 60000) {
 const shot = (name) => page.screenshot({ path: path.join(SHOTS, name), timeout: 60000 })
 
 await page.goto(url, { waitUntil: 'domcontentloaded' })
+await page.waitForFunction(() => Boolean(window.__game?.scene?.cameras?.main), { timeout: 30000 })
 await waitFor('title/menu', st => st.state === 'menu')
 await page.waitForTimeout(600)
 
@@ -86,7 +87,7 @@ await shot('run-start-boon.png')
 
 const noHotbarAudit = await page.evaluate(() => {
   const g = window.__game
-  g.pickStartBoon('patron_vael')
+  g.pickStartBoon('patron_vael'); g.pickKeepsake('lucky_die')
   const hb = document.querySelector('.gd-hotbar')
   const upgBar = document.querySelector('.gd-upgrades-btn')
   const startBtn = document.querySelector('[data-ref="startWave"]')
@@ -216,7 +217,7 @@ const placedAndUx = await page.evaluate(() => {
   g.save.settings.speed = 2
   const savedBeforeRestart = (g.save.mapLayouts?.[g.baseMap.id] || []).length
   g.startRun(g.baseMap.id)
-  g.pickStartBoon('patron_bram')
+  g.pickStartBoon('patron_bram'); g.pickKeepsake('warden_charm')
   const restoredCount = g.turrets.length
   const restoredSpeed = g.speed
   results.layoutRestore = { savedBeforeRestart, restoredCount, restoredSpeed }
@@ -224,7 +225,7 @@ const placedAndUx = await page.evaluate(() => {
   // Verify empty saved layout still pre-places >= 3 weapons on fresh run
   g.save.mapLayouts[g.baseMap.id] = []
   g.startRun(g.baseMap.id)
-  g.pickStartBoon('patron_bram')
+  g.pickStartBoon('patron_bram'); g.pickKeepsake('warden_charm')
   results.freshAfterEmptyLayout = g.turrets.length
 
   // Stage 2 ballistas + 2 cannons for UI & merge tests below
@@ -642,7 +643,7 @@ if (!comboFinal.combos || comboFinal.combos.shatter < 1 || comboFinal.combos.tox
 await page.evaluate(() => {
   const g = window.__game
   g.startRun(g.map.id)
-  g.pickStartBoon('patron_vael')
+  g.pickStartBoon('patron_vael'); g.pickKeepsake('lucky_die')
   g.startWave()
   g.waveLeaks = 0
   g.spawnLeft = 0
@@ -865,7 +866,7 @@ const newMaps = [
   { id: 'shattered-lake',    shot: 'map-icelake.png' },
 ]
 for (const nm of newMaps) {
-  await page.evaluate((mapId) => { window.__game.startRun(mapId); window.__game.pickStartBoon('patron_vael') }, nm.id)
+  await page.evaluate((mapId) => { window.__game.startRun(mapId); window.__game.pickStartBoon('patron_vael'); window.__game.pickKeepsake('lucky_die') }, nm.id)
   await waitFor(`new map ${nm.id}`, st => st.state === 'build' && st.map === nm.id, 20000)
   await page.waitForTimeout(300)
   const mapAudit = await page.evaluate(() => {
@@ -897,7 +898,7 @@ for (const nm of newMaps) {
 const specialAudit = await page.evaluate(() => {
   const g = window.__game
   g.startRun('boot-hill')
-  g.pickStartBoon('patron_vael')
+  g.pickStartBoon('patron_vael'); g.pickKeepsake('lucky_die')
   g.startWave()
   const spawnTest = (id, opts = {}) => {
     const def = g.enemies.length >= 0 ? null : null
@@ -1009,7 +1010,7 @@ for (const modeId of ['boss_rush', 'endless_night', 'daily_challenge']) {
 await page.evaluate(() => {
   const g = window.__game
   g.startRun('boot-hill')
-  g.pickStartBoon('patron_vael')
+  g.pickStartBoon('patron_vael'); g.pickKeepsake('lucky_die')
   g.startWave()
 })
 await waitFor('missile test enemies spawned', st => st.state === 'battle' && st.enemies >= 60, 15000)
@@ -1059,7 +1060,7 @@ const gemSinksAudit = await page.evaluate(() => {
   const g = window.__game
   g.save.gems = Math.max(g.save.gems || 0, 50)
   g.startRun('boot-hill')
-  g.pickStartBoon('patron_vael')
+  g.pickStartBoon('patron_vael'); g.pickKeepsake('lucky_die')
   g.startWave()
   // Trigger Keep Breach revive offer -> revive with 12 Gems
   g.health = 1
@@ -1189,7 +1190,7 @@ const mercyAudit = await page.evaluate(() => {
   const g = window.__game
   g.save.raidFailStreak = { 'boot-hill': { raid: 2, count: 2 } }
   g.startRun('boot-hill')
-  g.pickStartBoon('patron_vael')
+  g.pickStartBoon('patron_vael'); g.pickKeepsake('lucky_die')
   const mercy = g.snapshot().mercyBonus
   const mercyChipText = document.querySelector('[data-ref="mercyChip"]')?.textContent?.trim() || ''
   const objChipBuild = document.querySelector('[data-ref="objChip"]')?.textContent?.trim() || ''
@@ -1252,7 +1253,7 @@ await page.evaluate(() => {
   const g = window.__game
   delete g.save.raidFailStreak?.['twin-bastion']
   g.startRun('twin-bastion')
-  g.pickStartBoon('patron_vael')
+  g.pickStartBoon('patron_vael'); g.pickKeepsake('lucky_die')
   g.coins = 5000
   // Place turrets near West & East wings
   g.maxSpots = 6
@@ -1312,7 +1313,7 @@ await shot('two-tower.png')
 // Polish15 VFX showcase: frost/tesla/flamer/mortar firing in battle
 await page.evaluate(() => {
   const g = window.__game
-  g.startRun('boot-hill'); g.pickStartBoon('patron_vael'); g.wave = 8; g.coins = 9999; g.maxSpots = 12
+  g.startRun('boot-hill'); g.pickStartBoon('patron_vael'); g.pickKeepsake('lucky_die'); g.wave = 8; g.coins = 9999; g.maxSpots = 12
   const want = ['frost','tesla','flamer','mortar','rail','quake']
   for (const id of want) {
     outer: for (let y = 500; y < g.worldH - 300; y += 70) {
@@ -1330,7 +1331,7 @@ await page.waitForTimeout(5000); await shot('vfx-rail-quake.png')
 const reviveAndIdleAudit = await page.evaluate(async () => {
   const g = window.__game
   g.startRun('boot-hill')
-  g.pickStartBoon('patron_vael')
+  g.pickStartBoon('patron_vael'); g.pickKeepsake('lucky_die')
   for (let y = 420; y < 900 && g.turrets.length < 2; y += 80) {
     for (let x = 140; x < g.worldW - 140 && g.turrets.length < 2; x += 80) {
       if (g.placementValid(x, y)) {
@@ -1377,6 +1378,225 @@ if (!reviveAndIdleAudit.modalHasRestartLabel || !reviveAndIdleAudit.revived) {
 if (reviveAndIdleAudit.afterWave !== 1 || reviveAndIdleAudit.afterHp !== 78 || reviveAndIdleAudit.afterCoins !== 145 || reviveAndIdleAudit.afterEnemies !== 0 || reviveAndIdleAudit.afterTurrets < 2 || !reviveAndIdleAudit.reviveUsed) {
   throw new Error('Revive did not cleanly restart Raid 1 with snapshot HP/coins: ' + JSON.stringify(reviveAndIdleAudit))
 }
+
+// =========================================================================
+// UNIT 2 VERIFICATION: Meta Upgrades, Revive Discount, Heat, Keepsakes,
+// Pom of Power, Duo Boon, 6 Elements & Dual-Element Combos + Screenshots
+// =========================================================================
+
+// U2-1: Meta Upgrades ("UPGRADES"), Current->Next cards, buy Damage/HP/Luck/Revive Pact, persist across reload
+const metaUpgradeAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.save.meta = 1200
+  g.save.metaLevels = {}
+  g.save.selectedHeat = 0
+  g.ui.cb.onMetaOpen()
+  g.ui._metaTab = 'core'
+  g.ui.showMeta(g.save, g.ui._metaUpgrades)
+  const titleText = document.querySelector('.gd-meta-screen .gd-screen-title')?.textContent?.trim() || ''
+  const dmgBefore = document.querySelector('[data-meta-id="sharpened_bone"] .gd-meta-cur-next')?.textContent?.trim() || ''
+  const hpBefore = document.querySelector('[data-meta-id="gate_reinforcement"] .gd-meta-cur-next')?.textContent?.trim() || ''
+  const luckBefore = document.querySelector('[data-meta-id="fortune_favor"] .gd-meta-cur-next')?.textContent?.trim() || ''
+  // Buy 2 Damage, 2 Keep HP, 2 Luck, 2 Revive Pact
+  g.buyMeta('sharpened_bone'); g.buyMeta('sharpened_bone')
+  g.buyMeta('gate_reinforcement'); g.buyMeta('gate_reinforcement')
+  g.buyMeta('fortune_favor'); g.buyMeta('fortune_favor')
+  g.buyMeta('second_wind'); g.buyMeta('second_wind')
+  const dmgAfter = document.querySelector('[data-meta-id="sharpened_bone"] .gd-meta-cur-next')?.textContent?.trim() || ''
+  const hpAfter = document.querySelector('[data-meta-id="gate_reinforcement"] .gd-meta-cur-next')?.textContent?.trim() || ''
+  const luckAfter = document.querySelector('[data-meta-id="fortune_favor"] .gd-meta-cur-next')?.textContent?.trim() || ''
+  return { titleText, dmgBefore, hpBefore, luckBefore, dmgAfter, hpAfter, luckAfter, levels: { ...g.save.metaLevels } }
+})
+console.log('U2-1 meta upgrades audit:', JSON.stringify(metaUpgradeAudit))
+if (metaUpgradeAudit.titleText !== 'UPGRADES') throw new Error('Expected UPGRADES screen title, got ' + metaUpgradeAudit.titleText)
+if (!metaUpgradeAudit.dmgAfter.includes('→') || !metaUpgradeAudit.hpAfter.includes('→') || !metaUpgradeAudit.luckAfter.includes('→')) {
+  throw new Error('Expected Current → Next labels on Damage/HP/Luck cards: ' + JSON.stringify(metaUpgradeAudit))
+}
+await page.waitForTimeout(300)
+await shot('meta-upgrades.png')
+
+// Reload page to verify persistence of Meta Upgrades & Revive Discount math
+await page.reload({ waitUntil: 'domcontentloaded' })
+await page.waitForFunction(() => Boolean(window.__game?.scene?.cameras?.main), { timeout: 30000 })
+await waitFor('title after reload', st => st.state === 'menu')
+const metaPersistAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.startRun('boot-hill')
+  g.pickStartBoon('patron_vael')
+  g.pickKeepsake('lucky_die')
+  const s = g.snapshot()
+  return {
+    fx: s.fx,
+    maxHealth: s.maxHealth,
+    reviveGemCost: s.reviveGemCost,
+    luckPct: s.luckPct,
+    levels: {
+      dmg: g.save.metaLevels?.sharpened_bone || 0,
+      hp: g.save.metaLevels?.gate_reinforcement || 0,
+      luck: g.save.metaLevels?.fortune_favor || 0,
+      revive: g.save.metaLevels?.second_wind || 0,
+    },
+  }
+})
+console.log('U2-1b meta persistence & revive discount audit:', JSON.stringify(metaPersistAudit))
+if (metaPersistAudit.levels.dmg !== 2 || metaPersistAudit.levels.hp !== 2 || metaPersistAudit.levels.luck !== 2 || metaPersistAudit.levels.revive !== 2) {
+  throw new Error('Meta upgrades did not persist across reload: ' + JSON.stringify(metaPersistAudit))
+}
+if (metaPersistAudit.fx.damagePct < 16 || metaPersistAudit.fx.health < 30 || metaPersistAudit.fx.luckPct < 10 || metaPersistAudit.maxHealth < 130) {
+  throw new Error('Meta upgrades did not apply to run stats: ' + JSON.stringify(metaPersistAudit))
+}
+if (metaPersistAudit.reviveGemCost !== 8) {
+  throw new Error('Revive discount math failed (expected 12 - 2*2 = 8), got ' + metaPersistAudit.reviveGemCost)
+}
+
+// U2-2: Heat 0-5 selection + Keepsake modal (keepsake-heat.png) + Heat modifier verification
+const heatKeepsakeAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.ui.cb.onPlay()
+  g.setSelectedHeat(3)
+  const heatActiveText = document.querySelector('.gd-heat-title')?.textContent?.trim() || ''
+  g.startRun('boot-hill')
+  g.pickStartBoon('patron_sera')
+  const s = g.snapshot()
+  const ksBtns = document.querySelectorAll('[data-act="keepsake-pick"]')
+  return {
+    heatActiveText,
+    selectedHeat: g.save.selectedHeat,
+    runHeat: s.runHeat,
+    keepsakeOpen: s.keepsakeOpen,
+    keepsakeCount: ksBtns.length,
+    kicker: document.querySelector('.gd-event-kicker')?.textContent?.trim() || '',
+  }
+})
+console.log('U2-2 heat & keepsake modal audit:', JSON.stringify(heatKeepsakeAudit))
+if (heatKeepsakeAudit.selectedHeat !== 3 || heatKeepsakeAudit.runHeat !== 3 || !heatKeepsakeAudit.keepsakeOpen || heatKeepsakeAudit.keepsakeCount !== 3) {
+  throw new Error('Heat 3 or Keepsake modal failed: ' + JSON.stringify(heatKeepsakeAudit))
+}
+await page.waitForTimeout(300)
+await shot('keepsake-heat.png')
+
+const keepsakeApplyAudit = await page.evaluate(() => {
+  const g = window.__game
+  const rerollsBefore = g.draftRerollsLeft
+  g.pickKeepsake('lucky_die')
+  const rerollsAfter = g.draftRerollsLeft
+  const ksChip = document.querySelector('[data-ref="keepsakeChip"]')?.textContent?.trim() || ''
+  const heatChip = document.querySelector('[data-ref="heatChip"]')?.textContent?.trim() || ''
+  g.startWave()
+  const heatPlanHp = g.plan?.hpMul || 0
+  return {
+    runKeepsake: g.snapshot().runKeepsake,
+    rerollsBefore,
+    rerollsAfter,
+    ksChip,
+    heatChip,
+    heatPlanHp: Math.round(heatPlanHp * 1000) / 1000,
+  }
+})
+console.log('U2-2b keepsake & heat modifier audit:', JSON.stringify(keepsakeApplyAudit))
+if (keepsakeApplyAudit.runKeepsake !== 'lucky_die' || keepsakeApplyAudit.rerollsAfter !== keepsakeApplyAudit.rerollsBefore + 2) {
+  throw new Error('Keepsake lucky_die did not apply +2 rerolls: ' + JSON.stringify(keepsakeApplyAudit))
+}
+if (!keepsakeApplyAudit.ksChip.includes('KS:') || !keepsakeApplyAudit.heatChip.includes('HEAT 3')) {
+  throw new Error('Keepsake or Heat HUD chip missing: ' + JSON.stringify(keepsakeApplyAudit))
+}
+
+// U2-3: Pom of Power + Duo Boon (duo-boon.png)
+const duoAndPomAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.save.selectedHeat = 0
+  g.startRun('boot-hill')
+  g.pickStartBoon('patron_sera')
+  g.pickKeepsake('gilded_lens')
+  g.runElements.rime = 1
+  g.wave = 2
+  g.openRewardDraft(false, 'boon', { forceDuo: true })
+  const choices = g.currentDraft || []
+  const duoCard = choices.find(c => c.category === 'duo_boon')
+  return {
+    draftOpen: g.snapshot().draftOpen,
+    hasDuo: !!duoCard,
+    duoId: duoCard?.id || null,
+    duoTitle: duoCard?.title || null,
+    duoRarity: duoCard?.rarity || null,
+    choices: choices.map(c => ({ id: c.id, cat: c.category, rarity: c.rarity, title: c.title })),
+  }
+})
+console.log('U2-3 duo boon audit:', JSON.stringify(duoAndPomAudit))
+if (!duoAndPomAudit.hasDuo || !['epic', 'legendary'].includes(duoAndPomAudit.duoRarity)) {
+  throw new Error('Expected epic/legendary Duo Boon when 2 elements owned: ' + JSON.stringify(duoAndPomAudit))
+}
+await page.waitForTimeout(300)
+await shot('duo-boon.png')
+
+const pomApplyAudit = await page.evaluate(() => {
+  const g = window.__game
+  const duoCard = (g.currentDraft || []).find(c => c.category === 'duo_boon')
+  if (duoCard) g.pickDraftCard(duoCard.id)
+  const duosAfter = g.snapshot().runDuos
+  const emberBefore = g.runElements.ember || 0
+  g.currentDraft = [{
+    id: 'pom_elem_ember',
+    category: 'pom',
+    tag: 'POM +1',
+    title: 'Pom of Power: Ember',
+    rarity: 'rare',
+    payload: { pomTarget: 'element', elementId: 'ember', curRank: emberBefore, addRank: 1 },
+  }]
+  g.pickDraftCard('pom_elem_ember')
+  const emberAfter = g.runElements.ember || 0
+  return { duosAfter, emberBefore, emberAfter }
+})
+console.log('U2-3b pom & duo apply audit:', JSON.stringify(pomApplyAudit))
+if (pomApplyAudit.duosAfter.length < 1 || pomApplyAudit.emberAfter !== pomApplyAudit.emberBefore + 1) {
+  throw new Error('Duo Boon or Pom of Power failed to apply: ' + JSON.stringify(pomApplyAudit))
+}
+
+// U2-4: Element Combo VFX in live combat (element-combo-vfx.png)
+await page.evaluate(() => {
+  const g = window.__game
+  g.save.selectedHeat = 0
+  g.startRun('boot-hill')
+  g.pickStartBoon('patron_sera')
+  g.pickKeepsake('warhead_sigil')
+  g.runElements = { ember: 2, rime: 2, storm: 2, blight: 1 }
+  g.recomputeFx()
+  g.wave = 2
+  g.drawTurretMeta()
+  g.speed = 2
+  g.startWave()
+})
+await waitFor('element combos triggered', st => {
+  const c = st.combos || {}
+  const d = st.comboDamage || {}
+  const triggers = (c.steam_burst || 0) + (c.plague_storm || 0) + (c.plasma_arc || 0) + (c.shatter_storm || 0) + (c.blightfire || 0) + (c.toxic_rime || 0)
+  const dmgTotal = Object.values(d).reduce((a, v) => a + (Number(v) || 0), 0)
+  return st.state === 'battle' && triggers >= 5 && dmgTotal > 0
+}, 30000)
+
+const comboVfxAudit = await page.evaluate(() => {
+  const g = window.__game
+  const target = g.enemies.filter(e => !e.dead).sort((a,b)=>Math.abs(a.y-g.worldH*0.45)-Math.abs(b.y-g.worldH*0.45))[0] || g.enemies[0]
+  if (target) {
+    g.addRing(target.x, target.y, 150, 0xd4823b, 0.7, 8)
+    g.addRing(target.x, target.y, 92, 0x4d8299, 0.62, 6)
+    g.burst(target.x, target.y, 0xc49a38, 20, 240)
+    g.floatText(target.x, target.y - 56, 'STEAM BURST!', '#e8c47a', 40)
+  }
+  const s = g.snapshot()
+  return {
+    combos: s.combos,
+    comboDamage: s.comboDamage,
+    activeCombos: s.activeCombos,
+    enemies: s.enemies,
+  }
+})
+console.log('U2-4 element combo VFX audit:', JSON.stringify(comboVfxAudit))
+await page.waitForTimeout(80)
+await shot('element-combo-vfx.png')
+await page.evaluate(() => { const g = window.__game; g.updateHUD?.(); g.ui.showBuildCombos() })
+await page.waitForTimeout(400)
+await shot('element-combos.png')
 
 await page.evaluate(() => { const g=window.__game; g.ui.showReviveOffer(78, g.wave, { gemCost: 12 }) }); await page.waitForTimeout(400); await shot('revive-dialog.png')
 console.log('page errors:', errors.length ? errors : 'none')

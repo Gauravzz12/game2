@@ -5,8 +5,8 @@
 import { getWeaponIconDataUrl } from '../art/textures.js';
 import {
   isRealmUnlocked, realmUnlockStatus, ENEMY_GUIDE, ELITE_MODS, WEAPONS, weaponRole,
-  goblinStyleFor, nextMetaUnlock, MAX_WEAPON_LEVEL, streakTierFor, achievementStatus,
-  placementCost,
+  goblinStyleFor, nextMetaUnlock, metaCurrentNext, MAX_WEAPON_LEVEL, streakTierFor, achievementStatus,
+  placementCost, ELEMENT_INFUSIONS, DUAL_ELEMENT_COMBOS, HEAT_LEVELS, heatConfig, elementById,
 } from '../data/gameData.js';
 
 const BUILD_STATES = new Set(['build', 'building', 'prep', 'prepare', 'idle', 'placement', 'ready']);
@@ -127,12 +127,14 @@ const META_UNLOCK_WEAPONS = {
 };
 const META_TABS = [
   { id: 'all', label: 'ALL' },
-  { id: 'turrets', label: 'TURRETS' },
+  { id: 'core', label: 'CORE' },
   { id: 'combat', label: 'COMBAT' },
   { id: 'economy', label: 'ECONOMY' },
+  { id: 'turrets', label: 'WEAPONS' },
 ];
 const META_CAT_LABELS = {
-  turrets: 'TURRET',
+  core: 'CORE',
+  turrets: 'WEAPON',
   combat: 'COMBAT',
   economy: 'ECONOMY',
 };
@@ -348,6 +350,8 @@ const DRAFT_CAT_META = {
   weapon_merge: { label: 'FORGE MERGE', color: '#c9883b' },
   deploy_weapon: { label: 'DEPLOY WEAPON', color: '#6d9b4e' },
   element: { label: 'ELEMENT', color: '#c45d3b' },
+  duo_boon: { label: 'DUO BOON', color: '#9c6b98' },
+  pom: { label: 'POM +1', color: '#b84f4a' },
   relic: { label: 'BOON', color: '#b8764a' },
   ability: { label: 'SKILL', color: '#7d6bb3' },
   keep_boon: { label: 'KEEP', color: '#4f8f5c' },
@@ -606,8 +610,15 @@ function weaponIconHtml(w, fallbackKind = 'stream', fallbackColor = null) {
   return iconSvg(kind, color);
 }
 
+const CORE_META_IDS = new Set([
+  'sharpened_bone', 'gate_reinforcement', 'fortune_favor', 'starting_arsenal',
+  'elemental_potency', 'missile_mastery', 'second_wind', 'last_stand_fury',
+  'draft_rerolls', 'soul_harvester',
+]);
+
 function metaCategory(u) {
   const id = String(u?.id || '').toLowerCase();
+  if (CORE_META_IDS.has(id)) return 'core';
   const keys = u?.perLevel && typeof u.perLevel === 'object' ? Object.keys(u.perLevel) : [];
   if (
     id.startsWith('unlock_')
@@ -866,10 +877,13 @@ export class UI {
             <span class="gd-sub-chip gd-mercy-chip" data-ref="mercyChip" hidden></span>
             <span class="gd-sub-chip gd-overdrive-chip" data-ref="overdriveChip" hidden></span>
             <span class="gd-sub-chip gd-weather-chip" data-ref="weatherChip" hidden></span>
+            <span class="gd-sub-chip gd-keepsake-chip" data-ref="keepsakeChip" hidden></span>
+            <span class="gd-sub-chip gd-heat-chip" data-ref="heatChip" hidden></span>
+            <button type="button" class="gd-sub-chip gd-combos-chip" data-act="build-combos" data-ref="buildComboBtn" hidden>COMBOS</button>
           </div>
           <div class="gd-sub-right">
             <span class="gd-sub-chip gd-reward-preview-chip" data-ref="rewardPreview" title="Next cleared raid reward doors (0 leaks = 2 rewards)" hidden>
-              <span class="gd-rp-icons">${iconSvg('stream', '#b8764a')}${relicSvg('volatile_burn', 12)}</span>
+              <span class="gd-rp-icons" data-ref="rewardPreviewIcons">${iconSvg('stream', '#b8764a')}${relicSvg('volatile_burn', 12)}</span>
               <span data-ref="rewardPreviewText">NEXT: ARSENAL / BOONS</span>
             </span>
             <span class="gd-sub-chip gd-threat-chip" data-ref="threatChip" hidden></span>
@@ -956,7 +970,8 @@ export class UI {
       escapeScore: q('escapeScore'), escapeNear: q('escapeNear'),
       coins: q('coins'), kills: q('kills'), metaLine: q('metaLine'), metaEarned: q('metaEarned'),
       spotsChip: q('spotsChip'), spotsVal: q('spotsVal'), relicBar: q('relicBar'),
-      rewardPreview: q('rewardPreview'), rewardPreviewText: q('rewardPreviewText'),
+      rewardPreview: q('rewardPreview'), rewardPreviewText: q('rewardPreviewText'), rewardPreviewIcons: q('rewardPreviewIcons'),
+      keepsakeChip: q('keepsakeChip'), heatChip: q('heatChip'), buildComboBtn: q('buildComboBtn'),
       supplyBtn: q('supplyBtn'), supplyAmt: q('supplyAmt'), threatChip: q('threatChip'),
       healthBox: q('healthBox'), healthLabel: q('healthLabel'), healthFill: q('healthFill'), hpTick: q('hpTick'),
       healthBox2: q('healthBox2'), healthLabel2: q('healthLabel2'), healthFill2: q('healthFill2'),
@@ -1257,6 +1272,10 @@ export class UI {
       case 'resume-run': cb.onResumeRun?.(); break;
       case 'discard-run': cb.onDiscardRun?.(); break;
       case 'start-boon-pick': cb.onStartBoonPick?.(id); break;
+      case 'keepsake-pick': cb.onKeepsakePick?.(id); break;
+      case 'heat-select': cb.onSelectHeat?.(Number(id) || 0); break;
+      case 'build-combos': this.showBuildCombos(); break;
+      case 'close-combos': this.hideScreens(); break;
       case 'reward-door-pick': cb.onRewardDoorPick?.(id); break;
       case 'draft-pick': cb.onDraftPick?.(id); break;
       case 'draft-reroll': cb.onDraftReroll?.(); break;
@@ -1376,7 +1395,7 @@ export class UI {
         <button type="button" class="gd-btn gd-btn-primary gd-title-play" data-act="play">${playSvg(22, '#f5eedc')} PLAY</button>
         <div class="gd-title-subrow">
           <button type="button" class="gd-btn gd-btn-gold gd-title-meta" data-act="meta-open">
-            ${skullSvg(17, '#1f1c1a')} META SHOP
+            ${skullSvg(17, '#1f1c1a')} UPGRADES
             ${hasAffordable ? '<span class="gd-alert-dot" aria-label="Upgrades available">!</span>' : ''}
           </button>
           <button type="button" class="gd-btn gd-btn-gem gd-title-shop" data-act="shop-open">
@@ -1408,6 +1427,12 @@ export class UI {
       `<button type="button" class="gd-biome-pill gd-bpill-${b} ${filter === b ? 'gd-bpill-on' : ''}" data-act="biome-filter" data-id="${b}" aria-pressed="${filter === b ? 'true' : 'false'}">${BIOME_LABELS[b] || b.toUpperCase()}</button>`
     ).join('');
     const cards = filtered.map((m) => this._mapCard(m)).join('');
+    const selHeat = Math.max(0, Math.min(HEAT_LEVELS.length - 1, Math.floor(Number(this._save?.selectedHeat) || 0)));
+    const hCfg = heatConfig(selHeat);
+    const heatBtns = HEAT_LEVELS.map((h) => `
+      <button type="button" class="gd-heat-btn ${h.level === selHeat ? 'gd-heat-on' : ''}" data-act="heat-select" data-id="${h.level}" aria-pressed="${h.level === selHeat ? 'true' : 'false'}">
+        H${h.level}
+      </button>`).join('');
     this._showScreen('maps', 'gd-map-screen', `
       <div class="gd-screen-head">
         ${this._backBtn()}
@@ -1416,6 +1441,13 @@ export class UI {
         </div>
         <div class="gd-spacer"></div>
         ${this._skullsChip(this._save)}
+      </div>
+      <div class="gd-heat-bar" role="group" aria-label="Select Heat bounty level">
+        <div class="gd-heat-head">
+          <span class="gd-heat-title">BOUNTY HEAT: <b>${esc(hCfg.name)} (${esc(hCfg.label)})</b></span>
+          <div class="gd-heat-pills">${heatBtns}</div>
+        </div>
+        <div class="gd-heat-summary">${esc(hCfg.summary)}</div>
       </div>
       <div class="gd-biome-filters" role="group" aria-label="Filter maps by theme">${pills}</div>
       <div class="gd-map-grid">${cards || '<p class="gd-screen-sub">No maps with this theme.</p>'}</div>
@@ -1519,7 +1551,7 @@ export class UI {
       <div class="gd-screen-head">
         ${this._backBtn()}
         <div class="gd-head-text">
-          <h2 class="gd-screen-title">Meta Shop</h2>
+          <h2 class="gd-screen-title">UPGRADES</h2>
         </div>
         <div class="gd-spacer"></div>
         <button type="button" class="gd-chip gd-chip-gems gd-chip-btn" data-act="shop-open" title="Open Gem Shop">${gemSvg(14)}<span>${fmt(this._save?.gems)}</span></button>
@@ -1546,9 +1578,10 @@ export class UI {
     const isUnlock = String(u.id || '').startsWith('unlock_') || /unlock/i.test(u.desc || '');
     const fillPct = Math.round(Math.min(1, level / max) * 100);
     const statLine = u.desc || perLevelText(u.perLevel);
+    const cn = metaCurrentNext(u, level);
 
     return `
-      <article class="gd-meta-card gd-cat-${cat} ${maxed ? 'gd-meta-maxed' : afford ? 'gd-meta-afford' : ''}">
+      <article class="gd-meta-card gd-cat-${cat} ${maxed ? 'gd-meta-maxed' : afford ? 'gd-meta-afford' : ''}" data-meta-id="${esc(u.id)}">
         <div class="gd-meta-banner">${META_CAT_LABELS[cat] || 'UPGRADE'}</div>
         <div class="gd-meta-body">
           <div class="gd-meta-icon">${metaIconSvg(u)}</div>
@@ -1557,6 +1590,7 @@ export class UI {
             <div class="gd-meta-prog"><div class="gd-meta-prog-fill" style="width:${fillPct}%"></div></div>
             <span class="gd-meta-lvl">${level}/${max}</span>
           </div>
+          ${cn.label ? `<div class="gd-meta-cur-next ${cn.maxed ? 'gd-cn-max' : ''}">${esc(cn.label)}</div>` : ''}
           <div class="gd-meta-desc">${esc(statLine)}</div>
           <button type="button" class="gd-meta-buy ${maxed ? 'gd-maxed' : isUnlock && afford ? 'gd-buy-gold' : ''}"
             data-act="meta-buy" data-id="${esc(u.id)}" ${maxed || !afford ? 'disabled' : ''}>
@@ -1743,11 +1777,17 @@ export class UI {
 
   showHowTo() {
     const loop = [
-      ['1. PATRON BOON & PRE-PLACED WEAPONS', 'Every run begins with a 1-of-3 Patron Boon. Basic weapons are already deployed on prime mesa spots — tap any turret to move it for free, adjust its aim, or drag-merge identical Lv 5+ turrets into higher tiers (I → II → III).'],
-      ['2. TWO REWARD DOORS AFTER EVERY RAID', 'Clearing a raid opens two reward doors: ARSENAL (auto-placed new weapons, weapon level-ups, merge tier-ups, +spot deployments) or BOONS & ELEMENTS (element infusions, skills, Keep fortification, relics, Fangs & rerolls).'],
-      ['3. PERFECT CLEAR = 2 REWARDS', 'Clear a raid with 0 leaks (across both Keeps on twin maps) to earn a Perfect Clear and pick TWO rewards before the next raid.'],
-      ['4. ELEMENTS, COMBOS & ACTIVE SKILLS', 'Infuse weapons with Ember, Rime, Storm, or Blight. Frozen + Blast deals +50% SHATTER damage; Burn + Venom triggers TOXIC BLAST. Grave Missile uses a fixed 35s cooldown unless upgraded via Meta or Boons.'],
+      ['1. PATRON, KEEPSAKE & BOUNTY HEAT', 'Choose optional Bounty Heat (0–5) on Map Select for harder raids and up to +100% Fangs & +20% Luck. Each run starts by picking 1 of 3 Patrons and 1 of 3 Keepsakes. Basic weapons are pre-placed on the mesa — tap to move, aim, or drag-merge Lv 5+ turrets.'],
+      ['2. PATRON REWARD DOORS & PERFECT DOUBLE', 'Clearing a raid opens two Patron Doors: Arsenal (Vael) or Boons & Elements (Sera, Orin, Mirek, Bram). Clear with 0 leaks for a PERFECT CLEAR and pick TWO rewards!'],
+      ['3. 6 ELEMENTS, 10 DUAL COMBOS, DUO BOONS & POMS', 'Infuse all weapons or a chosen weapon type with Ember, Rime, Storm, Blight, Holy, or Void. Combining 2 elements triggers automatic Dual-Element Combos in combat and unlocks epic/legendary Duo Boons. Pom of Power cards upgrade an existing element or boon (+1).'],
+      ['4. PERMANENT UPGRADES', 'Every run banks Fangs (win or lose). Spend Fangs in UPGRADES on Base Damage, Keep HP, Luck, Element Potency, Warhead Forge, Revive Pact, Overdrive Fury, and Weapon Unlocks.'],
     ].map(([h, b]) => `<section><h3>${h}</h3><p>${b}</p></section>`).join('');
+    const elemsHtml = ELEMENT_INFUSIONS.map((el) =>
+      `<div class="gd-guide-row"><span class="gd-guide-dot" style="background:${el.color}"></span><b>${esc(el.name)} (${esc(el.tag)})</b><span>${esc(el.desc)}</span></div>`).join('');
+    const combosHtml = DUAL_ELEMENT_COMBOS.map((c) => {
+      const pair = c.elements.map((id) => elementById(id)?.name || id).join(' + ');
+      return `<div class="gd-guide-row"><span class="gd-guide-dot" style="background:${c.color}"></span><b>${esc(c.name)}</b><span><b>${esc(pair)}</b> — ${esc(c.shortDesc.replace(/^[^:]+:\s*/, ''))}</span></div>`;
+    }).join('');
     const elites = ELITE_MODS.map((m) =>
       `<div class="gd-guide-row"><span class="gd-guide-dot" style="background:${m.ringColor}"></span><b>${esc(m.name)}</b><span>${esc(m.desc)} (${esc(m.tell)})</span></div>`).join('');
     const enemies = ENEMY_GUIDE.map((g) =>
@@ -1761,6 +1801,10 @@ export class UI {
         </div>
         <div class="gd-modal-body gd-howto-body">
           <div class="gd-howto">${loop}</div>
+          <h3 class="gd-guide-head">6 Elements</h3>
+          <div class="gd-guide">${elemsHtml}</div>
+          <h3 class="gd-guide-head">10 Dual-Element Combos</h3>
+          <div class="gd-guide">${combosHtml}</div>
           <h3 class="gd-guide-head">Elite variants</h3>
           <div class="gd-guide">${elites}</div>
           <h3 class="gd-guide-head">Know the river</h3>
@@ -2235,6 +2279,24 @@ export class UI {
           </div>
           ${r.defeatSuggestion ? `<p class="gd-report-suggest">${esc(r.defeatSuggestion)}</p>` : ''}
           ${r.leakSource ? `<p class="gd-report-leak">${esc(r.leakSource)}</p>` : ''}
+          ${(() => {
+            const tags = [];
+            if (r.runPatron?.name) tags.push(`<span class="gd-rep-pill" style="border-color:${esc(r.runPatron.color || '#b8764a')}">PATRON: ${esc(r.runPatron.shortName || r.runPatron.name)}</span>`);
+            if (r.runKeepsake?.name) tags.push(`<span class="gd-rep-pill" style="border-color:${esc(r.runKeepsake.color || '#c9a24b')}">KEEPSAKE: ${esc(r.runKeepsake.name)}</span>`);
+            if ((r.runHeat || 0) > 0) tags.push(`<span class="gd-rep-pill gd-rep-heat">HEAT ${fmt(r.runHeat)} (+${fmt(r.heatCfg?.fangsPct || 0)}% Fangs)</span>`);
+            for (const [elId, rank] of Object.entries(r.runElements || {})) {
+              if ((Number(rank) || 0) <= 0) continue;
+              const el = elementById(elId);
+              tags.push(`<span class="gd-rep-pill" style="border-color:${esc(el?.color || '#c45d3b')}">${esc(el?.name || elId)} R${fmt(rank)}</span>`);
+            }
+            for (const c of r.activeCombos || []) {
+              tags.push(`<span class="gd-rep-pill" style="border-color:${esc(c.color || '#93a84a')}">${esc(c.name)}${c.triggers ? ` ×${fmt(c.triggers)}` : ''}</span>`);
+            }
+            for (const d of r.runDuos || []) {
+              tags.push(`<span class="gd-rep-pill gd-rep-duo" style="border-color:${esc(d.color || '#9c6b98')}">DUO: ${esc(d.name)}</span>`);
+            }
+            return tags.length ? `<div class="gd-report-hades-pills">${tags.join('')}</div>` : '';
+          })()}
           ${r.buildRecap ? `<p class="gd-report-build">${esc(r.buildRecap)}</p>` : ''}
           ${r.canDoubleFangs ? `
             <button type="button" class="gd-btn gd-btn-ad-double" data-act="double-skulls">
@@ -2245,7 +2307,7 @@ export class UI {
         <div class="gd-modal-footer gd-report-footer">
           <div class="gd-report-actions-main">
             <button type="button" class="gd-btn gd-btn-gold gd-report-meta" data-act="meta-open">
-              ${skullSvg(17, '#1f1c1a')} META SHOP
+              ${skullSvg(17, '#1f1c1a')} UPGRADES
               ${metaHighlight ? '<span class="gd-alert-dot" aria-label="Upgrades available">!</span>' : ''}
             </button>
             <button type="button" class="gd-btn gd-btn-primary" data-act="restart">↻ RUN AGAIN</button>
@@ -2261,6 +2323,8 @@ export class UI {
   showStartBoons(opts = {}) {
     const patrons = Array.isArray(opts.patrons) ? opts.patrons : [];
     const mapName = opts.mapName || 'Mesa';
+    const heatLevel = Number(opts.heatLevel) || 0;
+    const heatTag = heatLevel > 0 ? ` · HEAT ${heatLevel} (+${opts.heatCfg?.fangsPct || 0}% FANGS)` : '';
     this.hideTurretPanel();
     this.clearToast();
     const cards = patrons.map((raw, idx) => {
@@ -2285,7 +2349,7 @@ export class UI {
     this._showScreen('start_boon', 'gd-screen-dim gd-draft-screen gd-start-boon-screen', `
       <div class="gd-panel gd-draft-modal gd-start-boon-modal">
         <div class="gd-draft-head gd-modal-head">
-          <div class="gd-event-kicker">${esc(mapName.toUpperCase())} · RUN START</div>
+          <div class="gd-event-kicker">${esc(mapName.toUpperCase())} · STEP 1/2${esc(heatTag)}</div>
           <h2 class="gd-draft-heading">CHOOSE YOUR PATRON</h2>
           <p class="gd-draft-sub">Pick 1 of 3 starting boons · Starter weapons are pre-placed on the mesa</p>
         </div>
@@ -2295,8 +2359,103 @@ export class UI {
       </div>`);
   }
 
+  showKeepsakeChoice(opts = {}) {
+    const keepsakes = Array.isArray(opts.keepsakes) ? opts.keepsakes : [];
+    const mapName = opts.mapName || 'Mesa';
+    const patronName = opts.patron?.name || 'Patron';
+    const heatLevel = Number(opts.heatLevel) || 0;
+    const heatTag = heatLevel > 0 ? ` · HEAT ${heatLevel}` : '';
+    this.hideTurretPanel();
+    this.clearToast();
+    const cards = keepsakes.map((ks, idx) => {
+      const color = ks.color || '#c9a24b';
+      return `
+        <button type="button" class="gd-draft-card gd-keepsake-card gd-draft-reveal" style="--card-idx:${idx}" data-act="keepsake-pick" data-id="${esc(ks.id)}" data-rarity="epic">
+          <div class="gd-draft-stripe" style="background:${color}">
+            <span class="gd-draft-tag">${esc(ks.tag || 'KEEPSAKE')}</span>
+            <span class="gd-draft-rarity gd-rarity-epic">KEEPSAKE</span>
+          </div>
+          <div class="gd-draft-body">
+            <div class="gd-draft-icon" style="border-color:${color}">${draftIconHtml({ iconKey: ks.iconKey, color })}</div>
+            <div class="gd-draft-text">
+              <span class="gd-draft-title">${esc(ks.name || 'Keepsake')}</span>
+              <span class="gd-draft-subtitle">${esc(ks.subtitle || '')}</span>
+              <span class="gd-draft-desc">${esc(ks.desc || '')}</span>
+            </div>
+          </div>
+        </button>`;
+    }).join('');
+    this._showScreen('keepsake', 'gd-screen-dim gd-draft-screen gd-keepsake-screen', `
+      <div class="gd-panel gd-draft-modal gd-start-boon-modal">
+        <div class="gd-draft-head gd-modal-head">
+          <div class="gd-event-kicker">${esc(mapName.toUpperCase())} · STEP 2/2${esc(heatTag)}</div>
+          <h2 class="gd-draft-heading">CHOOSE A KEEPSAKE</h2>
+          <p class="gd-draft-sub">Patron: ${esc(patronName)} · Pick 1 of 3 run keepsakes</p>
+        </div>
+        <div class="gd-modal-body gd-draft-scroll">
+          <div class="gd-draft-grid">${cards}</div>
+        </div>
+      </div>`);
+  }
+
   hideStartBoons() {
-    if (this._screen === 'start_boon') this.hideScreens();
+    if (this._screen === 'start_boon' || this._screen === 'keepsake') this.hideScreens();
+  }
+
+  showBuildCombos() {
+    const hs = this._hudState || {};
+    const runEls = hs.runElements || {};
+    const wEls = hs.weaponElements || {};
+    const activeCombos = Array.isArray(hs.activeCombos) ? hs.activeCombos : [];
+    const activeIds = new Set(activeCombos.map((c) => c.id));
+    const duos = Array.isArray(hs.runDuos) ? hs.runDuos : [];
+    const elRows = ELEMENT_INFUSIONS.map((el) => {
+      const gRank = Math.max(0, Number(runEls[el.id]) || 0);
+      const wList = Object.entries(wEls)
+        .filter(([, m]) => (Number(m?.[el.id]) || 0) > 0)
+        .map(([wid, m]) => `${WEAPON_SHORT[wid] || wid} R${m[el.id]}`);
+      const active = gRank > 0 || wList.length > 0;
+      const status = gRank > 0 ? `ALL R${gRank}${wList.length ? ` + ${wList.join(', ')}` : ''}` : (wList.length ? wList.join(', ') : 'Inactive');
+      return `<div class="gd-combo-el-pill ${active ? 'gd-el-on' : ''}" style="border-color:${el.color}">
+        <span class="gd-guide-dot" style="background:${el.color}"></span>
+        <b>${esc(el.name)}</b><span>${esc(status)}</span>
+      </div>`;
+    }).join('');
+    const comboRows = DUAL_ELEMENT_COMBOS.map((c) => {
+      const isOn = activeIds.has(c.id);
+      const pair = c.elements.map((id) => elementById(id)?.name || id).join(' + ');
+      return `<div class="gd-combo-row ${isOn ? 'gd-combo-active' : ''}" style="border-left-color:${c.color}">
+        <div class="gd-combo-row-top">
+          <b>${esc(c.name)}</b>
+          <span class="gd-combo-pair">${esc(pair)}</span>
+          ${isOn ? '<span class="gd-combo-on-tag">ACTIVE</span>' : ''}
+        </div>
+        <div class="gd-combo-row-desc">${esc(c.shortDesc.replace(/^[^:]+:\s*/, ''))}</div>
+      </div>`;
+    }).join('');
+    const metaBadges = [
+      hs.runPatron?.name ? `<span>PATRON: <b>${esc(hs.runPatron.shortName || hs.runPatron.name)}</b></span>` : '',
+      hs.runKeepsake?.name ? `<span>KEEPSAKE: <b>${esc(hs.runKeepsake.name)}</b></span>` : '',
+      (hs.runHeat || 0) > 0 ? `<span>HEAT: <b>${fmt(hs.runHeat)} (+${fmt(hs.heatCfg?.fangsPct || 0)}% Fangs)</b></span>` : '',
+      duos.length ? `<span>DUOS: <b>${esc(duos.map((d) => d.name).join(', '))}</b></span>` : '',
+    ].filter(Boolean).join('');
+
+    this._showScreen('combos', 'gd-screen-dim', `
+      <div class="gd-panel gd-howto-panel gd-combos-modal">
+        <div class="gd-modal-head">
+          <h2 class="gd-screen-title gd-panel-title" style="font-size:26px">ELEMENTS &amp; COMBOS</h2>
+          ${metaBadges ? `<div class="gd-combos-meta">${metaBadges}</div>` : ''}
+        </div>
+        <div class="gd-modal-body gd-howto-body">
+          <h3 class="gd-guide-head">Your Infused Elements</h3>
+          <div class="gd-combo-el-grid">${elRows}</div>
+          <h3 class="gd-guide-head">Dual-Element Combos (${activeCombos.length}/${DUAL_ELEMENT_COMBOS.length} Active)</h3>
+          <div class="gd-combos-list">${comboRows}</div>
+        </div>
+        <div class="gd-modal-footer gd-panel-actions">
+          <button type="button" class="gd-btn gd-btn-primary gd-btn-small" data-act="close-combos">CLOSE</button>
+        </div>
+      </div>`);
   }
 
   showRewardDoors(opts = {}) {
@@ -2374,8 +2533,8 @@ export class UI {
     const pickIndex = Math.max(1, Number(opts.pickIndex) || 1);
     const totalPicks = Math.max(1, Number(opts.totalPicks) || 1);
     const roomTitle = opts.rewardType === 'weapon'
-      ? 'ARSENAL REWARD'
-      : (opts.rewardType === 'boon' ? 'BOON & ELEMENT REWARD' : `RAID ${fmt(raid)} CLEARED`);
+      ? `${String(opts.patron?.shortName || 'VAEL').toUpperCase()} · ARSENAL`
+      : (opts.rewardType === 'boon' ? `${String(opts.patron?.shortName || 'BOON').toUpperCase()} · BOONS & ELEMENTS` : `RAID ${fmt(raid)} CLEARED`);
     this.hideTurretPanel();
     this.clearToast();
     this._hudState.nextRaid = raid + 1;
@@ -2389,10 +2548,12 @@ export class UI {
       const subtitle = c.subtitle || '';
       const rarity = String(c.rarity || 'common').toLowerCase();
       const rarityBadge = `<span class="gd-draft-rarity gd-rarity-${esc(rarity)}">${esc(rarity.toUpperCase())}</span>`;
+      const patronLabel = c.patronName ? `<span class="gd-draft-patron">${esc(c.patronName)}</span>` : '';
       return `
-        <button type="button" class="gd-draft-card gd-draft-reveal" style="--card-idx:${idx}" data-act="draft-pick" data-id="${esc(c.id)}" data-cat="${esc(cat)}" data-rarity="${esc(rarity)}">
+        <button type="button" class="gd-draft-card ${cat === 'duo_boon' ? 'gd-card-duo' : ''} ${cat === 'pom' ? 'gd-card-pom' : ''} gd-draft-reveal" style="--card-idx:${idx}" data-act="draft-pick" data-id="${esc(c.id)}" data-cat="${esc(cat)}" data-rarity="${esc(rarity)}">
           <div class="gd-draft-stripe" style="background:${c.color || meta.color}">
             <span class="gd-draft-tag">${esc(c.tag || meta.label)}</span>
+            ${patronLabel}
             ${rarityBadge}
           </div>
           <div class="gd-draft-body">
@@ -2771,9 +2932,43 @@ export class UI {
         if (rp && this.el.rewardPreviewText) {
           this._setText(this.el.rewardPreviewText, `NEXT: ${rp.label || 'Arsenal / Boons'}`);
         }
+        if (rp && this.el.rewardPreviewIcons && Array.isArray(rp.doors)) {
+          const d0 = rp.doors[0];
+          const d1 = rp.doors[1];
+          const icoHtml = `${iconSvg('stream', d0?.color || '#b8764a')}${relicSvg(d1?.iconKey === 'frost' ? 'frost_shatter' : d1?.iconKey === 'acid' ? 'blood_ledger' : 'volatile_burn', 12)}`;
+          if (this._lastRpIco !== icoHtml) {
+            this._lastRpIco = icoHtml;
+            this.el.rewardPreviewIcons.innerHTML = icoHtml;
+          }
+        }
       }
       this._syncAimBar();
       this._syncHotbarMore();
+    }
+
+    if (this.el.keepsakeChip) {
+      const ks = this._hudState.runKeepsake;
+      this.el.keepsakeChip.hidden = !ks;
+      if (ks) {
+        this._setText(this.el.keepsakeChip, `KS: ${ks.shortLabel || ks.name}`);
+        this.el.keepsakeChip.style.borderColor = ks.color || '#c9a24b';
+        this.el.keepsakeChip.title = `${ks.name}: ${ks.subtitle || ks.desc || ''}`;
+      }
+    }
+    if (this.el.heatChip) {
+      const h = Number(this._hudState.runHeat) || 0;
+      this.el.heatChip.hidden = h <= 0;
+      if (h > 0) this._setText(this.el.heatChip, `HEAT ${h}`);
+    }
+    if (this.el.buildComboBtn) {
+      const inBuildNow = BUILD_STATES.has(st);
+      const showBtn = inBuildNow || inBattle;
+      this.el.buildComboBtn.hidden = !showBtn;
+      if (showBtn) {
+        const activeCnt = Array.isArray(this._hudState.activeCombos) ? this._hudState.activeCombos.length : 0;
+        const elCnt = Object.values(this._hudState.runElements || {}).filter((v) => (Number(v) || 0) > 0).length;
+        this._setText(this.el.buildComboBtn, activeCnt > 0 ? `COMBOS (${activeCnt})` : (elCnt > 0 ? `ELEM (${elCnt})` : 'COMBOS'));
+      }
     }
 
     if (s.remaining != null || s.coming != null || s.alive != null) {

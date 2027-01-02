@@ -12,7 +12,7 @@ import {
   UNIQUE_ATTACK_LEVEL, weaponUniqueAttack, ELEMENTAL_COMBOS, ABILITY_KILL_CHARGE,
   weaponUpgradeCost, weaponMetaUnlocked, weaponsUnlockingAtWave,
   ELITE_MODS, RUN_CONFIG, RELICS, WEAPON_EVOLUTIONS, WEAPON_EVOLUTIONS_T2,
-  RUN_START_PATRONS, ELEMENT_INFUSIONS, generateTypedDraftChoices, specialDamageMultiplier,
+  RUN_START_PATRONS, ELEMENT_INFUSIONS, DUAL_ELEMENT_COMBOS, activeElementCombos, heatConfig, generateTypedDraftChoices, specialDamageMultiplier,
 } from '../src/data/gameData.js';
 import { metaEffects } from '../src/game/save.js';
 
@@ -162,7 +162,8 @@ function computeStatsSim(weapon, lv, fx, mod, mapBiome, mergeTier = 0) {
   return s;
 }
 
-function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImproveAfterR1 = false, seed = 1, maxRaid = 14 }) {
+function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImproveAfterR1 = false, heatLevel = 0, seed = 1, maxRaid = 14 }) {
+  const hCfg = heatConfig(heatLevel);
   const rng = mulberry32(seed);
   const baseMap = MAPS.find((m) => m.id === mapId) || MAPS[0];
   const g = buildMapGraph(baseMap);
@@ -291,6 +292,13 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
     const hpBeforeRaid = health;
 
     const plan = wavePlan(baseMap, raid);
+    if (hCfg.level > 0) {
+      plan.hpMul *= hCfg.hpMul;
+      plan.bossHpMul *= hCfg.hpMul;
+      plan.miniHpMul *= hCfg.hpMul;
+      plan.speedMul *= hCfg.speedMul;
+      if (hCfg.extraElites > 0) plan.eliteChance = Math.min(0.65, (plan.eliteChance || 0) + hCfg.extraElites * 0.08);
+    }
     const maxAlive = RUN_CONFIG.maxAliveEnemies;
     let spawnLeft = plan.total;
     let spawnTimer = 0;
@@ -399,8 +407,34 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
       }
       if (runRelics.includes('frost_shatter') && isChilled) d *= 1.35;
       if (runRelics.includes('executioner') && (e.elite || e.def.behavior === 'boss') && e.hp < e.maxHp * 0.5) d *= 1.45;
-      const effArmor = Math.max(0, e.armor - (fx.armorPen || 0));
+      const effArmor = Math.max(0, e.armor - (fx.armorPen || 0) - (runElements.blight || 0));
       if (effArmor > 0 && src !== 'aoe' && src !== 'dot') d = Math.max(0.25, d - effArmor);
+      if (src !== 'dot' && src !== 'dual_combo') {
+        if ((runElements.holy || 0) > 0) d *= (e.elite || e.def.behavior === 'boss') ? (1 + 0.16 + 0.06 * runElements.holy) : (1 + 0.05 * runElements.holy);
+        if ((runElements.void || 0) > 0 && e.hp < e.maxHp * 0.35) d *= 1 + 0.12 + 0.05 * runElements.void;
+        if ((runElements.rime || 0) > 0) {
+          e.slowUntil = Math.max(e.slowUntil || 0, time + 2.2);
+          e.slowMul = Math.min(e.slowMul || 1, Math.max(0.5, 1 - (0.18 + 0.06 * runElements.rime)));
+        }
+        if ((runElements.ember || 0) > 0) {
+          e.dotDps = Math.max(e.dotDps || 0, Math.max(2, rawAmt * (0.14 + 0.06 * runElements.ember)));
+          e.dotUntil = Math.max(e.dotUntil || 0, time + 2.5);
+        }
+        if ((runElements.blight || 0) > 0) {
+          e.dotDps = Math.max(e.dotDps || 0, Math.max(1.8, rawAmt * (0.12 + 0.05 * runElements.blight)));
+          e.dotUntil = Math.max(e.dotUntil || 0, time + 3.0);
+        }
+        const combosNow = activeElementCombos(runElements);
+        if (combosNow.length > 0 && time >= (e.comboCdUntil || 0)) {
+          const c = combosNow[0];
+          e.comboCdUntil = time + (c.cooldownPerEnemy || 1.6);
+          totalCombos++;
+          const cDmg = (c.baseDamage + raid * c.perWave) * (1 + Math.max(fx.elementPotencyPct || 0, fx.dotPct || 0));
+          for (const t of nearEnemies(e.x, e.y, c.radius || 96, 12)) {
+            if (!t.dead) t.hp -= cDmg;
+          }
+        }
+      }
       if (src !== 'dot' && (fx.critChancePct || 0) > 0 && rng() < fx.critChancePct) d *= 2;
       e.hp -= d;
       if (e.hp <= 0) {
@@ -505,7 +539,7 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
           if (!pool.length || e.edge.to === 'keep') {
             e.dead = true;
             const baseLeak = e.isBoss ? 25 : e.isMini ? 10 : Math.max(0, Math.round(e.def.damage || 1));
-            const leakDmg = baseLeak * (e.elite ? 2 : 1);
+            const leakDmg = Math.max(baseLeak > 0 ? 1 : 0, Math.round(baseLeak * (e.elite ? 2 : 1) * (hCfg.leakDmgMul || 1)));
             health -= leakDmg;
             if (raid === 2) raid2Leaks += leakDmg;
             break;
@@ -672,9 +706,11 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
 
     if (health <= 0) {
       deathRaid = raid;
+      const heatFangMul = 1 + (hCfg.fangsPct || 0) / 100;
       const lossFangs = Math.round(
         (ECONOMY.lossFangsBase + raid * ECONOMY.lossFangsPerWave + totalKills * ECONOMY.lossFangsPerKill)
         * (1 + (fx.metaPct || 0))
+        * heatFangMul
       );
       metaEarned += lossFangs;
       break;
@@ -686,7 +722,8 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
     const clearCoins = Math.round((ECONOMY.waveClearBase + raid * ECONOMY.waveClearPerWave) * (1 + (fx.coinPct || 0)));
     const interest = Math.round(coins * (ECONOMY.baseInterest + (fx.interestPct || 0)));
     coins += clearCoins + interest;
-    metaEarned += Math.round((ECONOMY.waveFangsBase + raid * ECONOMY.waveFangsPerWave) * (1 + (fx.metaPct || 0)));
+    const heatFangMul = 1 + (hCfg.fangsPct || 0) / 100;
+    metaEarned += Math.round((ECONOMY.waveFangsBase + raid * ECONOMY.waveFangsPerWave) * (1 + (fx.metaPct || 0)) * heatFangMul);
     if (fx.waveHeal) health = Math.min(maxHealth, health + Math.round(fx.waveHeal));
     if (noImproveAfterR1) continue;
     maxSpots = Math.min(RUN_CONFIG.maxSpotsCap, maxSpots + 1);
@@ -756,6 +793,15 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
       } else if (pick.category === 'element' && p.elementId) {
         runElements[p.elementId] = (runElements[p.elementId] || 0) + (p.addRank || 1);
         if (p.dmgBonusPct) fx.damagePct = (fx.damagePct || 0) + p.dmgBonusPct;
+      } else if (pick.category === 'pom') {
+        if (p.pomTarget === 'element' && p.elementId) {
+          runElements[p.elementId] = (runElements[p.elementId] || 0) + (p.addRank || 1);
+        } else {
+          fx.damagePct = (fx.damagePct || 0) + (p.dmgPct || 0.10);
+          fx.ratePct = (fx.ratePct || 0) + (p.ratePct || 0.08);
+        }
+      } else if (pick.category === 'duo_boon') {
+        fx.damagePct = (fx.damagePct || 0) + 0.14;
       } else if (pick.category === 'overdrive_boon') {
         if (p.ratePct) fx.ratePct = (fx.ratePct || 0) + p.ratePct;
         if (p.dmgPct) fx.damagePct = (fx.damagePct || 0) + p.dmgPct;
@@ -804,7 +850,9 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
 const PROFILES = [
   { name: 'Idle (0 turrets)', idle: true, metaLevels: {} },
   { name: 'Fresh 3xLv1 NO-upgrade', idle: false, noImproveAfterR1: true, metaLevels: {} },
-  { name: 'Fresh meta (with upg)', idle: false, metaLevels: {} },
+  { name: 'Fresh meta (Heat 0)', idle: false, heatLevel: 0, metaLevels: {} },
+  { name: 'Fresh meta (Heat 3)', idle: false, heatLevel: 3, metaLevels: {} },
+  { name: 'Fresh meta (Heat 5)', idle: false, heatLevel: 5, metaLevels: {} },
   {
     name: 'Mid meta',
     idle: false,
@@ -840,6 +888,7 @@ for (const prof of PROFILES) {
       metaLevels: prof.metaLevels,
       idle: prof.idle,
       noImproveAfterR1: !!prof.noImproveAfterR1,
+      heatLevel: prof.heatLevel || 0,
       seed: s * 97 + 13,
     }));
   }

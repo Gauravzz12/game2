@@ -16,7 +16,10 @@ import {
   weaponMasteryMilestones, nextWeaponMastery, activeWeaponMasteries,
   BETWEEN_WAVE_EVENT_INTERVAL, pickBetweenWaveEvent, streakTierFor,
   ELITE_MODS, RUN_CONFIG, RELICS, CURSED_CARDS,
-  RUN_START_PATRONS, ELEMENT_INFUSIONS, REWARD_DOORS, nextRewardPreview, generateTypedDraftChoices,
+  RUN_START_PATRONS, patronById, ELEMENT_INFUSIONS, elementById,
+  DUAL_ELEMENT_COMBOS, activeElementCombos, DUO_BOONS,
+  KEEPSAKES, HEAT_LEVELS, heatConfig,
+  rewardDoorsForRaid, boonPatronForRaid, nextRewardPreview, generateTypedDraftChoices,
   isRealmUnlocked, threatPreview, bossStyleFor,
   WEAPON_EVOLUTIONS, WEAPON_EVOLUTIONS_T2, RELIC_SYNERGIES,
   envConfigFor, raidPhaseAt, computeBuildLean, nextMetaUnlock,
@@ -83,6 +86,8 @@ const ZERO_FX = {
   startSpots: 0, startWeapons: 0, draftRerolls: 0,
   blastDmgPct: 0, eliteHpPct: 0, enemySpeedPct: 0, extraLeakDmg: 0,
   missileKillReload: 0,
+  luckPct: 0, reviveDiscount: 0, overdrivePct: 0, overdriveSec: 0,
+  missileDmgPct: 0, missileCdPct: 0, elementPotencyPct: 0,
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -297,6 +302,8 @@ export class GraveyardGame {
       onSupplyAd: () => this.watchAdSupplyCrate(),
       onDoubleFangs: () => this.watchAdDoubleFangs(),
       onStartBoonPick: (id) => this.pickStartBoon(id),
+      onKeepsakePick: (id) => this.pickKeepsake(id),
+      onSelectHeat: (level) => this.setSelectedHeat(level),
       onRewardDoorPick: (doorId) => this.pickRewardDoor(doorId),
       onDraftPick: (id) => this.pickDraftCard(id),
       onDraftReroll: () => this.rerollDraft(),
@@ -1648,6 +1655,18 @@ export class GraveyardGame {
         if (k in fx) fx[k] += v
       }
     }
+    if (this.runKeepsake) {
+      const ks = KEEPSAKES.find(k => k.id === this.runKeepsake)
+      if (ks?.payload?.missileDmgPct) fx.missileDmgPct += ks.payload.missileDmgPct
+      if (ks?.payload?.luckPct) fx.luckPct += ks.payload.luckPct
+    }
+    for (const duoId of this.runDuos || []) {
+      const d = DUO_BOONS.find(x => x.id === duoId)
+      if (!d?.fx) continue
+      for (const [k, v] of Object.entries(d.fx)) {
+        if (k in fx) fx[k] += v
+      }
+    }
     // Relic combo synergies
     const owned = new Set((this.runRelics || []).map(r => r.id))
     const activeSyn = []
@@ -1960,15 +1979,24 @@ export class GraveyardGame {
 
   openStartBoons() {
     this.awaitingStartBoon = true
+    this.awaitingKeepsake = false
     this.awaitingDoors = false
     this.awaitingDraft = false
     this.paused = true
     this.selectWeapon(null, true)
     this.selectTurret(null)
     this.sound.play('draftOpen')
+    // Offer 3 patrons from the 5-patron roster (always include 1 Arsenal/Keep + 2 Element patrons)
+    const pool = [...RUN_START_PATRONS]
+    const vael = pool.find(p => p.patronId === 'vael')
+    const others = pool.filter(p => p.patronId !== 'vael').sort(() => Math.random() - 0.5)
+    const offered = vael ? [vael, ...others.slice(0, 2)] : pool.slice(0, 3)
+    this._offeredStartPatrons = offered
     this.ui.showStartBoons?.({
-      patrons: RUN_START_PATRONS,
+      patrons: offered,
       mapName: this.baseMap?.name || this.map?.name || 'Mesa',
+      heatLevel: this.runHeat || 0,
+      heatCfg: heatConfig(this.runHeat || 0),
     })
     this.persistActiveRun()
   }
@@ -2005,14 +2033,51 @@ export class GraveyardGame {
       this.autoPlaceWeapon(p.extraWeaponId)
     }
     this.awaitingStartBoon = false
-    this.paused = false
-    this.ui.hideStartBoons?.()
     this.sound.play('draftPick')
     this.ui.toast(`Patron: ${patron.title} — ${patron.subtitle}`)
     this.saveMapLayout()
     this.drawCoverageOverlay()
     this.drawTurretMeta()
     this.refreshHotbar()
+    this.refreshAbilities()
+    // Step 2 of run start: Choose 1 of 3 Keepsakes!
+    this.openKeepsakeChoice()
+  }
+
+  openKeepsakeChoice() {
+    this.awaitingKeepsake = true
+    this.awaitingStartBoon = false
+    this.paused = true
+    const offered = [...KEEPSAKES].sort(() => Math.random() - 0.5).slice(0, 3)
+    this._offeredKeepsakes = offered
+    this.ui.showKeepsakeChoice?.({
+      keepsakes: offered,
+      patron: patronById(this.runPatron),
+      mapName: this.baseMap?.name || this.map?.name || 'Mesa',
+      heatLevel: this.runHeat || 0,
+      heatCfg: heatConfig(this.runHeat || 0),
+    })
+    this.persistActiveRun()
+  }
+
+  pickKeepsake(keepsakeId) {
+    if (!this.awaitingKeepsake) return
+    const ks = KEEPSAKES.find(k => k.id === keepsakeId) || KEEPSAKES[0]
+    this.runKeepsake = ks.id
+    const p = ks.payload || {}
+    if (p.rerolls) {
+      this.draftRerollsLeft = (this.draftRerollsLeft || 0) + p.rerolls
+    }
+    if (p.missileCharged) {
+      this.abilityCd = this.abilityCd || {}
+      this.abilityCd.missile = 0
+    }
+    this.recomputeFx()
+    this.awaitingKeepsake = false
+    this.paused = false
+    this.ui.hideStartBoons?.()
+    this.sound.play('draftPick')
+    this.ui.toast(`Keepsake: ${ks.name} — ${ks.subtitle}`)
     this.refreshAbilities()
     this.updateGuidedHint()
     this.pushHUD()
@@ -2025,6 +2090,7 @@ export class GraveyardGame {
     this.awaitingDraft = false
     this.paused = true
     this.pendingRewardType = null
+    this.pendingDoorPatronId = null
     this.currentDraft = null
     this.selectWeapon(null, true)
     this.selectTurret(null)
@@ -2033,9 +2099,11 @@ export class GraveyardGame {
     const totalPicks = Math.max(1, Number(this.rewardPicksTotal) || 1)
     const rem = Math.max(1, Number(this.rewardPicksRemaining) || 1)
     const pickIndex = Math.max(1, Math.min(totalPicks, totalPicks - rem + 1))
+    const doors = rewardDoorsForRaid(this.wave + (pickIndex - 1))
+    this._currentDoors = doors
     this.ui.showRewardDoors?.({
       raid: this.wave,
-      doors: REWARD_DOORS,
+      doors,
       perfectClear: !!this.lastClearPerfect,
       pickIndex,
       totalPicks,
@@ -2048,8 +2116,10 @@ export class GraveyardGame {
   pickRewardDoor(doorId) {
     if (!this.awaitingDoors) return
     const type = doorId === 'boon' ? 'boon' : 'weapon'
+    const door = (this._currentDoors || rewardDoorsForRaid(this.wave)).find(d => d.id === type)
     this.awaitingDoors = false
     this.pendingRewardType = type
+    this.pendingDoorPatronId = door?.patronId || (type === 'weapon' ? 'vael' : boonPatronForRaid(this.wave).id)
     this.sound.play('click')
     this.openRewardDraft(false, type)
   }
@@ -2148,12 +2218,17 @@ export class GraveyardGame {
     this.persistActiveRun()
   }
 
-  openRewardDraft(isReroll = false, rewardType = null) {
+  openRewardDraft(isReroll = false, rewardType = null, opts = {}) {
     this.dismissToast()
     const type = rewardType || this.pendingRewardType || 'weapon'
     this.pendingRewardType = type
     const counts = this.weaponCounts()
     const unlockedWeaponIds = WEAPONS.filter(w => weaponMetaUnlocked(w, this.save, this.baseMap).unlocked).map(w => w.id)
+    const heatCfg = heatConfig(this.runHeat || 0)
+    const luckPct = (this.fx?.luckPct || 0) + (heatCfg.luckPct || 0) / 100
+    const ks = KEEPSAKES.find(k => k.id === this.runKeepsake)
+    const minRarity = (!this.firstDraftDone && ks?.payload?.firstEpic) ? 'epic' : null
+    const doorPatronId = this.pendingDoorPatronId || (type === 'weapon' ? 'vael' : boonPatronForRaid(this.wave).id)
     const choices = generateTypedDraftChoices(type, {
       raid: this.wave,
       clearedRaids: this.wave,
@@ -2165,6 +2240,12 @@ export class GraveyardGame {
       ownedRelics: this.runRelics.map(r => r.id),
       ownedCurses: (this.runCurses || []).map(c => c.id),
       ownedElements: this.runElements || {},
+      weaponElements: this.weaponElements || {},
+      ownedDuos: this.runDuos || [],
+      doorPatronId,
+      luckPct,
+      minRarity,
+      forceDuo: !!opts.forceDuo,
       maxSpots: this.maxSpots,
       maxSpotsCap: RUN_CONFIG.maxSpotsCap,
       seenSpotCard: this.seenSpotCard,
@@ -2198,6 +2279,7 @@ export class GraveyardGame {
     this.ui.showRewardDraft?.({
       raid: this.wave,
       rewardType: type,
+      patron: patronById(doorPatronId),
       choices,
       rerollsLeft: this.draftRerollsLeft,
       gemRerollCost: GEM_SINKS.draftRerollCost,
@@ -2214,6 +2296,7 @@ export class GraveyardGame {
   }
 
   _finishRewardPick() {
+    this.firstDraftDone = true
     this.lastPickedRewardType = this.pendingRewardType || this.lastPickedRewardType
     this.rewardPicksRemaining = Math.max(0, (this.rewardPicksRemaining || 1) - 1)
     if (this.rewardPicksRemaining > 0) {
@@ -2313,15 +2396,59 @@ export class GraveyardGame {
       const mMsg = milestoneHit ? ` · ★ Lv${milestoneHit.level} ${milestoneHit.name}!` : ''
       this.ui.toast(`${w?.name || wid} Lv ${prevLv} → Lv ${nextLv}/${MAX_WEAPON_LEVEL}${mMsg}`)
     } else if (card.category === 'element' && p.elementId) {
-      this.runElements = this.runElements || {}
-      this.runElements[p.elementId] = (this.runElements[p.elementId] || 0) + Math.max(1, Number(p.addRank) || 1)
+      const addRank = Math.max(1, Number(p.addRank) || 1)
+      if (p.targetWeaponId) {
+        this.weaponElements = this.weaponElements || {}
+        this.weaponElements[p.targetWeaponId] = this.weaponElements[p.targetWeaponId] || {}
+        this.weaponElements[p.targetWeaponId][p.elementId] = (this.weaponElements[p.targetWeaponId][p.elementId] || 0) + addRank
+      } else {
+        this.runElements = this.runElements || {}
+        this.runElements[p.elementId] = (this.runElements[p.elementId] || 0) + addRank
+      }
       if (p.dmgBonusPct) {
         this.runBoonFx = this.runBoonFx || {}
         this.runBoonFx.damagePct = (this.runBoonFx.damagePct || 0) + p.dmgBonusPct
       }
       this.recomputeFx()
+      this.drawTurretMeta()
       const el = ELEMENT_INFUSIONS.find(x => x.id === p.elementId)
-      this.ui.toast(`${el?.name || p.elementId} Infusion Rank ${this.runElements[p.elementId]}!`)
+      const scope = p.targetWeaponName ? ` (${p.targetWeaponName}s)` : ' (All Weapons)'
+      const newRank = p.targetWeaponId ? this.weaponElements[p.targetWeaponId][p.elementId] : this.runElements[p.elementId]
+      const combosNow = activeElementCombos(this.runElements, this.weaponElements)
+      const comboNote = combosNow.length ? ` · Combo: ${combosNow[combosNow.length - 1].name}` : ''
+      this.ui.toast(`${el?.name || p.elementId} Rank ${newRank}${scope}${comboNote}!`)
+    } else if (card.category === 'duo_boon' && p.duoId) {
+      const d = DUO_BOONS.find(x => x.id === p.duoId)
+      if (d) {
+        this.runDuos = this.runDuos || []
+        if (!this.runDuos.includes(d.id)) this.runDuos.push(d.id)
+        if (d.heal) {
+          this.health = Math.min(this.maxHealth, this.health + d.heal)
+          if (this.isDualKeep()) this.health2 = Math.min(this.maxHealth2 || this.maxHealth, (this.health2 ?? 0) + d.heal)
+        }
+        this.recomputeFx()
+        this.drawTurretMeta()
+        this.ui.toast(`DUO BOON: ${d.name} — ${d.subtitle}!`)
+      }
+    } else if (card.category === 'pom') {
+      const addRank = Math.max(1, Number(p.addRank) || 1)
+      if (p.pomTarget === 'element' && p.elementId) {
+        this.runElements = this.runElements || {}
+        const prev = Math.max(0, Number(this.runElements[p.elementId]) || 0)
+        this.runElements[p.elementId] = prev + addRank
+        this.runBoonFx = this.runBoonFx || {}
+        this.runBoonFx.elementPotencyPct = (this.runBoonFx.elementPotencyPct || 0) + 0.12 * addRank
+        this.recomputeFx()
+        this.drawTurretMeta()
+        const el = elementById(p.elementId)
+        this.ui.toast(`Pom of Power: ${el?.name || p.elementId} Rank ${prev} → ${prev + addRank}!`)
+      } else {
+        this.runBoonFx = this.runBoonFx || {}
+        this.runBoonFx.damagePct = (this.runBoonFx.damagePct || 0) + (p.dmgPct || 0.10)
+        this.runBoonFx.ratePct = (this.runBoonFx.ratePct || 0) + (p.ratePct || 0.08)
+        this.recomputeFx()
+        this.ui.toast(`Pom of Power: Patron Boon +${addRank} (+${Math.round((p.dmgPct || 0.10) * 100)}% DMG)!`)
+      }
     } else if (card.category === 'keep_boon') {
       if (p.maxHp) {
         this.maxHealth += p.maxHp
@@ -2588,9 +2715,24 @@ export class GraveyardGame {
     this._executeRevive()
   }
 
+  reviveGemCost() {
+    const disc = Math.max(0, Math.floor(Number(this.fx?.reviveDiscount) || 0))
+    return Math.max(4, GEM_SINKS.reviveCost - disc)
+  }
+
+  setSelectedHeat(level) {
+    const clamped = clamp(Math.floor(Number(level) || 0), 0, HEAT_LEVELS.length - 1)
+    this.save.selectedHeat = clamped
+    storeSave(this.save)
+    this.sound.play('click')
+    if (this.ui._screen === 'maps') {
+      this.ui.showMapSelect(this.save, MAPS)
+    }
+  }
+
   reviveWithGems() {
     if (!this.awaitingRevive) return false
-    const cost = GEM_SINKS.reviveCost
+    const cost = this.reviveGemCost()
     if ((this.save?.gems || 0) < cost) {
       this.sound.play('invalid')
       this.ui.toast(`Need ${cost} Gems to revive`)
@@ -2624,15 +2766,23 @@ export class GraveyardGame {
     this.runRelics = []
     this.runCurses = []
     this.runPatron = null
+    this.runKeepsake = null
+    this.runHeat = clamp(Math.floor(Number(this.save?.selectedHeat) || 0), 0, HEAT_LEVELS.length - 1)
     this.runElements = {}
+    this.weaponElements = {}
+    this.runDuos = []
     this.runBoonFx = {}
+    this.firstDraftDone = false
     this.awaitingStartBoon = false
+    this.awaitingKeepsake = false
     this.awaitingDoors = false
     this.pendingRewardType = null
+    this.pendingDoorPatronId = null
     this.rewardPicksRemaining = 0
     this.rewardPicksTotal = 0
     this.lastPickedRewardType = null
     this.lastClearPerfect = false
+    this.comboDamage = {}
     this.recomputeFx()
     this.runWeapons = [...RUN_CONFIG.startWeapons]
     for (const wid of this.save.ownedShopWeapons || []) {
@@ -2781,7 +2931,7 @@ export class GraveyardGame {
   }
 
   startWave(isRestart = false) {
-    if (this.state !== 'build' || this.awaitingStartBoon || this.awaitingDoors || this.awaitingDraft || this.awaitingEvent) return
+    if (this.state !== 'build' || this.awaitingStartBoon || this.awaitingKeepsake || this.awaitingDoors || this.awaitingDraft || this.awaitingEvent) return
     if (!isRestart) {
       this.wave++
       this.waveStartSnapshot = {
@@ -2797,6 +2947,17 @@ export class GraveyardGame {
     }
     this.waveLeaks = 0
     this.plan = wavePlan(this.map, this.wave)
+    const hCfg = heatConfig(this.runHeat || 0)
+    if (hCfg.level > 0 && !this.funMode) {
+      this.plan.hpMul *= hCfg.hpMul
+      this.plan.bossHpMul *= hCfg.hpMul
+      this.plan.miniHpMul *= hCfg.hpMul
+      this.plan.speedMul *= hCfg.speedMul
+      if (hCfg.extraElites > 0) {
+        this.plan.eliteChance = Math.min(0.65, (this.plan.eliteChance || 0) + hCfg.extraElites * 0.08)
+        this.plan.extraElites = (this.plan.extraElites || 0) + hCfg.extraElites
+      }
+    }
     if (this.mercyBonus?.enemyHpMul) {
       this.plan.hpMul *= this.mercyBonus.enemyHpMul
       this.plan.bossHpMul *= this.mercyBonus.enemyHpMul
@@ -2939,12 +3100,18 @@ export class GraveyardGame {
     this.coins += bonus + interest
     this.coinsEarned += bonus + interest
     const modFangMul = this.plan?.modifier?.fangMul || 1
-    const skulls = Math.round((ECONOMY.waveFangsBase + this.wave * ECONOMY.waveFangsPerWave) * (1 + this.fx.metaPct) * (this.baseMap.skullBonus || 1) * modFangMul)
+    const heatFangMul = !this.funMode ? (1 + (heatConfig(this.runHeat || 0).fangsPct || 0) / 100) : 1
+    const perfectClearNow = (this.waveLeaks || 0) === 0
+    const luckPerfectMul = perfectClearNow ? (1 + (this.fx.luckPct || 0) * 2) : 1
+    const skulls = Math.round((ECONOMY.waveFangsBase + this.wave * ECONOMY.waveFangsPerWave) * (1 + this.fx.metaPct) * (this.baseMap.skullBonus || 1) * modFangMul * heatFangMul * luckPerfectMul)
     this.metaEarned += skulls
     this.save.meta += skulls
-    if ((this.fx.waveHeal || 0) > 0) {
-      this.health = Math.min(this.maxHealth, this.health + Math.round(this.fx.waveHeal))
-      if (this.isDualKeep()) this.health2 = Math.min(this.maxHealth2 || this.maxHealth, (this.health2 ?? this.health) + Math.round(this.fx.waveHeal))
+    const ksNow = KEEPSAKES.find(k => k.id === this.runKeepsake)
+    const ksPerfectHeal = (perfectClearNow && ksNow?.payload?.perfectHeal) ? ksNow.payload.perfectHeal : 0
+    const totalWaveHeal = Math.round((this.fx.waveHeal || 0) + ksPerfectHeal)
+    if (totalWaveHeal > 0) {
+      this.health = Math.min(this.maxHealth, this.health + totalWaveHeal)
+      if (this.isDualKeep()) this.health2 = Math.min(this.maxHealth2 || this.maxHealth, (this.health2 ?? this.health) + totalWaveHeal)
     }
     // Reset mercy streak once the player clears the raid they were stuck on
     if (this.save.raidFailStreak?.[this.baseMap.id]) {
@@ -3200,10 +3367,12 @@ export class GraveyardGame {
     }
     const bestRaid = Math.max(bestPrev, this.wave)
     // Roguelike loop: falling always banks scaled Fangs for permanent meta upgrades
+    const heatConsolMul = !this.funMode ? (1 + (heatConfig(this.runHeat || 0).fangsPct || 0) / 100) : 1
     const consolation = Math.round(
       (ECONOMY.lossFangsBase + this.wave * ECONOMY.lossFangsPerWave + this.kills * ECONOMY.lossFangsPerKill)
       * (1 + this.fx.metaPct)
       * (this.baseMap.skullBonus || 1)
+      * heatConsolMul
     )
     this.metaEarned += consolation
     this.save.meta += consolation
@@ -3332,6 +3501,20 @@ export class GraveyardGame {
         return parts.join(' — ')
       })(),
       mode: 'run',
+      runPatron: this.runPatron ? patronById(this.runPatron) : null,
+      runKeepsake: this.runKeepsake ? KEEPSAKES.find(k => k.id === this.runKeepsake) || null : null,
+      runHeat: this.runHeat || 0,
+      heatCfg: heatConfig(this.runHeat || 0),
+      runElements: { ...(this.runElements || {}) },
+      weaponElements: JSON.parse(JSON.stringify(this.weaponElements || {})),
+      activeCombos: activeElementCombos(this.runElements, this.weaponElements).map(c => ({
+        id: c.id,
+        name: c.name,
+        color: c.color,
+        triggers: this.comboStats?.[c.id] || 0,
+        damage: Math.round(this.comboDamage?.[c.id] || 0),
+      })),
+      runDuos: (this.runDuos || []).map(id => DUO_BOONS.find(d => d.id === id)).filter(Boolean).map(d => ({ id: d.id, name: d.name, color: d.color })),
       hasAffordableMeta: this.canAffordAnyMeta(),
       canDoubleFangs: !this.doubledFangs && this.metaEarned > 0,
       doubledFangs: this.doubledFangs,
@@ -3401,7 +3584,12 @@ export class GraveyardGame {
       runRelics: (this.runRelics || []).map(r => r.id),
       runCurses: (this.runCurses || []).map(c => c.id),
       runPatron: this.runPatron || null,
+      runKeepsake: this.runKeepsake || null,
+      runHeat: this.runHeat || 0,
       runElements: { ...(this.runElements || {}) },
+      weaponElements: JSON.parse(JSON.stringify(this.weaponElements || {})),
+      runDuos: [...(this.runDuos || [])],
+      firstDraftDone: !!this.firstDraftDone,
       runBoonFx: { ...(this.runBoonFx || {}) },
       runTypeCapBonus: { ...this.runTypeCapBonus },
       weaponMods: JSON.parse(JSON.stringify(this.weaponMods || {})),
@@ -3412,8 +3600,10 @@ export class GraveyardGame {
       supplyUsesLeft: this.supplyUsesLeft,
       reviveUsed: !!this.reviveUsed,
       awaitingStartBoon: !!this.awaitingStartBoon,
+      awaitingKeepsake: !!this.awaitingKeepsake,
       awaitingDoors: !!this.awaitingDoors,
       pendingRewardType: this.pendingRewardType || null,
+      pendingDoorPatronId: this.pendingDoorPatronId || null,
       rewardPicksRemaining: Math.max(0, Number(this.rewardPicksRemaining) || 0),
       rewardPicksTotal: Math.max(0, Number(this.rewardPicksTotal) || 0),
       lastPickedRewardType: this.lastPickedRewardType || null,
@@ -3471,8 +3661,14 @@ export class GraveyardGame {
     }
     this.weaponLevels = migratedLevels
     this.runPatron = saved.runPatron || null
+    this.runKeepsake = saved.runKeepsake || null
+    this.runHeat = clamp(Math.floor(Number(saved.runHeat) || 0), 0, HEAT_LEVELS.length - 1)
     this.runElements = saved.runElements && typeof saved.runElements === 'object' ? { ...saved.runElements } : {}
+    this.weaponElements = saved.weaponElements && typeof saved.weaponElements === 'object' ? JSON.parse(JSON.stringify(saved.weaponElements)) : {}
+    this.runDuos = Array.isArray(saved.runDuos) ? [...saved.runDuos] : []
+    this.firstDraftDone = !!saved.firstDraftDone
     this.runBoonFx = saved.runBoonFx && typeof saved.runBoonFx === 'object' ? { ...saved.runBoonFx } : {}
+    this.comboDamage = {}
     this.recomputeFx()
     this.runAbilities = Array.isArray(saved.runAbilities) ? [...saved.runAbilities] : [...RUN_CONFIG.startAbilities]
     this.maxSpots = clamp(Number(saved.maxSpots) || RUN_CONFIG.startSpots, 1, RUN_CONFIG.maxSpotsCap)
@@ -3487,8 +3683,10 @@ export class GraveyardGame {
     this.doubledFangs = false
     this.awaitingRevive = false
     this.awaitingStartBoon = false
+    this.awaitingKeepsake = false
     this.awaitingDoors = false
     this.pendingRewardType = saved.pendingRewardType || null
+    this.pendingDoorPatronId = saved.pendingDoorPatronId || null
     this.rewardPicksRemaining = Math.max(0, Number(saved.rewardPicksRemaining) || 0)
     this.rewardPicksTotal = Math.max(0, Number(saved.rewardPicksTotal) || 0)
     this.lastPickedRewardType = saved.lastPickedRewardType || null
@@ -3618,6 +3816,8 @@ export class GraveyardGame {
 
     if (saved.awaitingStartBoon) {
       this.openStartBoons()
+    } else if (saved.awaitingKeepsake) {
+      this.openKeepsakeChoice()
     } else if (saved.awaitingDoors) {
       if (this.rewardPicksRemaining <= 0) {
         this.rewardPicksRemaining = 1
@@ -4568,8 +4768,9 @@ export class GraveyardGame {
       s.rate *= this.weatherActive.rateMul
     }
     if (this.state === 'battle' && (this.overdriveTimer || 0) > 0) {
-      s.rate *= 1.45
-      s.damage *= 1.35
+      const furyBonus = this.fx.overdrivePct || 0
+      s.rate *= 1.45 + furyBonus
+      s.damage *= 1.35 + furyBonus
     }
     if (s.aoe > 0) s.aoe *= 1 + (this.fx.aoePct || 0)
     if (s.dot > 0) s.dot *= 1 + (this.fx.dotPct || 0)
@@ -5954,7 +6155,8 @@ export class GraveyardGame {
     const out = {}
     for (const a of ABILITIES) {
       const mod = this.abilityMods?.[a.id] || {}
-      const cdPct = (this.fx.abilityCdPct || 0) + (mod.cdPct || 0)
+      const extraMissileCd = a.kind === 'missile' ? (this.fx.missileCdPct || 0) : 0
+      const cdPct = (this.fx.abilityCdPct || 0) + (mod.cdPct || 0) + extraMissileCd
       const total = Math.max(4, a.cooldown * Math.max(0.25, 1 - cdPct))
       out[a.id] = total > 0 ? clamp(1 - (this.abilityCd[a.id] || 0) / total, 0, 1) : 1
     }
@@ -5977,8 +6179,10 @@ export class GraveyardGame {
     const a = ABILITIES.find(a => a.id === id)
     if (!a || !this.runAbilities.includes(id)) return
     const mod = this.abilityMods?.[id] || {}
-    const dmgPct = (this.fx.abilityDmgPct || 0) + (mod.dmgPct || 0)
-    const cdPct = (this.fx.abilityCdPct || 0) + (mod.cdPct || 0)
+    const extraMissileDmg = a.kind === 'missile' ? (this.fx.missileDmgPct || 0) : 0
+    const extraMissileCd = a.kind === 'missile' ? (this.fx.missileCdPct || 0) : 0
+    const dmgPct = (this.fx.abilityDmgPct || 0) + (mod.dmgPct || 0) + extraMissileDmg
+    const cdPct = (this.fx.abilityCdPct || 0) + (mod.cdPct || 0) + extraMissileCd
     const abilDmg = a.damage * (1 + dmgPct)
     this.abilityCd[id] = Math.max(4, a.cooldown * Math.max(0.25, 1 - cdPct))
     this.armedAbility = null
@@ -6822,10 +7026,11 @@ export class GraveyardGame {
     // more (runner 1, armored/shield/shaman 2, bomber 3, brute 5, boss
     // 25+), elites double, Blood Ledger +1. Golden goblin stays harmless.
     const baseLeak = Math.max(0, Math.round(e.leakOverride ?? e.def.damage ?? 1))
+    const heatLeakMul = !this.funMode ? (heatConfig(this.runHeat || 0).leakDmgMul || 1) : 1
     const extraLeak = baseLeak > 0
       ? ((this.hasRelic('blood_ledger') ? 1 : 0) + (this.fx.extraLeakDmg || 0))
       : 0
-    const leakDmg = baseLeak * (e.elite ? 2 : 1) + extraLeak
+    const leakDmg = Math.max(baseLeak > 0 ? 1 : 0, Math.round((baseLeak * (e.elite ? 2 : 1) + extraLeak) * heatLeakMul))
     const hitKeep2 = keepIdx === 1 && this.isDualKeep()
     const prevHp = hitKeep2 ? (this.health2 ?? this.maxHealth) : this.health
     if (hitKeep2) this.health2 = (this.health2 ?? this.maxHealth) - leakDmg
@@ -6874,7 +7079,7 @@ export class GraveyardGame {
         this.paused = true
         const snapHp = this.waveStartSnapshot?.health ?? Math.max(4, Math.ceil(this.maxHealth * ECONOMY.reviveHpPct))
         this.ui.showReviveOffer?.(snapHp, this.wave, {
-          gemCost: GEM_SINKS.reviveCost,
+          gemCost: this.reviveGemCost(),
           gems: Math.floor(Number(this.save?.gems) || 0),
           startHealth: snapHp,
         })
@@ -6888,7 +7093,11 @@ export class GraveyardGame {
   triggerLastStandOverdrive() {
     if (this.overdriveUsedThisWave || this.state !== 'battle') return
     this.overdriveUsedThisWave = true
-    this.overdriveTimer = 8.0
+    const dur = 8.0 + (this.fx.overdriveSec || 0)
+    const furyBonus = this.fx.overdrivePct || 0
+    const ratePct = Math.round((0.45 + furyBonus) * 100)
+    const dmgPct = Math.round((0.35 + furyBonus) * 100)
+    this.overdriveTimer = dur
     for (const t of this.turrets || []) t.stats = this.computeStats(t)
     const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
     this.addRing(keep[0], keep[1] - 20, 175, 0xf4a23c, 0.55, 6)
@@ -6897,7 +7106,7 @@ export class GraveyardGame {
       this.addRing(k2[0], k2[1] - 20, 175, 0xf4a23c, 0.55, 6)
     }
     this.sound.play('legendary', { volume: 0.9 })
-    this.ui.showBanner?.('LAST STAND OVERDRIVE!', '+45% FIRE RATE · +35% DMG (8s)', 'boss')
+    this.ui.showBanner?.('LAST STAND OVERDRIVE!', `+${ratePct}% FIRE RATE · +${dmgPct}% DMG (${Math.round(dur * 10) / 10}s)`, 'boss')
   }
 
   triggerStreakFinisher(milestone) {
@@ -6952,9 +7161,139 @@ export class GraveyardGame {
     e.dotKind = kind
   }
 
-  damageEnemy(e, amount, source) {
+  effectiveElementRanks(weaponId = null) {
+    const out = {}
+    for (const [el, r] of Object.entries(this.runElements || {})) {
+      const n = Number(r) || 0
+      if (n > 0) out[el] = (out[el] || 0) + n
+    }
+    if (weaponId && this.weaponElements?.[weaponId]) {
+      for (const [el, r] of Object.entries(this.weaponElements[weaponId])) {
+        const n = Number(r) || 0
+        if (n > 0) out[el] = (out[el] || 0) + n
+      }
+    }
+    return out
+  }
+
+  turretElementSummary(weaponId) {
+    const ranks = this.effectiveElementRanks(weaponId)
+    const entries = Object.entries(ranks).sort((a, b) => b[1] - a[1])
+    if (!entries.length) return { dominant: null, elements: [], combos: [] }
+    const dominant = elementById(entries[0][0])
+    const present = new Set(entries.map(([id]) => id))
+    const combos = DUAL_ELEMENT_COMBOS.filter(c => present.has(c.elements[0]) && present.has(c.elements[1]))
+    return {
+      dominant,
+      elements: entries.map(([id, rank]) => ({ el: elementById(id), rank })).filter(x => x.el),
+      combos,
+    }
+  }
+
+  triggerDualElementCombo(combo, e, baseAmount) {
+    if (!combo || !e || e.dead || this.demoMode) return
+    e.comboCd = e.comboCd || {}
+    if (this.time < (e.comboCd[combo.id] || 0)) return
+    e.comboCd[combo.id] = this.time + (combo.cooldownPerEnemy || 1.6)
+
+    // Compute potency from element ranks, meta elementPotencyPct, and matching Duo Boon
+    const ranks = this.effectiveElementRanks(null)
+    const rA = Math.max(1, ranks[combo.elements[0]] || 1)
+    const rB = Math.max(1, ranks[combo.elements[1]] || 1)
+    const rankMul = 1 + (rA + rB - 2) * 0.16
+    const potMul = 1 + Math.max(this.fx.elementPotencyPct || 0, this.fx.dotPct || 0)
+    const duoDef = (this.runDuos || []).map(id => DUO_BOONS.find(d => d.id === id)).find(d => d && d.comboId === combo.id)
+    const duoDmgMul = 1 + (duoDef?.comboDmgPct || 0)
+    const duoRadMul = 1 + (duoDef?.comboRadiusPct || 0)
+    const extraChains = duoDef?.extraChains || 0
+
+    const rawDmg = (combo.baseDamage + (this.wave || 1) * combo.perWave + baseAmount * 0.22) * rankMul * potMul * duoDmgMul
+    const radius = Math.round((combo.radius || 96) * duoRadMul)
+    const colHex = combo.hex || hexToInt(combo.color, 0xc49a38)
+
+    this.comboStats = this.comboStats || {}
+    this.comboDamage = this.comboDamage || {}
+    this.comboStats[combo.id] = (this.comboStats[combo.id] || 0) + 1
+
+    // Distinct pooled VFX + throttled floating combo name (not spam)
+    const showFx = (this.time - (this._lastDualComboFx || 0)) > 0.24
+    if (showFx) {
+      this._lastDualComboFx = this.time
+      const elA = elementById(combo.elements[0])
+      const elB = elementById(combo.elements[1])
+      this.addRing(e.x, e.y, radius, colHex, 0.5, 7)
+      this.addRing(e.x, e.y, radius * 0.55, elA?.hex || colHex, 0.28, 3.0)
+      this.burst(e.x, e.y, elB?.hex || colHex, 14, 210)
+      if ((this.time - (this._lastComboLabelAt || 0)) > 0.65) {
+        this._lastComboLabelAt = this.time
+        this.floatText(e.x, e.y - 42, `${combo.name.toUpperCase()}!`, combo.color || '#e8c47a', 36)
+      }
+      this.playAt('explosion', e.x, { pitch: 1.22, volume: 0.55 })
+    }
+
+    // Apply combo-specific real mechanics
+    let dealtTotal = 0
+    if (combo.chains) {
+      // Chain combos: Plague Storm, Plasma Arc, Void Tempest
+      const maxJumps = combo.chains + extraChains
+      let prev = e
+      const hit = new Set([e])
+      const firstDmg = this.damageEnemy(e, rawDmg * 0.65, 'dual_combo')
+      dealtTotal += firstDmg
+      for (let j = 0; j < maxJumps; j++) {
+        const nxt = this.enemiesNear(prev.x, prev.y, radius).find(o => !o.dead && !hit.has(o))
+        if (!nxt) break
+        hit.add(nxt)
+        this.zapFx(prev.x, prev.y, nxt.x, nxt.y, colHex, 1)
+        const d = this.damageEnemy(nxt, rawDmg * Math.pow(0.84, j), 'dual_combo')
+        dealtTotal += d
+        if (combo.id === 'plague_storm') {
+          this.applyElementalDot(nxt, Math.max(4, rawDmg * 0.22), 3.0, 'acid')
+        } else if (combo.id === 'plasma_arc') {
+          this.applyElementalDot(nxt, Math.max(4, rawDmg * 0.25), 2.5, 'fire')
+        } else if (combo.id === 'void_tempest') {
+          nxt.voidVulnUntil = Math.max(nxt.voidVulnUntil || 0, this.time + 3.2)
+          nxt.shieldUntil = 0
+        }
+        prev = nxt
+      }
+    } else {
+      // AoE combos: Steam Burst, Shatter Storm, Eclipse, Toxic Rime, Sunfire, Blightfire, Frozen Sanctum
+      for (const t of this.enemiesNear(e.x, e.y, radius)) {
+        if (t.dead) continue
+        let hitDmg = rawDmg
+        if (combo.eliteMul && (t.elite || t.def.behavior === 'boss')) hitDmg *= combo.eliteMul
+        if (combo.stunDur) t.stunUntil = Math.max(t.stunUntil || 0, this.time + combo.stunDur)
+        if (combo.extraSlow) {
+          t.slowUntil = Math.max(t.slowUntil || 0, this.time + 2.6)
+          t.slowFactor = Math.min(0.62, Math.max(t.slowFactor || 0, 0.35 + combo.extraSlow))
+          this.applyElementalDot(t, Math.max(3.5, rawDmg * 0.2), 3.0, 'acid')
+        }
+        if (combo.vulnPct) {
+          t.voidVulnUntil = Math.max(t.voidVulnUntil || 0, this.time + 3.5)
+          t.voidVulnMul = Math.max(t.voidVulnMul || 1, 1 + combo.vulnPct)
+          if (t !== e && t.s != null && e.s != null) {
+            t.s += Math.sign(e.s - t.s) * Math.min(18, Math.abs(e.s - t.s) * 0.25)
+          }
+        }
+        if (combo.id === 'sunfire' || combo.id === 'blightfire') {
+          this.applyElementalDot(t, Math.max(4, rawDmg * 0.22), 2.6, 'fire')
+        }
+        if (combo.id === 'frozen_sanctum') {
+          t.slowUntil = Math.max(t.slowUntil || 0, this.time + 2.4)
+          t.slowFactor = Math.max(t.slowFactor || 0, 0.32)
+        }
+        const d = this.damageEnemy(t, hitDmg, 'dual_combo')
+        dealtTotal += d
+      }
+    }
+    this.comboDamage[combo.id] = (this.comboDamage[combo.id] || 0) + Math.max(rawDmg, dealtTotal)
+  }
+
+  damageEnemy(e, amount, source, weaponId = null) {
     if (e.dead) return 0
     let dmg = amount * (e.moonlit ? 1 + (this.map.mechanic?.enemyDamageTakenPct || 25) / 100 : 1)
+    if (this.time < (e.voidVulnUntil || 0)) dmg *= (e.voidVulnMul || 1.14)
     if (this.time < (e.shieldUntil || 0)) dmg *= (e.elite?.id === 'shielded' && !e.isBoss ? 0.35 : 0.2)
     const spec = specialDamageMultiplier(e.def.behavior, source, { burrowed: e.burrowed })
     if (spec.mul <= 0) {
@@ -6996,11 +7335,23 @@ export class GraveyardGame {
     if (this.hasRelic('executioner') && (e.elite || e.def.behavior === 'boss') && e.hp / Math.max(1, e.maxHp) < 0.5) {
       dmg *= 1.45
     }
+    const effEls = (source !== 'dot' && source !== 'chain_spark' && source !== 'toxic_combo' && source !== 'dual_combo')
+      ? this.effectiveElementRanks(weaponId)
+      : {}
+    const holyRank = Number(effEls.holy) || 0
+    if (holyRank > 0) {
+      const smiteMul = (e.elite || e.def.behavior === 'boss') ? (1 + 0.16 + 0.06 * holyRank) : (1 + 0.05 * holyRank)
+      dmg *= smiteMul
+    }
+    const voidRank = Number(effEls.void) || 0
+    if (voidRank > 0 && e.hp / Math.max(1, e.maxHp) < 0.35) {
+      dmg *= 1 + 0.12 + 0.05 * voidRank
+    }
     const rawArmor = e.armor != null ? e.armor : (e.def.armor || 0)
-    const blightRank = Math.max(0, Number(this.runElements?.blight) || 0)
+    const blightRank = Number(effEls.blight) || 0
     const effArmor = Math.max(0, rawArmor - (this.fx.armorPen || 0) - blightRank)
     if (effArmor > 0 && source !== 'aoe' && source !== 'dot') dmg = Math.max(0.25, dmg - effArmor)
-    if (source !== 'dot' && (this.fx.critChancePct || 0) > 0 && Math.random() < this.fx.critChancePct) {
+    if (source !== 'dot' && source !== 'dual_combo' && (this.fx.critChancePct || 0) > 0 && Math.random() < this.fx.critChancePct) {
       dmg *= 2
       if (this.time - this.lastCritFx > 0.16) {
         this.lastCritFx = this.time
@@ -7009,29 +7360,59 @@ export class GraveyardGame {
       }
     }
     e.hp -= dmg
-    // Element infusion hook (Unit 1 basic effects, Unit 2 expansion point)
-    if (source !== 'dot' && source !== 'chain_spark' && source !== 'toxic_combo' && this.runElements) {
-      const emberRank = Number(this.runElements.ember) || 0
+    // 6-Element Infusion & Dual-Element Combo triggers
+    const isElementalHit = source !== 'dot' && source !== 'chain_spark' && source !== 'toxic_combo' && source !== 'dual_combo'
+    if (isElementalHit && Object.keys(effEls).length > 0) {
+      e.elemTimers = e.elemTimers || {}
+      const pot = 1 + Math.max(this.fx.elementPotencyPct || 0, this.fx.dotPct || 0)
+      const emberRank = Number(effEls.ember) || 0
       if (emberRank > 0) {
-        const burnDps = Math.max(2, amount * (0.14 + 0.06 * emberRank))
+        e.elemTimers.ember = this.time + 3.0
+        const burnDps = Math.max(2, amount * (0.14 + 0.06 * emberRank) * pot)
         if (!e.dotUntil || e.dotUntil < this.time + 2.2) {
           e.dotUntil = this.time + 2.5
-          e.dotDmg = Math.max(e.dotDmg || 0, burnDps)
+          e.dotDps = Math.max(e.dotDps || 0, burnDps)
           e.dotKind = 'fire'
         }
       }
-      const rimeRank = Number(this.runElements.rime) || 0
+      const rimeRank = Number(effEls.rime) || 0
       if (rimeRank > 0) {
-        const sf = Math.min(0.45, 0.16 + 0.06 * rimeRank)
-        e.slowUntil = Math.max(e.slowUntil || 0, this.time + 2.0)
+        e.elemTimers.rime = this.time + 3.0
+        const sf = Math.min(0.50, 0.18 + 0.06 * rimeRank)
+        e.slowUntil = Math.max(e.slowUntil || 0, this.time + 2.2)
         e.slowFactor = Math.max(e.slowFactor || 0, sf)
       }
       if (blightRank > 0) {
-        const acidDps = Math.max(1.8, amount * (0.12 + 0.05 * blightRank))
+        e.elemTimers.blight = this.time + 3.2
+        const acidDps = Math.max(1.8, amount * (0.12 + 0.05 * blightRank) * pot)
         if (!e.dotUntil || e.dotUntil < this.time + 2.4) {
           e.dotUntil = this.time + 3.0
-          e.dotDmg = Math.max(e.dotDmg || 0, acidDps)
+          e.dotDps = Math.max(e.dotDps || 0, acidDps)
           e.dotKind = 'acid'
+        }
+      }
+      const stormRank = Number(effEls.storm) || 0
+      if (stormRank > 0) {
+        e.elemTimers.storm = this.time + 2.8
+      }
+      if (holyRank > 0) {
+        e.elemTimers.holy = this.time + 3.2
+      }
+      if (voidRank > 0) {
+        e.elemTimers.void = this.time + 3.2
+        e.voidVulnUntil = Math.max(e.voidVulnUntil || 0, this.time + 3.0)
+        e.voidVulnMul = Math.max(e.voidVulnMul || 1, 1 + 0.12 + 0.04 * voidRank)
+      }
+      // Check dual-element combos on this enemy!
+      if (!e.dead && !this.demoMode) {
+        for (const combo of DUAL_ELEMENT_COMBOS) {
+          const [a, b] = combo.elements
+          const hasA = (e.elemTimers[a] || 0) >= this.time
+          const hasB = (e.elemTimers[b] || 0) >= this.time
+          if (hasA && hasB) {
+            this.triggerDualElementCombo(combo, e, amount)
+            if (e.dead) break
+          }
         }
       }
     }
@@ -7041,18 +7422,19 @@ export class GraveyardGame {
       e.sprite.setTint(0x908068).setTintMode(Phaser.TintModes.ADD)
       e._tintKey = 'flash'
     }
-    const hasStorm = (Number(this.runElements?.storm) || 0) > 0
-    if (!this.demoMode && source !== 'dot' && source !== 'chain_spark' && (this.hasRelic('chain_spark') || hasStorm)) {
+    const hasStorm = (Number(effEls.storm) || 0) > 0
+    if (!this.demoMode && isElementalHit && (this.hasRelic('chain_spark') || hasStorm)) {
       this.hitCounter++
       if (this.hitCounter % 4 === 0) {
         const other = this.enemiesNear(e.x, e.y, 175).find(o => o !== e && !o.dead)
         if (other) {
-          this.zapFx(e.x, e.y, other.x, other.y)
-          this.damageEnemy(other, amount * (this.hasRelic('chain_spark') ? 0.55 : 0.45), 'chain_spark')
+          this.zapFx(e.x, e.y, other.x, other.y, hasStorm ? 0xc49a38 : 0x7cb8e8)
+          this.damageEnemy(other, amount * (this.hasRelic('chain_spark') ? 0.55 : 0.45), 'chain_spark', weaponId)
         }
       }
     }
     if (e.hp <= 0) this.killEnemy(e)
+    return dmg
   }
 
   killEnemy(e, noReward = false) {
@@ -8231,7 +8613,12 @@ export class GraveyardGame {
     const mTier = clamp(Math.floor(Number(t.mergeTier) || 0), 0, MAX_MERGE_TIER)
     const sprite = this.acquireProjSprite(tex, x, y, angle)
     const scaleBoost = (opts.scaleMul || 1) * (1 + mTier * 0.14)
-    if (w.kind === 'acid') sprite.setTint(0x9fd068).setScale(scaleBoost)
+    const elSummary = this.turretElementSummary(w.id)
+    const elemHex = elSummary.combos.length > 0
+      ? (elSummary.combos[0].hex || elSummary.dominant?.hex || null)
+      : (elSummary.dominant?.hex || null)
+    if (elemHex) sprite.setTint(elemHex).setScale(scaleBoost)
+    else if (w.kind === 'acid') sprite.setTint(0x9fd068).setScale(scaleBoost)
     else if (w.kind === 'venom' && tex !== 'proj_venom') sprite.setTint(0x78c858).setScale(scaleBoost)
     else if (w.kind === 'gatling') sprite.setTint(0xf5d482).setScale(1.05 * scaleBoost, 0.9 * scaleBoost)
     else if (w.kind === 'sniper' || opts.railLance) sprite.setTint(0xfff0c4).setScale(1.35 * scaleBoost, 0.9 * scaleBoost)
@@ -8256,7 +8643,7 @@ export class GraveyardGame {
     const aoeVal = (s.aoe || 0) * (opts.aoeMul || 1)
     this.projectiles.push({
       sprite, x, y, prevX: x, prevY: y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-      speed, dmg, kind: w.kind, aoe: aoeVal, pierce: (s.pierce || 0) + (opts.pierceAdd || 0),
+      speed, dmg, kind: w.kind, weaponId: w.id, elemHex, aoe: aoeVal, pierce: (s.pierce || 0) + (opts.pierceAdd || 0),
       slow: s.slow || 0, slowDur: s.slowDur || 0, dot: s.dot || 0, dotDur: s.dotDur || 0,
       stunDur: s.stunDur || 0,
       knockback: w.kind === 'harpoon' ? 70 : (s.knockback || 0),
@@ -8391,7 +8778,8 @@ export class GraveyardGame {
           p.trailTimer = 0.055
           this.spawnPuff(p.x, p.y, 0.14 + mt * 0.03, 0.22 + mt * 0.05, 0.18, 0x9ce264, 0.52)
         } else if ((p.kind === 'stream' || p.kind === 'sniper' || p.kind === 'gatling' || p.kind === 'harpoon' || p.kind === 'scatter') && this.arcLines.length < 130) {
-          const tCol = p.railLance ? 0xfff09c
+          const tCol = p.elemHex ? p.elemHex
+            : p.railLance ? 0xfff09c
             : p.kind === 'sniper' ? 0xfff6d8
             : p.kind === 'gatling' ? 0xf5d482
             : p.kind === 'harpoon' ? 0x8ad8d0
@@ -8414,7 +8802,7 @@ export class GraveyardGame {
             this.burst(p.x, p.y, 0xd8a862, 7, 130)
             for (const t of this.enemiesNear(p.x, p.y, rad)) {
               const bonus = (t.def.behavior === 'runner' || t.def.behavior === 'ghost') ? 1.4 : 1
-              this.damageEnemy(t, p.dmg * bonus, 'aoe')
+              this.damageEnemy(t, p.dmg * bonus, 'aoe', p.weaponId)
             }
             this.playAt('explosion', p.x, { pitch: 1.4, volume: 0.65 })
             p.dead = true
@@ -8456,7 +8844,7 @@ export class GraveyardGame {
             } else if (p.kind === 'frost') {
               this.playFxSheet('fx_frost_hit', p.x, p.y, { size: p.aoe * 1.45, tint: 0xb6e6ee, depth: 11 })
               this.addRing(p.x, p.y, p.aoe * 0.9, 0x9cd8e8, 0.24, 2.5)
-              for (const t of this.enemiesNear(p.x, p.y, p.aoe)) this.damageEnemy(t, p.dmg, 'aoe')
+              for (const t of this.enemiesNear(p.x, p.y, p.aoe)) this.damageEnemy(t, p.dmg, 'aoe', p.weaponId)
             } else {
               this.explodeAt(p.x, p.y, p.aoe, p.dmg, p.megaShell ? 0xffd278 : 0xe08a4c, p.kind === 'shell' || p.megaShell, p.megaShell ? 320 : null, p.cluster || 0)
               if (p.megaShell) this.addRing(p.x, p.y, p.aoe * 1.35, 0xffe8a0, 0.42, 5.5)
@@ -8498,13 +8886,13 @@ export class GraveyardGame {
             this.playFxSheet('fx_impact', e.x, e.y, { size: ((p.kind === 'sniper' || p.kind === 'harpoon' || p.railLance) ? 78 : 52) * mtBoost, angle: Math.atan2(p.vy, p.vx), depth: 10.5 })
             this.burst(e.x, e.y, impCol, 4 + (p.mergeTier || 0) * 2, 150)
           }
-          this.damageEnemy(e, p.dmg, p.kind)
+          this.damageEnemy(e, p.dmg, p.kind, p.weaponId)
           // Modest micro-cleave in tight packs (capped at 4 neighbors) so durable
           // goblins survive multiple ballista hits and AoE weapons truly carve holes.
           let cleaved = 0
           for (const t of this.enemiesNear(e.x, e.y, 14)) {
             if (t !== e && !t.dead) {
-              this.damageEnemy(t, p.dmg * 0.2, 'aoe')
+              this.damageEnemy(t, p.dmg * 0.2, 'aoe', p.weaponId)
               if (++cleaved >= 4) break
             }
           }
@@ -8881,11 +9269,11 @@ export class GraveyardGame {
     this.decals.push({ sprite: g, life, maxLife: life, baseAlpha: 1 })
   }
 
-  floatText(x, y, msg, color = '#f7efdb') {
+  floatText(x, y, msg, color = '#f7efdb', size = 18) {
     if (this.demoMode || !this.scene || this.popups.length >= 24) return
     const text = this.scene.add.text(x, y, msg, {
       fontFamily: '"Trebuchet MS", "Segoe UI", sans-serif',
-      fontSize: '18px',
+      fontSize: `${size}px`,
       fontStyle: 'bold',
       color,
       stroke: '#241a10',
@@ -9498,6 +9886,32 @@ export class GraveyardGame {
       // Continuous per-weapon idle VFX (visible in BOTH build & battle, amplified by mergeTier)
       this.drawTurretIdleFx(g, t, rBase, mTier)
 
+      // Element & Dual-Element Combo aura around turret
+      const elSum = this.turretElementSummary(t.weapon.id)
+      if (elSum.dominant) {
+        const elCol = elSum.dominant.hex || 0xc45d3b
+        g.lineStyle(2.2, elCol, 0.78)
+        g.strokeCircle(t.x, t.y, rBase + 3.5)
+        // Orbiting element pips (1 per active element, max 3)
+        const nPips = Math.min(3, elSum.elements.length)
+        for (let pi = 0; pi < nPips; pi++) {
+          const ang = this.time * 1.9 + pi * ((Math.PI * 2) / nPips) + (t.x * 0.01)
+          const px = t.x + Math.cos(ang) * (rBase + 6.5)
+          const py = t.y + Math.sin(ang) * (rBase + 6.5)
+          g.fillStyle(0x140f0a, 0.9)
+          g.fillCircle(px, py, 3.8)
+          g.fillStyle(elSum.elements[pi].el.hex || elCol, 0.95)
+          g.fillCircle(px, py, 2.6)
+        }
+        // Combo aura ring when 2+ combining elements are active on this turret
+        if (elSum.combos.length > 0) {
+          const cCol = elSum.combos[0].hex || elCol
+          const pulse = 1 + Math.sin(this.time * 5.2 + t.x * 0.02) * 0.06
+          g.lineStyle(2.0, cCol, 0.72)
+          g.strokeCircle(t.x, t.y, (rBase + 9.5) * pulse)
+        }
+      }
+
       if (tier >= 1 || mTier >= 1) {
         const ringCol = mTier >= 1 ? (mt.ringColor || 0xf2c84b) : tierCols[Math.min(tierCols.length - 1, tier)]
         g.fillStyle(ringCol, mTier >= 3 ? 0.18 : (tier >= 4 || mTier >= 2) ? 0.13 : 0.08)
@@ -9863,6 +10277,14 @@ export class GraveyardGame {
       supplyAmount: this.supplyAmount(),
       nextWaveThreat: this.state === 'build' ? this.nextWaveThreatText() : '',
       nextRewardPreview: this.state === 'build' && !this.funMode ? nextRewardPreview(this.wave + 1) : null,
+      runPatron: this.runPatron ? patronById(this.runPatron) : null,
+      runKeepsake: this.runKeepsake ? KEEPSAKES.find(k => k.id === this.runKeepsake) || null : null,
+      runHeat: this.runHeat || 0,
+      heatCfg: heatConfig(this.runHeat || 0),
+      runElements: { ...(this.runElements || {}) },
+      weaponElements: this.weaponElements || {},
+      activeCombos: activeElementCombos(this.runElements, this.weaponElements),
+      runDuos: (this.runDuos || []).map(id => DUO_BOONS.find(d => d.id === id)).filter(Boolean),
       perksCount: (this.runRelics || []).length,
     })
   }
@@ -10151,10 +10573,17 @@ export class GraveyardGame {
       runRelics: this.runRelics.map(r => r.id),
       runCurses: (this.runCurses || []).map(c => c.id),
       runPatron: this.runPatron || null,
+      runKeepsake: this.runKeepsake || null,
+      runHeat: this.runHeat || 0,
+      heatCfg: heatConfig(this.runHeat || 0),
       runElements: { ...(this.runElements || {}) },
+      weaponElements: JSON.parse(JSON.stringify(this.weaponElements || {})),
+      runDuos: [...(this.runDuos || [])],
+      activeCombos: activeElementCombos(this.runElements, this.weaponElements).map(c => c.id),
       runAbilities: [...this.runAbilities],
       maxAliveCap: RUN_CONFIG.maxAliveEnemies,
       startBoonOpen: !!this.awaitingStartBoon,
+      keepsakeOpen: !!this.awaitingKeepsake,
       doorsOpen: !!this.awaitingDoors,
       pendingRewardType: this.pendingRewardType || null,
       rewardPicksRemaining: Math.max(0, Number(this.rewardPicksRemaining) || 0),
@@ -10185,6 +10614,18 @@ export class GraveyardGame {
       planEvent: this.plan?.event || null,
       leaks: this.leaks || 0,
       combos: { ...(this.comboStats || { shatter: 0, toxic: 0 }) },
+      comboDamage: { ...(this.comboDamage || {}) },
+      reviveGemCost: this.reviveGemCost(),
+      luckPct: Math.round(((this.fx?.luckPct || 0) + (heatConfig(this.runHeat || 0).luckPct || 0) / 100) * 100),
+      fx: {
+        damagePct: Math.round((this.fx?.damagePct || 0) * 100),
+        health: Math.round(this.fx?.health || 0),
+        luckPct: Math.round((this.fx?.luckPct || 0) * 100),
+        reviveDiscount: Math.round(this.fx?.reviveDiscount || 0),
+        overdrivePct: Math.round((this.fx?.overdrivePct || 0) * 100),
+        missileDmgPct: Math.round((this.fx?.missileDmgPct || 0) * 100),
+        elementPotencyPct: Math.round((this.fx?.elementPotencyPct || 0) * 100),
+      },
       uniqueAttacksFired: this.uniqueAttacksFired || 0,
       abilityCharge: Math.round((this.abilityCharge || 0) * 100),
       missileKillReload: this.hasMissileKillReload(),

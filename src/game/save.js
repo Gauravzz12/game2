@@ -7,10 +7,11 @@ const LEGACY_KEYS = ['horde-defense-save-v4', 'horde-defense-save-v3', 'horde-de
 
 export function defaultSave() {
   return {
-    version: 6,
+    version: 7,
     meta: 0, // skulls/fangs, earned win or lose
     gems: 0, // gems currency (achievements, bosses, daily first clear, escape, simulated shop)
     bonusRunCoins: 0, // coin packs purchased in shop applied to next run
+    selectedHeat: 0, // 0..5 Heat/Bounty level persisted between runs
     metaLevels: {},
     unlockedMaps: [],
     stars: {},
@@ -84,10 +85,11 @@ function mergeSave(parsed) {
   return {
     ...base,
     ...parsed,
-    version: 6,
+    version: 7,
     meta: typeof parsed.meta === 'number' && Number.isFinite(parsed.meta) ? parsed.meta : base.meta,
     gems: typeof parsed.gems === 'number' && Number.isFinite(parsed.gems) && parsed.gems >= 0 ? Math.floor(parsed.gems) : base.gems,
     bonusRunCoins: typeof parsed.bonusRunCoins === 'number' && Number.isFinite(parsed.bonusRunCoins) && parsed.bonusRunCoins >= 0 ? Math.floor(parsed.bonusRunCoins) : 0,
+    selectedHeat: typeof parsed.selectedHeat === 'number' && Number.isFinite(parsed.selectedHeat) ? Math.max(0, Math.min(5, Math.floor(parsed.selectedHeat))) : 0,
     settings: { ...base.settings, ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}) },
     stats: {
       ...base.stats,
@@ -226,7 +228,7 @@ export function loadActiveRun() {
     const raw = localStorage.getItem(RUN_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object' || ![1, 2, 3, 4, 5, 6].includes(parsed.v) || !parsed.mapId) return null
+    if (!parsed || typeof parsed !== 'object' || ![1, 2, 3, 4, 5, 6, 7].includes(parsed.v) || !parsed.mapId) return null
     return parsed
   } catch {
     return null
@@ -235,7 +237,7 @@ export function loadActiveRun() {
 
 export function saveActiveRun(runState) {
   try {
-    if (!runState || typeof runState !== 'object' || ![1, 2, 3, 4, 5, 6].includes(runState.v) || !runState.mapId) return
+    if (!runState || typeof runState !== 'object' || ![1, 2, 3, 4, 5, 6, 7].includes(runState.v) || !runState.mapId) return
     localStorage.setItem(RUN_KEY, JSON.stringify(runState))
   } catch { /* private mode */ }
 }
@@ -276,6 +278,13 @@ export function metaEffects(save, metaUpgrades) {
     startWeapons: 0,
     draftRerolls: 0,
     missileKillReload: 0,
+    luckPct: 0,
+    reviveDiscount: 0,
+    overdrivePct: 0,
+    overdriveSec: 0,
+    missileDmgPct: 0,
+    missileCdPct: 0,
+    elementPotencyPct: 0,
   }
   for (const up of metaUpgrades || []) {
     const lvl = metaLevel(save, up.id)

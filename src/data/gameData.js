@@ -2266,8 +2266,12 @@ export const META_UPGRADES = [
     desc: 'All weapons deal +8% base damage.', perLevel: { damagePct: 8 },
   },
   {
-    id: 'gate_reinforcement', name: 'Gate Reinforcement', max: 5, baseCost: 30, growth: 1.55,
+    id: 'gate_reinforcement', name: 'Keep Fortification', max: 5, baseCost: 30, growth: 1.55,
     desc: '+15 Keep max HP on every map (100 base).', perLevel: { health: 15 },
+  },
+  {
+    id: 'fortune_favor', name: 'Fortune & Luck', max: 6, baseCost: 35, growth: 1.55,
+    desc: '+5% Luck: higher rarity boons and +10% bonus Fangs on Perfect Clears.', perLevel: { luckPct: 5 },
   },
   {
     id: 'quick_hands', name: 'Quick Hands', max: 8, baseCost: 35, growth: 1.5,
@@ -2336,8 +2340,20 @@ export const META_UPGRADES = [
     desc: 'Splash and aura radii expand +7% per level.', perLevel: { aoePct: 7 },
   },
   {
-    id: 'elemental_potency', name: 'Lingering Scourge', max: 5, baseCost: 40, growth: 1.5,
-    desc: 'Burn, venom, acid, and reef DoT deal +15% damage.', perLevel: { dotPct: 15 },
+    id: 'elemental_potency', name: 'Element Potency', max: 5, baseCost: 40, growth: 1.5,
+    desc: 'Elemental effects, DoT, and dual-element combos deal +15% damage.', perLevel: { dotPct: 15, elementPotencyPct: 15 },
+  },
+  {
+    id: 'missile_mastery', name: 'Warhead Forge', max: 5, baseCost: 42, growth: 1.55,
+    desc: 'Grave Missile deals +18% damage and recharges 6% faster.', perLevel: { missileDmgPct: 18, missileCdPct: 6 },
+  },
+  {
+    id: 'second_wind', name: 'Revive Pact', max: 4, baseCost: 50, growth: 1.6,
+    desc: 'Keep Breach gem revive costs -2 Gems per rank (min 4 Gems).', perLevel: { reviveDiscount: 2 },
+  },
+  {
+    id: 'last_stand_fury', name: 'Overdrive Fury', max: 5, baseCost: 45, growth: 1.55,
+    desc: 'Last-Stand Overdrive gains +15% combat power and +1.5s duration.', perLevel: { overdrivePct: 15, overdriveSec: 1.5 },
   },
   {
     id: 'ability_power', name: 'Relic Wrath', max: 5, baseCost: 45, growth: 1.55,
@@ -2356,6 +2372,55 @@ export const META_UPGRADES = [
     desc: 'Kill streak bounties pay +15% more coins.', perLevel: { streakBonusPct: 15 },
   },
 ];
+
+export function metaCurrentNext(upgrade, level = 0) {
+  if (!upgrade || !upgrade.perLevel) return { current: '', next: '', label: '' };
+  const lv = Math.max(0, Math.floor(Number(level) || 0));
+  const max = Math.max(1, Number(upgrade.max) || 1);
+  const nextLv = Math.min(max, lv + 1);
+  const fmtVal = (k, val) => {
+    const r = Math.round(val * 10) / 10;
+    if (k.startsWith('unlockWeapon:')) return val > 0 ? 'Unlocked' : 'Locked';
+    if (k === 'damagePct') return `+${r}% DMG`;
+    if (k === 'ratePct') return `+${r}% Rate`;
+    if (k === 'rangePct') return `+${r}% Range`;
+    if (k === 'health') return `+${r} Keep HP`;
+    if (k === 'luckPct') return `+${r}% Luck`;
+    if (k === 'startWeapons') return `+${r} Start Lv`;
+    if (k === 'startSpots') return `+${r} Spot${r === 1 ? '' : 's'}`;
+    if (k === 'draftRerolls') return `+${r} Reroll${r === 1 ? '' : 's'}`;
+    if (k === 'metaPct') return `+${r}% Fangs`;
+    if (k === 'reviveDiscount') return `-${r} Gem${r === 1 ? '' : 's'}`;
+    if (k === 'overdrivePct') return `+${r}% Fury`;
+    if (k === 'overdriveSec') return `+${r}s`;
+    if (k === 'missileDmgPct') return `+${r}% Missile`;
+    if (k === 'missileCdPct') return `-${r}% CD`;
+    if (k === 'elementPotencyPct') return `+${r}% Elem`;
+    if (k === 'dotPct') return `+${r}% DoT`;
+    if (k === 'abilityCdPct') return `-${r}% CD`;
+    if (k === 'abilityDmgPct') return `+${r}% Skill DMG`;
+    if (k === 'startCoins') return `+${r}c`;
+    if (k === 'coinPct') return `+${r}% Coins`;
+    if (k === 'interestPct') return `+${r}% Int`;
+    if (k === 'biomeBonusPct') return `+${r}% Biome`;
+    if (k === 'trapCapBonus') return `+${r} Trap Cap`;
+    if (k === 'critChancePct') return `+${r}% Crit`;
+    if (k === 'armorPen') return `+${r} Pen`;
+    if (k === 'aoePct') return `+${r}% AoE`;
+    if (k === 'waveHeal') return `+${r} HP/Raid`;
+    if (k === 'upgradeDiscountPct') return `-${r}% Cost`;
+    if (k === 'streakBonusPct') return `+${r}% Streak`;
+    if (k === 'missileKillReload') return val > 0 ? 'Active' : 'Off';
+    return `${r}`;
+  };
+  const keys = Object.keys(upgrade.perLevel).filter((k) => !(k === 'dotPct' && 'elementPotencyPct' in upgrade.perLevel));
+  const curParts = keys.map((k) => fmtVal(k, (upgrade.perLevel[k] || 0) * lv));
+  const nxtParts = keys.map((k) => fmtVal(k, (upgrade.perLevel[k] || 0) * nextLv));
+  const current = curParts.join(' · ');
+  const next = nxtParts.join(' · ');
+  const label = lv >= max ? `MAX: ${current}` : `${current} → ${next}`;
+  return { current, next, label, maxed: lv >= max };
+}
 
 /**
  * Pick the clearest next meta unlock for UI progress banners (Meta Shop + Run Summary).
@@ -3538,6 +3603,8 @@ const DRAFT_COLORS = {
   weapon_merge: '#c9883b',
   deploy_weapon: '#6d9b4e',
   element: '#c45d3b',
+  duo_boon: '#9c6b98',
+  pom: '#b84f4a',
   relic: '#b8764a',
   ability: '#7d6bb3',
   economy: '#c9a24b',
@@ -3547,7 +3614,8 @@ const DRAFT_COLORS = {
 };
 
 // ---------------------------------------------------------------------------
-// HADES-RUN DATA: Starting Patrons, Element Infusions (Unit 2 hook), Reward Doors
+// HADES-RUN DATA: 6 Elements, 10 Dual-Element Combos, Duo Boons, Keepsakes,
+// Heat/Bounty 0-5, 5 Patrons, Poms, Reward Doors
 // ---------------------------------------------------------------------------
 
 export const ELEMENT_INFUSIONS = [
@@ -3555,9 +3623,11 @@ export const ELEMENT_INFUSIONS = [
     id: 'ember',
     name: 'Ember',
     tag: 'FIRE',
+    patronId: 'sera',
     color: '#c45d3b',
+    hex: 0xc45d3b,
     icon: 'flame',
-    desc: 'Weapons scorch targets for burn damage over 2.5s.',
+    desc: 'Infused weapons scorch foes with burn DoT over 2.5s.',
     burnPct: 0.18,
     burnDur: 2.5,
   },
@@ -3565,19 +3635,23 @@ export const ELEMENT_INFUSIONS = [
     id: 'rime',
     name: 'Rime',
     tag: 'FROST',
+    patronId: 'orin',
     color: '#4d8299',
+    hex: 0x4d8299,
     icon: 'frost',
-    desc: 'Weapons chill targets, slowing movement by 20% for 2s.',
-    slow: 0.20,
-    slowDur: 2.0,
+    desc: 'Infused weapons chill foes, slowing movement by 22% for 2.2s.',
+    slow: 0.22,
+    slowDur: 2.2,
   },
   {
     id: 'storm',
     name: 'Storm',
     tag: 'VOLT',
+    patronId: 'orin',
     color: '#c49a38',
+    hex: 0xc49a38,
     icon: 'lightning',
-    desc: 'Every 4th weapon hit arcs lightning to a nearby foe.',
+    desc: 'Every 4th hit arcs chain lightning to a nearby foe.',
     chainChance: 0.25,
     chainDmgPct: 0.50,
   },
@@ -3585,14 +3659,472 @@ export const ELEMENT_INFUSIONS = [
     id: 'blight',
     name: 'Blight',
     tag: 'VENOM',
+    patronId: 'mirek',
     color: '#6b8e3d',
+    hex: 0x6b8e3d,
     icon: 'acid',
-    desc: 'Weapons corrode armor (-1) and inflict venom DoT over 3s.',
+    desc: 'Infused weapons shred enemy armor (-1) and apply venom DoT.',
     armorShred: 1,
-    dotPct: 0.15,
+    dotPct: 0.16,
     dotDur: 3.0,
   },
+  {
+    id: 'holy',
+    name: 'Holy',
+    tag: 'DAWN',
+    patronId: 'bram',
+    color: '#d1b464',
+    hex: 0xd1b464,
+    icon: 'holy',
+    desc: 'Radiant hits smite foes (+20% vs elites & bosses) and mark targets.',
+    smitePct: 0.20,
+    markDur: 3.0,
+  },
+  {
+    id: 'void',
+    name: 'Void',
+    tag: 'UMBRA',
+    patronId: 'mirek',
+    color: '#7a5b8c',
+    hex: 0x7a5b8c,
+    icon: 'void',
+    desc: 'Infused hits mark foes with Void (+14% damage taken) and execute low-HP foes.',
+    vulnPct: 0.14,
+    vulnDur: 3.0,
+  },
 ];
+
+export const DUAL_ELEMENT_COMBOS = [
+  {
+    id: 'steam_burst',
+    elements: ['ember', 'rime'],
+    name: 'Steam Burst',
+    color: '#b89f86',
+    hex: 0xb89f86,
+    radius: 94,
+    baseDamage: 28,
+    perWave: 9,
+    cooldownPerEnemy: 1.5,
+    shortDesc: 'Ember + Rime: Scalding AoE steam blast on chilled/burning foes.',
+  },
+  {
+    id: 'plague_storm',
+    elements: ['storm', 'blight'],
+    name: 'Plague Storm',
+    color: '#93a84a',
+    hex: 0x93a84a,
+    radius: 175,
+    baseDamage: 22,
+    perWave: 7,
+    chains: 3,
+    cooldownPerEnemy: 1.6,
+    shortDesc: 'Storm + Blight: Chain lightning arcs and spreads venom DoT to 3 foes.',
+  },
+  {
+    id: 'plasma_arc',
+    elements: ['ember', 'storm'],
+    name: 'Plasma Arc',
+    color: '#d4823b',
+    hex: 0xd4823b,
+    radius: 155,
+    baseDamage: 34,
+    perWave: 11,
+    chains: 2,
+    cooldownPerEnemy: 1.5,
+    shortDesc: 'Ember + Storm: Superheated plasma arc sears and shocks nearby foes.',
+  },
+  {
+    id: 'shatter_storm',
+    elements: ['rime', 'storm'],
+    name: 'Shatter Storm',
+    color: '#75a3b8',
+    hex: 0x75a3b8,
+    radius: 100,
+    baseDamage: 30,
+    perWave: 9,
+    stunDur: 0.45,
+    cooldownPerEnemy: 1.8,
+    shortDesc: 'Rime + Storm: Icy lightning burst deals AoE damage and briefly stuns.',
+  },
+  {
+    id: 'eclipse',
+    elements: ['holy', 'void'],
+    name: 'Eclipse',
+    color: '#9e8478',
+    hex: 0x9e8478,
+    radius: 115,
+    baseDamage: 38,
+    perWave: 12,
+    vulnPct: 0.25,
+    cooldownPerEnemy: 1.9,
+    shortDesc: 'Holy + Void: Radiant-umbral implosion pulls foes slightly and amplifies damage taken.',
+  },
+  {
+    id: 'toxic_rime',
+    elements: ['blight', 'rime'],
+    name: 'Toxic Rime',
+    color: '#5a8f7a',
+    hex: 0x5a8f7a,
+    radius: 88,
+    baseDamage: 22,
+    perWave: 7,
+    extraSlow: 0.16,
+    cooldownPerEnemy: 1.7,
+    shortDesc: 'Blight + Rime: Frostbitten venom cloud deepens slow and spreads corrosive DoT.',
+  },
+  {
+    id: 'sunfire',
+    elements: ['ember', 'holy'],
+    name: 'Sunfire',
+    color: '#d99848',
+    hex: 0xd99848,
+    radius: 105,
+    baseDamage: 32,
+    perWave: 10,
+    eliteMul: 1.35,
+    cooldownPerEnemy: 1.6,
+    shortDesc: 'Ember + Holy: Purifying solar ring deals bonus burn damage to elites and bosses.',
+  },
+  {
+    id: 'void_tempest',
+    elements: ['void', 'storm'],
+    name: 'Void Tempest',
+    color: '#8f79a8',
+    hex: 0x8f79a8,
+    radius: 170,
+    baseDamage: 30,
+    perWave: 10,
+    chains: 3,
+    cooldownPerEnemy: 1.7,
+    shortDesc: 'Void + Storm: Dark lightning vortex arcs across 3 foes and shreds shields.',
+  },
+  {
+    id: 'blightfire',
+    elements: ['ember', 'blight'],
+    name: 'Blightfire',
+    color: '#9c9e44',
+    hex: 0x9c9e44,
+    radius: 92,
+    baseDamage: 28,
+    perWave: 9,
+    cooldownPerEnemy: 1.5,
+    shortDesc: 'Ember + Blight: Volatile wildfire detonation erupts in an AoE blast.',
+  },
+  {
+    id: 'frozen_sanctum',
+    elements: ['rime', 'holy'],
+    name: 'Frozen Sanctum',
+    color: '#8fb0a9',
+    hex: 0x8fb0a9,
+    radius: 96,
+    baseDamage: 26,
+    perWave: 8,
+    cooldownPerEnemy: 1.7,
+    shortDesc: 'Rime + Holy: Sanctified frost ring chills nearby foes with radiant damage.',
+  },
+];
+
+export function elementById(id) {
+  return ELEMENT_INFUSIONS.find((e) => e.id === id) || null;
+}
+
+export function activeElementCombos(runElements = {}, weaponElements = {}) {
+  const present = new Set();
+  for (const [el, rank] of Object.entries(runElements || {})) {
+    if ((Number(rank) || 0) > 0) present.add(el);
+  }
+  for (const map of Object.values(weaponElements || {})) {
+    if (!map || typeof map !== 'object') continue;
+    for (const [el, rank] of Object.entries(map)) {
+      if ((Number(rank) || 0) > 0) present.add(el);
+    }
+  }
+  return DUAL_ELEMENT_COMBOS.filter((c) => present.has(c.elements[0]) && present.has(c.elements[1]));
+}
+
+export const DUO_BOONS = [
+  {
+    id: 'duo_scalding_gale',
+    name: 'Scalding Gale',
+    elements: ['ember', 'rime'],
+    patrons: ['Sera', 'Orin'],
+    comboId: 'steam_burst',
+    color: '#b89f86',
+    rarity: 'epic',
+    subtitle: 'DUO · Sera × Orin · +50% Steam Burst',
+    desc: 'Steam Burst deals +50% damage, expands +25% radius, and weapons gain +12% DMG.',
+    fx: { damagePct: 0.12 },
+    comboDmgPct: 0.50,
+    comboRadiusPct: 0.25,
+  },
+  {
+    id: 'duo_stormblight',
+    name: 'Stormblight Conduit',
+    elements: ['storm', 'blight'],
+    patrons: ['Orin', 'Mirek'],
+    comboId: 'plague_storm',
+    color: '#93a84a',
+    rarity: 'epic',
+    subtitle: 'DUO · Orin × Mirek · +50% Plague Storm',
+    desc: 'Plague Storm chains to +2 extra foes, deals +50% damage, and grants +10% Fire Rate.',
+    fx: { ratePct: 0.10 },
+    comboDmgPct: 0.50,
+    extraChains: 2,
+  },
+  {
+    id: 'duo_voltaic_inferno',
+    name: 'Voltaic Inferno',
+    elements: ['ember', 'storm'],
+    patrons: ['Sera', 'Orin'],
+    comboId: 'plasma_arc',
+    color: '#d4823b',
+    rarity: 'legendary',
+    subtitle: 'DUO · Sera × Orin · +55% Plasma Arc',
+    desc: 'Plasma Arc deals +55% damage, arcs +1 extra target, and boosts weapon DMG +14%.',
+    fx: { damagePct: 0.14 },
+    comboDmgPct: 0.55,
+    extraChains: 1,
+  },
+  {
+    id: 'duo_glacial_tempest',
+    name: 'Glacial Tempest',
+    elements: ['rime', 'storm'],
+    patrons: ['Orin', 'Bram'],
+    comboId: 'shatter_storm',
+    color: '#75a3b8',
+    rarity: 'epic',
+    subtitle: 'DUO · Orin · +50% Shatter Storm',
+    desc: 'Shatter Storm deals +50% damage, stuns longer, and increases weapon Range +10%.',
+    fx: { rangePct: 0.10 },
+    comboDmgPct: 0.50,
+    comboRadiusPct: 0.20,
+  },
+  {
+    id: 'duo_umbral_singularity',
+    name: 'Umbral Singularity',
+    elements: ['holy', 'void'],
+    patrons: ['Bram', 'Mirek'],
+    comboId: 'eclipse',
+    color: '#9e8478',
+    rarity: 'legendary',
+    subtitle: 'DUO · Bram × Mirek · +60% Eclipse',
+    desc: 'Eclipse deals +60% damage, expands +25% radius, and boosts all weapon DMG +15%.',
+    fx: { damagePct: 0.15 },
+    comboDmgPct: 0.60,
+    comboRadiusPct: 0.25,
+  },
+  {
+    id: 'duo_permafrost_plague',
+    name: 'Permafrost Plague',
+    elements: ['blight', 'rime'],
+    patrons: ['Mirek', 'Orin'],
+    comboId: 'toxic_rime',
+    color: '#5a8f7a',
+    rarity: 'epic',
+    subtitle: 'DUO · Mirek × Orin · +50% Toxic Rime',
+    desc: 'Toxic Rime deals +50% damage, spreads further, and adds +12% DoT potency.',
+    fx: { dotPct: 0.12 },
+    comboDmgPct: 0.50,
+    comboRadiusPct: 0.22,
+  },
+  {
+    id: 'duo_solar_cataclysm',
+    name: 'Solar Cataclysm',
+    elements: ['ember', 'holy'],
+    patrons: ['Sera', 'Bram'],
+    comboId: 'sunfire',
+    color: '#d99848',
+    rarity: 'legendary',
+    subtitle: 'DUO · Sera × Bram · +55% Sunfire',
+    desc: 'Sunfire deals +55% damage, burns wider, and restores +10 Keep HP immediately.',
+    fx: { damagePct: 0.12 },
+    heal: 10,
+    comboDmgPct: 0.55,
+    comboRadiusPct: 0.25,
+  },
+  {
+    id: 'duo_abyssal_arc',
+    name: 'Abyssal Arc',
+    elements: ['void', 'storm'],
+    patrons: ['Mirek', 'Orin'],
+    comboId: 'void_tempest',
+    color: '#8f79a8',
+    rarity: 'epic',
+    subtitle: 'DUO · Mirek × Orin · +50% Void Tempest',
+    desc: 'Void Tempest deals +50% damage, arcs +1 extra foe, and boosts Fire Rate +12%.',
+    fx: { ratePct: 0.12 },
+    comboDmgPct: 0.50,
+    extraChains: 1,
+  },
+];
+
+export function eligibleDuoBoons(ownedElements = {}, weaponElements = {}, ownedDuos = []) {
+  const ownedSet = new Set(ownedDuos || []);
+  const present = new Set();
+  for (const [el, rank] of Object.entries(ownedElements || {})) {
+    if ((Number(rank) || 0) > 0) present.add(el);
+  }
+  for (const map of Object.values(weaponElements || {})) {
+    if (!map || typeof map !== 'object') continue;
+    for (const [el, rank] of Object.entries(map)) {
+      if ((Number(rank) || 0) > 0) present.add(el);
+    }
+  }
+  return DUO_BOONS.filter((d) => !ownedSet.has(d.id) && present.has(d.elements[0]) && present.has(d.elements[1]));
+}
+
+export const KEEPSAKES = [
+  {
+    id: 'lucky_die',
+    name: 'Bone Die',
+    tag: 'REROLL',
+    shortLabel: '+2 Rerolls',
+    subtitle: '+2 Free Reward Rerolls',
+    desc: 'Start the run with +2 extra free rerolls on reward drafts.',
+    color: '#c9a24b',
+    iconKey: 'dice',
+    payload: { rerolls: 2 },
+  },
+  {
+    id: 'warden_charm',
+    name: "Warden's Seal",
+    tag: 'MEND',
+    shortLabel: 'Perfect Heal',
+    subtitle: '+15 Keep HP on Perfect Clear',
+    desc: 'Every raid cleared with 0 leaks restores +15 Keep HP (both Keeps on twin maps).',
+    color: '#4f8f5c',
+    iconKey: 'heart',
+    payload: { perfectHeal: 15 },
+  },
+  {
+    id: 'warhead_sigil',
+    name: 'Warhead Sigil',
+    tag: 'MISSILE',
+    shortLabel: 'Charged Missile',
+    subtitle: 'Missile Ready · +25% Missile DMG',
+    desc: 'Grave Missile starts fully charged on Raid 1 and deals +25% damage all run.',
+    color: '#c45d3b',
+    iconKey: 'missile',
+    payload: { missileCharged: true, missileDmgPct: 0.25 },
+  },
+  {
+    id: 'gilded_lens',
+    name: 'Gilded Lens',
+    tag: 'LUCK',
+    shortLabel: '1st Epic+',
+    subtitle: 'First Reward Epic+ · +10% Luck',
+    desc: 'Your first reward draft guarantees Epic+ rarity, plus +10% rarity luck all run.',
+    color: '#8f79a8',
+    iconKey: 'surge',
+    payload: { firstEpic: true, luckPct: 0.10 },
+  },
+];
+
+export const HEAT_LEVELS = [
+  {
+    level: 0, name: 'Heat 0', label: 'Standard',
+    hpMul: 1.0, speedMul: 1.0, extraElites: 0, leakDmgMul: 1.0,
+    fangsPct: 0, luckPct: 0,
+    summary: 'Base difficulty · Standard Fangs',
+  },
+  {
+    level: 1, name: 'Heat 1', label: 'Ember Bounty',
+    hpMul: 1.12, speedMul: 1.0, extraElites: 0, leakDmgMul: 1.0,
+    fangsPct: 15, luckPct: 4,
+    summary: '+12% Enemy HP · +15% Fangs · +4% Luck',
+  },
+  {
+    level: 2, name: 'Heat 2', label: 'Iron Bounty',
+    hpMul: 1.24, speedMul: 1.08, extraElites: 0, leakDmgMul: 1.0,
+    fangsPct: 30, luckPct: 8,
+    summary: '+24% HP · +8% Speed · +30% Fangs · +8% Luck',
+  },
+  {
+    level: 3, name: 'Heat 3', label: 'Dread Bounty',
+    hpMul: 1.36, speedMul: 1.12, extraElites: 1, leakDmgMul: 1.0,
+    fangsPct: 50, luckPct: 12,
+    summary: '+36% HP · +12% Spd · +1 Elite · +50% Fangs · +12% Luck',
+  },
+  {
+    level: 4, name: 'Heat 4', label: 'Ruin Bounty',
+    hpMul: 1.50, speedMul: 1.16, extraElites: 1, leakDmgMul: 1.25,
+    fangsPct: 75, luckPct: 16,
+    summary: '+50% HP · +16% Spd · +1 Elite · +25% Leak DMG · +75% Fangs',
+  },
+  {
+    level: 5, name: 'Heat 5', label: 'Doom Bounty',
+    hpMul: 1.65, speedMul: 1.20, extraElites: 2, leakDmgMul: 1.50,
+    fangsPct: 100, luckPct: 20,
+    summary: '+65% HP · +20% Spd · +2 Elites · +50% Leak DMG · +100% Fangs',
+  },
+];
+
+export function heatConfig(level = 0) {
+  const idx = Math.max(0, Math.min(HEAT_LEVELS.length - 1, Math.floor(Number(level) || 0)));
+  return HEAT_LEVELS[idx];
+}
+
+export const PATRONS = [
+  {
+    id: 'vael',
+    name: 'Vael, Ironwright',
+    shortName: 'Vael',
+    domain: 'ARSENAL',
+    doorType: 'weapon',
+    elements: [],
+    color: '#b8764a',
+    iconKey: 'ballista',
+    desc: 'Master of mesa siegeworks — new weapons, levels, and merge tiers.',
+  },
+  {
+    id: 'sera',
+    name: 'Sera, Ashweaver',
+    shortName: 'Sera',
+    domain: 'EMBER & FURY',
+    doorType: 'boon',
+    elements: ['ember'],
+    color: '#c45d3b',
+    iconKey: 'flame',
+    desc: 'Keeper of cinders — Ember infusions, Sunfire, Plasma, and Overdrive.',
+  },
+  {
+    id: 'orin',
+    name: 'Orin, Frostbinder',
+    shortName: 'Orin',
+    domain: 'RIME & STORM',
+    doorType: 'boon',
+    elements: ['rime', 'storm'],
+    color: '#4d8299',
+    iconKey: 'frost',
+    desc: 'Warden of squalls — Rime chill, Storm lightning, and Shatter.',
+  },
+  {
+    id: 'mirek',
+    name: 'Mirek, Blightkeeper',
+    shortName: 'Mirek',
+    domain: 'BLIGHT & VOID',
+    doorType: 'boon',
+    elements: ['blight', 'void'],
+    color: '#6b8e3d',
+    iconKey: 'acid',
+    desc: 'Alchemist of rot and shadow — Blight venom, Void marks, and Eclipse.',
+  },
+  {
+    id: 'bram',
+    name: 'Bram, Stonewarden',
+    shortName: 'Bram',
+    domain: 'HOLY & KEEP',
+    doorType: 'boon',
+    elements: ['holy'],
+    color: '#4f8f5c',
+    iconKey: 'heart',
+    desc: 'Guardian of the Keep — Holy smite, Keep fortify, Poms, and Skills.',
+  },
+];
+
+export function patronById(id) {
+  return PATRONS.find((p) => p.id === id) || PATRONS[0];
+}
 
 export const RUN_START_PATRONS = [
   {
@@ -3616,9 +4148,9 @@ export const RUN_START_PATRONS = [
     id: 'patron_sera',
     patronId: 'sera',
     category: 'element',
-    tag: 'ELEMENT PATRON',
+    tag: 'EMBER PATRON',
     title: 'Sera, Ashweaver',
-    subtitle: 'Ember Infusion · +14% Fire Rate',
+    subtitle: 'Ember Infusion (All Weapons) · +14% Fire Rate',
     desc: 'Infuses all weapons with Ember burn DoT and increases weapon fire rate by +14%.',
     rarity: 'rare',
     iconKey: 'flame',
@@ -3630,21 +4162,56 @@ export const RUN_START_PATRONS = [
     },
   },
   {
+    id: 'patron_orin',
+    patronId: 'orin',
+    category: 'element',
+    tag: 'RIME PATRON',
+    title: 'Orin, Frostbinder',
+    subtitle: 'Rime Infusion (All Weapons) · +12% Range',
+    desc: 'Infuses all weapons with Rime chill (slow) and extends weapon range by +12%.',
+    rarity: 'rare',
+    iconKey: 'frost',
+    color: '#4d8299',
+    payload: {
+      patronId: 'orin',
+      elementId: 'rime',
+      fx: { rangePct: 0.12 },
+    },
+  },
+  {
+    id: 'patron_mirek',
+    patronId: 'mirek',
+    category: 'element',
+    tag: 'BLIGHT PATRON',
+    title: 'Mirek, Blightkeeper',
+    subtitle: 'Blight Infusion (All Weapons) · +15% Element DMG',
+    desc: 'Infuses all weapons with Blight venom & armor shred, plus +15% element potency.',
+    rarity: 'rare',
+    iconKey: 'acid',
+    color: '#6b8e3d',
+    payload: {
+      patronId: 'mirek',
+      elementId: 'blight',
+      fx: { elementPotencyPct: 0.15, dotPct: 0.15 },
+    },
+  },
+  {
     id: 'patron_bram',
     patronId: 'bram',
     category: 'keep_boon',
-    tag: 'KEEP PATRON',
+    tag: 'HOLY & KEEP PATRON',
     title: 'Bram, Stonewarden',
-    subtitle: '+35 Keep HP · +12% Range · +1 Reroll',
-    desc: 'Fortifies Keep walls (+35 Max HP), boosts weapon range +12%, and grants +1 reward reroll.',
+    subtitle: 'Holy Infusion · +35 Keep HP · +1 Reroll',
+    desc: 'Infuses weapons with Holy smite, fortifies Keep (+35 Max HP), and grants +1 reroll.',
     rarity: 'rare',
     iconKey: 'heart',
     color: '#4f8f5c',
     payload: {
       patronId: 'bram',
+      elementId: 'holy',
       maxHp: 35,
       rerolls: 1,
-      fx: { rangePct: 0.12, abilityCdPct: 0.15 },
+      fx: { abilityCdPct: 0.15 },
     },
   },
 ];
@@ -3652,6 +4219,7 @@ export const RUN_START_PATRONS = [
 export const REWARD_DOORS = [
   {
     id: 'weapon',
+    patronId: 'vael',
     title: 'ARSENAL',
     patron: 'Vael, Ironwright',
     tag: 'WEAPONS',
@@ -3662,22 +4230,57 @@ export const REWARD_DOORS = [
   },
   {
     id: 'boon',
+    patronId: 'sera',
     title: 'BOONS & ELEMENTS',
-    patron: 'Sera & Bram',
+    patron: 'Sera, Ashweaver',
     tag: 'BOONS',
-    subtitle: 'Elements · Abilities · Keep · Relics',
-    desc: 'Infuse weapons with elements, upgrade Missile or unlock skills, heal the Keep, or claim Fangs & rerolls.',
+    subtitle: 'Elements · Duo Boons · Poms · Keep',
+    desc: 'Infuse weapons with elements, unlock Duo Boons, upgrade with Poms, or empower skills & Keep.',
     color: '#5b8299',
     iconKey: 'flame',
   },
 ];
 
-export function nextRewardPreview(raid = 1) {
+export function boonPatronForRaid(raid = 1) {
+  const boonPatrons = PATRONS.filter((p) => p.doorType === 'boon');
+  const idx = Math.max(0, (Math.floor(Number(raid) || 1) - 1)) % boonPatrons.length;
+  return boonPatrons[idx] || PATRONS[1];
+}
+
+export function rewardDoorsForRaid(raid = 1, overrideBoonPatronId = null) {
+  const boonPatron = overrideBoonPatronId
+    ? patronById(overrideBoonPatronId)
+    : boonPatronForRaid(raid);
+  return [
+    { ...REWARD_DOORS[0] },
+    {
+      ...REWARD_DOORS[1],
+      patronId: boonPatron.id,
+      patron: boonPatron.name,
+      title: `${boonPatron.shortName.toUpperCase()} BOONS`,
+      tag: boonPatron.domain,
+      color: boonPatron.color,
+      iconKey: boonPatron.iconKey,
+      subtitle: `${boonPatron.domain} · Poms · Duo Boons`,
+    },
+  ];
+}
+
+export function nextRewardPreview(raid = 1, overrideBoonPatronId = null) {
   const r = Math.max(1, Math.floor(Number(raid) || 1));
+  const doors = rewardDoorsForRaid(r, overrideBoonPatronId);
   return {
     raid: r,
-    doors: REWARD_DOORS.map((d) => ({ id: d.id, title: d.title, tag: d.tag, color: d.color, iconKey: d.iconKey })),
-    label: 'Arsenal / Boons',
+    doors: doors.map((d) => ({
+      id: d.id,
+      patronId: d.patronId,
+      patron: d.patron,
+      title: d.title,
+      tag: d.tag,
+      color: d.color,
+      iconKey: d.iconKey,
+    })),
+    label: `Vael / ${doors[1].patron.split(',')[0]}`,
     perfectHint: '0 leaks = 2 rewards',
   };
 }
@@ -3741,13 +4344,26 @@ export function draftRarityOddsFor(raid) {
   return DRAFT_RARITY_ODDS.late;
 }
 
-export function rollDraftRarity(raid, rng = Math.random) {
-  const odds = draftRarityOddsFor(raid);
+const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary'];
+
+export function rollDraftRarity(raid, rng = Math.random, luckPct = 0, minRarity = null) {
+  const base = draftRarityOddsFor(raid);
+  const luck = Math.max(0, Math.min(0.85, Number(luckPct) || 0));
+  // Luck shifts probability mass from common upward into rare, epic, and legendary
+  const leg = Math.min(0.32, base.legendary + luck * 0.16);
+  const epic = Math.min(0.42, base.epic + luck * 0.28);
+  const rare = Math.min(0.55, base.rare + luck * 0.20);
   const roll = rng();
-  if (roll < odds.legendary) return 'legendary';
-  if (roll < odds.legendary + odds.epic) return 'epic';
-  if (roll < odds.legendary + odds.epic + odds.rare) return 'rare';
-  return 'common';
+  let res = 'common';
+  if (roll < leg) res = 'legendary';
+  else if (roll < leg + epic) res = 'epic';
+  else if (roll < leg + epic + rare) res = 'rare';
+  if (minRarity && RARITY_ORDER.includes(minRarity)) {
+    const minIdx = RARITY_ORDER.indexOf(minRarity);
+    const resIdx = RARITY_ORDER.indexOf(res);
+    if (resIdx < minIdx) res = minRarity;
+  }
+  return res;
 }
 
 function applyRarityToCard(card, rarity, raid, remainingSpots = 4, ctx = {}) {
@@ -4232,12 +4848,37 @@ function applyRarityToTypedCard(card, rarity, raid, ctx = {}) {
     const curRank = Math.max(0, Number(p.curRank) || 0);
     const addRank = rarity === 'legendary' ? 2 : 1;
     p.addRank = addRank;
-    const bonusPct = Math.round(16 * mult);
+    const bonusPct = Math.round(14 * mult);
     p.dmgBonusPct = bonusPct / 100;
-    out.tag = el.tag;
+    const scopeLabel = p.targetWeaponName ? `ALL ${p.targetWeaponName.toUpperCase()}S` : 'ALL WEAPONS';
+    out.tag = `${el.tag} · ${scopeLabel}`;
     out.title = curRank > 0 ? `${el.name} Surge +${addRank}` : `${el.name} Infusion`;
-    out.subtitle = `${curRank > 0 ? `Rank ${curRank} → ${curRank + addRank}` : 'Infuse Arsenal'} · +${bonusPct}% DMG`;
-    out.desc = `${el.desc} Also boosts all weapon damage by +${bonusPct}%.`;
+    out.subtitle = `${scopeLabel} · ${curRank > 0 ? `Rank ${curRank} → ${curRank + addRank}` : `Rank 0 → ${addRank}`} · +${bonusPct}% DMG`;
+    out.desc = `${el.desc} Infuses ${p.targetWeaponName ? `every ${p.targetWeaponName}` : 'all weapons'} and adds +${bonusPct}% weapon damage.`;
+  } else if (out.category === 'duo_boon') {
+    const duoRarity = rarity === 'legendary' ? 'legendary' : (out.rarity === 'legendary' ? 'legendary' : 'epic');
+    out.rarity = duoRarity;
+    out.tag = 'DUO BOON';
+  } else if (out.category === 'pom') {
+    const addLv = rarity === 'legendary' ? 2 : 1;
+    p.addRank = addLv;
+    if (p.pomTarget === 'element' && p.elementId) {
+      const el = ELEMENT_INFUSIONS.find((x) => x.id === p.elementId) || ELEMENT_INFUSIONS[0];
+      const curRank = Math.max(1, Number(p.curRank) || 1);
+      out.tag = `POM +${addLv}`;
+      out.title = `Pom of Power: ${el.name}`;
+      out.subtitle = `${el.name} Rank ${curRank} → ${curRank + addLv} · +${Math.round(12 * addLv)}% Elem DMG`;
+      out.desc = `Upgrades your ${el.name} infusion by +${addLv} rank${addLv > 1 ? 's' : ''}, strengthening its effects and dual-element combos.`;
+    } else if (p.pomTarget === 'boon') {
+      const dmg = Math.round(10 * addLv);
+      const rate = Math.round(8 * addLv);
+      p.dmgPct = dmg / 100;
+      p.ratePct = rate / 100;
+      out.tag = `POM +${addLv}`;
+      out.title = 'Pom of Power: Patron Boon';
+      out.subtitle = `Patron Boon +${addLv} · +${dmg}% DMG · +${rate}% Rate`;
+      out.desc = `Empower your active Patron blessing by +${addLv} level (+${dmg}% weapon damage and +${rate}% fire rate).`;
+    }
   } else if (out.category === 'ability') {
     if (p.unlock) {
       if (rarity === 'epic' || rarity === 'legendary') {
@@ -4296,6 +4937,12 @@ export function generateTypedDraftChoices(rewardType = 'weapon', ctx = {}) {
   const ownedRelics = new Set(ctx.ownedRelics || []);
   const ownedCurses = new Set(ctx.ownedCurses || []);
   const ownedElements = ctx.ownedElements || {};
+  const weaponElements = ctx.weaponElements || {};
+  const ownedDuos = Array.isArray(ctx.ownedDuos) ? ctx.ownedDuos : [];
+  const doorPatron = patronById(ctx.doorPatronId || (type === 'weapon' ? 'vael' : boonPatronForRaid(raid).id));
+  const luckPct = Math.max(0, Number(ctx.luckPct) || 0);
+  const minRarity = ctx.minRarity || null;
+  const forceDuo = !!ctx.forceDuo;
   const prevIds = new Set(ctx.prevCardIds || []);
   const turretCounts = ctx.turretCounts || {};
   const weaponLevels = ctx.weaponLevels || {};
@@ -4405,24 +5052,109 @@ export function generateTypedDraftChoices(rewardType = 'weapon', ctx = {}) {
       }
     }
   } else {
-    // BOON / ABILITY POOL
-    // 1. Element Infusions (Unit 2 hook)
-    for (const el of ELEMENT_INFUSIONS) {
-      const curRank = Math.max(0, Number(ownedElements[el.id]) || 0);
+    // BOON / ELEMENT POOL (Patron-themed + Duo Boons + Poms)
+    // 0. Duo Boons (when 2+ eligible elements are owned)
+    const duos = eligibleDuoBoons(ownedElements, weaponElements, ownedDuos);
+    for (const d of duos) {
       pool.push({
         card: {
-          id: `elem_${el.id}`,
+          id: `duo_${d.id}`,
+          category: 'duo_boon',
+          tag: 'DUO BOON',
+          patronName: d.patrons.join(' × '),
+          title: d.name,
+          subtitle: d.subtitle,
+          desc: d.desc,
+          synergy: `DUO COMBO: ${d.elements.map((e) => elementById(e)?.name || e).join(' + ')}`,
+          rarity: d.rarity || 'epic',
+          iconKey: elementById(d.elements[0])?.icon || 'surge',
+          color: d.color,
+          payload: { duoId: d.id },
+        },
+        weight: forceDuo ? 99 : 2.3,
+      });
+    }
+
+    // 1. Element Infusions (6 elements; patron's elements weighted higher; all weapons or chosen weapon type)
+    const patronElSet = new Set(doorPatron?.elements || []);
+    const ownedWeaponList = [...ownedWeapons].map((id) => WEAPONS.find((w) => w.id === id)).filter(Boolean);
+    for (const el of ELEMENT_INFUSIONS) {
+      const curRank = Math.max(0, Number(ownedElements[el.id]) || 0);
+      const isPatronEl = patronElSet.has(el.id);
+      const useSingleWeapon = ownedWeaponList.length > 0 && curRank === 0 && rng() < 0.35;
+      const chosenW = useSingleWeapon ? ownedWeaponList[Math.floor(rng() * ownedWeaponList.length)] : null;
+      const targetWId = chosenW ? chosenW.id : null;
+      const targetWName = chosenW ? (chosenW.shortName || chosenW.name) : null;
+      const wRank = targetWId ? Math.max(0, Number(weaponElements[targetWId]?.[el.id]) || 0) : curRank;
+      // Show combo hint if player owns another element that combines with this one
+      const comboMatch = DUAL_ELEMENT_COMBOS.find((c) => {
+        if (!c.elements.includes(el.id)) return false;
+        const other = c.elements[0] === el.id ? c.elements[1] : c.elements[0];
+        return (Number(ownedElements[other]) || 0) > 0 || Object.values(weaponElements).some((m) => (Number(m?.[other]) || 0) > 0);
+      });
+      const elPatron = patronById(el.patronId);
+      pool.push({
+        card: {
+          id: targetWId ? `elem_${el.id}_${targetWId}` : `elem_${el.id}`,
           category: 'element',
           tag: el.tag,
-          title: curRank > 0 ? `${el.name} Surge` : `${el.name} Infusion`,
-          subtitle: curRank > 0 ? `Rank ${curRank} → ${curRank + 1}` : 'Infuse Arsenal',
+          patronName: elPatron.shortName,
+          title: wRank > 0 ? `${el.name} Surge` : `${el.name} Infusion`,
+          subtitle: wRank > 0 ? `Rank ${wRank} → ${wRank + 1}` : (targetWName ? `All ${targetWName}s` : 'All Weapons'),
           desc: el.desc,
-          rarity: curRank > 0 ? 'rare' : 'common',
+          synergy: comboMatch ? `COMBO READY: ${comboMatch.name} (${comboMatch.elements.map((e) => elementById(e)?.name || e).join(' + ')})` : null,
+          rarity: wRank > 0 ? 'rare' : 'common',
           iconKey: el.icon,
           color: el.color,
-          payload: { elementId: el.id, curRank, addRank: 1 },
+          payload: {
+            elementId: el.id,
+            curRank: wRank,
+            addRank: 1,
+            ...(targetWId ? { targetWeaponId: targetWId, targetWeaponName: targetWName } : {}),
+          },
         },
-        weight: curRank === 0 ? 2.4 : 1.5,
+        weight: (isPatronEl ? 3.2 : 1.7) * (wRank === 0 ? 1.25 : 0.9),
+      });
+    }
+
+    // 1b. Pom of Power (upgrades an existing element or patron boon)
+    const activeElIds = Object.entries(ownedElements).filter(([, r]) => (Number(r) || 0) > 0).map(([id]) => id);
+    if (activeElIds.length > 0) {
+      const pickElId = activeElIds[Math.floor(rng() * activeElIds.length)];
+      const el = elementById(pickElId) || ELEMENT_INFUSIONS[0];
+      const curRank = Math.max(1, Number(ownedElements[pickElId]) || 1);
+      pool.push({
+        card: {
+          id: `pom_elem_${pickElId}`,
+          category: 'pom',
+          tag: 'POM +1',
+          patronName: doorPatron.shortName,
+          title: `Pom of Power: ${el.name}`,
+          subtitle: `${el.name} Rank ${curRank} → ${curRank + 1}`,
+          desc: `Upgrades your ${el.name} infusion by +1 rank.`,
+          rarity: 'rare',
+          iconKey: el.icon,
+          color: DRAFT_COLORS.pom,
+          payload: { pomTarget: 'element', elementId: pickElId, curRank, addRank: 1 },
+        },
+        weight: 2.0,
+      });
+    } else if (raid >= 1) {
+      pool.push({
+        card: {
+          id: 'pom_patron_boon',
+          category: 'pom',
+          tag: 'POM +1',
+          patronName: doorPatron.shortName,
+          title: 'Pom of Power: Patron Boon',
+          subtitle: 'Patron Boon +1 · +10% DMG · +8% Rate',
+          desc: 'Empowers your Patron blessing with +10% weapon damage and +8% fire rate.',
+          rarity: 'rare',
+          iconKey: 'surge',
+          color: DRAFT_COLORS.pom,
+          payload: { pomTarget: 'boon', addRank: 1, dmgPct: 0.10, ratePct: 0.08 },
+        },
+        weight: 1.5,
       });
     }
 
@@ -4581,9 +5313,13 @@ export function generateTypedDraftChoices(rewardType = 'weapon', ctx = {}) {
     if (newWpns.length) addEntry(pickWeightedEntry(newWpns, rng));
   }
   if (type === 'boon') {
+    if (forceDuo) {
+      const duoEntries = pool.filter((e) => e.card.category === 'duo_boon');
+      if (duoEntries.length) addEntry(pickWeightedEntry(duoEntries, rng));
+    }
     // Encourage at least 1 element card in boon room so players see elements early
     const elems = pool.filter((e) => e.card.category === 'element' && !prevIds.has(e.card.id));
-    if (elems.length && rng() < 0.75) addEntry(pickWeightedEntry(elems, rng));
+    if (elems.length && rng() < 0.80) addEntry(pickWeightedEntry(elems, rng));
   }
 
   const tiers = [
@@ -4618,16 +5354,23 @@ export function generateTypedDraftChoices(rewardType = 'weapon', ctx = {}) {
   }
 
   return picked.map((e) => {
-    if (e.card.category === 'cursed') {
-      return applyRarityToTypedCard(e.card, 'cursed', raid, ctx);
+    const cardWithPatron = e.card.patronName
+      ? e.card
+      : { ...e.card, patronName: doorPatron?.shortName || (type === 'weapon' ? 'Vael' : 'Bram') };
+    if (cardWithPatron.category === 'cursed') {
+      return applyRarityToTypedCard(cardWithPatron, 'cursed', raid, ctx);
     }
-    const rolled = rollDraftRarity(raid, rng);
-    const baseRank = { common: 0, rare: 1, epic: 2, legendary: 3 }[e.card.rarity] || 0;
+    if (cardWithPatron.category === 'duo_boon') {
+      const rolledDuo = rollDraftRarity(raid, rng, luckPct, cardWithPatron.rarity === 'legendary' ? 'legendary' : 'epic');
+      return applyRarityToTypedCard(cardWithPatron, rolledDuo, raid, ctx);
+    }
+    const rolled = rollDraftRarity(raid, rng, luckPct, minRarity);
+    const baseRank = { common: 0, rare: 1, epic: 2, legendary: 3 }[cardWithPatron.rarity] || 0;
     const rollRank = { common: 0, rare: 1, epic: 2, legendary: 3 }[rolled] || 0;
-    const finalRarity = (e.card.category === 'relic' || e.card.category === 'weapon_merge') && baseRank >= 2 && rollRank === 0
+    const finalRarity = (cardWithPatron.category === 'relic' || cardWithPatron.category === 'weapon_merge') && baseRank >= 2 && rollRank === 0
       ? 'rare'
       : rolled;
-    return applyRarityToTypedCard(e.card, finalRarity, raid, ctx);
+    return applyRarityToTypedCard(cardWithPatron, finalRarity, raid, ctx);
   });
 }
 

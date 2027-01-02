@@ -3725,3 +3725,227 @@
 }
 .gd-keep-fell { color: #f48c7a; }
 .gd-keep-fell-note { width: 100%; font-size: 11px; color: #f2b49a; }
+
+
+/* ===== UNIT 2: ELEMENTS, COMBOS, DUO BOONS, KEEPSAKES, HEAT, UPGRADES ===== */
+.gd-heat-bar {
+  margin: 0 12px 8px;
+  padding: 8px 10px;
+  background: #231d17;
+  border: 2px solid #5a4938;
+  border-radius: 6px;
+}
+.gd-heat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gd-heat-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #dfd3bd;
+  letter-spacing: 0.4px;
+}
+.gd-heat-title b { color: #e2a452; }
+.gd-heat-pills { display: flex; gap: 4px; }
+.gd-heat-btn {
+  min-width: 34px;
+  height: 28px;
+  padding: 0 6px;
+  background: #30271f;
+  color: #cbbda6;
+  border: 2px solid #524234;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.gd-heat-btn.gd-heat-on {
+  background: #b55436;
+  color: #f7eedc;
+  border-color: #e2a452;
+}
+.gd-heat-summary {
+  margin-top: 5px;
+  font-size: 11px;
+  color: #c2b39c;
+}
+
+.gd-meta-cur-next {
+  font-size: 11px;
+  font-weight: 800;
+  color: #e8c468;
+  background: #1d1813;
+  border: 1px solid #574736;
+  border-radius: 4px;
+  padding: 3px 6px;
+  margin: 2px 0 4px;
+  text-align: center;
+}
+.gd-meta-cur-next.gd-cn-max {
+  color: #96c478;
+  border-color: #4f7044;
+}
+.gd-cat-core .gd-meta-banner {
+  background: #6b4e32;
+  color: #f7eedc;
+}
+
+.gd-draft-patron {
+  font-size: 10px;
+  font-weight: 800;
+  color: #1c150f;
+  background: rgba(245, 238, 220, 0.84);
+  padding: 1px 5px;
+  border-radius: 3px;
+  margin-left: auto;
+  margin-right: 4px;
+}
+.gd-card-duo {
+  border-color: #b587b0 !important;
+  box-shadow: 0 0 0 2px #6b4968;
+}
+.gd-card-pom {
+  border-color: #c45d4a !important;
+}
+
+.gd-hud-sub {
+  flex-wrap: nowrap !important;
+  align-items: center;
+  max-height: 28px;
+  overflow: hidden;
+  gap: 4px;
+}
+.gd-hud-sub .gd-sub-left,
+.gd-hud-sub .gd-sub-right {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+}
+.gd-keepsake-chip,
+.gd-heat-chip,
+.gd-combos-chip,
+.gd-reward-preview-chip {
+  font-size: 9px;
+  line-height: 1.1;
+  padding: 2px 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.gd-keepsake-chip {
+  background: #2b231b;
+  color: #f0dfb8;
+  border: 1.5px solid #c9a24b;
+  font-weight: 800;
+}
+.gd-heat-chip {
+  background: #5c271d;
+  color: #f7d9c4;
+  border: 1.5px solid #c45d3b;
+  font-weight: 800;
+}
+.gd-combos-chip {
+  background: #2d382b;
+  color: #e7dec8;
+  border: 1.5px solid #6b8e3d;
+  font-weight: 800;
+  cursor: pointer;
+}
+.gd-combos-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #cbbda6;
+}
+.gd-combos-meta b { color: #f2dfb6; }
+.gd-combo-el-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.gd-combo-el-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: #241e18;
+  border: 2px solid #4a3d30;
+  border-radius: 5px;
+  font-size: 11px;
+  color: #a89b86;
+}
+.gd-combo-el-pill.gd-el-on {
+  background: #2f271f;
+  color: #f5eedc;
+}
+.gd-combo-el-pill b { font-weight: 800; }
+.gd-combo-el-pill span:last-child { margin-left: auto; font-size: 10px; }
+.gd-combos-list { display: flex; flex-direction: column; gap: 6px; }
+.gd-combo-row {
+  padding: 7px 9px;
+  background: #211c16;
+  border: 1px solid #3f3429;
+  border-left: 4px solid #7a6855;
+  border-radius: 4px;
+}
+.gd-combo-row.gd-combo-active {
+  background: #2c261d;
+  border-color: #6a5a47;
+}
+.gd-combo-row-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #f2e8d2;
+}
+.gd-combo-pair {
+  font-size: 10px;
+  font-weight: 700;
+  color: #cbbba2;
+  margin-left: auto;
+}
+.gd-combo-on-tag {
+  font-size: 9px;
+  font-weight: 900;
+  background: #4f7a42;
+  color: #f5eedc;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+.gd-combo-row-desc {
+  margin-top: 3px;
+  font-size: 11px;
+  color: #b7a892;
+}
+.gd-report-hades-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 6px 0;
+}
+.gd-rep-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  background: #231d17;
+  color: #efe4cc;
+  border: 1.5px solid #6b5a46;
+  border-radius: 4px;
+}
+.gd-rep-heat {
+  background: #4a2119;
+  border-color: #c45d3b;
+  color: #f7d6c0;
+}
+.gd-rep-duo {
+  background: #332333;
+  color: #ecd8ec;
+}

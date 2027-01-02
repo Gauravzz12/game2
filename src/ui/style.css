@@ -1451,10 +1451,12 @@
   background: var(--slate-hud);
   padding: 5px 6px;
   gap: 4px;
+  z-index: 32;
 }
+.gd-aim-bar.gd-aim-no-rot .gd-aim-rot { display: none; }
 .gd-aim-bar.gd-aim-confirming .gd-aim-btn { min-width: 34px; height: 36px; }
-.gd-aim-cancel { background: var(--crimson); }
-.gd-hud.gd-panel-open .gd-aim-bar { display: none !important; }
+.gd-aim-cancel { background: var(--crimson); padding: 0 9px; font-size: 11.5px; letter-spacing: 0.04em; }
+.gd-hud.gd-panel-open .gd-aim-bar:not(.gd-aim-confirming) { display: none !important; }
 
 /* ---------- Slim Build Dock & Transparent Floating Battle Dock ---------- */
 
@@ -1549,6 +1551,13 @@
   box-shadow: inset 0 3px 0 #4d5c69, inset 0 -2px 0 rgba(0, 0, 0, 0.3), 0 2px 0 #0a1016;
 }
 .gd-weapon.gd-unaffordable .gd-weapon-cost { color: #f09585; }
+@keyframes gd-shake-kf {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  45% { transform: translateX(4px); }
+  70% { transform: translateX(-3px); }
+}
+.gd-weapon.gd-shake { animation: gd-shake-kf 0.32s ease; }
 .gd-weapon.gd-capped {
   opacity: 0.58;
   background: #171f26;

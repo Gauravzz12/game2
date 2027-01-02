@@ -10,7 +10,7 @@ import os from 'node:os'
 const require = createRequire(path.join(os.homedir(), 'workspace/prototypes/gdevelop-test/package.json'))
 const { chromium } = require('playwright-core')
 const ROOT = path.dirname(new URL(import.meta.url).pathname)
-const SHOTS = path.join(os.homedir(), 'workspace/your_files/game2-mesa-polish14')
+const SHOTS = path.join(os.homedir(), 'workspace/your_files/game2-mesa-polish15')
 await mkdir(SHOTS, { recursive: true })
 
 let url = process.argv[2]
@@ -108,6 +108,7 @@ if (gateAudit.teslaLocked !== '1' || !gateAudit.teslaText.includes('Meta') || !g
 if (gateAudit.armedCannon !== null || gateAudit.armedFrost !== null) throw new Error('locked weapon should not arm')
 await page.waitForTimeout(250)
 await shot('locked-weapon.png')
+await shot('hotbar-prices.png')
 
 // Reset hotbar scroll
 await page.evaluate(() => { const hb = document.querySelector('.gd-hotbar'); if (hb) hb.scrollLeft = 0 })
@@ -121,7 +122,13 @@ const placedAndUx = await page.evaluate(() => {
   g.selectWeapon('ballista')
   results.invalidOnPath = g.tryPlace(mid[0], mid[1])
 
-  // Place 1 ballista in bottom 35% of the map to test bottom panel flip!
+  // Economy audit: starting coins = 200, hotbar shows prices (no FREE), 3 ballistas cost 50+60+72=182 -> 18c left!
+  results.startCoins = Math.floor(g.coins)
+  const hotbarText = document.querySelector('.gd-hotbar')?.textContent || ''
+  results.hotbarHasNoFree = !/\bFREE\b/.test(hotbarText)
+  results.hotbarHasPrice50 = hotbarText.includes('50')
+
+  // Place 1 ballista in bottom 35% of the map to test bottom panel flip + bottom MOVE flow!
   let bottomTurret = null
   for (let y = Math.round(g.worldH * 0.72); y < g.worldH - 130 && !bottomTurret; y += 36) {
     for (let x = 90; x < g.worldW - 90 && !bottomTurret; x += 48) {
@@ -141,9 +148,11 @@ const placedAndUx = await page.evaluate(() => {
     }
   }
   results.placed = g.turrets.length
+  results.coinsAfter3 = Math.floor(g.coins)
+  results.ballistaUnaffordableNow = document.querySelector('.gd-hotbar [data-id="ballista"]')?.classList.contains('gd-unaffordable') || false
   g.selectWeapon(null, true)
 
-  // Test bottom turret panel flip + non-overlap against turret screen coordinates
+  // Test bottom turret panel flip + non-overlap against turret screen coordinates + refund label
   g.selectTurret(bottomTurret)
   const panelEl = document.querySelector('.gd-turret-panel')
   const pRect = panelEl?.getBoundingClientRect()
@@ -153,30 +162,80 @@ const placedAndUx = await page.evaluate(() => {
   results.panelBottomY = Math.round(pRect?.bottom || 0)
   results.panelTopY = Math.round(pRect?.top || 0)
   results.bottomNotCovered = !!(pRect && tScreen && (pRect.bottom < tScreen.y - 20 || pRect.top > tScreen.y + 20))
+  const removeBtnText = document.querySelector('.gd-turret-panel [data-act="turret-remove"]')?.textContent || ''
+  results.removeShowsRefund = /\+\d+c/.test(removeBtnText)
+
+  // Test BOTTOM TURRET MOVE BUG FIX: MOVE -> PLACE + CANCEL always visible/reachable, CANCEL restores origin, CONFIRM moves free!
+  const origX = bottomTurret.x, origY = bottomTurret.y, origAng = bottomTurret.baseAngle
+  const coinsBeforeMove = g.coins
+  g.startMoveTurret()
+  const aimBarEl = document.querySelector('.gd-aim-bar')
+  const confirmEl = document.querySelector('[data-ref="aimConfirm"]')
+  const cancelEl = document.querySelector('[data-ref="aimCancel"]')
+  const aimRect = aimBarEl?.getBoundingClientRect()
+  const confRect = confirmEl?.getBoundingClientRect()
+  const cancRect = cancelEl?.getBoundingClientRect()
+  const moveButtonsVisible = !!(
+    aimBarEl && !aimBarEl.hidden &&
+    confirmEl && !confirmEl.hidden &&
+    cancelEl && !cancelEl.hidden &&
+    confRect && confRect.width > 20 && confRect.height > 20 && confRect.top >= 0 && confRect.bottom <= window.innerHeight &&
+    cancRect && cancRect.width > 20 && cancRect.height > 20 && cancRect.top >= 0 && cancRect.bottom <= window.innerHeight
+  )
+  let moveTarget = null
+  for (let y = Math.round(g.worldH * 0.62); y < g.worldH - 150 && !moveTarget; y += 36) {
+    for (let x = 90; x < g.worldW - 90 && !moveTarget; x += 44) {
+      if (Math.hypot(x - origX, y - origY) > 65 && g.placementValidAt(x, y, bottomTurret)) {
+        moveTarget = { x, y }
+      }
+    }
+  }
+  if (moveTarget) g.movePending = { x: moveTarget.x, y: moveTarget.y, angle: origAng + 0.5 }
+  g.cancelMoveTurret()
+  const cancelRestored = bottomTurret.x === origX && bottomTurret.y === origY && Math.abs(bottomTurret.baseAngle - origAng) < 0.001
+  g.selectTurret(bottomTurret)
+  g.startMoveTurret()
+  if (moveTarget) g.movePending = { x: moveTarget.x, y: moveTarget.y, angle: origAng }
+  const moveConfirmed = g.confirmMoveTurret()
+  const movedFree = g.coins === coinsBeforeMove
+  const movedToSpot = !!(moveTarget && bottomTurret.x === moveTarget.x && bottomTurret.y === moveTarget.y)
+  results.moveFlow = { moveButtonsVisible, cancelRestored, moveConfirmed, movedFree, movedToSpot, aimTop: Math.round(aimRect?.top || 0) }
+  bottomTurret.x = origX; bottomTurret.y = origY; bottomTurret.sprite.setPosition(origX, origY)
+  g.selectTurret(bottomTurret)
 
   // Rotate bottom turret via panel aim control
   const angBefore = bottomTurret.baseAngle
   g.rotateAim(1)
   results.bottomRotated = Math.abs(bottomTurret.baseAngle - angBefore) > 0.05
 
-  // Test Undo Last Remove
+  // Test Remove (70% refund) + Undo Last Remove (deducts refund back)
   const countBeforeRemove = g.turrets.length
+  const coinsBeforeRemove = g.coins
+  const expectedRefund = g.turretSellRefund(bottomTurret)
   g.removeTurret()
   const countAfterRemove = g.turrets.length
+  const coinsAfterRemove = g.coins
   const canUndo = g.snapshot().canUndoRemove
   const undoOk = g.undoLastRemove()
-  results.undoFlow = { countBeforeRemove, countAfterRemove, canUndo, undoOk, countAfterUndo: g.turrets.length }
+  results.undoFlow = {
+    countBeforeRemove, countAfterRemove, canUndo, undoOk,
+    countAfterUndo: g.turrets.length,
+    refundDelta: Math.round(coinsAfterRemove - coinsBeforeRemove),
+    expectedRefund,
+    coinsRestoredOnUndo: Math.round(g.coins - coinsBeforeRemove) === 0,
+  }
 
-  // Test Speed setting remembered across fresh run + Layout Save/Restore!
+  // Test Speed setting remembered across fresh run + Layout Save/Restore (FREE — does not charge coins!)
   g.speed = 2
   g.save.settings.speed = 2
   const savedBeforeRestart = (g.save.mapLayouts?.[g.baseMap.id] || []).length
   const savedAngles = g.turrets.map(t => Math.round(t.baseAngle * 100) / 100)
   g.startRun(g.baseMap.id)
   const restoredCount = g.turrets.length
+  const restoredCoins = Math.floor(g.coins)
   const restoredSpeed = g.speed
   const restoredAngles = g.turrets.map(t => Math.round(t.baseAngle * 100) / 100)
-  results.layoutRestore = { savedBeforeRestart, restoredCount, restoredSpeed, angleMatch: savedAngles.some(a => restoredAngles.includes(a)) }
+  results.layoutRestore = { savedBeforeRestart, restoredCount, restoredCoins, restoredSpeed, angleMatch: savedAngles.some(a => restoredAngles.includes(a)) }
 
   // Test Clear Layout button
   g.clearLayout()
@@ -184,6 +243,7 @@ const placedAndUx = await page.evaluate(() => {
   results.afterClearSaved = g.snapshot().savedLayoutCount
 
   // Re-place 2 ballistas + unlock cannon briefly for UI & merge tests below
+  g.coins = 5000
   g.maxSpots = 6
   if (!g.runWeapons.includes('cannon')) { g.runWeapons.push('cannon'); g.weaponLevels.cannon = 1 }
   let pc = 0
@@ -199,17 +259,27 @@ const placedAndUx = await page.evaluate(() => {
   return results
 })
 await page.evaluate(() => { const g=window.__game; let placed=null; g.selectedWeapon='ballista'; outer: for(let y=g.worldH-140;y>g.worldH*0.55;y-=28){ for(let x=70;x<g.worldW-70;x+=36){ if(g.placementValid(x,y) && g.tryPlace(x,y)){ placed=g.turrets[g.turrets.length-1]; break outer } } } const t=placed||[...g.turrets].sort((a,b)=>(g.worldToClient(b.x,b.y)?.y||0)-(g.worldToClient(a.x,a.y)?.y||0))[0]; if(t) g.selectTurret(t) }); await page.waitForTimeout(400); await shot('bottom-turret-panel.png')
+await page.evaluate(() => { const g=window.__game; if(g.selectedTurret) g.startMoveTurret() }); await page.waitForTimeout(350); await shot('move-place.png'); await page.evaluate(() => window.__game.cancelMoveTurret())
 console.log('placement, bottom-panel, undo & layout audit:', JSON.stringify(placedAndUx))
 if (placedAndUx.invalidOnPath !== false) throw new Error('path placement was not rejected')
+if (placedAndUx.startCoins !== 200 || placedAndUx.coinsAfter3 !== 18) {
+  throw new Error('Starter placement economy wrong (expected 200 -> 18 after 3 ballistas): ' + JSON.stringify(placedAndUx))
+}
+if (!placedAndUx.hotbarHasNoFree || !placedAndUx.hotbarHasPrice50 || !placedAndUx.ballistaUnaffordableNow || !placedAndUx.removeShowsRefund) {
+  throw new Error('Hotbar price / unaffordable / refund label failed: ' + JSON.stringify(placedAndUx))
+}
 if (placedAndUx.placed !== 3) throw new Error('expected 3 starter ballistas placed, got ' + placedAndUx.placed)
+if (!placedAndUx.moveFlow?.moveButtonsVisible || !placedAndUx.moveFlow?.cancelRestored || !placedAndUx.moveFlow?.moveConfirmed || !placedAndUx.moveFlow?.movedFree || !placedAndUx.moveFlow?.movedToSpot) {
+  throw new Error('Bottom turret MOVE flow failed: ' + JSON.stringify(placedAndUx.moveFlow))
+}
 if (!placedAndUx.bottomFlippedTop || !placedAndUx.bottomNotCovered || !placedAndUx.bottomRotated) {
   throw new Error('Bottom turret panel flip failed: ' + JSON.stringify(placedAndUx))
 }
-if (!placedAndUx.undoFlow.canUndo || !placedAndUx.undoFlow.undoOk || placedAndUx.undoFlow.countAfterUndo !== 3) {
-  throw new Error('Undo last remove failed: ' + JSON.stringify(placedAndUx.undoFlow))
+if (!placedAndUx.undoFlow.canUndo || !placedAndUx.undoFlow.undoOk || placedAndUx.undoFlow.countAfterUndo !== 3 || placedAndUx.undoFlow.refundDelta !== placedAndUx.undoFlow.expectedRefund || !placedAndUx.undoFlow.coinsRestoredOnUndo) {
+  throw new Error('Undo last remove / 70% refund failed: ' + JSON.stringify(placedAndUx.undoFlow))
 }
-if (placedAndUx.layoutRestore.restoredCount !== 3 || placedAndUx.layoutRestore.restoredSpeed !== 2) {
-  throw new Error('Layout restore or speed persistence failed: ' + JSON.stringify(placedAndUx.layoutRestore))
+if (placedAndUx.layoutRestore.restoredCount !== 3 || placedAndUx.layoutRestore.restoredCoins !== 200 || placedAndUx.layoutRestore.restoredSpeed !== 2) {
+  throw new Error('Layout restore (free) or speed persistence failed: ' + JSON.stringify(placedAndUx.layoutRestore))
 }
 if (placedAndUx.afterClearCount !== 0 || placedAndUx.afterClearSaved !== 0) {
   throw new Error('Clear layout failed: ' + JSON.stringify(placedAndUx))
@@ -307,6 +377,7 @@ const tierAudit = await page.evaluate(() => {
 
   // Clear turrets and place 4 cannons + 1 ballista on clean central mesa spots
   for (const t of [...g.turrets]) { g.selectTurret(t); g.removeTurret() }
+  g.coins = 50000
   g.maxSpots = 12
   g.runTypeCapBonus.cannon = 6
   g.runTypeCapBonus.ballista = 6
@@ -327,13 +398,19 @@ const tierAudit = await page.evaluate(() => {
     return g.turrets[g.turrets.length - 1]
   }
 
-  // Test Tap-Select Merge fallback: select t0 -> startMergeSelect() -> merge into t1
+  // Test Tap-Select Merge fallback + insufficient merge coins check + merge up to Tier III
   const c0 = placeAt('cannon', 0)
   const c1 = placeAt('cannon', 1)
+  const savedCoins = g.coins
+  g.coins = 10
+  const mergePoorFail = g.mergeTurrets(c0, c1)
+  g.coins = savedCoins
   const spotsBefore = g.turrets.length
   g.selectTurret(c0)
   const tapStarted = g.startMergeSelect()
+  const coinsBeforeMerge1 = g.coins
   const merge1 = g.mergeTurrets(g.mergeSelectSource, c1)
+  const merge1Charged = Math.round(coinsBeforeMerge1 - g.coins)
   g.cancelMergeSelect(true)
   const spotsAfter1 = g.turrets.length
 
@@ -402,6 +479,7 @@ const tierAudit = await page.evaluate(() => {
 
   return {
     tapStarted, spotsBefore, spotsAfter1,
+    mergePoorFail, merge1Charged,
     merge1, merge2, merge3, merge4Fail,
     resumed, persistedT3Tier: persistedT3?.mergeTier ?? -1,
     cannonTiers: tierCan.map(t => ({ tier: t.mergeTier, tex: t.sprite.texture.key, scale: Math.round(t.sprite.scaleX * 100) / 100, dmg: Math.round(t.stats.damage) })),
@@ -410,6 +488,10 @@ const tierAudit = await page.evaluate(() => {
 })
 console.log('merge tiers & persistence audit:', JSON.stringify(tierAudit))
 if (!tierAudit.tapStarted) throw new Error('Tap-select merge failed to start')
+if (tierAudit.mergePoorFail?.ok || !String(tierAudit.mergePoorFail?.reason || '').startsWith('Need ')) {
+  throw new Error('Merge insufficient coins check failed: ' + JSON.stringify(tierAudit.mergePoorFail))
+}
+if (!(tierAudit.merge1Charged >= 100)) throw new Error('Merge I did not deduct coins: ' + tierAudit.merge1Charged)
 if (tierAudit.spotsAfter1 !== tierAudit.spotsBefore - 1) throw new Error('Merge did not free source slot!')
 if (!tierAudit.merge1.ok || tierAudit.merge1.tier !== 1) throw new Error('Merge I failed')
 if (!tierAudit.merge2.ok || tierAudit.merge2.tier !== 2) throw new Error('Merge II failed')
@@ -471,6 +553,7 @@ await shot('upgrade-screen.png')
 // Verify x1/x10/MAX cap at Lv25
 const capAudit = await page.evaluate(() => {
   const g = window.__game
+  g.coins = 5000000
   g.weaponLevels.ballista = 1
   const b1 = g.buyWeaponUpgrade('ballista', 1)
   const lv1 = g.weaponLevel('ballista')
@@ -497,6 +580,7 @@ await page.evaluate(() => {
   g.weaponLevels.cannon = 13
   g.weaponLevels.ballista = 13
   for (const t of [...g.turrets]) { g.selectTurret(t); g.removeTurret() }
+  g.coins = 50000
   g.maxSpots = 12
   g.runTypeCapBonus.cannon = 4; g.runTypeCapBonus.frost = 4; g.runTypeCapBonus.flamer = 4; g.runTypeCapBonus.blowdart = 4
   const comboIds = ['frost', 'cannon', 'flamer', 'blowdart', 'cannon', 'frost', 'flamer', 'blowdart']
@@ -1098,6 +1182,7 @@ await page.evaluate(() => {
   const g = window.__game
   delete g.save.raidFailStreak?.['twin-bastion']
   g.startRun('twin-bastion')
+  g.coins = 5000
   // Place turrets near West & East wings
   g.maxSpots = 6
   let placed = 0
@@ -1151,6 +1236,77 @@ if (twoTowerAudit.westEdges <= 0 || twoTowerAudit.eastEdges <= 0) {
 await page.waitForTimeout(300)
 await shot('two-tower.png')
 
+// Polish15: Verify Revive = Restart Wave (snapshot HP + coins restored, enemies cleared, same raid restarted, turrets kept) + Build-phase continuous idle animation
+
+// Polish15 VFX showcase: frost/tesla/flamer/mortar firing in battle
+await page.evaluate(() => {
+  const g = window.__game
+  g.startRun('boot-hill'); g.wave = 8; g.coins = 9999; g.maxSpots = 12
+  const want = ['frost','tesla','flamer','mortar','rail','quake']
+  for (const id of want) {
+    outer: for (let y = 500; y < g.worldH - 300; y += 70) {
+      for (let x = 110; x < g.worldW - 110; x += 70) {
+        if (g.placementValid(x, y)) { g.selectedWeapon = id; if (g.tryPlace(x, y)) break outer }
+      }
+    }
+  }
+  g.selectedWeapon = null; g.speed = 3; g.startWave()
+})
+await page.waitForTimeout(7000); await shot('vfx-frost-tesla.png')
+await page.waitForTimeout(5000); await shot('vfx-flame-mortar.png')
+await page.waitForTimeout(5000); await shot('vfx-rail-quake.png')
+
+const reviveAndIdleAudit = await page.evaluate(async () => {
+  const g = window.__game
+  g.startRun('boot-hill')
+  for (let y = 420; y < 900 && g.turrets.length < 2; y += 80) {
+    for (let x = 140; x < g.worldW - 140 && g.turrets.length < 2; x += 80) {
+      if (g.placementValid(x, y)) {
+        g.selectedWeapon = 'ballista'
+        g.tryPlace(x, y)
+      }
+    }
+  }
+  const idleBefore = g.turrets[0]?.idleTime || 0
+  g.updateTurrets(0.25)
+  const idleAfter = g.turrets[0]?.idleTime || 0
+
+  g.health = 78
+  g.coins = 145
+  g.save.gems = 50
+  g.startWave()
+  const snap = { ...g.waveStartSnapshot }
+  g.coins += 65
+  g.health = 1
+  const fakeLeaker = { dead: false, x: 540, y: 1700, def: { behavior: 'normal', leakDmg: 5 }, leakOverride: 5, sprite: null }
+  g.leakEnemy(fakeLeaker, 0)
+  const modalText = document.querySelector('.gd-revive-modal')?.textContent || ''
+  const revived = g.reviveWithGems()
+  return {
+    idleAdvanced: idleAfter > idleBefore,
+    snapWave: snap.wave,
+    snapHp: snap.health,
+    snapCoins: snap.coins,
+    modalHasRestartLabel: modalText.includes('Revive: restart Raid 1'),
+    revived,
+    afterWave: g.wave,
+    afterHp: g.health,
+    afterCoins: Math.floor(g.coins),
+    afterEnemies: g.enemies.length,
+    afterTurrets: g.turrets.length,
+    reviveUsed: g.reviveUsed,
+  }
+})
+console.log('polish15 revive & idle audit:', JSON.stringify(reviveAndIdleAudit))
+if (!reviveAndIdleAudit.idleAdvanced) throw new Error('Build-phase idle animation did not advance')
+if (!reviveAndIdleAudit.modalHasRestartLabel || !reviveAndIdleAudit.revived) {
+  throw new Error('Revive modal label or gem revive failed: ' + JSON.stringify(reviveAndIdleAudit))
+}
+if (reviveAndIdleAudit.afterWave !== 1 || reviveAndIdleAudit.afterHp !== 78 || reviveAndIdleAudit.afterCoins !== 145 || reviveAndIdleAudit.afterEnemies !== 0 || reviveAndIdleAudit.afterTurrets < 2 || !reviveAndIdleAudit.reviveUsed) {
+  throw new Error('Revive did not cleanly restart Raid 1 with snapshot HP/coins: ' + JSON.stringify(reviveAndIdleAudit))
+}
+
+await page.evaluate(() => { const g=window.__game; g.ui.showReviveOffer(78, g.wave, { gemCost: 12 }) }); await page.waitForTimeout(400); await shot('revive-dialog.png')
 console.log('page errors:', errors.length ? errors : 'none')
 await browser.close()
 if (server) server.close()

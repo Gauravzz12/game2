@@ -6,7 +6,7 @@ import { getWeaponIconDataUrl } from '../art/textures.js';
 import {
   isRealmUnlocked, realmUnlockStatus, ENEMY_GUIDE, ELITE_MODS, WEAPONS, weaponRole,
   goblinStyleFor, nextMetaUnlock, MAX_WEAPON_LEVEL, streakTierFor, achievementStatus,
-  weaponCounterHint,
+  weaponCounterHint, placementCost,
 } from '../data/gameData.js';
 
 const BUILD_STATES = new Set(['build', 'building', 'prep', 'prepare', 'idle', 'placement', 'ready']);
@@ -879,12 +879,12 @@ export class UI {
 
         <div class="gd-aim-bar" data-ref="aimBar" hidden>
           <span class="gd-aim-bar-label" data-ref="aimBarLabel">AIM</span>
-          <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="-1" aria-label="Rotate aim left">◀</button>
-          <button type="button" class="gd-aim-btn" data-act="turret-rotate" data-id="1" aria-label="Rotate aim right">▶</button>
-          <button type="button" class="gd-aim-btn gd-aim-flip" data-act="turret-flip" title="Flip 180°" aria-label="Flip aim 180 degrees">⇄</button>
-          <button type="button" class="gd-aim-btn gd-aim-snap" data-act="turret-snap" title="Snap to road" aria-label="Snap aim to lane">◎</button>
+          <button type="button" class="gd-aim-btn gd-aim-rot" data-act="turret-rotate" data-id="-1" aria-label="Rotate aim left">◀</button>
+          <button type="button" class="gd-aim-btn gd-aim-rot" data-act="turret-rotate" data-id="1" aria-label="Rotate aim right">▶</button>
+          <button type="button" class="gd-aim-btn gd-aim-rot gd-aim-flip" data-act="turret-flip" title="Flip 180°" aria-label="Flip aim 180 degrees">⇄</button>
+          <button type="button" class="gd-aim-btn gd-aim-rot gd-aim-snap" data-act="turret-snap" title="Snap to road" aria-label="Snap aim to lane">◎</button>
           <button type="button" class="gd-aim-btn gd-aim-confirm" data-act="weapon-confirm" data-ref="aimConfirm" hidden aria-label="Confirm placement">✓ PLACE</button>
-          <button type="button" class="gd-aim-btn gd-aim-cancel" data-act="weapon-cancel" aria-label="Cancel placement">✕</button>
+          <button type="button" class="gd-aim-btn gd-aim-cancel" data-act="weapon-cancel" data-ref="aimCancel" aria-label="Cancel placement">✕ CANCEL</button>
         </div>
 
         <div class="gd-turret-panel" data-ref="turretPanel" hidden></div>
@@ -1735,7 +1735,7 @@ export class UI {
 
   showHowTo() {
     const loop = [
-      ['1. PLACE FREE & DRAG-MERGE', 'Place unlocked weapons FREE on mesas. At Lv 5+, drag a weapon onto the SAME weapon (or tap MERGE) to fuse it into Tier I → II → III (max 3), freeing a slot and evolving its model & attack pattern.'],
+      ['1. PLACE, MOVE & DRAG-MERGE', 'Spend coins to place unlocked weapons on mesas (each extra copy of the same weapon costs +20% more). Moving an owned turret is free; selling refunds 70%. At Lv 5+, drag a weapon onto the SAME weapon (or tap MERGE) with coins to fuse it into Tier I → II → III (max 3), freeing a slot and evolving its model & attack pattern.'],
       ['2. UPGRADE LV 1–25 & LV 13 UNIQUE', 'Spend kill & raid coins in UPGRADE between raids (×1 / ×10 / MAX). Mastery milestones trigger every 5 levels, and Lv 13 unlocks each weapon’s periodic Unique Attack.'],
       ['3. COMBOS & ACTIVE SKILLS', 'Frozen/Chilled + Blast deals +50% SHATTER damage. Burning + Venom/Acid triggers a TOXIC BLAST AoE. Grave Missile has a fixed 35s cooldown by default — unlock Missile Reload (Meta Shop or Draft Relic) for kill-charged cooldown.'],
       ['4. DRAFTS, STREAKS & EVENTS', 'Clearing each raid grants +1 spot and a 1-of-3 Draft (FREE +1/+3 weapon levels, new weapons, relics, cursed pacts). Killstreaks award bonus coins and every 3 raids offers an optional Event.'],
@@ -2370,21 +2370,22 @@ export class UI {
     this.hideTurretPanel();
     const gemCost = Math.max(1, Math.floor(Number(opts?.gemCost) || 12));
     const gems = Math.max(0, Math.floor(Number(opts?.gems ?? this._save?.gems) || 0));
+    const snapHp = Math.max(1, Math.round(Number(opts?.startHealth ?? heal) || 1));
     this._showScreen('revive', 'gd-screen-dim', `
       <div class="gd-panel gd-revive-modal">
         <div class="gd-revive-crest gd-modal-head">
           <h2 class="gd-report-title">KEEP BREACHED!</h2>
-          <p class="gd-report-sub">Raid ${fmt(wave)} · One-time Last Stand</p>
+          <p class="gd-report-sub">Raid ${fmt(wave)} · One-time Revive</p>
         </div>
         <div class="gd-modal-body">
-          <p class="gd-revive-desc">Restore <strong>${fmt(heal)} Keep HP</strong> and freeze the entire horde for 2.6 seconds.</p>
+          <p class="gd-revive-desc">Restart <strong>Raid ${fmt(wave)}</strong> from the beginning with your wave-start <strong>${fmt(snapHp)} Keep HP</strong> and wave-start coins restored. All placed weapons &amp; upgrades are kept.</p>
         </div>
         <div class="gd-modal-footer gd-revive-actions">
           <button type="button" class="gd-btn gd-btn-ad-double" data-act="revive-ad">
-            <span class="gd-ad-badge">AD</span> REVIVE (+${fmt(heal)} HP)
+            <span class="gd-ad-badge">AD</span> Revive: restart Raid ${fmt(wave)}
           </button>
           <button type="button" class="gd-btn gd-btn-gem" data-act="revive-gems" ${gems < gemCost ? 'disabled' : ''}>
-            ${gemSvg(14)} REVIVE (${fmt(gemCost)} GEMS)
+            ${gemSvg(14)} Revive: restart Raid ${fmt(wave)} (${fmt(gemCost)} GEMS)
           </button>
           <button type="button" class="gd-btn gd-btn-small" data-act="revive-decline">End Run</button>
         </div>
@@ -2777,13 +2778,11 @@ export class UI {
       const mTier = Math.floor(lv / 5);
       const keyIdx = !locked ? unlockedIdx++ : -1;
       const counterHint = !locked ? weaponCounterHint(w) : '';
+      const price = trap ? (Number(w.cost) || 0) : placementCost(w, count);
       const tip = locked
         ? `${w.name || w.id} — Locked (${gate?.lockReasons?.join(' + ') || lockLabel})`
-        : [w.name, `Lv ${lv}/${MAX_WEAPON_LEVEL}`, counterHint, w.desc].filter(Boolean).join(' — ');
+        : [w.name, `${price}c`, `Lv ${lv}/${MAX_WEAPON_LEVEL}`, counterHint, w.desc].filter(Boolean).join(' — ');
       const shortName = WEAPON_SHORT[w.id] || w.shortName || w.name || w.id;
-      const shortCounterMap = { 'Anti-Air': 'AIR', 'Unburrow': 'DIG', 'vs Shield': 'SHD', 'vs Ghost': 'GHT' };
-      const rawCounter = counterHint ? counterHint.split('·')[0].trim() : '';
-      const shortCounter = shortCounterMap[rawCounter] || '';
       const cls = [
         'gd-weapon',
         trap ? 'gd-weapon-trap' : '',
@@ -2793,8 +2792,8 @@ export class UI {
       ].filter(Boolean).join(' ');
       return `
         <button type="button" class="${cls}"
-          data-act="weapon" data-id="${esc(w.id)}" data-cost="${Number(w.cost) || 0}" data-locked="${locked ? '1' : '0'}"
-          title="${esc(tip)}" aria-label="${esc(w.name || w.id)}, ${locked ? esc(lockLabel) : `Lv ${lv}, free placement`}">
+          data-act="weapon" data-id="${esc(w.id)}" data-cost="${price}" data-locked="${locked ? '1' : '0'}"
+          title="${esc(tip)}" aria-label="${esc(w.name || w.id)}, ${locked ? esc(lockLabel) : `Lv ${lv}, ${price} coins`}">
           ${!locked && keyIdx >= 0 && keyIdx < 8 ? `<span class="gd-weapon-key">${keyIdx + 1}</span>` : ''}
           ${locked ? `<span class="gd-weapon-lock-ico">${lockSvg(10)}</span>` : ''}
           ${native ? '<span class="gd-weapon-realm">MAP</span>' : ''}
@@ -2803,7 +2802,7 @@ export class UI {
           <span class="gd-weapon-name">${esc(shortName)}</span>
           ${locked
             ? `<span class="gd-weapon-cost gd-weapon-gate">${esc(lockLabel)}</span>`
-            : `<span class="gd-weapon-cost gd-weapon-free">Lv${lv}${mTier > 0 ? '★' : ''}${shortCounter ? ` · ${esc(shortCounter)}` : ''}</span>`}
+            : `<span class="gd-weapon-cost gd-weapon-price" data-price-for="${esc(w.id)}">${coinSvg(9)}${fmt(price)}</span>`}
         </button>`;
     }).join('');
     this.updateHotbar(this._coins, this._selectedId, this._counts, this._caps, spots);
@@ -2844,9 +2843,20 @@ export class UI {
     if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
-  setPendingAim(on) {
+  setPendingAim(on, opts = {}) {
     this._pendingAim = !!on;
+    this._pendingOpts = on ? { mode: opts.mode || 'place', cost: opts.cost ?? null, canAim: opts.canAim !== false } : null;
     this._syncAimBar();
+  }
+
+  shakeHotbarWeapon(id) {
+    if (!this.el?.hotbar || !id) return;
+    const btn = this.el.hotbar.querySelector(`[data-id="${CSS.escape(String(id))}"]`);
+    if (!btn) return;
+    btn.classList.remove('gd-shake');
+    void btn.offsetWidth;
+    btn.classList.add('gd-shake');
+    setTimeout(() => btn.classList.remove('gd-shake'), 360);
   }
 
   // Placing mode: dock collapses to a slim translucent bar so the bottom
@@ -2863,7 +2873,7 @@ export class UI {
   }
 
   // Float confirm/aim controls near the ghost (above the finger), clamped
-  // inside the viewport, instead of a fixed bar covering the bottom map.
+  // inside the viewport, always reachable even for bottom turrets.
   positionAimBar(clientX, clientY) {
     const bar = this.el.aimBar;
     if (!bar || bar.hidden) return;
@@ -2871,12 +2881,14 @@ export class UI {
     const h = bar.offsetHeight || 46;
     const vw = window.innerWidth || 390;
     const vh = window.innerHeight || 844;
-    const x = Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, clientX));
-    // When turret/ghost is in the bottom ~44%, lift well above so turret & dial stay exposed.
-    const isBottom = clientY >= vh * 0.56;
-    let y = isBottom ? clientY - 104 : clientY - 68;
-    if (y < h + 68) y = clientY + 72;
-    y = Math.max(h / 2 + 64, Math.min(vh - h / 2 - 58, y));
+    const cx = Number.isFinite(clientX) ? clientX : vw / 2;
+    const cy = Number.isFinite(clientY) ? clientY : vh * 0.45;
+    const x = Math.max(w / 2 + 6, Math.min(vw - w / 2 - 6, cx));
+    // When turret/ghost is in the bottom ~44%, lift well above so turret, dial & buttons stay exposed above dock.
+    const isBottom = cy >= vh * 0.54;
+    let y = isBottom ? cy - 110 : cy - 70;
+    if (y < h / 2 + 72) y = cy + 74;
+    y = Math.max(h / 2 + 72, Math.min(vh - h / 2 - 96, y));
     bar.style.left = `${Math.round(x)}px`;
     bar.style.top = `${Math.round(y)}px`;
     bar.style.right = 'auto';
@@ -2891,27 +2903,51 @@ export class UI {
       ? this._weapons.find((w) => String(w.id) === String(this._selectedId))
       : null;
     const mode = selW ? String(selW.aimMode || (isTrapWeapon(selW) ? 'trap' : '')).toLowerCase() : '';
-    const canAim = !!selW && !isTrapWeapon(selW) && (mode === 'fixed' || mode === 'sweep');
+    const canAimSel = !!selW && !isTrapWeapon(selW) && (mode === 'fixed' || mode === 'sweep');
     const pending = !!this._pendingAim && inBuild;
-    const show = !!(inBuild && (canAim || pending));
+    const pOpts = this._pendingOpts || {};
+    const isMove = pending && pOpts.mode === 'move';
+    const allowRot = pending ? (pOpts.canAim !== false) : canAimSel;
+    const show = !!(inBuild && (canAimSel || pending));
     this.el.aimBar.hidden = !show;
     this.el.aimBar.classList.toggle('gd-aim-confirming', pending);
-    if (this.el.aimConfirm) this.el.aimConfirm.hidden = !pending;
-    if (this.el.aimBarLabel) this._setText(this.el.aimBarLabel, pending ? 'ROTATE' : 'AIM');
+    this.el.aimBar.classList.toggle('gd-aim-no-rot', !allowRot);
+    if (this.el.aimConfirm) {
+      this.el.aimConfirm.hidden = !pending;
+      if (pending) {
+        const placeLbl = isMove
+          ? '✓ PLACE'
+          : (pOpts.cost != null ? `✓ PLACE · ${fmt(pOpts.cost)}c` : '✓ PLACE');
+        this._setText(this.el.aimConfirm, placeLbl);
+      }
+    }
+    if (this.el.aimBarLabel) {
+      this._setText(this.el.aimBarLabel, isMove ? 'MOVE' : (pending ? 'AIM' : 'AIM'));
+    }
     this.el.hud.classList.toggle('gd-aim-open', show);
   }
 
   _refreshHotbarAfford() {
     for (const btn of this.el.hotbar.children) {
       const id = btn.dataset.id;
+      const locked = btn.dataset.locked === '1';
       const cap = this._caps?.[id];
       const count = this._counts?.[id] || 0;
       const capped = Number.isFinite(cap) && count >= cap;
+      const w = this._weapons.find((x) => String(x.id) === String(id));
+      const trap = w ? isTrapWeapon(w) : false;
+      const price = (!locked && w) ? (trap ? (Number(w.cost) || 0) : placementCost(w, count)) : Number(btn.dataset.cost) || 0;
+      btn.dataset.cost = String(price);
+      const unaffordable = !locked && !trap && price > Math.floor(this._coins || 0);
       btn.classList.toggle('gd-selected', id === String(this._selectedId));
-      btn.classList.toggle('gd-unaffordable', false); // placement is free
+      btn.classList.toggle('gd-unaffordable', unaffordable);
       btn.classList.toggle('gd-capped', capped);
       const capEl = btn.querySelector('.gd-weapon-cap');
       if (capEl && Number.isFinite(cap)) this._setText(capEl, `${count}/${cap}`);
+      const priceEl = btn.querySelector('.gd-weapon-price');
+      if (priceEl && !locked) {
+        priceEl.innerHTML = `${coinSvg(9)}${fmt(price)}`;
+      }
     }
   }
 
@@ -3071,7 +3107,7 @@ export class UI {
           MOVE<span class="gd-turret-btn-sub">FREE</span>
         </button>
         <button type="button" class="gd-turret-remove" data-act="turret-remove">
-          REMOVE<span class="gd-turret-btn-sub">FREE</span>
+          REMOVE<span class="gd-turret-btn-sub">+${fmt(t.sellRefund ?? 0)}c</span>
         </button>
       </div>`;
     this.el.turretPanel.classList.toggle('gd-turret-panel-top', !!t.anchorTop);

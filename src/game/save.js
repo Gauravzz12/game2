@@ -74,6 +74,7 @@ function mergeSave(parsed) {
         y: Number(x.y) || 0,
         angle: Number(x.angle) || 0,
         mergeTier: Math.max(0, Math.min(3, Math.floor(Number(x.mergeTier) || 0))),
+        ...(Number.isFinite(Number(x.paidCost)) && Number(x.paidCost) > 0 ? { paidCost: Math.round(Number(x.paidCost)) } : {}),
       }))
     }
   }
@@ -225,7 +226,7 @@ export function loadActiveRun() {
     const raw = localStorage.getItem(RUN_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object' || ![1, 2, 3, 4].includes(parsed.v) || !parsed.mapId) return null
+    if (!parsed || typeof parsed !== 'object' || ![1, 2, 3, 4, 5].includes(parsed.v) || !parsed.mapId) return null
     return parsed
   } catch {
     return null
@@ -234,7 +235,7 @@ export function loadActiveRun() {
 
 export function saveActiveRun(runState) {
   try {
-    if (!runState || typeof runState !== 'object' || ![1, 2, 3, 4].includes(runState.v) || !runState.mapId) return
+    if (!runState || typeof runState !== 'object' || ![1, 2, 3, 4, 5].includes(runState.v) || !runState.mapId) return
     localStorage.setItem(RUN_KEY, JSON.stringify(runState))
   } catch { /* private mode */ }
 }

@@ -8,6 +8,7 @@ import {
   WORLD_P, orientMap, buildSplineRoute, CHANNEL_BASE_W,
   wavePlan, raidPhaseAt, turretStats, ECONOMY, MAX_WEAPON_LEVEL,
   MAX_MERGE_TIER, MERGE_MIN_LEVEL, canMergeTurrets,
+  placementCost, mergeCost,
   UNIQUE_ATTACK_LEVEL, weaponUniqueAttack, ELEMENTAL_COMBOS, ABILITY_KILL_CHARGE,
   weaponUpgradeCost, weaponMetaUnlocked, weaponsUnlockingAtWave,
   ELITE_MODS, RUN_CONFIG, RELICS, WEAPON_EVOLUTIONS, WEAPON_EVOLUTIONS_T2,
@@ -187,6 +188,8 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
   let totalMerges = 0;
   let totalUniques = 0;
   let totalCombos = 0;
+  const raidEcon = []; // per-raid { raid, startCoins, earned, spentPlace, spentUpg, spentMerge, endCoins }
+  let curEcon = null;
 
   const spotCoords = findGoodSpots(g, RUN_CONFIG.maxSpotsCap);
   const turrets = [];
@@ -195,7 +198,6 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
 
   function mergeTurretsSim() {
     if (idle) return;
-    // Bot merges whenever spots are full (or 2+ of same Lv5+ weapon exist and we can refill the freed slot!)
     let merged = true;
     while (merged) {
       merged = false;
@@ -204,7 +206,6 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
         const wid = tgt.weapon.id;
         if ((weaponLevels[wid] || 1) < MERGE_MIN_LEVEL) continue;
         if ((tgt.mergeTier || 0) >= MAX_MERGE_TIER) continue;
-        // Find another same-type turret (prefer lower mergeTier as source)
         let srcIdx = -1;
         for (let j = turrets.length - 1; j >= 0; j--) {
           if (j === i) continue;
@@ -213,6 +214,10 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
         }
         if (srcIdx >= 0) {
           const check = canMergeTurrets(turrets[srcIdx], tgt, weaponLevels);
+          const mCost = mergeCost(tgt.weapon, check.nextTier);
+          if (coins < mCost) continue;
+          coins -= mCost;
+          if (curEcon) curEcon.spentMerge += mCost;
           tgt.mergeTier = check.nextTier;
           turrets.splice(srcIdx, 1);
           totalMerges++;
@@ -225,7 +230,6 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
 
   function fillTurrets() {
     if (idle) return;
-    // Prefer strong AoE / control / high-level owned weapons up to maxSpots
     const counts = {};
     for (const t of turrets) counts[t.weapon.id] = (counts[t.weapon.id] || 0) + 1;
     const priority = [...runWeapons].sort((a, b) => {
@@ -237,17 +241,24 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
     });
     while (turrets.length < maxSpots && turrets.length < spotCoords.length) {
       let pickedW = null;
+      let pickedCost = 0;
       for (const wid of priority) {
         const w = WEAPONS.find((x) => x.id === wid);
         const cap = (w?.maxPlaced || 3) + (typeCapBonus[wid] || 0);
-        if ((counts[wid] || 0) < cap) { pickedW = w; break; }
+        const cnt = counts[wid] || 0;
+        if (cnt >= cap) continue;
+        const c = placementCost(w, cnt);
+        if (coins >= c) { pickedW = w; pickedCost = c; break; }
       }
       if (!pickedW) break;
+      coins -= pickedCost;
+      if (curEcon) curEcon.spentPlace += pickedCost;
       const usedSpots = new Set(turrets.map((t) => `${t.x},${t.y}`));
       const pos = spotCoords.find((p) => !usedSpots.has(`${p.x},${p.y}`)) || spotCoords[turrets.length % spotCoords.length];
       turrets.push({
         weapon: pickedW,
         mergeTier: 0,
+        paidCost: pickedCost,
         x: pos.x,
         y: pos.y,
         cd: rng() * 0.25,
@@ -270,6 +281,7 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
   let deathRaid = maxRaid + 1;
 
   for (let raid = 1; raid <= maxRaid; raid++) {
+    curEcon = { raid, startCoins: Math.round(coins), earned: 0, spentPlace: 0, spentUpg: 0, spentMerge: 0, endCoins: 0 };
     const freezeBuild = noImproveAfterR1;
     // Between raids: repair Keep if below 70% HP, then buy coin weapon upgrades (Lv1..25)
     if (!idle && !freezeBuild) {
@@ -307,6 +319,7 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
         }
         if (!bestW) break;
         coins -= bestCost;
+        curEcon.spentUpg += bestCost;
         weaponLevels[bestW.id] = (weaponLevels[bestW.id] || 1) + 1;
         totalCoinUpgrades++;
       }
@@ -321,6 +334,7 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
         fillTurrets();
       }
     }
+    const coinsBeforeWave = coins;
 
     const plan = wavePlan(baseMap, raid);
     const maxAlive = RUN_CONFIG.maxAliveEnemies;
@@ -772,6 +786,11 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
         if (p.heal) health = Math.min(maxHealth, health + p.heal);
       }
     }
+    if (curEcon) {
+      curEcon.earned = Math.round(Math.max(0, coins - coinsBeforeWave));
+      curEcon.endCoins = Math.round(coins);
+      raidEcon.push(curEcon);
+    }
   }
 
   const maxLvReached = Math.max(1, ...Object.values(weaponLevels));
@@ -791,6 +810,7 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
     totalUniques,
     totalCombos,
     maxLvReached,
+    raidEcon,
   };
 }
 
@@ -850,4 +870,15 @@ for (const prof of PROFILES) {
   console.log(
     `${prof.name.padEnd(24)} | deathRaid=${avgDeath.toFixed(2)} [${minDeath}..${maxDeath}] | R1=${String(r1Clear).padStart(3)}% R2=${String(r2Clear).padStart(3)}% (R2leak=${String(avgR2Leaks).padStart(3)}) | R1peak=${String(avgPeak).padStart(4)} | upgs=${avgUpgs} merges=${avgMerges} maxLv=${avgMaxLv} | fangs=${avgFangs}`
   );
+  if (prof.name === 'Fresh meta (with upg)') {
+    console.log('--- Fresh Economy Per-Raid Avg (coins earned / spent) ---');
+    for (let r = 1; r <= 8; r++) {
+      const entries = runs.map((x) => x.raidEcon?.find((e) => e.raid === r)).filter(Boolean);
+      if (!entries.length) continue;
+      const avg = (fn) => Math.round(entries.reduce((a, e) => a + fn(e), 0) / entries.length);
+      console.log(
+        `  Raid ${r} (n=${String(entries.length).padStart(2)}): start=${String(avg(e => e.startCoins)).padStart(4)}c | spent: place=${String(avg(e => e.spentPlace)).padStart(3)}c upg=${String(avg(e => e.spentUpg)).padStart(4)}c merge=${String(avg(e => e.spentMerge)).padStart(3)}c | earned=${String(avg(e => e.earned)).padStart(4)}c | end=${String(avg(e => e.endCoins)).padStart(4)}c`
+      );
+    }
+  }
 }

@@ -1046,7 +1046,7 @@ export const MAPS = [
     skullBonus: 1.0,
     desc: 'Twin gates merge into a flood basin, split wide around twin graveyard islands, then compress into a last-stand funnel.',
     waves: 10,
-    startCoins: 55,
+    startCoins: 200,
     health: 100,
     unlockAfter: null,
     unlockRule: null,
@@ -1070,7 +1070,7 @@ export const MAPS = [
     skullBonus: 1.05,
     desc: 'Two top mouths and an east ambush trench wrap a braided maelstrom around the central Keep before surging up the south funnel.',
     waves: 10,
-    startCoins: 70,
+    startCoins: 215,
     health: 100,
     unlockAfter: null,
     unlockRule: null,
@@ -1095,7 +1095,7 @@ export const MAPS = [
     skullBonus: 1.1,
     desc: 'Caldera mouth and a west fissure feed a 3-way magma delta into twin staggered geyser basins and a final obsidian fork.',
     waves: 10,
-    startCoins: 75,
+    startCoins: 220,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 4, skullsSpent: 80 },
@@ -1121,7 +1121,7 @@ export const MAPS = [
     skullBonus: 1.2,
     desc: 'Opposing side pincer gates crash into an X-crossroads flood basin, split wide around the central vault, and funnel to the Keep.',
     waves: 10,
-    startCoins: 80,
+    startCoins: 225,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 6, skullsSpent: 120 },
@@ -1146,7 +1146,7 @@ export const MAPS = [
     skullBonus: 1.3,
     desc: 'Three wide armada mouths compress into the Bow Choke, split around the massive Hull Island, and slam through the Stern Choke.',
     waves: 10,
-    startCoins: 55,
+    startCoins: 215,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 8, skullsSpent: 220 },
@@ -1168,7 +1168,7 @@ export const MAPS = [
     skullBonus: 1.4,
     desc: 'Long glacial switchbacks split around an ice bluff while an east avalanche gate dumps fresh surges onto the mid-shelf.',
     waves: 10,
-    startCoins: 90,
+    startCoins: 235,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 10, skullsSpent: 350 },
@@ -1193,7 +1193,7 @@ export const MAPS = [
     skullBonus: 1.55,
     desc: 'An inward temple spiral joined by a southeast jungle ambush gate — every ring tightens around the central Keep.',
     waves: 10,
-    startCoins: 95,
+    startCoins: 240,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 12, skullsSpent: 520 },
@@ -1214,7 +1214,7 @@ export const MAPS = [
     skullBonus: 1.65,
     desc: 'A sweeping serpent S-canyon with a Sun Mesa split and flanking east/west dune gates funneling into the Keep.',
     waves: 10,
-    startCoins: 100,
+    startCoins: 245,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 14, skullsSpent: 750 },
@@ -1238,7 +1238,7 @@ export const MAPS = [
     skullBonus: 1.8,
     desc: 'Wide amphitheater cloisters flood the south nave, sweep back up the inner terraces, then plunge straight down the belfry funnel.',
     waves: 10,
-    startCoins: 105,
+    startCoins: 255,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 16, skullsSpent: 1050 },
@@ -1263,7 +1263,7 @@ export const MAPS = [
     skullBonus: 2,
     desc: 'Four gates — twin upper horns and twin side rifts — slam into the central crossroads before racing down the lower figure-8 to the Throne.',
     waves: 10,
-    startCoins: 115,
+    startCoins: 265,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 20, skullsSpent: 1500 },
@@ -1292,7 +1292,7 @@ export const MAPS = [
     skullBonus: 1.1,
     desc: 'Sandy emerald islands rise from deep harbor channels bridged by timber planks. Place defenses on the islands and shell the flooded straits.',
     waves: 10,
-    startCoins: 70,
+    startCoins: 215,
     health: 100,
     unlockAfter: null,
     unlockRule: null,
@@ -1322,7 +1322,7 @@ export const MAPS = [
     skullBonus: 1.15,
     desc: 'Dense pine-and-oak tree walls frame open grassy forest clearings around a winding dark-earth trail.',
     waves: 10,
-    startCoins: 75,
+    startCoins: 220,
     health: 100,
     unlockAfter: null,
     unlockRule: null,
@@ -1351,7 +1351,7 @@ export const MAPS = [
     skullBonus: 1.35,
     desc: 'Hold the raised terracotta rooftops above dark cobblestone avenues as the horde floods the city plaza.',
     waves: 10,
-    startCoins: 85,
+    startCoins: 230,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 4, skullsSpent: 80 },
@@ -1381,7 +1381,7 @@ export const MAPS = [
     skullBonus: 1.45,
     desc: 'Snow-capped ice floes drift between fractured frozen lake channels. Anchor turrets on the floes before the horde crosses the ice.',
     waves: 10,
-    startCoins: 90,
+    startCoins: 235,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 6, skullsSpent: 120 },
@@ -1412,7 +1412,7 @@ export const MAPS = [
     skullBonus: 1.5,
     desc: '2 KEEPS: The horde splits at the central plaza toward BOTH West & East Keeps. Defend both — if either falls, the run ends.',
     waves: 10,
-    startCoins: 95,
+    startCoins: 245,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 5, skullsSpent: 100 },
@@ -1438,7 +1438,7 @@ export const MAPS = [
     skullBonus: 1.75,
     desc: '2 KEEPS: Magma rivers fork around an obsidian core straight into West & East Keeps. Balance defenses on both flanks.',
     waves: 10,
-    startCoins: 105,
+    startCoins: 260,
     health: 100,
     unlockAfter: null,
     unlockRule: { bestRaid: 7, skullsSpent: 200 },
@@ -1513,7 +1513,7 @@ export const WEAPONS = [
   // Raid 1 Starter (unlockWave: 0) — Ballista ONLY at fresh start
   {
     id: 'ballista', name: 'Ballista', shortName: 'Ballista', kind: 'stream', aimMode: 'fixed',
-    biome: 'graveyard', biomeNative: false, cost: 25, maxPlaced: 4, unlockWave: 0,
+    biome: 'graveyard', biomeNative: false, cost: 50, maxPlaced: 4, unlockWave: 0,
     range: 340, damage: 6, rate: 4, arc: 62, sweep: 0, projSpeed: 980,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 2,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1523,7 +1523,7 @@ export const WEAPONS = [
   // Clear Raid 1 (unlockWave: 1)
   {
     id: 'cannon', name: 'Siege Cannon', shortName: 'Cannon', kind: 'shell', aimMode: 'fixed',
-    biome: 'graveyard', biomeNative: false, cost: 60, maxPlaced: 3, unlockWave: 1,
+    biome: 'graveyard', biomeNative: false, cost: 90, maxPlaced: 3, unlockWave: 1,
     range: 370, damage: 27, rate: 0.55, arc: 62, sweep: 0, projSpeed: 660,
     aoe: 90, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1534,7 +1534,7 @@ export const WEAPONS = [
   // Clear Raid 2 (unlockWave: 2)
   {
     id: 'frost', name: 'Frost Spire', shortName: 'Frost', kind: 'frost', aimMode: 'aura',
-    biome: 'tundra', biomeNative: false, cost: 55, maxPlaced: 3, unlockWave: 2,
+    biome: 'tundra', biomeNative: false, cost: 110, maxPlaced: 3, unlockWave: 2,
     range: 255, damage: 3, rate: 1.6, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 255, slow: 0.45, slowDur: 2.2, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1543,7 +1543,7 @@ export const WEAPONS = [
   },
   {
     id: 'gatling', name: 'Rotary Repeater', shortName: 'Repeater', kind: 'gatling', aimMode: 'sweep',
-    biome: null, biomeNative: false, cost: 75, maxPlaced: 3, unlockWave: 2,
+    biome: null, biomeNative: false, cost: 135, maxPlaced: 3, unlockWave: 2,
     range: 315, damage: 4.2, rate: 7.5, arc: 72, sweep: 58, projSpeed: 1120,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 1,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1552,7 +1552,7 @@ export const WEAPONS = [
   },
   {
     id: 'harpoon', name: 'Abyssal Harpoon', shortName: 'Harpoon', kind: 'harpoon', aimMode: 'fixed',
-    biome: 'undersea', biomeNative: true, cost: 65, maxPlaced: 3, unlockWave: 4,
+    biome: 'undersea', biomeNative: true, cost: 145, maxPlaced: 3, unlockWave: 4,
     range: 390, damage: 26, rate: 1.15, arc: 54, sweep: 0, projSpeed: 1020,
     aoe: 0, slow: 0.32, slowDur: 1.8, dot: 0, dotDur: 0, chain: 0, pierce: 5,
     pellets: 0, knockback: 70, stunDur: 0,
@@ -1563,7 +1563,7 @@ export const WEAPONS = [
   // Biome-native & unlockable (18) — each assigned a wave gate (unlockWave 2..7)
   {
     id: 'hydro_jet', name: 'Tidal Sweeper', shortName: 'Hydro Jet', kind: 'hydro', aimMode: 'sweep',
-    biome: 'undersea', biomeNative: true, cost: 80, maxPlaced: 3, unlockWave: 3,
+    biome: 'undersea', biomeNative: true, cost: 150, maxPlaced: 3, unlockWave: 3,
     range: 295, damage: 6.5, rate: 4.2, arc: 68, sweep: 46, projSpeed: 0,
     aoe: 0, slow: 0.35, slowDur: 1.6, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 115, stunDur: 0,
@@ -1572,7 +1572,7 @@ export const WEAPONS = [
   },
   {
     id: 'torpedo', name: 'Depth Torpedo', shortName: 'Torpedo', kind: 'torpedo', aimMode: 'track',
-    biome: 'undersea', biomeNative: true, cost: 95, maxPlaced: 3, unlockWave: 6,
+    biome: 'undersea', biomeNative: true, cost: 230, maxPlaced: 3, unlockWave: 6,
     range: 410, damage: 38, rate: 0.65, arc: 360, sweep: 0, projSpeed: 580,
     aoe: 95, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1581,7 +1581,7 @@ export const WEAPONS = [
   },
   {
     id: 'coral_spire', name: 'Reef Shockspire', shortName: 'Shockspire', kind: 'coral', aimMode: 'aura',
-    biome: 'undersea', biomeNative: false, cost: 85, maxPlaced: 3, unlockWave: 4,
+    biome: 'undersea', biomeNative: false, cost: 165, maxPlaced: 3, unlockWave: 4,
     range: 275, damage: 16, rate: 1.1, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 275, slow: 0, slowDur: 0, dot: 8, dotDur: 2.5, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1590,7 +1590,7 @@ export const WEAPONS = [
   },
   {
     id: 'flamer', name: 'Pyre Thrower', shortName: 'Pyre', kind: 'cone', aimMode: 'sweep',
-    biome: 'volcano', biomeNative: true, cost: 70, maxPlaced: 3, unlockWave: 3,
+    biome: 'volcano', biomeNative: true, cost: 140, maxPlaced: 3, unlockWave: 3,
     range: 275, damage: 4.5, rate: 5, arc: 56, sweep: 44, projSpeed: 0,
     aoe: 0, slow: 0, slowDur: 0, dot: 8, dotDur: 3, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1599,7 +1599,7 @@ export const WEAPONS = [
   },
   {
     id: 'magma', name: 'Magma Lobber', shortName: 'Magma', kind: 'magma', aimMode: 'fixed',
-    biome: 'volcano', biomeNative: true, cost: 105, maxPlaced: 3, unlockWave: 6,
+    biome: 'volcano', biomeNative: true, cost: 250, maxPlaced: 3, unlockWave: 6,
     range: 400, damage: 34, rate: 0.42, arc: 30, sweep: 0, projSpeed: 480,
     aoe: 105, slow: 0, slowDur: 0, dot: 13, dotDur: 4, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1608,7 +1608,7 @@ export const WEAPONS = [
   },
   {
     id: 'mortar', name: 'Stone Mortar', shortName: 'Mortar', kind: 'mortar', aimMode: 'fixed',
-    biome: 'graveyard', biomeNative: false, cost: 95, maxPlaced: 3, unlockWave: 4,
+    biome: 'graveyard', biomeNative: false, cost: 180, maxPlaced: 3, unlockWave: 4,
     range: 430, damage: 44, rate: 0.36, arc: 30, sweep: 0, projSpeed: 470,
     aoe: 116, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1617,7 +1617,7 @@ export const WEAPONS = [
   },
   {
     id: 'tesla', name: 'Tesla Spire', shortName: 'Tesla', kind: 'zap', aimMode: 'aura',
-    biome: null, biomeNative: false, cost: 85, maxPlaced: 3, unlockWave: 3,
+    biome: null, biomeNative: false, cost: 160, maxPlaced: 3, unlockWave: 3,
     range: 305, damage: 9.5, rate: 2.2, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 0, slow: 0.15, slowDur: 0.6, dot: 0, dotDur: 0, chain: 5, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1626,7 +1626,7 @@ export const WEAPONS = [
   },
   {
     id: 'rail', name: 'Widow Rail', shortName: 'Rail', kind: 'sniper', aimMode: 'fixed',
-    biome: 'graveyard', biomeNative: false, cost: 90, maxPlaced: 2, unlockWave: 5,
+    biome: 'graveyard', biomeNative: false, cost: 210, maxPlaced: 2, unlockWave: 5,
     range: 450, damage: 78, rate: 0.42, arc: 18, sweep: 0, projSpeed: 1800,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 8,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1635,7 +1635,7 @@ export const WEAPONS = [
   },
   {
     id: 'flak', name: 'Iron Flak', shortName: 'Flak', kind: 'flak', aimMode: 'track',
-    biome: null, biomeNative: false, cost: 85, maxPlaced: 3, unlockWave: 4,
+    biome: null, biomeNative: false, cost: 160, maxPlaced: 3, unlockWave: 4,
     range: 355, damage: 14, rate: 2.1, arc: 360, sweep: 0, projSpeed: 1120,
     aoe: 58, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1644,7 +1644,7 @@ export const WEAPONS = [
   },
   {
     id: 'blowdart', name: 'Venom Spitter', shortName: 'Venom', kind: 'venom', aimMode: 'fixed',
-    biome: 'jungle', biomeNative: true, cost: 50, maxPlaced: 4, unlockWave: 5,
+    biome: 'jungle', biomeNative: true, cost: 120, maxPlaced: 4, unlockWave: 5,
     range: 325, damage: 3.5, rate: 4.6, arc: 24, sweep: 0, projSpeed: 860,
     aoe: 0, slow: 0, slowDur: 0, dot: 9, dotDur: 4.5, chain: 0, pierce: 1,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1653,7 +1653,7 @@ export const WEAPONS = [
   },
   {
     id: 'acid', name: 'Bile Lobber', shortName: 'Bile', kind: 'acid', aimMode: 'fixed',
-    biome: 'jungle', biomeNative: false, cost: 75, maxPlaced: 3, unlockWave: 5,
+    biome: 'jungle', biomeNative: false, cost: 155, maxPlaced: 3, unlockWave: 5,
     range: 330, damage: 6.5, rate: 0.82, arc: 28, sweep: 0, projSpeed: 580,
     aoe: 90, slow: 0.2, slowDur: 1.6, dot: 12, dotDur: 4, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1662,7 +1662,7 @@ export const WEAPONS = [
   },
   {
     id: 'cryo_lance', name: 'Glacier Lance', shortName: 'Cryo', kind: 'cryo', aimMode: 'fixed',
-    biome: 'tundra', biomeNative: true, cost: 95, maxPlaced: 3, unlockWave: 5,
+    biome: 'tundra', biomeNative: true, cost: 180, maxPlaced: 3, unlockWave: 5,
     range: 390, damage: 36, rate: 0.78, arc: 20, sweep: 0, projSpeed: 1100,
     aoe: 0, slow: 0.65, slowDur: 2.6, dot: 0, dotDur: 0, chain: 0, pierce: 4,
     pellets: 0, knockback: 0, stunDur: 0.85,
@@ -1671,7 +1671,7 @@ export const WEAPONS = [
   },
   {
     id: 'scatter', name: 'Dune Scattergun', shortName: 'Scatter', kind: 'scatter', aimMode: 'fixed',
-    biome: 'desert', biomeNative: true, cost: 70, maxPlaced: 3, unlockWave: 2,
+    biome: 'desert', biomeNative: true, cost: 125, maxPlaced: 3, unlockWave: 2,
     range: 265, damage: 9.5, rate: 1.15, arc: 46, sweep: 0, projSpeed: 920,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 5, knockback: 110, stunDur: 0,
@@ -1680,7 +1680,7 @@ export const WEAPONS = [
   },
   {
     id: 'beam', name: 'Sunbeam Reliquary', shortName: 'Sunbeam', kind: 'beam', aimMode: 'fixed',
-    biome: 'desert', biomeNative: true, cost: 120, maxPlaced: 2, unlockWave: 6,
+    biome: 'desert', biomeNative: true, cost: 270, maxPlaced: 2, unlockWave: 6,
     range: 420, damage: 17, rate: 4, arc: 18, sweep: 0, projSpeed: 0,
     aoe: 0, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 12,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1689,7 +1689,7 @@ export const WEAPONS = [
   },
   {
     id: 'shredder', name: 'Saw Shredder', shortName: 'Shredder', kind: 'shredder', aimMode: 'spin',
-    biome: 'graveyard', biomeNative: false, cost: 65, maxPlaced: 3, unlockWave: 3,
+    biome: 'graveyard', biomeNative: false, cost: 130, maxPlaced: 3, unlockWave: 3,
     range: 245, damage: 7.5, rate: 5, arc: 360, sweep: 220, projSpeed: 0,
     aoe: 245, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1698,7 +1698,7 @@ export const WEAPONS = [
   },
   {
     id: 'quake', name: 'Seismic Slammer', shortName: 'Quake', kind: 'quake', aimMode: 'aura',
-    biome: 'volcano', biomeNative: false, cost: 110, maxPlaced: 2, unlockWave: 7,
+    biome: 'volcano', biomeNative: false, cost: 320, maxPlaced: 2, unlockWave: 7,
     range: 270, damage: 46, rate: 0.48, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 270, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 165, stunDur: 0.9,
@@ -1707,7 +1707,7 @@ export const WEAPONS = [
   },
   {
     id: 'nova', name: 'Soul Nova', shortName: 'Nova', kind: 'nova', aimMode: 'aura',
-    biome: null, biomeNative: false, cost: 110, maxPlaced: 2, unlockWave: 7,
+    biome: null, biomeNative: false, cost: 300, maxPlaced: 2, unlockWave: 7,
     range: 290, damage: 30, rate: 0.5, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 290, slow: 0.3, slowDur: 1.2, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1716,7 +1716,7 @@ export const WEAPONS = [
   },
   {
     id: 'holy', name: 'Chapel Bell', shortName: 'Bell', kind: 'holy', aimMode: 'aura',
-    biome: 'graveyard', biomeNative: false, cost: 100, maxPlaced: 2, unlockWave: 7,
+    biome: 'graveyard', biomeNative: false, cost: 280, maxPlaced: 2, unlockWave: 7,
     range: 320, damage: 15, rate: 0.72, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 320, slow: 0.9, slowDur: 0.75, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0,
@@ -1727,7 +1727,7 @@ export const WEAPONS = [
   // Specialised Shop/Bundle Sidegrade Weapons (3) — balanced sidegrades, distinct look & pattern
   {
     id: 'crystal_ballista', name: 'Crystal Ballista', shortName: 'Crystal', kind: 'stream', aimMode: 'fixed',
-    biome: 'tundra', biomeNative: false, cost: 40, maxPlaced: 3, unlockWave: 0,
+    biome: 'tundra', biomeNative: false, cost: 65, maxPlaced: 3, unlockWave: 0,
     range: 350, damage: 7.2, rate: 3.1, arc: 56, sweep: 0, projSpeed: 1080,
     aoe: 0, slow: 0.25, slowDur: 1.5, dot: 0, dotDur: 0, chain: 0, pierce: 3,
     pellets: 0, knockback: 0, stunDur: 0, shopOnly: true,
@@ -1736,7 +1736,7 @@ export const WEAPONS = [
   },
   {
     id: 'golden_cannon', name: 'Golden Cannon', shortName: 'Gold Can', kind: 'shell', aimMode: 'fixed',
-    biome: 'desert', biomeNative: false, cost: 70, maxPlaced: 2, unlockWave: 1,
+    biome: 'desert', biomeNative: false, cost: 110, maxPlaced: 2, unlockWave: 1,
     range: 375, damage: 25, rate: 0.54, arc: 62, sweep: 0, projSpeed: 680,
     aoe: 106, slow: 0, slowDur: 0, dot: 0, dotDur: 0, chain: 0, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0, goldBonus: 0.15, shopOnly: true,
@@ -1745,7 +1745,7 @@ export const WEAPONS = [
   },
   {
     id: 'obsidian_tesla', name: 'Obsidian Coil', shortName: 'Obsidian', kind: 'zap', aimMode: 'aura',
-    biome: 'volcano', biomeNative: false, cost: 90, maxPlaced: 2, unlockWave: 2,
+    biome: 'volcano', biomeNative: false, cost: 165, maxPlaced: 2, unlockWave: 2,
     range: 310, damage: 8.6, rate: 2.05, arc: 360, sweep: 0, projSpeed: 0,
     aoe: 0, slow: 0, slowDur: 0, dot: 5.5, dotDur: 2.6, chain: 6, pierce: 0,
     pellets: 0, knockback: 0, stunDur: 0, shopOnly: true,
@@ -2473,10 +2473,10 @@ export function pickRaidObjective(map, raid, plan = null) {
   const r = Math.max(1, Math.floor(raid) || 1);
   const p = plan || wavePlan(map, r);
   if (r === 1) {
-    return { id: 'no_leak', kind: 'no_leak', target: 1, label: '0 Leaks', desc: 'Clear Raid 1 with 0 leaks', coins: 35, fangs: 8, gems: 0 };
+    return { id: 'no_leak', kind: 'no_leak', target: 1, label: '0 Leaks', desc: 'Clear Raid 1 with 0 leaks', coins: 20, fangs: 8, gems: 0 };
   }
   if ((p.boss || 0) > 0) {
-    return { id: 'kill_boss', kind: 'kill_boss', target: p.boss, label: `Slay ${p.boss} Boss`, desc: 'Defeat the big goblin', coins: 75, fangs: 15, gems: 1 };
+    return { id: 'kill_boss', kind: 'kill_boss', target: p.boss, label: `Slay ${p.boss} Boss`, desc: 'Defeat the big goblin', coins: 45, fangs: 15, gems: 1 };
   }
   const hasFlying = (p.mix || []).some((x) => {
     const def = ENEMIES.find((e) => e.id === x.enemy);
@@ -2484,17 +2484,17 @@ export function pickRaidObjective(map, raid, plan = null) {
   });
   if (hasFlying && r % 3 === 1) {
     const target = Math.min(25, 8 + r * 2);
-    return { id: 'kill_flying', kind: 'kill_flying', target, label: `Slay ${target} Flying`, desc: `Down ${target} winged goblins`, coins: 55, fangs: 12, gems: 0 };
+    return { id: 'kill_flying', kind: 'kill_flying', target, label: `Slay ${target} Flying`, desc: `Down ${target} winged goblins`, coins: 32, fangs: 12, gems: 0 };
   }
   if (r >= 3 && (p.eliteChance || 0) >= 0.04 && r % 3 === 0) {
     const target = Math.min(24, 4 + r * 2);
-    return { id: 'kill_elites', kind: 'kill_elites', target, label: `Slay ${target} Elites`, desc: `Eliminate ${target} elite goblins`, coins: 60, fangs: 14, gems: 0 };
+    return { id: 'kill_elites', kind: 'kill_elites', target, label: `Slay ${target} Elites`, desc: `Eliminate ${target} elite goblins`, coins: 35, fangs: 14, gems: 0 };
   }
   if (r % 2 === 0) {
     const target = Math.min(250, 60 + r * 20);
-    return { id: 'streak', kind: 'streak', target, label: `${target}× Streak`, desc: `Hit a ${target}× killstreak`, coins: 45 + r * 5, fangs: 10, gems: 0 };
+    return { id: 'streak', kind: 'streak', target, label: `${target}× Streak`, desc: `Hit a ${target}× killstreak`, coins: 25 + r * 3, fangs: 10, gems: 0 };
   }
-  return { id: 'survive_hp', kind: 'survive_hp', target: 80, label: 'Keep ≥80% HP', desc: 'Finish raid with ≥80% Keep HP', coins: 50 + r * 5, fangs: 12, gems: 0 };
+  return { id: 'survive_hp', kind: 'survive_hp', target: 80, label: 'Keep ≥80% HP', desc: 'Finish raid with ≥80% Keep HP', coins: 28 + r * 3, fangs: 12, gems: 0 };
 }
 
 export const MERCY_TIERS = [
@@ -2550,7 +2550,7 @@ export function wavePlan(map, raid) {
     total = Math.round(920 * (1 + tier * 0.05));
     spawnWindow = 24;
     hpMul = 0.26 * (1 + tier * 0.10);
-    rewardMul = 0.20;
+    rewardMul = 0.11;
     speedMul = 0.98 + tier * 0.025;
     armorBonus = 0;
     eliteChance = 0;
@@ -2560,31 +2560,31 @@ export function wavePlan(map, raid) {
     total = Math.round(1080 * (1 + tier * 0.04));
     spawnWindow = 25;
     hpMul = 0.30 * (1 + tier * 0.12);
-    rewardMul = 0.13;
+    rewardMul = 0.072;
     speedMul = 1.00 + tier * 0.025;
     armorBonus = 0;
     eliteChance = 0.015;
   } else if (r === 3) {
     total = Math.round(2300 * (1 + tier * 0.04));
     spawnWindow = 26;
-    hpMul = 0.80 * (1 + tier * 0.16);
-    rewardMul = 0.060;
+    hpMul = 0.66 * (1 + tier * 0.16);
+    rewardMul = 0.034;
     speedMul = 1.13 + tier * 0.025;
     armorBonus = 0;
     eliteChance = 0.04;
   } else if (r === 4) {
     total = Math.round(3700 * (1 + tier * 0.04));
     spawnWindow = 27;
-    hpMul = 1.65 * (1 + tier * 0.18);
-    rewardMul = 0.040;
+    hpMul = 1.22 * (1 + tier * 0.18);
+    rewardMul = 0.023;
     speedMul = 1.24 + tier * 0.025;
     armorBonus = 1;
     eliteChance = 0.075;
   } else if (r === 5) {
     total = Math.round(5200 * (1 + tier * 0.04));
     spawnWindow = 28;
-    hpMul = 3.30 * (1 + tier * 0.20);
-    rewardMul = 0.030;
+    hpMul = 2.15 * (1 + tier * 0.20);
+    rewardMul = 0.017;
     speedMul = 1.34 + tier * 0.025;
     armorBonus = 1;
     eliteChance = 0.11;
@@ -2592,8 +2592,8 @@ export function wavePlan(map, raid) {
     // Steeper R6+ so fresh runs peak around R6-8 and meta upgrades push much deeper
     total = Math.min(130000, Math.round(6900 * Math.pow(1.22, r - 6) * (1 + tier * 0.04)));
     spawnWindow = 28 + Math.min(10, (r - 5) * 1.1);
-    hpMul = (7.8 * Math.pow(2.25, Math.min(4, r - 6)) * Math.pow(1.66, Math.max(0, r - 10))) * (1 + tier * 0.22);
-    rewardMul = 0.025 * Math.pow(0.985, r - 6);
+    hpMul = (4.6 * Math.pow(2.05, Math.min(4, r - 6)) * Math.pow(1.66, Math.max(0, r - 10))) * (1 + tier * 0.22);
+    rewardMul = 0.014 * Math.pow(0.985, r - 6);
     speedMul = Math.min(2.25, 1.45 + (r - 6) * 0.06 + tier * 0.025);
     armorBonus = Math.floor((r - 2) / 2) + Math.floor(tier / 2);
     eliteChance = Math.min(0.38, 0.14 + (r - 6) * 0.035 + tier * 0.018);
@@ -2691,6 +2691,43 @@ export const WEAPON_MASTERY_LEVELS = [5, 10, 15, 20, 25];
 
 export const MAX_MERGE_TIER = 3;
 export const MERGE_MIN_LEVEL = 5;
+export const MERGE_BASE_COSTS = [0, 150, 350, 750];
+
+/**
+ * Placement cost for a weapon, escalating +20% per same-type already placed (rounded).
+ * Ballista (base 50): 50 -> 60 -> 72 (sum 182 for 3).
+ */
+export function placementCost(weapon, placedSameType = 0) {
+  const w = resolveWeapon(weapon);
+  const base = Math.max(10, Math.round(Number(w?.cost) || 50));
+  const n = Math.max(0, Math.floor(Number(placedSameType) || 0));
+  return Math.round(base * Math.pow(1.20, n));
+}
+
+/**
+ * Merge cost scaling by target merge tier (I / II / III) and weapon base cost.
+ * Cannon (90): 150 / 350 / 750; Ballista (50): 135 / 310 / 665.
+ */
+export function mergeCost(weapon, nextTier = 1) {
+  const w = resolveWeapon(weapon);
+  const t = Math.max(1, Math.min(MAX_MERGE_TIER, Math.floor(Number(nextTier) || 1)));
+  const base = MERGE_BASE_COSTS[t] || 150;
+  const wCost = Math.max(30, Number(w?.cost) || 50);
+  const scale = 0.75 + (wCost / 200) * 0.55;
+  return Math.max(25, Math.round((base * scale) / 5) * 5);
+}
+
+/**
+ * Sell / remove refund: 70% of placement cost paid (or base cost for legacy/restored).
+ */
+export function sellRefund(weapon, paidCost = null, sellPct = 0.70) {
+  const w = resolveWeapon(weapon);
+  const base = (Number.isFinite(Number(paidCost)) && Number(paidCost) > 0)
+    ? Number(paidCost)
+    : Math.max(10, Math.round(Number(w?.cost) || 50));
+  const pct = Math.max(0.1, Math.min(1, Number(sellPct) || 0.70));
+  return Math.max(1, Math.round(base * pct));
+}
 
 export const MERGE_TIERS = [
   { tier: 0, roman: '',    label: 'Base',      dmgMul: 1.00, rateMul: 1.00, rangeMul: 1.00, aoeMul: 1.00, scaleMul: 1.00, badgeColor: null,      ringColor: null },
@@ -2925,16 +2962,16 @@ export function activeWeaponMasteries(weapon, currentLevel) {
 
 /**
  * Coin cost to upgrade a weapon from `currentLevel` -> `currentLevel + 1`.
- * Cheap & frequent early (~20-30c), scaling ~1.34x per level up to Lv 25.
+ * TD-style steeper curve: base ~40-80 by weapon, x1.45/level up to Lv 25.
  */
 export function weaponUpgradeCost(weapon, currentLevel = 1, discountPct = 0) {
   const lvl = Math.max(1, Math.floor(Number(currentLevel) || 1));
   if (lvl >= MAX_WEAPON_LEVEL) return Infinity;
   const w = resolveWeapon(weapon);
-  const base = Math.round(24 + (Number(w?.cost) || 50) * 0.20);
-  const raw = base * Math.pow(1.38, lvl - 1);
+  const base = Math.round(35 + (Number(w?.cost) || 50) * 0.16);
+  const raw = base * Math.pow(1.45, lvl - 1);
   const disc = Math.max(0, Math.min(0.5, Number(discountPct) || 0));
-  return Math.max(5, Math.round(raw * (1 - disc)));
+  return Math.max(10, Math.round(raw * (1 - disc)));
 }
 
 /**
@@ -3041,27 +3078,27 @@ export function overclockCost() { return Infinity; }
 // ---------------------------------------------------------------------------
 
 export const ECONOMY = {
-  waveClearBase: 75,
-  waveClearPerWave: 32,
-  baseInterest: 0.06,
-  baseSellPct: 0.75,
-  bossBonus: 160,
+  waveClearBase: 42,
+  waveClearPerWave: 18,
+  baseInterest: 0.04,
+  baseSellPct: 0.70,
+  bossBonus: 95,
   bossFangsBonus: 18,
   miniBossFangsBonus: 6,
   eliteSurgeFangsPerKill: 0.25,
   // Killstreak coin tiers (silent HUD chip + bonus coins, no center banner)
-  streakBonuses: { 50: 5, 150: 10, 350: 18, 750: 28, 1500: 42 },
+  streakBonuses: { 50: 3, 150: 6, 350: 10, 750: 16, 1500: 24 },
   streakRepeatStart: 1500,
   streakRepeatEvery: 1000,
-  streakRepeatBonus: 30,
+  streakRepeatBonus: 16,
   waveFangsBase: 14,
   waveFangsPerWave: 5,
   victoryFangs: 80,
   lossFangsBase: 16,
   lossFangsPerWave: 6,
   lossFangsPerKill: 0.0025,
-  supplyBase: 90,
-  supplyPerWave: 25,
+  supplyBase: 55,
+  supplyPerWave: 15,
   supplyMaxPerRun: 2,
   reviveHpPct: 0.5,
   perkWaves: [2, 4, 6, 8],
@@ -3124,8 +3161,8 @@ export const RUN_CONFIG = {
   startSpots: 3,
   maxSpotsCap: 24,
   startRerolls: 1,
-  skipCoinsBase: 45,
-  skipCoinsPerRaid: 15,
+  skipCoinsBase: 25,
+  skipCoinsPerRaid: 9,
   maxAliveEnemies: 5000,
 };
 

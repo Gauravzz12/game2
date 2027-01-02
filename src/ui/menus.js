@@ -760,7 +760,9 @@ function mapPreviewSvg(map) {
     .map((e) => { const [gx, gy] = pt(e.pts[0]).split(','); return `<circle cx="${gx}" cy="${Math.max(4, Number(gy))}" r="4.2" fill="${horde}" stroke="#140f0a" stroke-width="1.4"/>`; }).join('');
   const keepPt = Array.isArray(map.keepPos) ? pt(map.keepPos).split(',') : null;
   const keepDot = keepPt ? `<rect x="${Number(keepPt[0]) - 5}" y="${Number(keepPt[1]) - 5}" width="10" height="10" rx="2" fill="#f2cb68" stroke="#140f0a" stroke-width="1.6"/>` : '';
-  return `<svg viewBox="-80 0 268 192" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="-80" width="268" height="192" fill="${bg}"/>${carved}${gates}${keepDot}</svg>`;
+  const keepPt2 = Array.isArray(map.keepPos2) ? pt(map.keepPos2).split(',') : null;
+  const keepDot2 = keepPt2 ? `<rect x="${Number(keepPt2[0]) - 5}" y="${Number(keepPt2[1]) - 5}" width="10" height="10" rx="2" fill="#68c6f2" stroke="#140f0a" stroke-width="1.6"/>` : '';
+  return `<svg viewBox="-80 0 268 192" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="-80" width="268" height="192" fill="${bg}"/>${carved}${gates}${keepDot}${keepDot2}</svg>`;
 }
 
 export class UI {
@@ -813,6 +815,10 @@ export class UI {
               <div class="gd-health-fill" data-ref="healthFill"></div>
               <span class="gd-health-text">${heartSvg(11)}<span data-ref="healthLabel">100/100</span><span class="gd-hp-tick" data-ref="hpTick" hidden></span></span>
             </div>
+            <div class="gd-top-pill gd-hp-pill gd-hp-pill-2" data-ref="healthBox2" hidden>
+              <div class="gd-health-fill gd-health-fill-2" data-ref="healthFill2"></div>
+              <span class="gd-health-text">${heartSvg(11)}<span data-ref="healthLabel2">E 100/100</span></span>
+            </div>
             <div class="gd-top-pill gd-coins-chip">
               <span class="gd-coin-ico">${coinSvg(13)}</span>
               <span class="gd-coins-val" data-ref="coins">0</span><span class="gd-coin-tick" data-ref="coinTick" hidden></span>
@@ -846,6 +852,10 @@ export class UI {
             <div class="gd-sub-chip gd-meta-chip" data-ref="metaLine" hidden>
               ${skullSvg(11, '#eab94e')}+<span data-ref="metaEarned">0</span>
             </div>
+            <span class="gd-sub-chip gd-obj-chip" data-ref="objChip" hidden></span>
+            <span class="gd-sub-chip gd-mercy-chip" data-ref="mercyChip" hidden></span>
+            <span class="gd-sub-chip gd-overdrive-chip" data-ref="overdriveChip" hidden></span>
+            <span class="gd-sub-chip gd-weather-chip" data-ref="weatherChip" hidden></span>
           </div>
           <div class="gd-sub-right">
             <span class="gd-sub-chip gd-threat-chip" data-ref="threatChip" hidden></span>
@@ -943,6 +953,8 @@ export class UI {
       spotsChip: q('spotsChip'), spotsVal: q('spotsVal'), relicBar: q('relicBar'),
       supplyBtn: q('supplyBtn'), supplyAmt: q('supplyAmt'), threatChip: q('threatChip'),
       healthBox: q('healthBox'), healthLabel: q('healthLabel'), healthFill: q('healthFill'), hpTick: q('hpTick'),
+      healthBox2: q('healthBox2'), healthLabel2: q('healthLabel2'), healthFill2: q('healthFill2'),
+      objChip: q('objChip'), mercyChip: q('mercyChip'), overdriveChip: q('overdriveChip'), weatherChip: q('weatherChip'),
       waveProgress: q('waveProgress'), waveProgressFill: q('waveProgressFill'),
       wave: q('wave'), remainingLine: q('remainingLine'), remaining: q('remaining'),
       streakBox: q('streakBox'), streakNum: q('streakNum'), streakTier: q('streakTier'), streakBonus: q('streakBonus'), coinTick: q('coinTick'),
@@ -1429,7 +1441,7 @@ export class UI {
     const biome = String(map.biome || 'graveyard').toLowerCase().replace(/[^a-z]/g, '') || 'graveyard';
     const terrainLabels = { islands: 'ISLANDS', forest: 'FOREST', city: 'CITY', icelake: 'ICE LAKE' };
     const terrainTag = map.terrainType && terrainLabels[map.terrainType] ? terrainLabels[map.terrainType] : null;
-    const biomeBadge = `<span class="gd-map-biome gd-biome-${esc(biome)}">${esc(terrainTag || BIOME_LABELS[biome] || biome.toUpperCase())}</span>`;
+    const biomeBadge = `<span class="gd-map-biome gd-biome-${esc(biome)}">${esc(terrainTag || BIOME_LABELS[biome] || biome.toUpperCase())}${map.dualKeep ? ' · 2 KEEPS' : ''}</span>`;
     const showMech = map.mechanic && !['burrow', 'whirlpool', 'briar'].includes(map.mechanic.type);
     const mech = showMech ? `<span class="gd-map-mech">${esc(map.mechanic.name || map.mechanic.type)}</span>` : '';
     const gateCount = map.graph?.spawns?.length || 0;
@@ -2180,6 +2192,13 @@ export class UI {
         </div>
       </div>` : '';
 
+    const dualKeepBlock = r.dualKeep ? `
+      <div class="gd-dual-report-box">
+        <span class="${(r.health || 0) <= 0 ? 'gd-keep-fell' : ''}">WEST KEEP: <b>${fmt(r.health)}/${fmt(r.maxHealth)}</b></span>
+        <span class="${(r.health2 || 0) <= 0 ? 'gd-keep-fell' : ''}">EAST KEEP: <b>${fmt(r.health2)}/${fmt(r.maxHealth2)}</b></span>
+        ${r.failedKeepLabel && !isWin ? `<div class="gd-keep-fell-note">${esc(r.failedKeepLabel)} fell — defend both keeps!</div>` : ''}
+      </div>` : '';
+
     this.el.pause.hidden = true;
     this.hideTurretPanel();
     this._clearBanner();
@@ -2193,6 +2212,7 @@ export class UI {
         </div>
         <div class="gd-modal-body gd-report-body">
           ${funBlock}
+          ${dualKeepBlock}
           <div class="gd-report-grid">
             <div class="gd-report-stat"><div class="gd-report-stat-value">R${fmt(raid)}</div><div class="gd-report-stat-label">Raid</div></div>
             <div class="gd-report-stat ${isNewBest ? 'gd-stat-best' : ''}"><div class="gd-report-stat-value">R${fmt(bestRaid)}</div><div class="gd-report-stat-label">Best</div></div>
@@ -2534,14 +2554,53 @@ export class UI {
 
     const health = Number(this._hudState.health);
     const maxHealth = Number(this._hudState.maxHealth);
+    const dualKeep = !!this._hudState.dualKeep;
     if (Number.isFinite(health) && Number.isFinite(maxHealth) && maxHealth > 0) {
       const frac = Math.max(0, Math.min(1, health / maxHealth));
-      this._setText(this.el.healthLabel, `${fmtHp(health)}/${fmtHp(maxHealth)}`);
+      this._setText(this.el.healthLabel, dualKeep ? `W ${fmtHp(health)}/${fmtHp(maxHealth)}` : `${fmtHp(health)}/${fmtHp(maxHealth)}`);
       const w = `${Math.round(frac * 1000) / 10}%`;
       if (this.el.healthFill.style.width !== w) this.el.healthFill.style.width = w;
-      const low = frac <= 0.3;
-      this.el.healthBox.classList.toggle('gd-health-low', low);
+      let low = frac <= 0.3;
+      if (this.el.healthBox2) {
+        this.el.healthBox2.hidden = !dualKeep;
+        if (dualKeep) {
+          const h2 = Number(this._hudState.health2 ?? health);
+          const m2 = Number(this._hudState.maxHealth2 ?? maxHealth) || maxHealth;
+          const frac2 = Math.max(0, Math.min(1, h2 / m2));
+          this._setText(this.el.healthLabel2, `E ${fmtHp(h2)}/${fmtHp(m2)}`);
+          const w2 = `${Math.round(frac2 * 1000) / 10}%`;
+          if (this.el.healthFill2 && this.el.healthFill2.style.width !== w2) this.el.healthFill2.style.width = w2;
+          this.el.healthBox2.classList.toggle('gd-health-low', frac2 <= 0.3);
+          if (frac2 <= 0.3) low = true;
+        }
+      }
+      this.el.healthBox.classList.toggle('gd-health-low', frac <= 0.3);
       this.el.hud.classList.toggle('gd-low-hp', low && !s.nearBreach);
+    }
+
+    if (this.el.objChip) {
+      const objTxt = String(this._hudState.objectiveText || '').trim();
+      this.el.objChip.hidden = !objTxt;
+      if (objTxt) {
+        this._setText(this.el.objChip, objTxt);
+        this.el.objChip.classList.toggle('gd-obj-done', !!this._hudState.objectiveDone);
+      }
+    }
+    if (this.el.mercyChip) {
+      const mercyTxt = String(this._hudState.mercyLabel || '').trim();
+      this.el.mercyChip.hidden = !mercyTxt;
+      if (mercyTxt) this._setText(this.el.mercyChip, mercyTxt);
+    }
+    if (this.el.overdriveChip) {
+      const odSec = Math.max(0, Math.floor(Number(this._hudState.overdriveSec) || 0));
+      this.el.overdriveChip.hidden = odSec <= 0;
+      this.el.hud.classList.toggle('gd-overdrive', odSec > 0);
+      if (odSec > 0) this._setText(this.el.overdriveChip, `OVERDRIVE ${odSec}s`);
+    }
+    if (this.el.weatherChip) {
+      const wTxt = String(this._hudState.weatherLabel || '').trim();
+      this.el.weatherChip.hidden = !wTxt;
+      if (wTxt) this._setText(this.el.weatherChip, wTxt);
     }
 
     if (s.nearBreach != null || s.state != null) {

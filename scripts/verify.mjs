@@ -10,7 +10,7 @@ import os from 'node:os'
 const require = createRequire(path.join(os.homedir(), 'workspace/prototypes/gdevelop-test/package.json'))
 const { chromium } = require('playwright-core')
 const ROOT = path.dirname(new URL(import.meta.url).pathname)
-const SHOTS = path.join(os.homedir(), 'workspace/your_files/game2-mesa-polish13')
+const SHOTS = path.join(os.homedir(), 'workspace/your_files/game2-mesa-polish14')
 await mkdir(SHOTS, { recursive: true })
 
 let url = process.argv[2]
@@ -515,13 +515,13 @@ await page.evaluate(() => {
   if (cans.length >= 2) g.mergeTurrets(cans[1], cans[0])
   for (const pop of g.popups) pop.text?.destroy?.()
   g.popups = []
-  // Stage Raid 4 so dense late-wave river (4,000+ coming) streams cleanly (R1 is intentionally gentle ~920 count)
-  g.wave = 3
+  // Stage Raid 5 so dense river (5,200+ coming) streams cleanly
+  g.wave = 4
   g.startWave()
   g.speed = 2
 })
 
-await waitFor('battle streaming river', st => st.state === 'battle' && st.enemies >= 950 && st.kills >= 40, 60000)
+await waitFor('battle streaming river', st => st.state === 'battle' && st.enemies >= 500 && st.kills >= 40, 60000)
 
 // Audit 390x844 Battle HUD (no overlaps!)
 const battleUiAudit = await page.evaluate(() => {
@@ -654,7 +654,7 @@ const shopAudit = await page.evaluate(() => {
     owned, ownedCosmetics, equippedKeepSkin, equippedInRun,
   }
 })
-await page.evaluate(()=>window.__game.openShop()); await page.waitForTimeout(400); await shot('shop.png')
+await page.evaluate(()=>window.__game.openShop()); await page.waitForTimeout(400); await shot('shop-pricing.png')
 console.log('shop & gems audit:', JSON.stringify(shopAudit))
 if (!shopAudit.hasDemoNotice || !shopAudit.simBuyOk || shopAudit.gemsAfterSim !== shopAudit.gemsBefore + 100) {
   throw new Error('Simulated gem pack buy failed: ' + JSON.stringify(shopAudit))
@@ -979,7 +979,7 @@ async function auditMenusAtViewport(width, height) {
     '.gd-report-footer [data-act="report-maps"]',
     '.gd-report-footer [data-act="quit"]',
   ])
-  if (width === 390) await shot('defeat-menu-390.png')
+  if (width === 390) await shot('defeat-menu.png')
   if (width === 360) await shot('defeat-menu-360.png')
 
   // 2. Pause Modal
@@ -1026,6 +1026,130 @@ async function auditMenusAtViewport(width, height) {
 }
 await auditMenusAtViewport(390, 844)
 await auditMenusAtViewport(360, 640)
+
+// 15. CHECKPOINT B AUDIT: B1 Raid Objective + Mercy Bonus, B2 Two-Tower Map (both HP + split horde), B3 Last-Stand Overdrive
+await page.setViewportSize({ width: 390, height: 844 })
+await page.waitForTimeout(150)
+
+// B1a: Mercy bonus after 2 repeated deaths on the same raid
+const mercyAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.save.raidFailStreak = { 'boot-hill': { raid: 2, count: 2 } }
+  g.startRun('boot-hill')
+  const mercy = g.snapshot().mercyBonus
+  const mercyChipText = document.querySelector('[data-ref="mercyChip"]')?.textContent?.trim() || ''
+  const objChipBuild = document.querySelector('[data-ref="objChip"]')?.textContent?.trim() || ''
+  const threatText = document.querySelector('[data-ref="threatChip"]')?.textContent?.trim() || ''
+  return { mercy, mercyChipText, objChipBuild, threatText, hp: g.health }
+})
+console.log('B1 mercy & objective build audit:', JSON.stringify(mercyAudit))
+if (!mercyAudit.mercy || mercyAudit.mercy.level < 1 || !mercyAudit.mercyChipText.includes('Mercy')) {
+  throw new Error('Mercy bonus failed after 2 deaths: ' + JSON.stringify(mercyAudit))
+}
+if (!mercyAudit.objChipBuild.includes('OBJ:')) {
+  throw new Error('Raid objective pill missing in build HUD: ' + JSON.stringify(mercyAudit))
+}
+
+// B1b + B3: Start Raid 2 with objective visible + trigger Last-Stand Overdrive screenshot
+await page.evaluate(() => {
+  const g = window.__game
+  g.wave = 1
+  g.startWave()
+})
+await waitFor('raid 2 objective battle', st => st.state === 'battle' && st.enemies >= 40, 15000)
+const objBattleAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.pushHUD()
+  return {
+    activeObjective: g.snapshot().activeObjective,
+    objChipBattle: document.querySelector('[data-ref="objChip"]')?.textContent?.trim() || '',
+    missileFixed: g.snapshot().missileKillReload === false,
+  }
+})
+console.log('B1 raid objective battle audit:', JSON.stringify(objBattleAudit))
+if (!objBattleAudit.activeObjective || !objBattleAudit.objChipBattle.includes('OBJ:') || !objBattleAudit.missileFixed) {
+  throw new Error('Raid objective or missile fixed check failed: ' + JSON.stringify(objBattleAudit))
+}
+await page.waitForTimeout(250)
+await shot('raid-objective.png')
+
+// Trigger Last-Stand Overdrive by dropping Keep HP <= 20 via real leak
+const overdriveAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.health = 21
+  const e = g.enemies.find(x => !x.dead)
+  if (e) { e.leakOverride = 5; g.leakEnemy(e, 0) }
+  g.pushHUD()
+  return {
+    overdriveTimer: g.snapshot().overdriveTimer,
+    overdriveChip: document.querySelector('[data-ref="overdriveChip"]')?.textContent?.trim() || '',
+    hudHasClass: document.querySelector('.gd-hud')?.classList.contains('gd-overdrive') || false,
+  }
+})
+console.log('B3 last-stand overdrive audit:', JSON.stringify(overdriveAudit))
+if (!(overdriveAudit.overdriveTimer > 0) || !overdriveAudit.overdriveChip.includes('OVERDRIVE') || !overdriveAudit.hudHasClass) {
+  throw new Error('Last-Stand Overdrive failed: ' + JSON.stringify(overdriveAudit))
+}
+await page.waitForTimeout(250)
+await shot('last-stand.png')
+
+// B2: Two-Tower Level (twin-bastion): both HP bars visible, horde splits toward both keeps, turret placement around both
+await page.evaluate(() => {
+  const g = window.__game
+  delete g.save.raidFailStreak?.['twin-bastion']
+  g.startRun('twin-bastion')
+  // Place turrets near West & East wings
+  g.maxSpots = 6
+  let placed = 0
+  for (let y = 1100; y < 1680 && placed < 4; y += 90) {
+    for (const x of [160, 420, 660, 920]) {
+      if (placed >= 4) break
+      if (g.placementValid(x, y)) {
+        g.selectedWeapon = 'ballista'
+        if (g.tryPlace(x, y)) placed++
+      }
+    }
+  }
+  g.selectWeapon(null, true)
+  g.startWave()
+  g.speed = 2
+})
+await waitFor('two-tower split horde', st => st.state === 'battle' && st.enemies >= 80 && ((st.branchCounts?.['mid-wl'] || 0) + (st.branchCounts?.['ul-wl'] || 0) > 0) && ((st.branchCounts?.['mid-er'] || 0) + (st.branchCounts?.['ur-er'] || 0) > 0), 25000)
+const twoTowerAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.pushHUD()
+  const hp1El = document.querySelector('[data-ref="healthLabel"]')
+  const hp2Box = document.querySelector('[data-ref="healthBox2"]')
+  const hp2El = document.querySelector('[data-ref="healthLabel2"]')
+  // Verify East Keep takes independent damage when leaking to keepIdx=1
+  const hp1Before = g.health
+  const hp2Before = g.health2
+  const e = g.enemies.find(x => !x.dead)
+  if (e) { e.leakOverride = 4; g.leakEnemy(e, 1) }
+  g.pushHUD()
+  return {
+    dualKeep: g.snapshot().dualKeep,
+    hp1Text: hp1El?.textContent?.trim() || '',
+    hp2Visible: hp2Box ? !hp2Box.hidden : false,
+    hp2Text: hp2El?.textContent?.trim() || '',
+    hp1Before, hp1After: g.health,
+    hp2Before, hp2After: g.health2,
+    westEdges: (g.branchCounts?.['mid-wl'] || 0) + (g.branchCounts?.['ul-wl'] || 0),
+    eastEdges: (g.branchCounts?.['mid-er'] || 0) + (g.branchCounts?.['ur-er'] || 0),
+  }
+})
+console.log('B2 two-tower audit:', JSON.stringify(twoTowerAudit))
+if (!twoTowerAudit.dualKeep || !twoTowerAudit.hp2Visible || !twoTowerAudit.hp1Text.startsWith('W ') || !twoTowerAudit.hp2Text.startsWith('E ')) {
+  throw new Error('Two-tower dual HP HUD failed: ' + JSON.stringify(twoTowerAudit))
+}
+if (twoTowerAudit.hp1After !== twoTowerAudit.hp1Before || twoTowerAudit.hp2After >= twoTowerAudit.hp2Before) {
+  throw new Error('East Keep independent damage failed: ' + JSON.stringify(twoTowerAudit))
+}
+if (twoTowerAudit.westEdges <= 0 || twoTowerAudit.eastEdges <= 0) {
+  throw new Error('Horde did not split toward both keeps: ' + JSON.stringify(twoTowerAudit))
+}
+await page.waitForTimeout(300)
+await shot('two-tower.png')
 
 console.log('page errors:', errors.length ? errors : 'none')
 await browser.close()

@@ -91,6 +91,9 @@ export function orientMap(map, portrait) {
   if (Array.isArray(map.keepPos) && map.keepPos.length >= 2) {
     oriented.keepPos = orientPoint(map.keepPos[0], map.keepPos[1], true);
   }
+  if (Array.isArray(map.keepPos2) && map.keepPos2.length >= 2) {
+    oriented.keepPos2 = orientPoint(map.keepPos2[0], map.keepPos2[1], true);
+  }
   if (Array.isArray(map.widenZones)) {
     oriented.widenZones = map.widenZones.map((zone) => {
       if (!Array.isArray(zone) || zone.length < 2) return zone;
@@ -539,6 +542,8 @@ export const MAP_GOBLINS = {
   'whispering-woods': { body: '#e8d8b8', mark: '#2f7a38', markType: 'hood',   label: 'Bark-tan goblins, fern hoods' },
   'old-quarter':      { body: '#f0e8d8', mark: '#b83c2c', markType: 'band',   label: 'Soot-cream goblins, brick bands' },
   'shattered-lake':   { body: '#f6c25b', mark: '#1f4a78', markType: 'stripe', label: 'Amber goblins, navy frost stripes' },
+  'twin-bastion':     { body: '#eef2dc', mark: '#3d6e4a', markType: 'cap',    label: 'Chalk goblins, forest siege caps' },
+  'split-caldera':    { body: '#ff6eb4', mark: '#2a120a', markType: 'horns',  label: 'Cinder-pink goblins, basalt horns' },
 };
 
 export function goblinStyleFor(map) {
@@ -570,6 +575,8 @@ export const MAP_BOSSES = {
   'whispering-woods':  { mini: { ability: 'regen', tint: 0x4b7d36 },  boss: { ability: 'charge', tint: 0x2a521e } },
   'old-quarter':       { mini: { ability: 'shield', tint: 0x7c4836 }, boss: { ability: 'summon', tint: 0xb83c2c } },
   'shattered-lake':    { mini: { ability: 'charge', tint: 0x4e8eb5 }, boss: { ability: 'shield', tint: 0x8ed0e8 } },
+  'twin-bastion':      { mini: { ability: 'summon', tint: 0x5c8c4a }, boss: { ability: 'shield', tint: 0xe6b83c } },
+  'split-caldera':     { mini: { ability: 'charge', tint: 0xd94f1e }, boss: { ability: 'regen',  tint: 0xff4630 } },
 };
 
 export function bossStyleFor(map) {
@@ -943,6 +950,52 @@ const MAP_LAYOUTS = [
     widen: [[350, 330, 140, 1.18], [880, 410, 145, 1.18], [540, 760, 165, 1.24], [540, 1615, 155, 1.22]],
     carve: [[[790, 140], [860, 180]]],
   },
+  { // 14 Twin Bastion — Dual-Keep Split: twin north gates converge on a central plaza, then split clearly toward West Keep (keep) and East Keep (keepB) with mid-crossover pressure
+    identity: 'Dual-Keep Split', channelW: 104, keep: [240, 1790], keepB: [840, 1790],
+    spawns: ['gateA', 'gateB'],
+    edges: [
+      ['gateA', 'gateA', 'ul', [[180, -80], [180, 160], [270, 320]]],
+      ['gateB', 'gateB', 'ur', [[900, -80], [900, 160], [810, 320]]],
+      ['ul-mid', 'ul', 'mid', [[270, 320], [405, 440], [540, 540]]],
+      ['ur-mid', 'ur', 'mid', [[810, 320], [675, 440], [540, 540]]],
+      ['ul-wl', 'ul', 'wl', [[270, 320], [135, 560], [170, 860]]],
+      ['ur-er', 'ur', 'er', [[810, 320], [945, 560], [910, 860]]],
+      ['mid-wl', 'mid', 'wl', [[540, 540], [355, 690], [170, 860]]],
+      ['mid-er', 'mid', 'er', [[540, 540], [725, 690], [910, 860]]],
+      ['mid-c2', 'mid', 'c2', [[540, 540], [540, 820], [540, 1080]], 0.9],
+      ['wl-wlow', 'wl', 'wlow', [[170, 860], [140, 1180], [235, 1460]]],
+      ['er-elow', 'er', 'elow', [[910, 860], [940, 1180], [845, 1460]]],
+      ['c2-wlow', 'c2', 'wlow', [[540, 1080], [390, 1270], [235, 1460]]],
+      ['c2-elow', 'c2', 'elow', [[540, 1080], [690, 1270], [845, 1460]]],
+      ['wlow-keep', 'wlow', 'keep', [[235, 1460], [238, 1630], [240, 1790]]],
+      ['elow-keepB', 'elow', 'keepB', [[845, 1460], [842, 1630], [840, 1790]]],
+    ],
+    widen: [[540, 540, 155, 1.22], [540, 1080, 150, 1.20], [235, 1460, 130, 1.15], [845, 1460, 130, 1.15]],
+    carve: [[[540, 1640], [540, 1760]]],
+  },
+  { // 15 Split Caldera — Twin Lava Forks: central caldera mouth + twin side vents split around an obsidian core toward West Keep (keep) and East Keep (keepB)
+    identity: 'Twin Lava Forks', channelW: 106, keep: [240, 1790], keepB: [840, 1790],
+    spawns: ['gateA', 'gateW', 'gateE'],
+    edges: [
+      ['gateA', 'gateA', 'top', [[540, -80], [540, 150], [540, 320]]],
+      ['gateW', 'gateW', 'wl', [[-80, 580], [70, 580], [185, 620]], 0.72],
+      ['gateE', 'gateE', 'er', [[1160, 580], [1010, 580], [895, 620]], 0.72],
+      ['top-wl', 'top', 'wl', [[540, 320], [340, 440], [185, 620]]],
+      ['top-er', 'top', 'er', [[540, 320], [740, 440], [895, 620]]],
+      ['wl-w2', 'wl', 'w2', [[185, 620], [140, 920], [280, 1140]]],
+      ['er-e2', 'er', 'e2', [[895, 620], [940, 920], [800, 1140]]],
+      ['wl-core', 'wl', 'core', [[185, 620], [360, 770], [540, 880]], 0.7],
+      ['er-core', 'er', 'core', [[895, 620], [720, 770], [540, 880]], 0.7],
+      ['core-w2', 'core', 'w2', [[540, 880], [410, 1020], [280, 1140]]],
+      ['core-e2', 'core', 'e2', [[540, 880], [670, 1020], [800, 1140]]],
+      ['w2-wlow', 'w2', 'wlow', [[280, 1140], [180, 1360], [240, 1540]]],
+      ['e2-elow', 'e2', 'elow', [[800, 1140], [900, 1360], [840, 1540]]],
+      ['wlow-keep', 'wlow', 'keep', [[240, 1540], [240, 1670], [240, 1790]]],
+      ['elow-keepB', 'elow', 'keepB', [[840, 1540], [840, 1670], [840, 1790]]],
+    ],
+    widen: [[540, 320, 145, 1.20], [540, 880, 165, 1.24], [280, 1140, 135, 1.16], [800, 1140, 135, 1.16]],
+    carve: [[[540, 1560], [540, 1740]]],
+  },
 ];
 
 function layoutMap(idx, mechanic) {
@@ -958,6 +1011,7 @@ function layoutMap(idx, mechanic) {
     accentMesaSeeds: [],
     terraceBlobs: [],
     keepPos: tf(L.keep),
+    ...(L.keepB ? { keepPos2: tf(L.keepB), dualKeep: true } : {}),
     widenZones: (L.widen || []).map(([x, y, r, mul]) => [...tf([x, y]), r, mul]),
     islands: [],
     mechanic: mechanic || null,
@@ -1345,6 +1399,61 @@ export const MAPS = [
       slow: 0.45,
       damage: 20,
       desc: 'Biting wind squalls sweep across the frozen lake every 22s, chilling and damaging the horde.',
+    }),
+  },
+  // 2 LATE-GAME DUAL-KEEP MAPS (Defend BOTH West & East Keeps — lose if either falls!)
+  {
+    id: 'twin-bastion',
+    name: 'Twin Bastion',
+    biome: 'graveyard',
+    difficulty: 'BRUTAL',
+    mesaMode: true,
+    dualKeep: true,
+    skullBonus: 1.5,
+    desc: '2 KEEPS: The horde splits at the central plaza toward BOTH West & East Keeps. Defend both — if either falls, the run ends.',
+    waves: 10,
+    startCoins: 95,
+    health: 100,
+    unlockAfter: null,
+    unlockRule: { bestRaid: 5, skullsSpent: 100 },
+    bossId: 'grave_king',
+    palette: BIOME_MESA_PALETTES.graveyard,
+    ...layoutMap(14, {
+      type: 'bell',
+      name: 'Twin Belfry',
+      interval: 28,
+      radius: 440,
+      stunDur: 1.7,
+      point: [540, 1080],
+      desc: 'Rings at the center split every 28s, stunning goblins before they divide toward both Keeps.',
+    }),
+  },
+  {
+    id: 'split-caldera',
+    name: 'Split Caldera',
+    biome: 'volcano',
+    difficulty: 'SAVAGE',
+    mesaMode: true,
+    dualKeep: true,
+    skullBonus: 1.75,
+    desc: '2 KEEPS: Magma rivers fork around an obsidian core straight into West & East Keeps. Balance defenses on both flanks.',
+    waves: 10,
+    startCoins: 105,
+    health: 100,
+    unlockAfter: null,
+    unlockRule: { bestRaid: 7, skullsSpent: 200 },
+    bossId: 'molten_titan',
+    palette: BIOME_MESA_PALETTES.volcano,
+    ...layoutMap(15, {
+      type: 'geyser',
+      name: 'Twin Geysers',
+      interval: 20,
+      zonePts: [[280, 1140], [800, 1140]],
+      zoneRadius: 165,
+      damage: 42,
+      burnDps: 14,
+      burnDur: 3.5,
+      desc: 'Dual magma geysers erupt on both flanks every 20s, scorching goblins bound for either Keep.',
     }),
   },
 ];
@@ -1854,22 +1963,27 @@ export function weaponCounterHint(weapon) {
   return '';
 }
 
-/** Threat preview for the next raid: count, event, incoming types. */
+/** Threat preview for the next raid: count, modifier, objective, incoming types. */
 export function threatPreview(map, raid) {
-  const plan = wavePlan(map, raid);
+  const m = resolveMap(map);
+  const plan = wavePlan(m, raid);
   const types = plan.mix
-    .filter((m) => m.weight > 0.015)
+    .filter((x) => x.weight > 0.015)
     .sort((a, b) => b.weight - a.weight)
     .slice(0, 6)
-    .map((m) => {
-      const def = ENEMIES.find((e) => e.id === m.enemy);
+    .map((x) => {
+      const def = ENEMIES.find((e) => e.id === x.enemy);
       const guide = ENEMY_GUIDE.find((g) => g.behavior === def?.behavior) || ENEMY_GUIDE[0];
-      return { id: m.enemy, name: def?.name || m.enemy, behavior: def?.behavior, share: m.weight, color: guide.color, desc: guide.desc };
+      return { id: x.enemy, name: def?.name || x.enemy, behavior: def?.behavior, share: x.weight, color: guide.color, desc: guide.desc };
     });
-  const eventText = plan.event === 'elite-surge' ? 'ELITE SURGE — heavy branch + bonus elite Fangs'
-    : plan.event === 'golden-rush' ? 'GOLDEN SURGE — golden goblins drop huge coins'
-    : null;
-  const eliteNames = ELITE_MODS.filter((m) => raid >= m.minWave).map((m) => m.name);
+  const modifier = plan.modifier || null;
+  const objective = pickRaidObjective(m, raid, plan);
+  const eventText = modifier
+    ? `${modifier.name.toUpperCase()} — ${modifier.desc}`
+    : (plan.event === 'elite-surge' ? 'ELITE SURGE — heavy branch + bonus elite Fangs'
+      : plan.event === 'golden-rush' ? 'GOLDEN SURGE — golden goblins drop huge coins'
+      : null);
+  const eliteNames = ELITE_MODS.filter((em) => raid >= em.minWave).map((em) => em.name);
   const beh = new Set(types.map(t => t.behavior));
   const counters = [];
   if (beh.has('flying')) counters.push('flying → BALLISTA·TESLA·RAIL');
@@ -1882,8 +1996,9 @@ export function threatPreview(map, raid) {
   return {
     counterHint: counters.slice(0, 3).join(' · '),
     raid, total: plan.total, event: plan.event, eventText, types,
+    modifier, objective, dualKeep: !!m?.dualKeep,
     armorBonus: plan.armorBonus, eliteChance: plan.eliteChance, eliteNames, boss: plan.boss,
-    goblin: goblinStyleFor(map),
+    goblin: goblinStyleFor(m),
     miniBoss: plan.miniBoss ? { count: plan.miniBoss } : null,
     bossInfo: plan.boss ? { count: plan.boss } : null,
   };
@@ -2328,19 +2443,100 @@ function resolveMap(map) {
   return map;
 }
 
+// ---------------------------------------------------------------------------
+// RAID MODIFIERS, MINI-OBJECTIVES, MERCY BONUS, AND MAP WEATHER (B1 & B3)
+// ---------------------------------------------------------------------------
+
+export const RAID_MODIFIERS = [
+  { id: 'golden_river',   name: 'Golden River',   short: 'GOLD RIVER', desc: 'Golden goblins surge (+25% coins)',           coinMul: 1.25, event: 'golden-rush' },
+  { id: 'tailwind',       name: 'Tailwind',       short: 'TAILWIND',   desc: '+14% enemy speed · +30% coins',               speedMul: 1.14, coinMul: 1.30 },
+  { id: 'armored_column', name: 'Armored Column', short: 'ARMORED',    desc: '+1 enemy armor · +20% coins',                 armorAdd: 1, coinMul: 1.20, bias: 'armored' },
+  { id: 'elite_surge',    name: 'Elite Surge',    short: 'ELITE SURGE',desc: '+45% elites · bonus Fangs on elite kills',    eliteMul: 1.45, event: 'elite-surge' },
+  { id: 'foggy_veil',     name: 'Foggy Veil',     short: 'FOG (RNG-)', desc: '-12% turret range · +20% Fangs',              rangeMul: 0.88, fangMul: 1.20 },
+  { id: 'runner_rush',    name: 'Runner Rush',    short: 'RUNNER RUSH',desc: 'More runners (+10% speed) · +18% coins',      speedMul: 1.10, coinMul: 1.18, bias: 'runner' },
+];
+
+export function raidModifierFor(map, raid) {
+  const r = Math.max(1, Math.floor(raid) || 1);
+  if (r <= 1) return null; // Raid 1 stays clean for learning
+  const m = resolveMap(map);
+  let seed = 0;
+  const idStr = String(m?.id || 'boot-hill');
+  for (let i = 0; i < idStr.length; i++) seed = (seed * 31 + idStr.charCodeAt(i)) >>> 0;
+  // Keep Raid 2 modifiers friendly (no speed-boost or range-nerf on R2)
+  const pool = r === 2 ? RAID_MODIFIERS.filter((x) => x.id === 'golden_river' || x.id === 'armored_column') : RAID_MODIFIERS;
+  const idx = (seed + r * 5) % pool.length;
+  return pool[idx] || null;
+}
+
+export function pickRaidObjective(map, raid, plan = null) {
+  const r = Math.max(1, Math.floor(raid) || 1);
+  const p = plan || wavePlan(map, r);
+  if (r === 1) {
+    return { id: 'no_leak', kind: 'no_leak', target: 1, label: '0 Leaks', desc: 'Clear Raid 1 with 0 leaks', coins: 35, fangs: 8, gems: 0 };
+  }
+  if ((p.boss || 0) > 0) {
+    return { id: 'kill_boss', kind: 'kill_boss', target: p.boss, label: `Slay ${p.boss} Boss`, desc: 'Defeat the big goblin', coins: 75, fangs: 15, gems: 1 };
+  }
+  const hasFlying = (p.mix || []).some((x) => {
+    const def = ENEMIES.find((e) => e.id === x.enemy);
+    return def?.behavior === 'flying' && x.weight >= 0.03;
+  });
+  if (hasFlying && r % 3 === 1) {
+    const target = Math.min(25, 8 + r * 2);
+    return { id: 'kill_flying', kind: 'kill_flying', target, label: `Slay ${target} Flying`, desc: `Down ${target} winged goblins`, coins: 55, fangs: 12, gems: 0 };
+  }
+  if (r >= 3 && (p.eliteChance || 0) >= 0.04 && r % 3 === 0) {
+    const target = Math.min(24, 4 + r * 2);
+    return { id: 'kill_elites', kind: 'kill_elites', target, label: `Slay ${target} Elites`, desc: `Eliminate ${target} elite goblins`, coins: 60, fangs: 14, gems: 0 };
+  }
+  if (r % 2 === 0) {
+    const target = Math.min(250, 60 + r * 20);
+    return { id: 'streak', kind: 'streak', target, label: `${target}× Streak`, desc: `Hit a ${target}× killstreak`, coins: 45 + r * 5, fangs: 10, gems: 0 };
+  }
+  return { id: 'survive_hp', kind: 'survive_hp', target: 80, label: 'Keep ≥80% HP', desc: 'Finish raid with ≥80% Keep HP', coins: 50 + r * 5, fangs: 12, gems: 0 };
+}
+
+export const MERCY_TIERS = [
+  { minDeaths: 2, level: 1, coins: 40,  hp: 15, enemyHpMul: 0.92, label: 'Mercy +1' },
+  { minDeaths: 3, level: 2, coins: 75,  hp: 25, enemyHpMul: 0.86, label: 'Mercy +2' },
+  { minDeaths: 4, level: 3, coins: 110, hp: 35, enemyHpMul: 0.80, label: 'Mercy +3' },
+];
+
+export function mercyBonusFor(deaths = 0) {
+  const d = Math.max(0, Math.floor(Number(deaths) || 0));
+  let best = null;
+  for (const t of MERCY_TIERS) {
+    if (d >= t.minDeaths) best = t;
+  }
+  return best;
+}
+
+export const BIOME_WEATHER = {
+  graveyard: { id: 'rain',       name: 'Downpour Rain', short: 'RAIN (SLOW)',  dur: 7.0, enemySpeedMul: 0.82, rateMul: 1.0,  burnDps: 0, color: '#8ac4dc' },
+  undersea:  { id: 'rain',       name: 'Squall Rain',   short: 'RAIN (SLOW)',  dur: 7.0, enemySpeedMul: 0.82, rateMul: 1.0,  burnDps: 0, color: '#78d4cc' },
+  jungle:    { id: 'rain',       name: 'Monsoon Rain',  short: 'RAIN (SLOW)',  dur: 7.0, enemySpeedMul: 0.82, rateMul: 1.0,  burnDps: 0, color: '#88d48c' },
+  volcano:   { id: 'ember_wind', name: 'Ember Wind',    short: 'EMBER WIND',   dur: 7.0, enemySpeedMul: 1.0,  rateMul: 1.12, burnDps: 6, color: '#f49a3c' },
+  desert:    { id: 'ember_wind', name: 'Scorch Wind',   short: 'SCORCH WIND',  dur: 7.0, enemySpeedMul: 1.0,  rateMul: 1.12, burnDps: 5, color: '#f2be5c' },
+  tundra:    { id: 'frost_gale', name: 'Frost Gale',    short: 'FROST GALE',   dur: 7.0, enemySpeedMul: 0.78, rateMul: 1.0,  burnDps: 0, color: '#a8e4f6' },
+};
+
+export function weatherForMap(map) {
+  const m = resolveMap(map);
+  const b = String(m?.biome || 'graveyard').toLowerCase();
+  return BIOME_WEATHER[b] || BIOME_WEATHER.graveyard;
+}
+
 /**
  * Plan one raid (scales indefinitely — no campaign wave cap).
- * Gentle Start:
- *  - Raid 1: basic goblins ONLY, weaker & smaller count, clearable with 3 basic Lv1 Ballistas.
- *  - Raid 2: introduces fast Runners + big HP/count jump — heavy leaks/defeat unless player adds
- *    the newly unlocked 4th spot (Cannon!) or upgrades weapons.
- *  - Raid 3+: gradual enemy introduction (Armored R3, Bombers/Brutes R4, Shield+Boss R5, etc.)
- *    and full 4,200–130,000 dense goblin river escalation.
+ * Smoothed Raids 2–5 curve (so human players feel thrill & growth instead of
+ * an instant Raid 2 wall), steeper R6+ scaling so meta progression matters.
  */
 export function wavePlan(map, raid) {
   const m = resolveMap(map);
   const tier = DIFF_TIER[m.difficulty] ?? 0;
   const r = Math.max(1, Math.floor(raid) || 1);
+  const modifier = raidModifierFor(m, r);
 
   let total;
   let spawnWindow;
@@ -2351,29 +2547,64 @@ export function wavePlan(map, raid) {
   let eliteChance;
 
   if (r === 1) {
-    total = Math.round(920 * (1 + tier * 0.06));
+    total = Math.round(920 * (1 + tier * 0.05));
     spawnWindow = 24;
-    hpMul = 0.26 * (1 + tier * 0.12);
+    hpMul = 0.26 * (1 + tier * 0.10);
     rewardMul = 0.20;
-    speedMul = 0.98 + tier * 0.03;
+    speedMul = 0.98 + tier * 0.025;
     armorBonus = 0;
     eliteChance = 0;
   } else if (r === 2) {
-    total = Math.round(2150 * (1 + tier * 0.05));
-    spawnWindow = 24;
-    hpMul = 0.78 * (1 + tier * 0.18);
-    rewardMul = 0.072;
-    speedMul = 1.20 + tier * 0.03;
+    // Gentler R2: survivable-ish even without upgrades (leaks heavily, not instant 0% wipe),
+    // clean clear with Lv2-3 upgrades or 4th spot Cannon.
+    total = Math.round(1080 * (1 + tier * 0.04));
+    spawnWindow = 25;
+    hpMul = 0.30 * (1 + tier * 0.12);
+    rewardMul = 0.13;
+    speedMul = 1.00 + tier * 0.025;
     armorBonus = 0;
-    eliteChance = 0.03;
+    eliteChance = 0.015;
+  } else if (r === 3) {
+    total = Math.round(2300 * (1 + tier * 0.04));
+    spawnWindow = 26;
+    hpMul = 0.80 * (1 + tier * 0.16);
+    rewardMul = 0.060;
+    speedMul = 1.13 + tier * 0.025;
+    armorBonus = 0;
+    eliteChance = 0.04;
+  } else if (r === 4) {
+    total = Math.round(3700 * (1 + tier * 0.04));
+    spawnWindow = 27;
+    hpMul = 1.65 * (1 + tier * 0.18);
+    rewardMul = 0.040;
+    speedMul = 1.24 + tier * 0.025;
+    armorBonus = 1;
+    eliteChance = 0.075;
+  } else if (r === 5) {
+    total = Math.round(5200 * (1 + tier * 0.04));
+    spawnWindow = 28;
+    hpMul = 3.30 * (1 + tier * 0.20);
+    rewardMul = 0.030;
+    speedMul = 1.34 + tier * 0.025;
+    armorBonus = 1;
+    eliteChance = 0.11;
   } else {
-    total = Math.min(130000, Math.round(4200 * Math.pow(1.18, r - 3) * (1 + tier * 0.04)));
-    spawnWindow = 24 + Math.min(12, (r - 1) * 1.2);
-    hpMul = (2.15 * Math.pow(2.05, Math.min(4, r - 3)) * Math.pow(1.58, Math.max(0, r - 7))) * (1 + tier * 0.22);
-    rewardMul = 0.032 * Math.pow(0.99, r - 3);
-    speedMul = Math.min(2.25, 1.36 + (r - 3) * 0.05 + tier * 0.025);
+    // Steeper R6+ so fresh runs peak around R6-8 and meta upgrades push much deeper
+    total = Math.min(130000, Math.round(6900 * Math.pow(1.22, r - 6) * (1 + tier * 0.04)));
+    spawnWindow = 28 + Math.min(10, (r - 5) * 1.1);
+    hpMul = (7.8 * Math.pow(2.25, Math.min(4, r - 6)) * Math.pow(1.66, Math.max(0, r - 10))) * (1 + tier * 0.22);
+    rewardMul = 0.025 * Math.pow(0.985, r - 6);
+    speedMul = Math.min(2.25, 1.45 + (r - 6) * 0.06 + tier * 0.025);
     armorBonus = Math.floor((r - 2) / 2) + Math.floor(tier / 2);
-    eliteChance = Math.min(0.36, 0.06 + (r - 2) * 0.032 + tier * 0.018);
+    eliteChance = Math.min(0.38, 0.14 + (r - 6) * 0.035 + tier * 0.018);
+  }
+
+  // Apply active raid modifier adjustments
+  if (modifier) {
+    if (modifier.speedMul) speedMul = Math.min(2.35, speedMul * modifier.speedMul);
+    if (modifier.armorAdd) armorBonus += modifier.armorAdd;
+    if (modifier.eliteMul) eliteChance = Math.min(0.45, eliteChance * modifier.eliteMul);
+    if (modifier.coinMul) rewardMul *= modifier.coinMul;
   }
   const interval = spawnWindow / total;
 
@@ -2397,7 +2628,11 @@ export function wavePlan(map, raid) {
       const share = mixTable[e.id];
       if (!share || effectiveWave < e.fromWave) continue;
       const ramp = Math.min(1, (effectiveWave - e.fromWave + 1.5) / 3.0);
-      const weight = share * ramp;
+      let weight = share * ramp;
+      // Keep R2 runner share gentle so runners don't overwhelm new players
+      if (r === 2 && e.behavior === 'runner') weight = Math.min(weight, 0.08);
+      if (modifier?.bias === 'runner' && e.behavior === 'runner') weight *= 1.65;
+      if (modifier?.bias === 'armored' && (e.behavior === 'armored' || e.behavior === 'shield')) weight *= 1.6;
       mix.push({ enemy: e.id, weight });
       weightSum += weight;
     }
@@ -2408,8 +2643,8 @@ export function wavePlan(map, raid) {
     }
   }
 
-  const event = boss ? 'boss' : (r >= 3 && r % 4 === 3 ? 'elite-surge' : (r % 3 === 2 ? 'golden-rush' : null));
-  return { total, interval, mix, hpMul, bossHpMul, rewardMul, speedMul, armorBonus, eliteChance, boss, bossId, miniBoss, miniHpMul, event };
+  const event = boss ? 'boss' : (modifier?.event || (r >= 3 && r % 4 === 3 ? 'elite-surge' : (r % 3 === 2 ? 'golden-rush' : null)));
+  return { total, interval, mix, hpMul, bossHpMul, rewardMul, speedMul, armorBonus, eliteChance, boss, bossId, miniBoss, miniHpMul, event, modifier };
 }
 
 // ---------------------------------------------------------------------------
@@ -4043,6 +4278,14 @@ export const FUN_MODES = [
     accent: '#d4a642',
     rewardText: '5 Gems + 120c daily',
     desc: 'Every day rolls a shared map and two special modifiers. Clear 5 raids for today’s bounty.',
+  },
+  {
+    id: 'twin_siege',
+    name: 'Twin Siege',
+    tag: '2 KEEPS · 5 RAIDS',
+    accent: '#4d92b8',
+    rewardText: 'Up to 4 Gems + 100c',
+    desc: 'Defend BOTH West & East Keeps simultaneously with a starter arsenal. Lose if either Keep falls!',
   },
 ];
 

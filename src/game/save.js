@@ -45,7 +45,9 @@ export function defaultSave() {
       boss_rush: { bestScore: 0, bestWave: 0, wins: 0 },
       endless_night: { bestScore: 0, bestWave: 0 },
       daily_challenge: { bestScore: 0, wins: 0, lastDate: null },
+      twin_siege: { bestScore: 0, bestWave: 0, wins: 0 },
     },
+    raidFailStreak: {}, // { [mapId]: { raid, count } } for comeback mercy bonus
     dailyFirstClearDate: null,
     tutorialStep: 0,
     settings: { music: 0.5, sfx: 0.8, quality: 'high', vibration: true, adrenalineFx: true, speed: 1 },
@@ -125,7 +127,13 @@ function mergeSave(parsed) {
         wins: Math.max(0, Math.floor(Number(rawFun.daily_challenge?.wins) || 0)),
         lastDate: typeof rawFun.daily_challenge?.lastDate === 'string' ? rawFun.daily_challenge.lastDate : null,
       },
+      twin_siege: {
+        bestScore: Math.max(0, Math.floor(Number(rawFun.twin_siege?.bestScore) || 0)),
+        bestWave: Math.max(0, Math.floor(Number(rawFun.twin_siege?.bestWave) || 0)),
+        wins: Math.max(0, Math.floor(Number(rawFun.twin_siege?.wins) || 0)),
+      },
     },
+    raidFailStreak: parsed.raidFailStreak && typeof parsed.raidFailStreak === 'object' ? { ...parsed.raidFailStreak } : {},
     dailyFirstClearDate: typeof parsed.dailyFirstClearDate === 'string' ? parsed.dailyFirstClearDate : null,
     tutorialStep: typeof parsed.tutorialStep === 'number' && Number.isFinite(parsed.tutorialStep) ? Math.max(0, Math.floor(parsed.tutorialStep)) : 0,
     migrationNotice: notice,

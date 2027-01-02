@@ -22,6 +22,7 @@ import {
   GEM_SINKS, SHOP_COSMETICS,
   ACHIEVEMENTS, achievementStatus, specialDamageMultiplier,
   FUN_MODES, getDailyChallenge,
+  pickRaidObjective, mercyBonusFor, weatherForMap,
 } from '../data/gameData.js'
 import { createTextures, drawMapTexture, makeKeepTexture, getMapEnvAnchors, ensureTurretTierTexture } from '../art/textures.js'
 import { FX_SHEETS } from '../art/fxManifest.js'
@@ -481,45 +482,57 @@ export class GraveyardGame {
     return mapKey
   }
 
+  isDualKeep() {
+    return !!(this.map?.dualKeep && Array.isArray(this.map?.keepPos2))
+  }
+
   refreshKeepVisual() {
     if (!this.scene || !this.keepSprite) return
-    const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
-    const tier = (this.keepUpgrades || 0) >= 8 ? 3 : (this.keepUpgrades || 0) >= 5 ? 2 : (this.keepUpgrades || 0) >= 2 ? 1 : 0
-    const frac = this.maxHealth > 0 ? clamp(this.health / this.maxHealth, 0, 1) : 1
-    const damage = frac > 0.66 ? 0 : frac > 0.33 ? 1 : 2
-    const key = makeKeepTexture(this.scene, this.baseMap || this.map, tier, damage)
-    const sig = key + '@' + keep[0] + ',' + keep[1]
-    if (this._keepSig !== sig) {
-      this._keepSig = sig
-      this.keepSprite.setTexture(key).setPosition(keep[0], keep[1]).setDisplaySize(196, 196)
-    }
     const keepSkin = this.save?.equippedKeepSkin
       ? SHOP_COSMETICS.find(c => c.id === this.save.equippedKeepSkin && c.slot === 'keep')
       : null
-    if (keepSkin?.tint) this.keepSprite.setTint(keepSkin.tint)
-    else this.keepSprite.clearTint()
-    // Animated pennant wave above the roof
-    const g = this.keepFlag
-    if (g) {
-      const fx0 = keep[0], fy0 = keep[1] - 104
-      const wave = Math.sin(this.time * 6) * 4
-      const col = keepSkin?.banner
-        ? hexToInt(keepSkin.banner, 0xb64432)
-        : ([0xb64432, 0xc96a2e, 0xe87872, 0xf2cc4b, 0x9db8c4, 0xe8668b][tier] || 0xb64432)
-      g.clear()
-      g.lineStyle(2.4, 0x2c241c, 1); g.beginPath(); g.moveTo(fx0, fy0 + 16); g.lineTo(fx0, fy0 - 8); g.strokePath()
-      g.fillStyle(col, 1)
-      g.fillPoints([{ x: fx0 + 1, y: fy0 - 8 }, { x: fx0 + 24, y: fy0 - 3 + wave }, { x: fx0 + 1, y: fy0 + 3 }], true)
-      g.fillStyle(0xe2bc5a, 1); g.fillCircle(fx0, fy0 - 9, 2.6)
-    }
-    // Smoke / fire at low HP
-    if (damage >= 1 && (this.state === 'battle' || this.state === 'build')) {
-      this._keepSmokeT = (this._keepSmokeT || 0) - 0.12
-      if (this._keepSmokeT <= 0) {
-        this._keepSmokeT = damage >= 2 ? 0.16 : 0.4
-        this.spawnPuff(keep[0] + (Math.random() - 0.5) * 30, keep[1] - 78, 0.22, 0.55, 0.9, damage >= 2 ? 0x4a3a30 : 0x8a8078, 0.5)
-        if (damage >= 2) this.burst(keep[0], keep[1] - 40, 0xf07830, 3, 60)
+    const tier = (this.keepUpgrades || 0) >= 8 ? 3 : (this.keepUpgrades || 0) >= 5 ? 2 : (this.keepUpgrades || 0) >= 2 ? 1 : 0
+    const renderOneKeep = (sprite, flagGfx, pos, hp, maxHp, sigKey) => {
+      if (!sprite || !pos) return
+      const frac = maxHp > 0 ? clamp(hp / maxHp, 0, 1) : 1
+      const damage = frac > 0.66 ? 0 : frac > 0.33 ? 1 : 2
+      const key = makeKeepTexture(this.scene, this.baseMap || this.map, tier, damage)
+      const sig = key + '@' + pos[0] + ',' + pos[1]
+      if (this[sigKey] !== sig) {
+        this[sigKey] = sig
+        sprite.setTexture(key).setPosition(pos[0], pos[1]).setDisplaySize(196, 196)
       }
+      sprite.setVisible(true)
+      if (keepSkin?.tint) sprite.setTint(keepSkin.tint)
+      else sprite.clearTint()
+      if (flagGfx) {
+        const fx0 = pos[0], fy0 = pos[1] - 104
+        const wave = Math.sin(this.time * 6) * 4
+        const col = keepSkin?.banner
+          ? hexToInt(keepSkin.banner, 0xb64432)
+          : ([0xb64432, 0xc96a2e, 0xe87872, 0xf2cc4b, 0x9db8c4, 0xe8668b][tier] || 0xb64432)
+        flagGfx.clear()
+        flagGfx.lineStyle(2.4, 0x2c241c, 1); flagGfx.beginPath(); flagGfx.moveTo(fx0, fy0 + 16); flagGfx.lineTo(fx0, fy0 - 8); flagGfx.strokePath()
+        flagGfx.fillStyle(col, 1)
+        flagGfx.fillPoints([{ x: fx0 + 1, y: fy0 - 8 }, { x: fx0 + 24, y: fy0 - 3 + wave }, { x: fx0 + 1, y: fy0 + 3 }], true)
+        flagGfx.fillStyle(0xe2bc5a, 1); flagGfx.fillCircle(fx0, fy0 - 9, 2.6)
+      }
+      if (damage >= 1 && (this.state === 'battle' || this.state === 'build')) {
+        this._keepSmokeT = (this._keepSmokeT || 0) - 0.12
+        if (this._keepSmokeT <= 0) {
+          this._keepSmokeT = damage >= 2 ? 0.16 : 0.4
+          this.spawnPuff(pos[0] + (Math.random() - 0.5) * 30, pos[1] - 78, 0.22, 0.55, 0.9, damage >= 2 ? 0x4a3a30 : 0x8a8078, 0.5)
+          if (damage >= 2) this.burst(pos[0], pos[1] - 40, 0xf07830, 3, 60)
+        }
+      }
+    }
+    const keep1 = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
+    renderOneKeep(this.keepSprite, this.keepFlag, keep1, this.health, this.maxHealth, '_keepSig')
+    if (this.isDualKeep() && this.keepSprite2) {
+      renderOneKeep(this.keepSprite2, this.keepFlag2, this.map.keepPos2, this.health2 ?? this.health, this.maxHealth2 ?? this.maxHealth, '_keepSig2')
+    } else {
+      this.keepSprite2?.setVisible(false)
+      this.keepFlag2?.clear()
     }
   }
 
@@ -597,6 +610,7 @@ export class GraveyardGame {
     const terminals = edges.filter(e => !outgoing.has(e.to)).map(e => e.to)
     for (const t of terminals) dist.set(t, 0)
     if (edges.some(e => e.to === 'keep')) dist.set('keep', 0)
+    if (edges.some(e => e.to === 'keepB')) dist.set('keepB', 0)
     let changed = true
     while (changed) {
       changed = false
@@ -778,9 +792,12 @@ export class GraveyardGame {
   advanceEdge(e, overflow = 0) {
     const cur = this.graphById?.get(e.edgeId)
     const outs = (cur && this.graphOutgoing.get(cur.to)) || []
-    const progress = outs.filter(o => o.distTo < (cur?.distTo ?? Infinity) + 1 || o.to === 'keep')
+    const progress = outs.filter(o => o.distTo < (cur?.distTo ?? Infinity) + 1 || o.to === 'keep' || o.to === 'keepB')
     const pool = progress.length ? progress : outs
-    if (!pool.length || cur?.to === 'keep') { this.leakEnemy(e); return false }
+    if (!pool.length || cur?.to === 'keep' || cur?.to === 'keepB') {
+      this.leakEnemy(e, cur?.to === 'keepB' ? 1 : 0)
+      return false
+    }
     const nextId = pool.length === 1 ? pool[0].id : this.chooseEdge(pool.map(o => o.id))
     const next = this.graphById.get(nextId)
     const oldX = e.x, oldY = e.y
@@ -1217,6 +1234,8 @@ export class GraveyardGame {
     this.envGlowLayer = scene.add.container(0, 0).setDepth(1.35)
     this.keepSprite = scene.add.image(0, 0, makeKeepTexture(scene, MAPS[0], 0, 0)).setDepth(3.2).setOrigin(0.5, 0.66)
     this.keepFlag = scene.add.graphics().setDepth(3.3)
+    this.keepSprite2 = scene.add.image(0, 0, makeKeepTexture(scene, MAPS[0], 0, 0)).setDepth(3.2).setOrigin(0.5, 0.66).setVisible(false)
+    this.keepFlag2 = scene.add.graphics().setDepth(3.3)
     this.envAnimGfx = scene.add.graphics().setDepth(3.35)
     this.decalLayer = scene.add.container(0, 0).setDepth(1.5)
     this.corpseLayer = scene.add.container(0, 0).setDepth(2)
@@ -1644,13 +1663,65 @@ export class GraveyardGame {
     const fmtK = (n) => n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : String(n)
     const parts = [`R${t.raid}: ${fmtK(t.total)}`]
     if (this.nextRaidMod?.label) parts.push(this.nextRaidMod.label)
+    else if (t.modifier?.short) parts.push(t.modifier.short)
     else if (t.event === 'boss') parts.push('BOSS')
     else if (t.event === 'elite-surge') parts.push('ELITES')
     else if (t.event === 'golden-rush') parts.push('GOLD')
     else if (t.eliteChance > 0) parts.push(`${Math.round(t.eliteChance * 100)}% Elites`)
+    if (t.dualKeep) parts.push('2 KEEPS')
     const nextUnlock = nextWaveUnlockHint(this.wave, this.save, this.baseMap)
     if (nextUnlock?.wave) parts.push(`R${nextUnlock.wave} unlock`)
     return parts.join(' · ')
+  }
+
+  objectiveHudStatus() {
+    const obj = this.state === 'battle'
+      ? this.activeObjective
+      : pickRaidObjective(this.baseMap || this.map, this.wave + 1)
+    if (!obj) return { text: '', done: false }
+    if (this.state !== 'battle') {
+      return { text: `OBJ: ${obj.label}`, done: false }
+    }
+    if (obj.completed) {
+      return { text: `✓ ${obj.label}`, done: true }
+    }
+    if (obj.kind === 'no_leak') {
+      return { text: (this.waveLeaks || 0) === 0 ? 'OBJ: 0 Leaks' : 'OBJ: Leaked', done: false }
+    }
+    if (obj.kind === 'survive_hp') {
+      const pct = Math.round((this.minKeepHpFrac() || 0) * 100)
+      return { text: `OBJ: HP ${pct}%/${obj.target}%`, done: false }
+    }
+    return { text: `OBJ: ${Math.min(obj.progress || 0, obj.target)}/${obj.target} ${obj.label.replace(/^\d+×?\s*/, '')}`, done: false }
+  }
+
+  minKeepHp() {
+    return this.isDualKeep() ? Math.min(this.health, this.health2 ?? this.health) : this.health
+  }
+
+  minKeepHpFrac() {
+    const f1 = this.maxHealth > 0 ? this.health / this.maxHealth : 0
+    if (!this.isDualKeep()) return clamp(f1, 0, 1)
+    const f2 = (this.maxHealth2 || this.maxHealth) > 0 ? (this.health2 ?? this.health) / (this.maxHealth2 || this.maxHealth) : 0
+    return clamp(Math.min(f1, f2), 0, 1)
+  }
+
+  completeRaidObjective(obj) {
+    if (!obj || obj.completed) return
+    obj.completed = true
+    const coins = Math.round(obj.coins || 0)
+    const fangs = Math.round(obj.fangs || 0)
+    const gems = Math.round(obj.gems || 0)
+    if (coins > 0) { this.coins += coins; this.coinsEarned += coins }
+    if (fangs > 0) { this.metaEarned += fangs; this.save.meta = (this.save.meta || 0) + fangs }
+    if (gems > 0) { this.save.gems = (this.save.gems || 0) + gems }
+    storeSave(this.save)
+    const bits = []
+    if (coins) bits.push(`+${coins}c`)
+    if (fangs) bits.push(`+${fangs} Fangs`)
+    if (gems) bits.push(`+${gems} Gem`)
+    this.sound.play('upgrade')
+    this.ui.toast(`★ Objective: ${obj.label} (${bits.join(' · ')})`)
   }
 
   activeAbilityDefs() {
@@ -2121,7 +2192,10 @@ export class GraveyardGame {
     this.awaitingRevive = false
     this.paused = false
     this.ui.hideReviveOffer?.()
-    this.health = Math.min(this.maxHealth, heal)
+    this.health = Math.max(this.health, Math.min(this.maxHealth, heal))
+    if (this.isDualKeep()) {
+      this.health2 = Math.max(this.health2 ?? 0, Math.min(this.maxHealth2 || this.maxHealth, heal))
+    }
     this.lowHpWarned = false
     // Push back and freeze enemies near the keep so the player gets a true second chance!
     for (const e of this.enemies) {
@@ -2252,9 +2326,28 @@ export class GraveyardGame {
     this.lowHpWarned = false
     const bonusCoins = Math.max(0, Math.floor(Number(this.save.bonusRunCoins) || 0))
     if (bonusCoins > 0) this.save.bonusRunCoins = 0
-    this.coins = Math.round(this.map.startCoins + this.fx.startCoins + bonusCoins)
-    this.maxHealth = Math.round(this.map.health + this.fx.health)
+    const failRec = this.save?.raidFailStreak?.[baseMap.id]
+    this.mercyBonus = mercyBonusFor(failRec?.count || 0)
+    const mercyCoins = this.mercyBonus?.coins || 0
+    const mercyHp = this.mercyBonus?.hp || 0
+    this.coins = Math.round(this.map.startCoins + this.fx.startCoins + bonusCoins + mercyCoins)
+    this.maxHealth = Math.round(this.map.health + this.fx.health + mercyHp)
     this.health = this.maxHealth
+    this.maxHealth2 = this.maxHealth
+    this.health2 = this.maxHealth
+    this.failedKeepLabel = null
+    this.activeObjective = null
+    this.overdriveTimer = 0
+    this.overdriveUsedThisWave = false
+    this.weatherActive = null
+    this.weatherTimer = 0
+    this.weatherTriggeredThisWave = false
+    this._streakFinishersHit = new Set()
+    if (this.mercyBonus) {
+      this.ui.toast(`${this.mercyBonus.label}: +${mercyCoins}c · +${mercyHp} HP · -${Math.round((1 - this.mercyBonus.enemyHpMul) * 100)}% enemy HP`)
+    } else if (this.isDualKeep()) {
+      this.ui.toast('2 KEEPS: Defend BOTH West & East Keeps — lose if either falls!')
+    }
     this.kills = 0
     this.coinsEarned = 0
     this.metaEarned = 0
@@ -2310,6 +2403,19 @@ export class GraveyardGame {
     this.wave++
     this.waveLeaks = 0
     this.plan = wavePlan(this.map, this.wave)
+    if (this.mercyBonus?.enemyHpMul) {
+      this.plan.hpMul *= this.mercyBonus.enemyHpMul
+      this.plan.bossHpMul *= this.mercyBonus.enemyHpMul
+      this.plan.miniHpMul *= this.mercyBonus.enemyHpMul
+    }
+    this.activeObjective = { ...pickRaidObjective(this.baseMap || this.map, this.wave, this.plan), progress: 0, completed: false }
+    this.overdriveTimer = 0
+    this.overdriveUsedThisWave = false
+    this.weatherActive = null
+    this.weatherTimer = 0
+    this.weatherTriggeredThisWave = false
+    this._streakFinishersHit = new Set()
+    for (const t of this.turrets || []) t.stats = this.computeStats(t)
     const modNote = this.nextRaidMod?.label || ''
     if (this.nextRaidMod) {
       if (this.nextRaidMod.eliteAdd) this.plan.eliteChance = Math.min(0.6, (this.plan.eliteChance || 0) + this.nextRaidMod.eliteAdd)
@@ -2438,12 +2544,43 @@ export class GraveyardGame {
     const interest = Math.round(this.coins * (ECONOMY.baseInterest + this.fx.interestPct))
     this.coins += bonus + interest
     this.coinsEarned += bonus + interest
-    const skulls = Math.round((ECONOMY.waveFangsBase + this.wave * ECONOMY.waveFangsPerWave) * (1 + this.fx.metaPct) * (this.baseMap.skullBonus || 1))
+    const modFangMul = this.plan?.modifier?.fangMul || 1
+    const skulls = Math.round((ECONOMY.waveFangsBase + this.wave * ECONOMY.waveFangsPerWave) * (1 + this.fx.metaPct) * (this.baseMap.skullBonus || 1) * modFangMul)
     this.metaEarned += skulls
     this.save.meta += skulls
     if ((this.fx.waveHeal || 0) > 0) {
       this.health = Math.min(this.maxHealth, this.health + Math.round(this.fx.waveHeal))
+      if (this.isDualKeep()) this.health2 = Math.min(this.maxHealth2 || this.maxHealth, (this.health2 ?? this.health) + Math.round(this.fx.waveHeal))
     }
+    // Reset mercy streak once the player clears the raid they were stuck on
+    if (this.save.raidFailStreak?.[this.baseMap.id]) {
+      const fRec = this.save.raidFailStreak[this.baseMap.id]
+      if (this.wave >= (fRec.raid || 1)) {
+        delete this.save.raidFailStreak[this.baseMap.id]
+        this.mercyBonus = null
+      }
+    }
+    // Evaluate end-of-raid mini-objective
+    if (this.activeObjective && !this.activeObjective.completed) {
+      if (this.activeObjective.kind === 'no_leak' && (this.waveLeaks || 0) === 0) {
+        this.completeRaidObjective(this.activeObjective)
+      } else if (this.activeObjective.kind === 'survive_hp' && Math.round(this.minKeepHpFrac() * 100) >= this.activeObjective.target) {
+        this.completeRaidObjective(this.activeObjective)
+      }
+    }
+    // Near-miss bonus: surviving with <= 15 Keep HP rewards extra coins + Fangs!
+    const lowHpNow = this.minKeepHp()
+    if (lowHpNow > 0 && lowHpNow <= 15) {
+      this.coins += 50
+      this.coinsEarned += 50
+      this.metaEarned += 10
+      this.save.meta += 10
+      this.ui.toast('CLOSE CALL BONUS! +50c · +10 Fangs')
+    }
+    this.overdriveTimer = 0
+    this.weatherActive = null
+    this.weatherTimer = 0
+    for (const t of this.turrets || []) t.stats = this.computeStats(t)
     this.save.stats.waves++
     const best = this.save.bestWave[this.baseMap.id] || 0
     if (this.wave > best) this.save.bestWave[this.baseMap.id] = this.wave
@@ -2528,7 +2665,7 @@ export class GraveyardGame {
       this.pushHUD()
       return
     }
-    if (this.funMode === 'daily_challenge') {
+    if (this.funMode === 'daily_challenge' || this.funMode === 'twin_siege') {
       const roundScore = 220 + this.wave * 60
       this.funScore += roundScore
       if (this.wave >= 5) {
@@ -2555,7 +2692,7 @@ export class GraveyardGame {
     const daily = modeId === 'daily_challenge' ? getDailyChallenge(opts?.dateStr || null) : null
     const mapId = modeId === 'daily_challenge'
       ? daily.mapId
-      : (opts?.mapId || (modeId === 'endless_night' ? 'whispering-woods' : 'boot-hill'))
+      : (opts?.mapId || (modeId === 'twin_siege' ? 'twin-bastion' : (modeId === 'endless_night' ? 'whispering-woods' : 'boot-hill')))
     this.startRun(mapId)
     // Fun modes do not restore campaign saved layouts
     for (const t of [...this.turrets]) {
@@ -2581,6 +2718,12 @@ export class GraveyardGame {
       this.runWeapons = ['ballista', 'cannon', 'frost', 'gatling', 'flamer', 'tesla']
       for (const wid of this.runWeapons) this.weaponLevels[wid] = Math.max(this.weaponLevels[wid] || 1, 2)
       this.ui.showBanner?.('ENDLESS NIGHT', 'NO DRAFTS · SURVIVE ESCALATING RAIDS', 'wave')
+    } else if (modeId === 'twin_siege') {
+      this.maxSpots = 6
+      this.coins = 220
+      this.runWeapons = ['ballista', 'cannon', 'frost', 'tesla']
+      for (const wid of this.runWeapons) this.weaponLevels[wid] = Math.max(this.weaponLevels[wid] || 1, 2)
+      this.ui.showBanner?.('TWIN SIEGE', 'DEFEND BOTH WEST & EAST KEEPS · 5 RAIDS', 'wave')
     } else if (modeId === 'daily_challenge') {
       this.maxSpots = Math.max(3, this.maxSpots + 1)
       this.coins = Math.max(this.coins, 130)
@@ -2628,6 +2771,17 @@ export class GraveyardGame {
     const bestPrev = this.save.bestWave[this.baseMap.id] || 0
     const isNewBest = this.wave > bestPrev
     if (isNewBest) this.save.bestWave[this.baseMap.id] = this.wave
+    // Track repeated deaths on the same raid for Comeback Mercy bonus
+    if (!victory && !this.funMode) {
+      this.save.raidFailStreak = this.save.raidFailStreak || {}
+      const prevF = this.save.raidFailStreak[this.baseMap.id]
+      const failedRaid = Math.max(1, this.wave)
+      if (prevF && prevF.raid === failedRaid) {
+        prevF.count = (prevF.count || 1) + 1
+      } else {
+        this.save.raidFailStreak[this.baseMap.id] = { raid: failedRaid, count: 1 }
+      }
+    }
     const bestRaid = Math.max(bestPrev, this.wave)
     // Roguelike loop: falling always banks scaled Fangs for permanent meta upgrades
     const consolation = Math.round(
@@ -2667,7 +2821,7 @@ export class GraveyardGame {
       this.save.funModes[this.funMode] = rec
       const funGems = this.funMode === 'daily_challenge'
         ? (victory ? 5 : (finalScore >= 700 ? 2 : finalScore >= 350 ? 1 : 0))
-        : this.funMode === 'boss_rush'
+        : (this.funMode === 'boss_rush' || this.funMode === 'twin_siege')
           ? (victory ? 4 : (finalScore >= 800 ? 2 : finalScore >= 400 ? 1 : 0))
           : Math.min(3, Math.floor(finalScore / 750))
       const funCoins = victory ? (this.funMode === 'daily_challenge' ? 120 : 100) : Math.max(25, Math.min(80, Math.round(finalScore / 15)))
@@ -2715,6 +2869,12 @@ export class GraveyardGame {
     this.lastReport = {
       victory: !!victory,
       funMode: funSummary,
+      dualKeep: this.isDualKeep(),
+      health: Math.max(0, Math.round(this.health)),
+      maxHealth: Math.round(this.maxHealth),
+      health2: this.isDualKeep() ? Math.max(0, Math.round(this.health2 ?? 0)) : null,
+      maxHealth2: this.isDualKeep() ? Math.round(this.maxHealth2 ?? this.maxHealth) : null,
+      failedKeepLabel: this.failedKeepLabel || null,
       raid: this.wave,
       waves: this.wave,
       bestRaid,
@@ -2810,6 +2970,8 @@ export class GraveyardGame {
       metaEarned: this.metaEarned,
       health: this.health,
       maxHealth: this.maxHealth,
+      health2: this.isDualKeep() ? this.health2 : null,
+      maxHealth2: this.isDualKeep() ? this.maxHealth2 : null,
       kills: this.kills,
       bestStreak: this.bestStreak || 0,
       biggestBlastKills: this.biggestBlastKills || 0,
@@ -2912,6 +3074,8 @@ export class GraveyardGame {
     this.maxHealth = Math.max(100 + this.keepUpgrades * 10, Math.round(savedMax))
     const hpFrac = savedMax > 0 ? clamp((Number(saved.health) || savedMax) / savedMax, 0.01, 1) : 1
     this.health = clamp(Math.round(this.maxHealth * hpFrac), 1, this.maxHealth)
+    this.maxHealth2 = Number(saved.maxHealth2) || this.maxHealth
+    this.health2 = saved.health2 != null ? clamp(Math.round(Number(saved.health2)), 1, this.maxHealth2) : this.maxHealth2
     this.kills = Math.max(0, Number(saved.kills) || 0)
     this.bestStreak = Math.max(0, Number(saved.bestStreak) || 0)
     this.biggestBlastKills = Math.max(0, Number(saved.biggestBlastKills) || 0)
@@ -3764,6 +3928,7 @@ export class GraveyardGame {
     if (this.mesaClearanceAt(x, y) < 22) return false // channel floor / cliff wall / rim
     const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
     if (Math.hypot(x - keep[0], y - keep[1]) < 92) return false
+    if (this.isDualKeep() && Math.hypot(x - this.map.keepPos2[0], y - this.map.keepPos2[1]) < 92) return false
     for (const t of this.turrets) {
       if (t === ignoreTurret) continue
       if (dist2(x, y, t.x, t.y) < 58 ** 2) return false
@@ -3870,6 +4035,16 @@ export class GraveyardGame {
     }
     s.rate *= 1 + (this.fx.ratePct || 0)
     s.range *= 1 + (this.fx.rangePct || 0)
+    if (this.state === 'battle' && this.plan?.modifier?.rangeMul) {
+      s.range *= this.plan.modifier.rangeMul
+    }
+    if (this.state === 'battle' && this.weatherActive?.rateMul) {
+      s.rate *= this.weatherActive.rateMul
+    }
+    if (this.state === 'battle' && (this.overdriveTimer || 0) > 0) {
+      s.rate *= 1.45
+      s.damage *= 1.35
+    }
     if (s.aoe > 0) s.aoe *= 1 + (this.fx.aoePct || 0)
     if (s.dot > 0) s.dot *= 1 + (this.fx.dotPct || 0)
     // Mastery Milestones: Lv5 (Mastery I / Evolution I), Lv10 (Mastery II / Empowerment II),
@@ -4450,9 +4625,11 @@ export class GraveyardGame {
     }
     if (kind === 'repair') {
       const cost = this.keepRepairCost()
-      if (this.health >= this.maxHealth || this.coins < cost) { this.sound.play('invalid'); return }
+      const needsRepair = this.health < this.maxHealth || (this.isDualKeep() && (this.health2 ?? this.maxHealth2) < (this.maxHealth2 || this.maxHealth))
+      if (!needsRepair || this.coins < cost) { this.sound.play('invalid'); return }
       this.coins -= cost
       this.health = Math.min(this.maxHealth, this.health + 20)
+      if (this.isDualKeep()) this.health2 = Math.min(this.maxHealth2 || this.maxHealth, (this.health2 ?? 0) + 20)
     } else if (kind === 'keep') {
       const lvl = this.keepUpgrades || 0
       const cost = this.keepFortifyCost(lvl)
@@ -4461,6 +4638,10 @@ export class GraveyardGame {
       this.keepUpgrades = lvl + 1
       this.maxHealth += 10
       this.health = Math.min(this.maxHealth, this.health + 10)
+      if (this.isDualKeep()) {
+        this.maxHealth2 = (this.maxHealth2 || this.maxHealth) + 10
+        this.health2 = Math.min(this.maxHealth2, (this.health2 ?? 0) + 10)
+      }
     } else {
       return
     }
@@ -5959,7 +6140,7 @@ export class GraveyardGame {
     } catch { /* unsupported — silent */ }
   }
 
-  leakEnemy(e) {
+  leakEnemy(e, keepIdx = 0) {
     if (e.dead) return
     e.dead = true
     if (e.nameLabel) { e.nameLabel.destroy(); e.nameLabel = null }
@@ -5973,8 +6154,12 @@ export class GraveyardGame {
       ? ((this.hasRelic('blood_ledger') ? 1 : 0) + (this.fx.extraLeakDmg || 0))
       : 0
     const leakDmg = baseLeak * (e.elite ? 2 : 1) + extraLeak
-    const prevHp = this.health
-    this.health -= leakDmg
+    const hitKeep2 = keepIdx === 1 && this.isDualKeep()
+    const prevHp = hitKeep2 ? (this.health2 ?? this.maxHealth) : this.health
+    if (hitKeep2) this.health2 = (this.health2 ?? this.maxHealth) - leakDmg
+    else this.health -= leakDmg
+    const curHp = hitKeep2 ? this.health2 : this.health
+    const curMax = hitKeep2 ? (this.maxHealth2 || this.maxHealth) : this.maxHealth
     this.leakBy = this.leakBy || {}
     this.leakBy[e.def.behavior] = (this.leakBy[e.def.behavior] || 0) + leakDmg
     this.leaks = (this.leaks || 0) + 1
@@ -5983,11 +6168,15 @@ export class GraveyardGame {
       this.recentLeakCount = (this.recentLeakCount || 0) + 1
       this.recentLeakTimer = 3.5
       const adrenalineOn = this.save?.settings?.adrenalineFx !== false
-      const crossedCritical = prevHp > this.maxHealth * 0.25 && this.health > 0 && this.health <= this.maxHealth * 0.25
-      const heavyBreach = this.health > 0 && this.health <= this.maxHealth * 0.25 && leakDmg >= 5
+      const crossedCritical = prevHp > curMax * 0.25 && curHp > 0 && curHp <= curMax * 0.25
+      const heavyBreach = curHp > 0 && curHp <= curMax * 0.25 && leakDmg >= 5
       if (adrenalineOn && (crossedCritical || heavyBreach) && (this.slowMoCd || 0) <= 0) {
         this.slowMoTimer = 0.52
         this.slowMoCd = 6.5
+      }
+      // B3: Last-Stand Overdrive (once per raid when Keep drops <= 20 HP or < 25%)
+      if (!this.overdriveUsedThisWave && curHp > 0 && (curHp <= 20 || curHp <= curMax * 0.25)) {
+        this.triggerLastStandOverdrive()
       }
       // Subtle aggregated feedback only: -HP tick by the heart, throttled
       // sound/shake. No center toast covering counters/map.
@@ -5999,13 +6188,15 @@ export class GraveyardGame {
         if (leakDmg >= 5) this.sound.play('squeak', { volume: 1.2 })
         this.shake(90, leakDmg >= 5 ? 0.003 : 0.0012)
       }
-      if (!this.lowHpWarned && this.health > 0 && this.health <= this.maxHealth * 0.3) {
+      if (!this.lowHpWarned && curHp > 0 && curHp <= curMax * 0.3) {
         this.lowHpWarned = true
         this.sound.play('warning')
       }
     }
-    if (this.health <= 0) {
-      this.health = 0
+    const fallen = this.health <= 0 || (this.isDualKeep() && (this.health2 ?? 1) <= 0)
+    if (fallen) {
+      if (this.health <= 0) { this.health = 0; this.failedKeepLabel = this.isDualKeep() ? 'West Keep' : null }
+      if (this.isDualKeep() && (this.health2 ?? 1) <= 0) { this.health2 = 0; this.failedKeepLabel = 'East Keep' }
       if (!this.reviveUsed && !this.awaitingRevive && !this.demoMode && this.state === 'battle') {
         this.awaitingRevive = true
         this.paused = true
@@ -6019,6 +6210,41 @@ export class GraveyardGame {
       }
     }
     this.pushHUD()
+  }
+
+  triggerLastStandOverdrive() {
+    if (this.overdriveUsedThisWave || this.state !== 'battle') return
+    this.overdriveUsedThisWave = true
+    this.overdriveTimer = 8.0
+    for (const t of this.turrets || []) t.stats = this.computeStats(t)
+    const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
+    this.addRing(keep[0], keep[1] - 20, 175, 0xf4a23c, 0.55, 6)
+    if (this.isDualKeep()) {
+      const k2 = this.map.keepPos2
+      this.addRing(k2[0], k2[1] - 20, 175, 0xf4a23c, 0.55, 6)
+    }
+    this.sound.play('legendary', { volume: 0.9 })
+    this.ui.showBanner?.('LAST STAND OVERDRIVE!', '+45% FIRE RATE · +35% DMG (8s)', 'boss')
+  }
+
+  triggerStreakFinisher(milestone) {
+    const keep = this.map?.keepPos || [this.worldW / 2, this.worldH - 150]
+    const cx = keep[0], cy = Math.max(360, keep[1] - 320)
+    const radius = 260
+    const dmg = 34 + (this.wave || 1) * 14
+    this.addRing(cx, cy, radius, 0xf2c84b, 0.5, 5.5)
+    this.burst(cx, cy, 0xf2c84b, 16, 220)
+    for (const foe of this.enemiesNear(cx, cy, radius)) {
+      if (!foe.dead) {
+        foe.stunUntil = Math.max(foe.stunUntil || 0, this.time + 0.9)
+        this.damageEnemy(foe, dmg, 'nova')
+      }
+    }
+    const bonus = 25 + Math.min(80, Math.floor(milestone / 15))
+    this.coins += bonus
+    this.coinsEarned += bonus
+    this.sound.play('upgrade', { volume: 0.85 })
+    this.ui.toast(`★ ${milestone}× STREAK FINISHER! +${bonus}c`)
   }
 
   applyElementalDot(e, dps, dur, kind) {
@@ -6191,6 +6417,26 @@ export class GraveyardGame {
       if (this.streak > (this.save.achStats?.bestStreak || 0)) {
         this.save.achStats = this.save.achStats || {}
         this.save.achStats.bestStreak = Math.floor(this.streak)
+      }
+      // B1: Mini-objective live progress
+      if (this.activeObjective && !this.activeObjective.completed) {
+        const obj = this.activeObjective
+        if (obj.kind === 'kill_elites' && e.elite) obj.progress = (obj.progress || 0) + 1
+        else if (obj.kind === 'kill_flying' && e.def?.behavior === 'flying') obj.progress = (obj.progress || 0) + 1
+        else if (obj.kind === 'kill_boss' && e.def?.behavior === 'boss' && !e.isMiniBoss) obj.progress = (obj.progress || 0) + 1
+        else if (obj.kind === 'streak') obj.progress = Math.max(obj.progress || 0, Math.floor(this.streak))
+        if ((obj.progress || 0) >= obj.target && ['kill_elites', 'kill_flying', 'kill_boss', 'streak'].includes(obj.kind)) {
+          this.completeRaidObjective(obj)
+        }
+      }
+      // B3: Streak Combo Finisher at major milestones
+      for (const ms of [150, 350, 700, 1200]) {
+        if (this.streak >= ms && !this._streakFinishersHit?.has(ms)) {
+          this._streakFinishersHit = this._streakFinishersHit || new Set()
+          this._streakFinishersHit.add(ms)
+          this.triggerStreakFinisher(ms)
+          break
+        }
       }
       // Kill-charged ability cooldown reduction:
       // Grave Missile has a FIXED cooldown by default; kills only reduce missile cooldown
@@ -8539,10 +8785,19 @@ export class GraveyardGame {
     const waveProgress = this.state === 'battle'
       ? clamp(1 - (this.spawnLeft + this.enemies.length) / Math.max(1, this.waveTotal || 1), 0, 1)
       : 0
+    const objHud = this.objectiveHudStatus()
     this.ui.updateHUD({
       coins: Math.floor(this.coins),
       health: Math.max(0, this.health),
       maxHealth: this.maxHealth,
+      dualKeep: this.isDualKeep(),
+      health2: this.isDualKeep() ? Math.max(0, this.health2 ?? 0) : null,
+      maxHealth2: this.isDualKeep() ? (this.maxHealth2 || this.maxHealth) : null,
+      objectiveText: objHud.text,
+      objectiveDone: objHud.done,
+      mercyLabel: this.mercyBonus ? this.mercyBonus.label : '',
+      overdriveSec: this.state === 'battle' && (this.overdriveTimer || 0) > 0 ? Math.ceil(this.overdriveTimer) : 0,
+      weatherLabel: this.state === 'battle' && this.weatherActive ? this.weatherActive.short : '',
       raid: Math.max(1, this.wave),
       nextRaid: this.wave + 1,
       wave: Math.max(1, this.wave),
@@ -8758,8 +9013,48 @@ export class GraveyardGame {
           if (this.abilityCd[id] === 0) this.sound.play('ready')
         }
       }
+      // B3: Last-Stand Overdrive timer
+      if ((this.overdriveTimer || 0) > 0) {
+        this.overdriveTimer = Math.max(0, this.overdriveTimer - dt)
+        if (this.overdriveTimer === 0) {
+          for (const t of this.turrets || []) t.stats = this.computeStats(t)
+        }
+      }
+      // B3: Per-map mid-raid Weather Event (Raid 2+, once per raid for 7s)
+      const wpNow = clamp(1 - (this.spawnLeft + this.enemies.length) / Math.max(1, this.waveTotal || 1), 0, 1)
+      if (!this.weatherTriggeredThisWave && this.wave >= 2 && wpNow >= 0.45 && this.enemies.length > 0) {
+        this.weatherTriggeredThisWave = true
+        this.weatherActive = weatherForMap(this.baseMap || this.map)
+        this.weatherTimer = this.weatherActive.dur || 7.0
+        for (const t of this.turrets || []) t.stats = this.computeStats(t)
+        this.ui.toast(`WEATHER: ${this.weatherActive.name} (${this.weatherActive.short})`)
+      }
+      if (this.weatherActive && (this.weatherTimer || 0) > 0) {
+        this.weatherTimer = Math.max(0, this.weatherTimer - dt)
+        if (this.weatherActive.enemySpeedMul < 1) {
+          for (let i = 0; i < this.enemies.length; i++) {
+            const foe = this.enemies[i]
+            if (!foe.dead) foe.slowUntil = Math.max(foe.slowUntil || 0, this.time + 0.25)
+          }
+        }
+        if ((this.weatherActive.burnDps || 0) > 0) {
+          this._weatherTick = (this._weatherTick || 0) - dt
+          if (this._weatherTick <= 0) {
+            this._weatherTick = 0.5
+            for (let i = 0; i < this.enemies.length; i += 2) {
+              const foe = this.enemies[i]
+              if (!foe.dead) this.damageEnemy(foe, this.weatherActive.burnDps * 0.5, 'cone')
+            }
+          }
+        }
+        if (this.weatherTimer <= 0) {
+          this.weatherActive = null
+          for (const t of this.turrets || []) t.stats = this.computeStats(t)
+        }
+      }
       this.updateAutoAbilities()
-      if (this.spawnLeft <= 0 && this.enemies.length === 0 && this.health > 0) {
+      const anyKeepAlive = this.health > 0 && (!this.isDualKeep() || (this.health2 ?? 1) > 0)
+      if (this.spawnLeft <= 0 && this.enemies.length === 0 && anyKeepAlive) {
         this.waveCleared()
       }
     }
@@ -8789,6 +9084,13 @@ export class GraveyardGame {
       coins: Math.floor(this.coins),
       health: this.health,
       maxHealth: this.maxHealth,
+      dualKeep: this.isDualKeep(),
+      health2: this.isDualKeep() ? (this.health2 ?? 0) : null,
+      maxHealth2: this.isDualKeep() ? (this.maxHealth2 || this.maxHealth) : null,
+      mercyBonus: this.mercyBonus ? { ...this.mercyBonus } : null,
+      activeObjective: this.activeObjective ? { ...this.activeObjective } : null,
+      overdriveTimer: Math.round((this.overdriveTimer || 0) * 10) / 10,
+      weatherActive: this.weatherActive?.id || null,
       kills: this.kills,
       enemies: this.enemies.length,
       turrets: this.turrets.length,

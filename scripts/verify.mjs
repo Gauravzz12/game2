@@ -108,7 +108,7 @@ if (gateAudit.teslaLocked !== '1' || !gateAudit.teslaText.includes('Meta') || !g
 if (gateAudit.armedCannon !== null || gateAudit.armedFrost !== null) throw new Error('locked weapon should not arm')
 await page.waitForTimeout(250)
 await shot('locked-weapon.png')
-await shot('hotbar-prices.png')
+await page.evaluate(() => { const hb=document.querySelector('.gd-hotbar'); if(hb) hb.scrollLeft=0 }); await page.waitForTimeout(250); await shot('hotbar-prices.png')
 
 // Reset hotbar scroll
 await page.evaluate(() => { const hb = document.querySelector('.gd-hotbar'); if (hb) hb.scrollLeft = 0 })

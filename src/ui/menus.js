@@ -2285,6 +2285,53 @@ export class UI {
       </div>`);
   }
 
+  _affectsTagHtml(affects) {
+    if (!affects || !affects.label) return '';
+    const icon = String(affects.icon || 'weapons');
+    let svg = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13L13 3M9 3h4v4M3 9l4 4"/></svg>';
+    if (icon === 'keep') {
+      svg = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14V6l2-2V2h2v2h2V2h2v2l2 2v8H3z"/></svg>';
+    } else if (icon === 'missile') {
+      svg = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3c-3 0-6 2-8 5l-2 1 2 2 1 2 1-2c3-2 5-5 6-8z"/></svg>';
+    } else if (icon === 'new') {
+      svg = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
+    } else if (icon === 'run') {
+      svg = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>';
+    } else if (icon !== 'weapons') {
+      svg = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12l4-4 3 3 5-7"/><path d="M10 4h4v4"/></svg>';
+    }
+    return `<span class="gd-card-affects" data-affects="${esc(icon)}">${svg}<span>${esc(affects.label)}</span></span>`;
+  }
+
+  _rewardHeaderHtml(opts = {}) {
+    const raid = Number(opts.raid) || 1;
+    const perfectClear = !!opts.perfectClear;
+    const bossCleared = !!opts.bossCleared;
+    const pickIndex = Math.max(1, Number(opts.pickIndex) || 1);
+    const totalPicks = Math.max(1, Number(opts.totalPicks) || 1);
+    let reasonText = `Raid ${fmt(raid)} cleared — choose 1 reward`;
+    if (bossCleared && perfectClear) {
+      reasonText = `Boss down & 0 leaks — choose ${totalPicks} rewards`;
+    } else if (bossCleared) {
+      reasonText = 'Boss down — bonus reward';
+    } else if (perfectClear) {
+      reasonText = `Perfect clear! 0 leaks — choose ${totalPicks} rewards`;
+    }
+    if (totalPicks > 1) {
+      reasonText += ` · Pick ${pickIndex} of ${totalPicks}`;
+    }
+    const toneClass = perfectClear ? 'gd-perfect-banner gd-reward-reason' : (bossCleared ? 'gd-reward-reason gd-reason-boss' : 'gd-reward-reason');
+    const progHtml = `
+      <div class="gd-reward-progress" aria-label="Run progress">
+        <span class="gd-prog-step gd-prog-done">Raid ${fmt(raid)} cleared ✓</span>
+        <span class="gd-prog-arrow">→</span>
+        <span class="gd-prog-step gd-prog-now">Reward${totalPicks > 1 ? ` ${pickIndex}/${totalPicks}` : ''}</span>
+        <span class="gd-prog-arrow">→</span>
+        <span class="gd-prog-step">Raid ${fmt(raid + 1)}</span>
+      </div>`;
+    return `<div class="${toneClass}" data-ref="rewardReason">${esc(reasonText)}</div>${progHtml}`;
+  }
+
   showStartBoons(opts = {}) {
     const patrons = Array.isArray(opts.patrons) ? opts.patrons : [];
     const mapName = opts.mapName || 'Mesa';
@@ -2295,13 +2342,19 @@ export class UI {
     const cards = patrons.map((raw, idx) => {
       const c = raw || {};
       const color = c.color || '#b8764a';
-      const oneLine = String(c.subtitle || c.desc || '').split('·')[0].trim();
+      const oneLine = String(c.subtitle || c.desc || '').replace(/\s+/g, ' ').trim();
+      const diffHtml = c.diff ? `<span class="gd-card-diff">${esc(c.diff)}</span>` : '';
+      const affectsHtml = this._affectsTagHtml(c.affects || { icon: 'weapons', label: 'All weapons' });
       return `
         <button type="button" class="gd-draft-card gd-patron-card gd-card-showcase gd-draft-reveal" style="--card-idx:${idx};--card-col:${color}" data-act="start-boon-pick" data-id="${esc(c.id)}" data-rarity="rare">
           <div class="gd-card-art" style="background:${color}22;border-color:${color}">${draftIconHtml(c)}</div>
           <div class="gd-card-meta">
-            <span class="gd-draft-title">${esc(c.title || 'Patron')}</span>
+            <div class="gd-card-title-row">
+              <span class="gd-draft-title">${esc(c.title || 'Patron')}</span>
+              ${affectsHtml}
+            </div>
             <span class="gd-card-oneline">${esc(oneLine)}</span>
+            ${diffHtml}
           </div>
         </button>`;
     }).join('');
@@ -2310,6 +2363,7 @@ export class UI {
         <div class="gd-draft-head gd-modal-head">
           <div class="gd-event-kicker">${esc(mapName.toUpperCase())}${esc(heatTag)}</div>
           <h2 class="gd-draft-heading">CHOOSE PATRON</h2>
+          <div class="gd-reward-reason" data-ref="patronReason">Choose your patron — boosts this whole run</div>
         </div>
         <div class="gd-modal-body gd-draft-scroll">
           <div class="gd-draft-grid">${cards}</div>
@@ -2324,13 +2378,19 @@ export class UI {
     this.clearToast();
     const cards = keepsakes.map((ks, idx) => {
       const color = ks.color || '#c9a24b';
-      const oneLine = String(ks.subtitle || ks.desc || '').split('·')[0].trim();
+      const oneLine = String(ks.subtitle || ks.desc || '').replace(/\s+/g, ' ').trim();
+      const diffHtml = ks.diff ? `<span class="gd-card-diff">${esc(ks.diff)}</span>` : '';
+      const affectsHtml = this._affectsTagHtml(ks.affects || { icon: 'run', label: 'Run' });
       return `
         <button type="button" class="gd-draft-card gd-keepsake-card gd-card-showcase gd-draft-reveal" style="--card-idx:${idx};--card-col:${color}" data-act="keepsake-pick" data-id="${esc(ks.id)}" data-rarity="epic">
           <div class="gd-card-art" style="background:${color}22;border-color:${color}">${draftIconHtml({ iconKey: ks.iconKey, color })}</div>
           <div class="gd-card-meta">
-            <span class="gd-draft-title">${esc(ks.name || 'Keepsake')}</span>
+            <div class="gd-card-title-row">
+              <span class="gd-draft-title">${esc(ks.name || 'Keepsake')}</span>
+              ${affectsHtml}
+            </div>
             <span class="gd-card-oneline">${esc(oneLine)}</span>
+            ${diffHtml}
           </div>
         </button>`;
     }).join('');
@@ -2339,6 +2399,7 @@ export class UI {
         <div class="gd-draft-head gd-modal-head">
           <div class="gd-event-kicker">${esc(mapName.toUpperCase())}</div>
           <h2 class="gd-draft-heading">CHOOSE KEEPSAKE</h2>
+          <div class="gd-reward-reason" data-ref="keepsakeReason">Choose a keepsake — passive perk for this whole run</div>
         </div>
         <div class="gd-modal-body gd-draft-scroll">
           <div class="gd-draft-grid">${cards}</div>
@@ -2409,18 +2470,12 @@ export class UI {
   showRewardDoors(opts = {}) {
     const raid = Number(opts.raid) || 1;
     const doors = Array.isArray(opts.doors) ? opts.doors : [];
-    const perfectClear = !!opts.perfectClear;
-    const pickIndex = Math.max(1, Number(opts.pickIndex) || 1);
-    const totalPicks = Math.max(1, Number(opts.totalPicks) || 1);
-    const lastType = opts.lastPickedType || null;
     this.hideTurretPanel();
-    this.clearToast();
+    if (!opts.keepToast) this.clearToast();
     this._hudState.nextRaid = raid + 1;
     this._setText(this.el.startWaveSub, `START RAID ${fmt(raid + 1)}`);
 
-    const perfectBanner = perfectClear
-      ? `<div class="gd-perfect-banner">PERFECT CLEAR — 2 rewards${totalPicks > 1 ? ` · Pick ${pickIndex} of ${totalPicks}` : ''}</div>`
-      : '';
+    const headerHtml = this._rewardHeaderHtml(opts);
     const unlockedBanner = opts.unlockedNotice
       ? `<div class="gd-draft-unlock-banner">${esc(opts.unlockedNotice)}</div>`
       : '';
@@ -2430,12 +2485,20 @@ export class UI {
       const iconHtml = d.id === 'weapon'
         ? weaponIconHtml({ id: 'ballista', kind: 'stream', color: col }, 'stream', col)
         : relicSvg('volatile_burn', 40);
-      const shortSub = d.id === 'weapon' ? 'Weapons & Pierce' : 'Elements & Powers';
+      const shortSub = d.id === 'weapon'
+        ? 'Pick 1 of 3: new weapon, weapon level-up, or Ballista pierce.'
+        : 'Pick 1 of 3: element powers, Keep HP, or Missile upgrades.';
+      const affects = d.id === 'weapon'
+        ? { icon: 'weapons', label: 'Weapons' }
+        : { icon: 'run', label: 'Boons & Keep' };
       return `
         <button type="button" class="gd-draft-card gd-door-showcase gd-card-showcase gd-draft-reveal" style="--card-idx:${idx};--card-col:${col}" data-act="reward-door-pick" data-id="${esc(d.id)}" data-rarity="rare">
           <div class="gd-card-art" style="background:${col}24;border-color:${col}">${iconHtml}</div>
           <div class="gd-card-meta">
-            <span class="gd-draft-title">${esc(d.id === 'weapon' ? 'ARSENAL' : (d.patron || 'BOONS').toUpperCase())}</span>
+            <div class="gd-card-title-row">
+              <span class="gd-draft-title">${esc(d.id === 'weapon' ? 'WEAPON REWARD' : `${String(d.patron || 'BOON').split(',')[0].toUpperCase()} BOONS`)}</span>
+              ${this._affectsTagHtml(affects)}
+            </div>
             <span class="gd-card-oneline">${esc(shortSub)}</span>
           </div>
         </button>`;
@@ -2444,9 +2507,9 @@ export class UI {
     this._showScreen('doors', 'gd-screen-dim gd-draft-screen gd-doors-screen', `
       <div class="gd-panel gd-draft-modal gd-doors-modal">
         <div class="gd-draft-head gd-modal-head">
-          ${perfectBanner}
+          ${headerHtml}
           ${unlockedBanner}
-          <h2 class="gd-draft-heading">RAID ${fmt(raid)} CLEAR</h2>
+          <h2 class="gd-draft-heading">CHOOSE REWARD TYPE</h2>
         </div>
         <div class="gd-modal-body gd-draft-scroll">
           <div class="gd-doors-grid">${doorHtml}</div>
@@ -2465,13 +2528,9 @@ export class UI {
     const gemRerollCost = Math.max(1, Math.floor(Number(opts.gemRerollCost) || 5));
     const gems = Math.max(0, Math.floor(Number(opts.gems ?? this._save?.gems) || 0));
     const skipFangs = Math.max(0, Math.round(Number(opts.skipFangs ?? opts.skipCoins) || 0));
-    const buildLean = opts.buildLean ? String(opts.buildLean) : '';
-    const perfectClear = !!opts.perfectClear;
-    const pickIndex = Math.max(1, Number(opts.pickIndex) || 1);
-    const totalPicks = Math.max(1, Number(opts.totalPicks) || 1);
     const roomTitle = opts.rewardType === 'weapon'
-      ? 'ARSENAL'
-      : (opts.rewardType === 'boon' ? `${String(opts.patron?.shortName || 'BOON').toUpperCase()} BOONS` : `RAID ${fmt(raid)} CLEAR`);
+      ? 'WEAPON REWARD'
+      : (opts.rewardType === 'boon' ? `${String(opts.patron?.shortName || 'BOON').toUpperCase()} BOONS` : `RAID ${fmt(raid)} REWARD`);
     this.hideTurretPanel();
     this.clearToast();
     this._hudState.nextRaid = raid + 1;
@@ -2484,12 +2543,20 @@ export class UI {
       const col = c.color || meta.color;
       const title = c.title || c.name || c.id || 'Reward';
       const rarity = String(c.rarity || 'common').toLowerCase();
-      const oneLine = String(c.subtitle || c.desc || '').replace(/\s+/g, ' ').trim();
+      const oneLine = String(c.plainLine || c.subtitle || c.desc || '').replace(/\s+/g, ' ').trim();
       const showRarity = rarity !== 'common';
       const rarityPip = showRarity
         ? `<span class="gd-card-rarity-pip gd-rarity-${esc(rarity)}">${esc(cat === 'duo_boon' ? 'DUO' : rarity.toUpperCase())}</span>`
         : '';
-      const comboNote = ''; // minimum details: combo shown at pick moment, not on card
+      const affects = c.affects || (
+        cat === 'new_weapon' ? { icon: 'new', label: 'New weapon' }
+        : cat === 'keep_boon' ? { icon: 'keep', label: 'Keep' }
+        : cat === 'ability' ? { icon: 'missile', label: 'Missile' }
+        : cat === 'pierce_boon' ? { icon: 'ballista', label: 'Ballista' }
+        : cat === 'economy' ? { icon: 'run', label: 'Run' }
+        : { icon: 'weapons', label: 'All weapons' }
+      );
+      const diffHtml = c.diff ? `<span class="gd-card-diff">${esc(c.diff)}</span>` : '';
       return `
         <button type="button" class="gd-draft-card gd-card-showcase ${cat === 'duo_boon' ? 'gd-card-duo' : ''} ${cat === 'pom' ? 'gd-card-pom' : ''} gd-draft-reveal" style="--card-idx:${idx};--card-col:${col}" data-act="draft-pick" data-id="${esc(c.id)}" data-cat="${esc(cat)}" data-rarity="${esc(rarity)}">
           <div class="gd-card-art" style="background:${col}24;border-color:${col}">${draftIconHtml(c)}</div>
@@ -2498,31 +2565,29 @@ export class UI {
               <span class="gd-draft-title">${esc(title)}</span>
               ${rarityPip}
             </div>
+            <div class="gd-card-sub-row">${this._affectsTagHtml(affects)}${diffHtml}</div>
             <span class="gd-card-oneline">${esc(oneLine)}</span>
-            ${comboNote}
           </div>
         </button>`;
     }).join('');
 
-    const perfectBanner = perfectClear
-      ? `<div class="gd-perfect-banner">PERFECT 2×${totalPicks > 1 ? ` · ${pickIndex}/${totalPicks}` : ''}</div>`
-      : '';
+    const headerHtml = this._rewardHeaderHtml(opts);
     const unlockedBanner = opts.unlockedNotice
       ? `<div class="gd-draft-unlock-banner">${esc(opts.unlockedNotice)}</div>`
       : '';
 
     const rerollBtnHtml = rerollsLeft > 0
       ? `<button type="button" class="gd-btn gd-btn-small gd-draft-reroll" data-act="draft-reroll">
-          ${rerollSvg(14, '#f5eedc')} ${rerollsLeft}
+          ${rerollSvg(14, '#f5eedc')} Reroll (${rerollsLeft})
         </button>`
       : `<button type="button" class="gd-btn gd-btn-small gd-draft-reroll gd-draft-gem-reroll" data-act="draft-gem-reroll" ${gems < gemRerollCost ? 'disabled' : ''}>
-          ${gemSvg(13)} ${fmt(gemRerollCost)}
+          ${gemSvg(13)} Reroll (${fmt(gemRerollCost)})
         </button>`;
 
     this._showScreen('draft', 'gd-screen-dim gd-draft-screen', `
       <div class="gd-panel gd-draft-modal">
         <div class="gd-draft-head gd-modal-head">
-          ${perfectBanner}
+          ${headerHtml}
           ${unlockedBanner}
           <h2 class="gd-draft-heading">${esc(roomTitle)}</h2>
         </div>
@@ -2532,7 +2597,7 @@ export class UI {
         <div class="gd-modal-footer gd-draft-foot">
           ${rerollBtnHtml}
           <button type="button" class="gd-btn gd-btn-small gd-draft-skip" data-act="draft-skip">
-            +${fmt(skipFangs)} ${skullSvg(12, '#eab94e')}
+            Skip (+${fmt(skipFangs)} ${skullSvg(12, '#eab94e')})
           </button>
         </div>
       </div>`);

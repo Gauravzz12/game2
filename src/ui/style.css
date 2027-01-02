@@ -4095,19 +4095,122 @@
   flex: 1;
 }
 .gd-card-showcase .gd-draft-title {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 900;
   color: #f5eedc;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.015em;
 }
 .gd-card-showcase .gd-card-oneline {
   font-size: 12.5px;
-  font-weight: 700;
-  color: #d7c7ad;
+  font-weight: 600;
+  color: #dfd3bc;
+  line-height: 1.3;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
+
+/* Reward clarity: reason banner, progress strip, affects tag, before->after diff (flat muted earthy) */
+.gd-reward-reason {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 7px;
+  background: #2b261e;
+  border: 1.5px solid #8c7548;
+  color: #f2e4be;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.015em;
   line-height: 1.25;
+  margin-bottom: 6px;
+}
+.gd-reward-reason.gd-perfect-banner {
+  background: #2c3523;
+  border-color: #7ea85a;
+  color: #e4f2c8;
+}
+.gd-reward-reason.gd-reason-boss {
+  background: #3a2420;
+  border-color: #c26a48;
+  color: #f8dfd2;
+}
+.gd-reward-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9e9482;
+}
+.gd-prog-step {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #1c2228;
+  border: 1px solid #384048;
+}
+.gd-prog-step.gd-prog-done {
+  background: #233024;
+  border-color: #5b8252;
+  color: #c4e0b8;
+}
+.gd-prog-step.gd-prog-now {
+  background: #342c1d;
+  border-color: #b89448;
+  color: #f4e2b4;
+}
+.gd-prog-arrow {
+  color: #7a7264;
+  font-weight: 900;
+}
+.gd-card-sub-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0;
+}
+.gd-card-affects {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #1b2229;
+  border: 1px solid #495663;
+  color: #d6cbb4;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+.gd-card-affects[data-affects="keep"] {
+  background: #202f24;
+  border-color: #588a5e;
+  color: #cde8c8;
+}
+.gd-card-affects[data-affects="missile"] {
+  background: #31211d;
+  border-color: #a65c42;
+  color: #f2d0c2;
+}
+.gd-card-affects[data-affects="new"] {
+  background: #233122;
+  border-color: #6b9e56;
+  color: #d8efc8;
+}
+.gd-card-diff {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #2a241b;
+  border: 1px solid #8a7242;
+  color: #f0d798;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.25;
 }
 
 /* Missile icon tucked at bottom-right edge, never over Keep */

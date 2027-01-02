@@ -3236,7 +3236,7 @@ export const RUN_CONFIG = {
 
 export const RELICS = [
   { id: 'chain_spark', name: 'Arc Coil', icon: 'lightning', tag: 'OFFENSE', desc: 'Every 4th weapon hit arcs lightning to 1 nearby foe for 55% damage.', fx: { chainSpark: 1 } },
-  { id: 'volatile_burn', name: 'Pyre Ash', icon: 'flame', tag: 'OFFENSE', desc: 'Burning foes explode on death for AoE fire damage.', fx: { volatileBurn: 1 } },
+  { id: 'volatile_burn', name: 'Pyre Ash', icon: 'flame', tag: 'OFFENSE', desc: 'Burning foes explode on death for 35% HP fire AoE.', fx: { volatileBurn: 1 } },
   { id: 'necro_banner', name: 'Goblin Banner', icon: 'banner', tag: 'TACTICS', desc: 'Every 6th kill raises an allied goblin marching back to burst.', fx: { necroBanner: 1 } },
   { id: 'cliff_ricochet', name: 'Cliff Ricochet', icon: 'ricochet', tag: 'OFFENSE', desc: 'Projectiles ricochet off mesa walls once for +20% damage.', fx: { cliffRicochet: 1 } },
   { id: 'blood_ledger', name: 'Blood Ledger', icon: 'ledger', tag: 'ECONOMY', desc: '+45% coins from kills & clears, but leaks deal +1 Keep damage.', fx: { coinPct: 0.45, bloodLedger: 1 } },
@@ -3249,7 +3249,7 @@ export const RELICS = [
   { id: 'rapid_gears', name: 'Rapid Gears', icon: 'gear', tag: 'OFFENSE', desc: 'All weapons fire +18% faster.', fx: { ratePct: 0.18 } },
   { id: 'long_optics', name: 'Brass Optics', icon: 'optics', tag: 'TACTICS', desc: 'All weapons gain +15% range and +12% blast radius.', fx: { rangePct: 0.15, aoePct: 0.12 } },
   { id: 'ability_surge', name: 'Relic Surge', icon: 'surge', tag: 'TACTICS', desc: 'Abilities recharge 22% faster and deal +25% damage.', fx: { abilityCdPct: 0.22, abilityDmgPct: 0.25 } },
-  { id: 'missile_reload', name: 'Missile Reload', icon: 'surge', tag: 'TACTICS', desc: 'Kills reduce Grave Missile cooldown and build Kill Charge.', fx: { missileKillReload: 1 } },
+  { id: 'missile_reload', name: 'Missile Reload', icon: 'surge', tag: 'TACTICS', desc: 'Kills shave -0.05s off Missile cooldown and charge it +25% faster.', fx: { missileKillReload: 1 } },
 ];
 
 export const RUN_PERKS = RELICS;
@@ -3978,7 +3978,9 @@ export const KEEPSAKES = [
     name: 'Bone Die',
     tag: 'REROLL',
     shortLabel: '+2 Rerolls',
-    subtitle: '+2 Free Reward Rerolls',
+    affects: { icon: 'run', label: 'Run' },
+    diff: 'Rerolls 1 → 3',
+    subtitle: 'Start with +2 extra free reward rerolls this run.',
     desc: 'Start the run with +2 extra free rerolls on reward drafts.',
     color: '#c9a24b',
     iconKey: 'dice',
@@ -3989,7 +3991,9 @@ export const KEEPSAKES = [
     name: "Warden's Seal",
     tag: 'MEND',
     shortLabel: 'Perfect Heal',
-    subtitle: '+15 Keep HP on Perfect Clear',
+    affects: { icon: 'keep', label: 'Keep' },
+    diff: '0-leak clear → +15 HP',
+    subtitle: 'Every perfect raid (0 leaks) restores +15 Keep HP.',
     desc: 'Every raid cleared with 0 leaks restores +15 Keep HP (both Keeps on twin maps).',
     color: '#4f8f5c',
     iconKey: 'heart',
@@ -4000,7 +4004,9 @@ export const KEEPSAKES = [
     name: 'Warhead Sigil',
     tag: 'MISSILE',
     shortLabel: 'Charged Missile',
-    subtitle: 'Missile Ready · +25% Missile DMG',
+    affects: { icon: 'missile', label: 'Missile' },
+    diff: 'Damage +25% · Ready R1',
+    subtitle: 'Grave Missile starts ready on Raid 1 and deals +25% damage.',
     desc: 'Grave Missile starts fully charged on Raid 1 and deals +25% damage all run.',
     color: '#c45d3b',
     iconKey: 'missile',
@@ -4011,7 +4017,9 @@ export const KEEPSAKES = [
     name: 'Gilded Lens',
     tag: 'LUCK',
     shortLabel: '1st Epic+',
-    subtitle: 'First Reward Epic+ · +10% Luck',
+    affects: { icon: 'run', label: 'Run' },
+    diff: '1st Reward Epic+ · +10% Luck',
+    subtitle: 'First reward is guaranteed Epic+ and +10% rarity luck all run.',
     desc: 'Your first reward draft guarantees Epic+ rarity, plus +10% rarity luck all run.',
     color: '#8f79a8',
     iconKey: 'surge',
@@ -4132,7 +4140,9 @@ export const RUN_START_PATRONS = [
     category: 'new_weapon',
     tag: 'ARSENAL PATRON',
     title: 'Vael, Ironwright',
-    subtitle: '+15% Weapon DMG · +1 Extra Ballista Placed',
+    affects: { icon: 'weapons', label: 'All weapons' },
+    diff: 'Ballistas 3 → 4 · Damage +15%',
+    subtitle: 'Adds +1 Ballista on the mesa and boosts all weapon damage by +15%.',
     desc: 'An extra Ballista is deployed on the mesa (4 total) and all weapons deal +15% damage.',
     rarity: 'rare',
     iconKey: 'ballista',
@@ -4149,7 +4159,9 @@ export const RUN_START_PATRONS = [
     category: 'element',
     tag: 'EMBER PATRON',
     title: 'Sera, Ashweaver',
-    subtitle: 'Ember Infusion (All Weapons) · +14% Fire Rate',
+    affects: { icon: 'weapons', label: 'All weapons' },
+    diff: 'Fire Rate +14% · Burn 18%/2.5s',
+    subtitle: 'All weapons fire +14% faster and burn enemies for 18% damage over 2.5s.',
     desc: 'Infuses all weapons with Ember burn DoT and increases weapon fire rate by +14%.',
     rarity: 'rare',
     iconKey: 'flame',
@@ -4166,7 +4178,9 @@ export const RUN_START_PATRONS = [
     category: 'element',
     tag: 'RIME PATRON',
     title: 'Orin, Frostbinder',
-    subtitle: 'Rime Infusion (All Weapons) · +12% Range',
+    affects: { icon: 'weapons', label: 'All weapons' },
+    diff: 'Range +12% · Slow 22% (2.2s)',
+    subtitle: 'All weapons gain +12% range and slow enemies by 22% for 2.2s.',
     desc: 'Infuses all weapons with Rime chill (slow) and extends weapon range by +12%.',
     rarity: 'rare',
     iconKey: 'frost',
@@ -4183,7 +4197,9 @@ export const RUN_START_PATRONS = [
     category: 'element',
     tag: 'BLIGHT PATRON',
     title: 'Mirek, Blightkeeper',
-    subtitle: 'Blight Infusion (All Weapons) · +15% Element DMG',
+    affects: { icon: 'weapons', label: 'All weapons' },
+    diff: 'Armor -1 · Venom +15% DMG',
+    subtitle: 'All weapons shred -1 armor and apply +15% stronger venom damage.',
     desc: 'Infuses all weapons with Blight venom & armor shred, plus +15% element potency.',
     rarity: 'rare',
     iconKey: 'acid',
@@ -4200,7 +4216,9 @@ export const RUN_START_PATRONS = [
     category: 'keep_boon',
     tag: 'HOLY & KEEP PATRON',
     title: 'Bram, Stonewarden',
-    subtitle: 'Holy Infusion · +35 Keep HP · +1 Reroll',
+    affects: { icon: 'keep', label: 'Keep' },
+    diff: 'Keep HP +35 · +20% vs Elites',
+    subtitle: 'Adds +35 Keep HP, +1 reroll, and +20% Holy damage vs elites & bosses.',
     desc: 'Infuses weapons with Holy smite, fortifies Keep (+35 Max HP), and grants +1 reroll.',
     rarity: 'rare',
     iconKey: 'heart',
@@ -4790,23 +4808,40 @@ export function generateDraftChoices(ctx = {}) {
 // ---------------------------------------------------------------------------
 
 function applyRarityToTypedCard(card, rarity, raid, ctx = {}) {
-  if (card.category === 'cursed') {
-    return { ...card, payload: { ...(card.payload || {}) }, rarity: 'cursed' };
-  }
-  const out = { ...card, payload: { ...(card.payload || {}) }, rarity };
+  const out = { ...card, payload: { ...(card.payload || {}) }, rarity: card.category === 'cursed' ? 'cursed' : rarity };
   const mult = DRAFT_RARITY_SCALE[rarity] || 1;
   const p = out.payload;
+  const curHp = Math.round(Number(ctx.health ?? 100));
+  const curMaxHp = Math.round(Number(ctx.maxHealth ?? 100));
+  const curPierce = Math.max(0, Math.floor(Number(ctx.runPierceBonus) || 0));
+  const curRerolls = Math.max(0, Math.floor(Number(ctx.rerollsLeft) || 0));
+  const fmtNum = (v) => {
+    const r = Math.round(v * 10) / 10;
+    return r >= 100 ? String(Math.round(r)) : String(r);
+  };
+
+  if (out.category === 'cursed') {
+    const cu = CURSED_CARDS.find((c) => c.id === p.curseId);
+    out.affects = { icon: 'weapons', label: 'All weapons' };
+    out.plainLine = cu ? `${cu.upside}, but ${cu.downside.toLowerCase()}.` : out.desc;
+    out.diff = cu ? `${cu.upside} · ⚠ ${cu.downside}` : out.subtitle;
+    return out;
+  }
 
   if (out.category === 'new_weapon' && p.weaponId) {
     const w = resolveWeapon(p.weaponId);
     const raidBase = Math.max(1, Math.floor(raid * 0.9) + 1);
     const rarityAdd = rarity === 'legendary' ? 4 : rarity === 'epic' ? 3 : rarity === 'rare' ? 2 : 1;
     const startLv = Math.min(MAX_WEAPON_LEVEL, raidBase + rarityAdd);
+    const st = turretStats(w, startLv);
     p.startLevel = startLv;
     p.autoPlace = true;
     out.tag = 'NEW WEAPON';
+    out.affects = { icon: 'new', label: 'New weapon' };
     out.subtitle = `${weaponRole(w).tag} · Auto-placed Lv ${startLv}/${MAX_WEAPON_LEVEL}`;
-    out.desc = `Auto-places a ${w.name} on the mesa (move/aim anytime). ${weaponRole(w).explain}`;
+    out.plainLine = `Places a Lv ${startLv} ${w.name} (${fmtNum(st.damage)} DMG, ${fmtNum(st.rate)}/s) on the mesa.`;
+    out.diff = `Lv ${startLv} · DMG ${fmtNum(st.damage)} · ${st.aoe > 0 ? `Blast ${Math.round(st.aoe)}` : `Rate ${fmtNum(st.rate)}/s`}`;
+    out.desc = out.plainLine;
   } else if (out.category === 'weapon_upgrade' && p.weaponId) {
     const w = resolveWeapon(p.weaponId);
     const curLv = Math.max(1, Math.min(MAX_WEAPON_LEVEL - 1, Number(p.curLevel) || 1));
@@ -4814,11 +4849,23 @@ function applyRarityToTypedCard(card, rarity, raid, ctx = {}) {
     const nextLv = Math.min(MAX_WEAPON_LEVEL, curLv + lvInc);
     p.levelGain = nextLv - curLv;
     p.nextLevel = nextLv;
+    const s0 = turretStats(w, curLv);
+    const s1 = turretStats(w, nextLv);
+    const dmgMul = (1 + (ctx.fx?.damagePct || 0)) * (ctx.weaponMods?.[w.id]?.dmgMul || 1);
+    const rateMul = (1 + (ctx.fx?.ratePct || 0)) * (ctx.weaponMods?.[w.id]?.rateMul || 1);
+    const d0 = fmtNum(s0.damage * dmgMul);
+    const d1 = fmtNum(s1.damage * dmgMul);
+    const r0 = fmtNum(s0.rate * rateMul);
+    const r1 = fmtNum(s1.rate * rateMul);
     const diff = formatWeaponUpgradeDiff(w, curLv, nextLv, ctx.fx, ctx.weaponMods?.[w.id]);
+    const wShort = w.shortName || w.name;
     out.tag = `+${p.levelGain} LV`;
-    out.title = `${w.name} Mastery`;
+    out.title = `${w.name} +${p.levelGain} Lv`;
+    out.affects = { icon: w.id, label: wShort };
     out.subtitle = `Lv ${curLv} → Lv ${nextLv}/${MAX_WEAPON_LEVEL}`;
-    out.desc = `${diff.statLine}. Powers up every ${w.shortName || w.name} on the field.`;
+    out.plainLine = `Every ${wShort} gains +${p.levelGain} levels (Lv ${curLv} → ${nextLv}).`;
+    out.diff = `Damage ${d0} → ${d1} · Rate ${r0} → ${r1}/s`;
+    out.desc = `${diff.statLine}. Powers up every ${wShort} on the field.`;
     out.synergy = diff.evoNote;
   } else if (out.category === 'weapon_merge' && p.weaponId) {
     const w = resolveWeapon(p.weaponId);
@@ -4826,33 +4873,49 @@ function applyRarityToTypedCard(card, rarity, raid, ctx = {}) {
     const nextTier = Math.min(MAX_MERGE_TIER, curTier + 1);
     const tInfo = mergeTierInfo(nextTier);
     const pat = mergePatternFor(w, nextTier);
+    const prevPat = mergePatternFor(w, curTier);
     p.nextTier = nextTier;
     p.bonusLevels = rarity === 'legendary' ? 3 : rarity === 'epic' ? 2 : rarity === 'rare' ? 1 : 0;
+    const wShort = w.shortName || w.name;
     out.tag = `TIER ${tInfo.roman}`;
-    out.title = `Forge ${w.shortName || w.name} ${tInfo.roman}`;
+    out.title = `Forge ${wShort} ${tInfo.roman}`;
+    out.affects = { icon: w.id, label: wShort };
     out.subtitle = `${pat}${p.bonusLevels ? ` · +${p.bonusLevels} Lv` : ''}`;
-    out.desc = `Elevates a placed ${w.name} to Merge Tier ${tInfo.roman} (${pat}) with no copy lost.`;
+    out.plainLine = `Upgrades 1 ${wShort} to Tier ${tInfo.roman} (${pat})${p.bonusLevels ? ` and +${p.bonusLevels} Lv` : ''}.`;
+    out.diff = `${prevPat} → ${pat} (+${Math.round((tInfo.dmgMul - 1) * 100)}% DMG)`;
+    out.desc = out.plainLine;
   } else if (out.category === 'pierce_boon') {
     const addPierce = (rarity === 'epic' || rarity === 'legendary') ? 2 : 1;
     const dmgPct = rarity === 'legendary' ? 0.15 : rarity === 'rare' ? 0.08 : 0;
     p.addPierce = addPierce;
     p.dmgPct = dmgPct;
+    const nextPierce = curPierce + addPierce;
+    const hitsBefore = 1 + curPierce;
+    const hitsAfter = 1 + nextPierce;
     out.tag = `PIERCE +${addPierce}`;
     out.title = `Piercing Bolts +${addPierce}`;
+    out.affects = { icon: 'ballista', label: 'Ballista' };
     out.subtitle = dmgPct > 0
-      ? `Bolts pierce +${addPierce} · +${Math.round(dmgPct * 100)}% DMG`
-      : `Bolts pierce +${addPierce} extra ${addPierce > 1 ? 'foes' : 'foe'}`;
-    out.desc = `Stackable: bolts pass through +${addPierce} extra ${addPierce > 1 ? 'foes' : 'foe'}.`;
+      ? `Ballista +${addPierce} pierce — bolts hit ${hitsAfter} enemies (+${Math.round(dmgPct * 100)}% DMG)`
+      : `Ballista +${addPierce} pierce — bolts pass through ${hitsAfter} enemies`;
+    out.plainLine = out.subtitle;
+    out.diff = `Hits ${hitsBefore} → ${hitsAfter} enemies${dmgPct > 0 ? ` · +${Math.round(dmgPct * 100)}% DMG` : ''}`;
+    out.desc = out.plainLine;
   } else if (out.category === 'deploy_weapon' && p.weaponId) {
     const w = resolveWeapon(p.weaponId);
     const extraLv = rarity === 'legendary' ? 3 : rarity === 'epic' ? 2 : rarity === 'rare' ? 1 : 0;
+    const curCnt = Math.max(0, Number(ctx.turretCounts?.[w.id]) || 0);
+    const wShort = w.shortName || w.name;
     p.autoPlace = true;
     p.addSpot = 1;
     if (extraLv > 0) p.bonusLevels = extraLv;
     out.tag = 'DEPLOY';
-    out.title = `+1 ${w.shortName || w.name} Placed`;
+    out.title = `+1 ${wShort} Placed`;
+    out.affects = { icon: w.id, label: wShort };
     out.subtitle = `+1 Spot · Auto-placed${extraLv > 0 ? ` · +${extraLv} Lv` : ''}`;
-    out.desc = `Adds a weapon spot and deploys another ${w.name} on a prime mesa spot (move/aim anytime).`;
+    out.plainLine = `Adds +1 spot and places another ${wShort} on the mesa${extraLv > 0 ? ` (+${extraLv} Lv to all ${wShort}s)` : ''}.`;
+    out.diff = `${wShort}s ${curCnt} → ${curCnt + 1}${extraLv > 0 ? ` · +${extraLv} Lv` : ''}`;
+    out.desc = out.plainLine;
   } else if (out.category === 'element' && p.elementId) {
     const el = ELEMENT_INFUSIONS.find((x) => x.id === p.elementId) || ELEMENT_INFUSIONS[0];
     const curRank = Math.max(0, Number(p.curRank) || 0);
@@ -4860,74 +4923,125 @@ function applyRarityToTypedCard(card, rarity, raid, ctx = {}) {
     p.addRank = addRank;
     const bonusPct = Math.round(14 * mult);
     p.dmgBonusPct = bonusPct / 100;
-    const scopeLabel = p.targetWeaponName ? `ALL ${p.targetWeaponName.toUpperCase()}S` : 'ALL WEAPONS';
-    out.tag = `${el.tag} · ${scopeLabel}`;
+    const scopeWord = p.targetWeaponName ? `${p.targetWeaponName}s` : 'All weapons';
+    out.tag = el.tag;
     out.title = curRank > 0 ? `${el.name} Surge +${addRank}` : `${el.name} Infusion`;
-    out.subtitle = `${scopeLabel} · ${curRank > 0 ? `Rank ${curRank} → ${curRank + addRank}` : `Rank 0 → ${addRank}`} · +${bonusPct}% DMG`;
-    out.desc = `${el.desc} Infuses ${p.targetWeaponName ? `every ${p.targetWeaponName}` : 'all weapons'} and adds +${bonusPct}% weapon damage.`;
+    out.affects = p.targetWeaponId
+      ? { icon: p.targetWeaponId, label: p.targetWeaponName || 'Weapon' }
+      : { icon: 'weapons', label: 'All weapons' };
+    const elEffect = {
+      ember: `burn enemies for ${Math.round((el.burnPct || 0.18) * 100)}% dmg over ${el.burnDur || 2.5}s`,
+      rime: `slow enemies by ${Math.round((el.slow || 0.22) * 100)}% for ${el.slowDur || 2.2}s`,
+      storm: `arc lightning every 4th hit for ${Math.round((el.chainDmgPct || 0.5) * 100)}% dmg`,
+      blight: `shred -${el.armorShred || 1} armor and deal ${Math.round((el.dotPct || 0.16) * 100)}% venom dmg`,
+      holy: `deal +${Math.round((el.smitePct || 0.2) * 100)}% damage to elites & bosses`,
+      void: `mark foes to take +${Math.round((el.vulnPct || 0.14) * 100)}% damage for ${el.vulnDur || 3}s`,
+    }[el.id] || el.desc;
+    out.plainLine = `${scopeWord} ${elEffect} and gain +${bonusPct}% damage.`;
+    out.diff = `${el.name} Rank ${curRank} → ${curRank + addRank} · +${bonusPct}% DMG`;
+    out.subtitle = out.plainLine;
+    out.desc = out.plainLine;
   } else if (out.category === 'duo_boon') {
     const duoRarity = rarity === 'legendary' ? 'legendary' : (out.rarity === 'legendary' ? 'legendary' : 'epic');
+    const d = DUO_BOONS.find((x) => x.id === p.duoId);
     out.rarity = duoRarity;
     out.tag = 'DUO BOON';
+    out.affects = { icon: 'weapons', label: 'All weapons' };
+    out.plainLine = d ? d.desc : out.desc;
+    out.diff = d ? `+${Math.round((d.comboDmgPct || 0.5) * 100)}% Combo DMG${d.fx?.damagePct ? ` · +${Math.round(d.fx.damagePct * 100)}% DMG` : d.fx?.ratePct ? ` · +${Math.round(d.fx.ratePct * 100)}% Rate` : ''}` : out.subtitle;
   } else if (out.category === 'pom') {
     const addLv = rarity === 'legendary' ? 2 : 1;
     p.addRank = addLv;
+    out.affects = { icon: 'weapons', label: 'All weapons' };
     if (p.pomTarget === 'element' && p.elementId) {
       const el = ELEMENT_INFUSIONS.find((x) => x.id === p.elementId) || ELEMENT_INFUSIONS[0];
       const curRank = Math.max(1, Number(p.curRank) || 1);
+      const elemPct = Math.round(12 * addLv);
       out.tag = `POM +${addLv}`;
-      out.title = `Pom of Power: ${el.name}`;
-      out.subtitle = `${el.name} Rank ${curRank} → ${curRank + addLv} · +${Math.round(12 * addLv)}% Elem DMG`;
-      out.desc = `Upgrades your ${el.name} infusion by +${addLv} rank${addLv > 1 ? 's' : ''}, strengthening its effects and dual-element combos.`;
+      out.title = `Pom: ${el.name} +${addLv}`;
+      out.plainLine = `Upgrades ${el.name} by +${addLv} rank and boosts element damage by +${elemPct}%.`;
+      out.diff = `${el.name} Rank ${curRank} → ${curRank + addLv} · +${elemPct}% Elem DMG`;
+      out.subtitle = out.plainLine;
+      out.desc = out.plainLine;
     } else if (p.pomTarget === 'boon') {
       const dmg = Math.round(10 * addLv);
       const rate = Math.round(8 * addLv);
       p.dmgPct = dmg / 100;
       p.ratePct = rate / 100;
       out.tag = `POM +${addLv}`;
-      out.title = 'Pom of Power: Patron Boon';
-      out.subtitle = `Patron Boon +${addLv} · +${dmg}% DMG · +${rate}% Rate`;
-      out.desc = `Empower your active Patron blessing by +${addLv} level (+${dmg}% weapon damage and +${rate}% fire rate).`;
+      out.title = `Patron Boost +${addLv}`;
+      out.plainLine = `All weapons gain +${dmg}% damage and +${rate}% fire rate for this run.`;
+      out.diff = `Damage +${dmg}% · Fire Rate +${rate}%`;
+      out.subtitle = out.plainLine;
+      out.desc = out.plainLine;
     }
   } else if (out.category === 'ability') {
+    const ab = ABILITIES.find((a) => a.id === p.abilityId);
+    const abName = ab?.name || 'Missile';
+    out.affects = { icon: 'missile', label: p.abilityId === 'missile' ? 'Missile' : abName };
     if (p.unlock) {
       if (rarity === 'epic' || rarity === 'legendary') {
         p.cdPct = rarity === 'legendary' ? 0.25 : 0.15;
-        out.subtitle = `New Skill · -${Math.round(p.cdPct * 100)}% CD`;
       }
+      out.plainLine = `Unlocks ${abName} (${ab?.cd || 18}s cooldown): ${ab?.desc || 'Active battle skill.'}`;
+      out.diff = p.cdPct ? `New skill · -${Math.round(p.cdPct * 100)}% CD` : `New skill · ${ab?.cd || 18}s CD`;
+      out.subtitle = out.plainLine;
     } else {
       const cd = Math.min(0.45, Math.round((p.cdPct || 0.18) * mult * 100) / 100);
       const dmg = Math.round((p.dmgPct || 0.25) * mult * 100) / 100;
       p.cdPct = cd;
       p.dmgPct = dmg;
-      out.subtitle = `-${Math.round(cd * 100)}% CD · +${Math.round(dmg * 100)}% DMG`;
-      out.desc = `Upgrades skill: ${Math.round(cd * 100)}% faster cooldown and +${Math.round(dmg * 100)}% damage.`;
+      out.plainLine = `${abName} recharges ${Math.round(cd * 100)}% faster and deals +${Math.round(dmg * 100)}% damage.`;
+      out.diff = `Cooldown -${Math.round(cd * 100)}% · Damage +${Math.round(dmg * 100)}%`;
+      out.subtitle = out.plainLine;
+      out.desc = out.plainLine;
     }
   } else if (out.category === 'keep_boon') {
     p.maxHp = Math.round((p.maxHp || 20) * mult);
     p.heal = Math.round((p.heal || 35) * mult);
-    out.subtitle = `+${p.maxHp} Max HP · Heal ${p.heal}`;
-    out.desc = `Fortifies Keep defenses: +${p.maxHp} Max HP and repairs ${p.heal} HP immediately (both Keeps on twin maps).`;
+    const nextMax = curMaxHp + p.maxHp;
+    const nextHp = Math.min(nextMax, curHp + p.maxHp + p.heal);
+    out.affects = { icon: 'keep', label: 'Keep' };
+    out.plainLine = `Raises Keep max HP by +${p.maxHp} and heals +${p.heal} HP right now.`;
+    out.diff = `Keep HP ${curHp}/${curMaxHp} → ${nextHp}/${nextMax}`;
+    out.subtitle = out.plainLine;
+    out.desc = out.plainLine;
   } else if (out.category === 'overdrive_boon') {
     const rate = Math.round(18 * mult);
     const dmg = Math.round(16 * mult);
     p.ratePct = rate / 100;
     p.dmgPct = dmg / 100;
-    out.subtitle = `+${rate}% Rate · +${dmg}% DMG`;
-    out.desc = `Battle overdrive: all weapons fire ${rate}% faster and deal +${dmg}% more damage all run.`;
+    out.affects = { icon: 'weapons', label: 'All weapons' };
+    out.plainLine = `All weapons fire +${rate}% faster and deal +${dmg}% more damage all run.`;
+    out.diff = `Rate +${rate}% · Damage +${dmg}%`;
+    out.subtitle = out.plainLine;
+    out.desc = out.plainLine;
   } else if (out.category === 'economy') {
     const fangs = Math.round((12 + raid * 5) * mult);
     const rerolls = rarity === 'legendary' ? 3 : rarity === 'epic' ? 2 : 1;
     p.fangs = fangs;
     p.rerolls = rerolls;
     out.title = 'Trophy Cache';
-    out.subtitle = `+${fangs} Fangs · +${rerolls} Reroll${rerolls > 1 ? 's' : ''}`;
-    out.desc = `Claim +${fangs} permanent Fangs for Meta upgrades and +${rerolls} reward reroll${rerolls > 1 ? 's' : ''} this run.`;
+    out.affects = { icon: 'run', label: 'Run' };
+    out.plainLine = `Gain +${fangs} permanent Fangs (for Meta upgrades) and +${rerolls} reward reroll${rerolls > 1 ? 's' : ''}.`;
+    out.diff = `Fangs +${fangs} · Rerolls ${curRerolls} → ${curRerolls + rerolls}`;
+    out.subtitle = out.plainLine;
+    out.desc = out.plainLine;
   } else if (out.category === 'relic') {
+    const rel = RELICS.find((r) => r.id === p.relicId);
+    const relId = p.relicId || '';
+    if (relId === 'vampiric_keep') out.affects = { icon: 'keep', label: 'Keep' };
+    else if (relId === 'ability_surge' || relId === 'missile_reload') out.affects = { icon: 'missile', label: 'Missile' };
+    else if (relId === 'lucky_dice') out.affects = { icon: 'run', label: 'Run' };
+    else out.affects = { icon: 'weapons', label: 'All weapons' };
     if (rarity === 'epic' || rarity === 'legendary') {
       p.fangs = rarity === 'legendary' ? 18 : 10;
-      out.subtitle = `${out.subtitle} · +${p.fangs} Fangs`;
     }
+    const baseDesc = rel?.desc || out.desc || '';
+    out.plainLine = p.fangs ? `${baseDesc} (+${p.fangs} Fangs)` : baseDesc;
+    out.diff = p.fangs ? `Passive · +${p.fangs} Fangs` : 'Passive all run';
+    out.subtitle = out.plainLine;
+    out.desc = out.plainLine;
   }
 
   return out;

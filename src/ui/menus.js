@@ -6,7 +6,7 @@ import { getWeaponIconDataUrl } from '../art/textures.js';
 import {
   isRealmUnlocked, realmUnlockStatus, ENEMY_GUIDE, ELITE_MODS, WEAPONS, weaponRole,
   goblinStyleFor, nextMetaUnlock, MAX_WEAPON_LEVEL, streakTierFor, achievementStatus,
-  weaponCounterHint, placementCost,
+  placementCost,
 } from '../data/gameData.js';
 
 const BUILD_STATES = new Set(['build', 'building', 'prep', 'prepare', 'idle', 'placement', 'ready']);
@@ -343,11 +343,16 @@ const ABILITY_KIND_BY_ID = {
 
 const DRAFT_CAT_META = {
   new_weapon: { label: 'NEW WEAPON', color: '#57a85d' },
-  add_spot: { label: 'WEAPON SPOT', color: '#e8b84b' },
-  weapon_upgrade: { label: 'WEAPON UPGRADE', color: '#4f94b8' },
-  relic: { label: 'RELIC', color: '#b8764a' },
+  add_spot: { label: 'WEAPON SPOT', color: '#c89b3c' },
+  weapon_upgrade: { label: 'WEAPON MASTERY', color: '#4f94b8' },
+  weapon_merge: { label: 'FORGE MERGE', color: '#c9883b' },
+  deploy_weapon: { label: 'DEPLOY WEAPON', color: '#6d9b4e' },
+  element: { label: 'ELEMENT', color: '#c45d3b' },
+  relic: { label: 'BOON', color: '#b8764a' },
   ability: { label: 'SKILL', color: '#7d6bb3' },
-  economy: { label: 'KEEP', color: '#c9a24b' },
+  keep_boon: { label: 'KEEP', color: '#4f8f5c' },
+  overdrive_boon: { label: 'OVERDRIVE', color: '#b8683a' },
+  economy: { label: 'FANGS', color: '#c9a24b' },
   cursed: { label: 'CURSED', color: '#a8344c' },
 };
 
@@ -408,11 +413,19 @@ function draftIconHtml(card = {}) {
   const cat = String(card.category || '').toLowerCase();
   const iconKey = String(card.iconKey || '').trim();
   const p = card.payload || {};
-  if (cat === 'new_weapon' || cat === 'weapon_upgrade') {
+  if (cat === 'new_weapon' || cat === 'weapon_upgrade' || cat === 'weapon_merge' || cat === 'deploy_weapon') {
     const wId = p.weaponId || iconKey;
     const wMatch = WEAPON_BY_ID[wId] || {};
     return weaponIconHtml({ id: wId, kind: wMatch.kind || card.kind, color: card.color || wMatch.color }, wMatch.kind || 'stream', card.color || wMatch.color);
   }
+  if (cat === 'element') {
+    if (iconKey === 'flame' || p.elementId === 'ember') return relicSvg('volatile_burn', 34);
+    if (iconKey === 'frost' || p.elementId === 'rime') return relicSvg('frost_shatter', 34);
+    if (iconKey === 'lightning' || p.elementId === 'storm') return relicSvg('chain_spark', 34);
+    return iconSvg('acid', card.color || '#6b8e3d');
+  }
+  if (cat === 'keep_boon') return heartSvg(30);
+  if (cat === 'overdrive_boon') return relicSvg('overcharge_bolts', 34);
   if (cat === 'add_spot' || iconKey === 'add_spot' || iconKey === 'spot' || iconKey === 'turret_spot') {
     return spotPinSvg(34, '#e8b84b', true);
   }
@@ -425,8 +438,9 @@ function draftIconHtml(card = {}) {
   }
   if (cat === 'economy') {
     if (p.maxHp || p.heal || iconKey === 'heart' || iconKey === 'hp' || iconKey === 'repair') return heartSvg(30);
+    if (p.fangs || iconKey === 'dice') return relicSvg('lucky_dice', 32);
     if (p.chargeAbilities || iconKey === 'surge' || iconKey === 'charge') return relicSvg('ability_surge', 32);
-    return coinSvg(32);
+    return skullSvg(30, '#eab94e');
   }
   if (iconKey && WEAPON_BY_ID[iconKey]) {
     return weaponIconHtml(iconKey, WEAPON_BY_ID[iconKey].kind, WEAPON_BY_ID[iconKey].color);
@@ -819,13 +833,9 @@ export class UI {
               <div class="gd-health-fill gd-health-fill-2" data-ref="healthFill2"></div>
               <span class="gd-health-text">${heartSvg(11)}<span data-ref="healthLabel2">E 100/100</span></span>
             </div>
-            <div class="gd-top-pill gd-coins-chip">
-              <span class="gd-coin-ico">${coinSvg(13)}</span>
-              <span class="gd-coins-val" data-ref="coins">0</span><span class="gd-coin-tick" data-ref="coinTick" hidden></span>
-            </div>
-            <div class="gd-top-pill gd-spots-chip" data-ref="spotsChip" aria-label="Weapon spots filled">
+            <div class="gd-top-pill gd-spots-chip" data-ref="spotsChip" aria-label="Weapons deployed">
               <span class="gd-spot-ico">${spotPinSvg(12, '#e8b84b')}</span>
-              <span data-ref="spotsVal">0/5</span>
+              <span data-ref="spotsVal">3/4</span>
             </div>
           </div>
           <div class="gd-hud-counters" data-ref="counters" hidden>
@@ -858,11 +868,11 @@ export class UI {
             <span class="gd-sub-chip gd-weather-chip" data-ref="weatherChip" hidden></span>
           </div>
           <div class="gd-sub-right">
+            <span class="gd-sub-chip gd-reward-preview-chip" data-ref="rewardPreview" title="Next cleared raid reward doors (0 leaks = 2 rewards)" hidden>
+              <span class="gd-rp-icons">${iconSvg('stream', '#b8764a')}${relicSvg('volatile_burn', 12)}</span>
+              <span data-ref="rewardPreviewText">NEXT: ARSENAL / BOONS</span>
+            </span>
             <span class="gd-sub-chip gd-threat-chip" data-ref="threatChip" hidden></span>
-            <button type="button" class="gd-sub-chip gd-clear-layout-btn" data-act="clear-layout" data-ref="clearLayoutBtn" hidden aria-label="Clear saved turret layout">Clear layout</button>
-            <button type="button" class="gd-sub-chip gd-supply-btn" data-act="supply-ad" data-ref="supplyBtn" hidden aria-label="Watch ad for bonus coins">
-              <span class="gd-ad-badge">AD</span><span class="gd-supply-amt" data-ref="supplyAmt">+110c</span>
-            </button>
             <span class="gd-sub-chip gd-rem-chip" data-ref="remainingLine" hidden>${skullSvg(11, '#ef9c88')}<span data-ref="remaining">0</span></span>
             <span class="gd-sub-chip gd-kills-chip">K:<span data-ref="kills">0</span></span>
           </div>
@@ -890,20 +900,15 @@ export class UI {
         <div class="gd-turret-panel" data-ref="turretPanel" hidden></div>
         <div class="gd-hint" data-ref="hint" hidden></div>
 
-        <div class="gd-dock">
-          <div class="gd-dock-build">
-            <div class="gd-hotbar-wrap">
-              <div class="gd-hotbar" data-ref="hotbar" role="toolbar" aria-label="Turrets and traps"></div>
-              <button type="button" class="gd-hotbar-more" data-act="hotbar-more" data-ref="hotbarMore" aria-label="Show more turrets" hidden>›</button>
-            </div>
-            <button type="button" class="gd-upgrades-btn" data-act="upgrades-open" aria-label="Upgrade weapons and Keep defense between raids">⚒<span>UPGRADE</span></button>
-            <button type="button" class="gd-start-wave" data-act="start-wave" data-ref="startWave">
-              <span class="gd-fight-main">${playSvg(14, '#f5eedc')} <span data-ref="startWaveSub">RAID 1</span></span>
+        <div class="gd-dock gd-dock-minimal">
+          <div class="gd-dock-build gd-dock-build-minimal">
+            <button type="button" class="gd-start-wave gd-start-raid-pill" data-act="start-wave" data-ref="startWave">
+              <span class="gd-fight-main">${playSvg(14, '#f5eedc')} <span data-ref="startWaveSub">START RAID 1</span></span>
             </button>
           </div>
 
-          <div class="gd-dock-battle">
-            <div class="gd-charge-wrap" data-ref="chargeWrap" title="Kills charge abilities faster — 100% shaves 4s off all cooldowns">
+          <div class="gd-dock-battle gd-dock-battle-minimal">
+            <div class="gd-charge-wrap" data-ref="chargeWrap" title="Kills charge abilities faster when Missile Reload is unlocked" hidden>
               <div class="gd-charge-bar"><div class="gd-charge-fill" data-ref="chargeFill"></div></div>
               <span class="gd-charge-lbl" data-ref="chargeLbl">CHARGE 0%</span>
             </div>
@@ -951,6 +956,7 @@ export class UI {
       escapeScore: q('escapeScore'), escapeNear: q('escapeNear'),
       coins: q('coins'), kills: q('kills'), metaLine: q('metaLine'), metaEarned: q('metaEarned'),
       spotsChip: q('spotsChip'), spotsVal: q('spotsVal'), relicBar: q('relicBar'),
+      rewardPreview: q('rewardPreview'), rewardPreviewText: q('rewardPreviewText'),
       supplyBtn: q('supplyBtn'), supplyAmt: q('supplyAmt'), threatChip: q('threatChip'),
       healthBox: q('healthBox'), healthLabel: q('healthLabel'), healthFill: q('healthFill'), hpTick: q('hpTick'),
       healthBox2: q('healthBox2'), healthLabel2: q('healthLabel2'), healthFill2: q('healthFill2'),
@@ -1177,7 +1183,7 @@ export class UI {
         if (this._screen === 'report' && this._maps.length) this.showMapSelect(this._save, this._maps);
         break;
       }
-      case 'hotbar-more': this.el.hotbar.scrollBy({ left: 240, behavior: 'smooth' }); break;
+      case 'hotbar-more': this.el.hotbar?.scrollBy({ left: 240, behavior: 'smooth' }); break;
       case 'turret-upgrade': cb.onUpgradeTurret?.(); break;
       case 'turret-overclock':
         if (id === 'power' || id === 'rapid') cb.onOverclockTurret?.(id);
@@ -1250,6 +1256,8 @@ export class UI {
       case 'double-skulls': cb.onDoubleFangs?.(); break;
       case 'resume-run': cb.onResumeRun?.(); break;
       case 'discard-run': cb.onDiscardRun?.(); break;
+      case 'start-boon-pick': cb.onStartBoonPick?.(id); break;
+      case 'reward-door-pick': cb.onRewardDoorPick?.(id); break;
       case 'draft-pick': cb.onDraftPick?.(id); break;
       case 'draft-reroll': cb.onDraftReroll?.(); break;
       case 'draft-gem-reroll': cb.onDraftGemReroll?.(); break;
@@ -1735,10 +1743,10 @@ export class UI {
 
   showHowTo() {
     const loop = [
-      ['1. PLACE, MOVE & DRAG-MERGE', 'Spend coins to place unlocked weapons on mesas (each extra copy of the same weapon costs +20% more). Moving an owned turret is free; selling refunds 70%. At Lv 5+, drag a weapon onto the SAME weapon (or tap MERGE) with coins to fuse it into Tier I → II → III (max 3), freeing a slot and evolving its model & attack pattern.'],
-      ['2. UPGRADE LV 1–25 & LV 13 UNIQUE', 'Spend kill & raid coins in UPGRADE between raids (×1 / ×10 / MAX). Mastery milestones trigger every 5 levels, and Lv 13 unlocks each weapon’s periodic Unique Attack.'],
-      ['3. COMBOS & ACTIVE SKILLS', 'Frozen/Chilled + Blast deals +50% SHATTER damage. Burning + Venom/Acid triggers a TOXIC BLAST AoE. Grave Missile has a fixed 35s cooldown by default — unlock Missile Reload (Meta Shop or Draft Relic) for kill-charged cooldown.'],
-      ['4. DRAFTS, STREAKS & EVENTS', 'Clearing each raid grants +1 spot and a 1-of-3 Draft (FREE +1/+3 weapon levels, new weapons, relics, cursed pacts). Killstreaks award bonus coins and every 3 raids offers an optional Event.'],
+      ['1. PATRON BOON & PRE-PLACED WEAPONS', 'Every run begins with a 1-of-3 Patron Boon. Basic weapons are already deployed on prime mesa spots — tap any turret to move it for free, adjust its aim, or drag-merge identical Lv 5+ turrets into higher tiers (I → II → III).'],
+      ['2. TWO REWARD DOORS AFTER EVERY RAID', 'Clearing a raid opens two reward doors: ARSENAL (auto-placed new weapons, weapon level-ups, merge tier-ups, +spot deployments) or BOONS & ELEMENTS (element infusions, skills, Keep fortification, relics, Fangs & rerolls).'],
+      ['3. PERFECT CLEAR = 2 REWARDS', 'Clear a raid with 0 leaks (across both Keeps on twin maps) to earn a Perfect Clear and pick TWO rewards before the next raid.'],
+      ['4. ELEMENTS, COMBOS & ACTIVE SKILLS', 'Infuse weapons with Ember, Rime, Storm, or Blight. Frozen + Blast deals +50% SHATTER damage; Burn + Venom triggers TOXIC BLAST. Grave Missile uses a fixed 35s cooldown unless upgraded via Meta or Boons.'],
     ].map(([h, b]) => `<section><h3>${h}</h3><p>${b}</p></section>`).join('');
     const elites = ELITE_MODS.map((m) =>
       `<div class="gd-guide-row"><span class="gd-guide-dot" style="background:${m.ringColor}"></span><b>${esc(m.name)}</b><span>${esc(m.desc)} (${esc(m.tell)})</span></div>`).join('');
@@ -2250,18 +2258,128 @@ export class UI {
       </div>`);
   }
 
+  showStartBoons(opts = {}) {
+    const patrons = Array.isArray(opts.patrons) ? opts.patrons : [];
+    const mapName = opts.mapName || 'Mesa';
+    this.hideTurretPanel();
+    this.clearToast();
+    const cards = patrons.map((raw, idx) => {
+      const c = raw || {};
+      const color = c.color || '#b8764a';
+      return `
+        <button type="button" class="gd-draft-card gd-patron-card gd-draft-reveal" style="--card-idx:${idx}" data-act="start-boon-pick" data-id="${esc(c.id)}" data-rarity="rare">
+          <div class="gd-draft-stripe" style="background:${color}">
+            <span class="gd-draft-tag">${esc(c.tag || 'PATRON')}</span>
+            <span class="gd-draft-rarity gd-rarity-rare">STARTING BOON</span>
+          </div>
+          <div class="gd-draft-body">
+            <div class="gd-draft-icon" style="border-color:${color}">${draftIconHtml(c)}</div>
+            <div class="gd-draft-text">
+              <span class="gd-draft-title">${esc(c.title || 'Patron')}</span>
+              ${c.subtitle ? `<span class="gd-draft-subtitle">${esc(c.subtitle)}</span>` : ''}
+              <span class="gd-draft-desc">${esc(c.desc || '')}</span>
+            </div>
+          </div>
+        </button>`;
+    }).join('');
+    this._showScreen('start_boon', 'gd-screen-dim gd-draft-screen gd-start-boon-screen', `
+      <div class="gd-panel gd-draft-modal gd-start-boon-modal">
+        <div class="gd-draft-head gd-modal-head">
+          <div class="gd-event-kicker">${esc(mapName.toUpperCase())} · RUN START</div>
+          <h2 class="gd-draft-heading">CHOOSE YOUR PATRON</h2>
+          <p class="gd-draft-sub">Pick 1 of 3 starting boons · Starter weapons are pre-placed on the mesa</p>
+        </div>
+        <div class="gd-modal-body gd-draft-scroll">
+          <div class="gd-draft-grid">${cards}</div>
+        </div>
+      </div>`);
+  }
+
+  hideStartBoons() {
+    if (this._screen === 'start_boon') this.hideScreens();
+  }
+
+  showRewardDoors(opts = {}) {
+    const raid = Number(opts.raid) || 1;
+    const doors = Array.isArray(opts.doors) ? opts.doors : [];
+    const perfectClear = !!opts.perfectClear;
+    const pickIndex = Math.max(1, Number(opts.pickIndex) || 1);
+    const totalPicks = Math.max(1, Number(opts.totalPicks) || 1);
+    const lastType = opts.lastPickedType || null;
+    this.hideTurretPanel();
+    this.clearToast();
+    this._hudState.nextRaid = raid + 1;
+    this._setText(this.el.startWaveSub, `START RAID ${fmt(raid + 1)}`);
+
+    const perfectBanner = perfectClear
+      ? `<div class="gd-perfect-banner">PERFECT CLEAR — 2 rewards${totalPicks > 1 ? ` · Pick ${pickIndex} of ${totalPicks}` : ''}</div>`
+      : '';
+    const unlockedBanner = opts.unlockedNotice
+      ? `<div class="gd-draft-unlock-banner">${esc(opts.unlockedNotice)}</div>`
+      : '';
+
+    const doorHtml = doors.map((d, idx) => {
+      const col = d.color || '#b8764a';
+      const iconHtml = d.id === 'weapon'
+        ? weaponIconHtml({ id: 'ballista', kind: 'stream', color: col }, 'stream', col)
+        : relicSvg('volatile_burn', 36);
+      const pickedNote = lastType && lastType === d.id
+        ? '<span class="gd-door-note">Picked 1st — can pick again</span>'
+        : (lastType ? '<span class="gd-door-note gd-door-note-alt">Other Patron Door</span>' : '');
+      return `
+        <button type="button" class="gd-door-card gd-draft-reveal" style="--card-idx:${idx};--door-col:${col}" data-act="reward-door-pick" data-id="${esc(d.id)}">
+          <div class="gd-door-stripe" style="background:${col}">
+            <span class="gd-draft-tag">${esc(d.tag || d.title)}</span>
+            <span class="gd-door-patron">${esc(d.patron || '')}</span>
+          </div>
+          <div class="gd-door-body">
+            <div class="gd-door-icon" style="border-color:${col}">${iconHtml}</div>
+            <div class="gd-door-text">
+              <span class="gd-door-title">${esc(d.title || 'Reward')}</span>
+              <span class="gd-door-sub">${esc(d.subtitle || '')}</span>
+              <span class="gd-door-desc">${esc(d.desc || '')}</span>
+              ${pickedNote}
+            </div>
+          </div>
+        </button>`;
+    }).join('');
+
+    this._showScreen('doors', 'gd-screen-dim gd-draft-screen gd-doors-screen', `
+      <div class="gd-panel gd-draft-modal gd-doors-modal">
+        <div class="gd-draft-head gd-modal-head">
+          ${perfectBanner}
+          ${unlockedBanner}
+          <h2 class="gd-draft-heading">RAID ${fmt(raid)} CLEARED</h2>
+          <p class="gd-draft-sub">${perfectClear ? `Choose Reward Door (${pickIndex}/${totalPicks})` : 'Choose Your Reward Door'}</p>
+        </div>
+        <div class="gd-modal-body gd-draft-scroll">
+          <div class="gd-doors-grid">${doorHtml}</div>
+        </div>
+      </div>`);
+  }
+
+  hideRewardDoors() {
+    if (this._screen === 'doors') this.hideScreens();
+  }
+
   showRewardDraft(opts = {}) {
     const raid = Number(opts.raid ?? opts.wave) || 1;
     const choices = Array.isArray(opts.choices) ? opts.choices : [];
     const rerollsLeft = Math.max(0, Math.floor(Number(opts.rerollsLeft) || 0));
     const gemRerollCost = Math.max(1, Math.floor(Number(opts.gemRerollCost) || 5));
     const gems = Math.max(0, Math.floor(Number(opts.gems ?? this._save?.gems) || 0));
-    const skipCoins = Math.max(0, Math.round(Number(opts.skipCoins) || 0));
+    const skipFangs = Math.max(0, Math.round(Number(opts.skipFangs ?? opts.skipCoins) || 0));
     const buildLean = opts.buildLean ? String(opts.buildLean) : '';
+    const perfectClear = !!opts.perfectClear;
+    const pickIndex = Math.max(1, Number(opts.pickIndex) || 1);
+    const totalPicks = Math.max(1, Number(opts.totalPicks) || 1);
+    const roomTitle = opts.rewardType === 'weapon'
+      ? 'ARSENAL REWARD'
+      : (opts.rewardType === 'boon' ? 'BOON & ELEMENT REWARD' : `RAID ${fmt(raid)} CLEARED`);
     this.hideTurretPanel();
     this.clearToast();
     this._hudState.nextRaid = raid + 1;
-    this._setText(this.el.startWaveSub, `RAID ${fmt(raid + 1)}`);
+    this._setText(this.el.startWaveSub, `START RAID ${fmt(raid + 1)}`);
 
     const cards = choices.map((raw, idx) => {
       const c = raw || {};
@@ -2273,12 +2391,12 @@ export class UI {
       const rarityBadge = `<span class="gd-draft-rarity gd-rarity-${esc(rarity)}">${esc(rarity.toUpperCase())}</span>`;
       return `
         <button type="button" class="gd-draft-card gd-draft-reveal" style="--card-idx:${idx}" data-act="draft-pick" data-id="${esc(c.id)}" data-cat="${esc(cat)}" data-rarity="${esc(rarity)}">
-          <div class="gd-draft-stripe" style="background:${meta.color}">
+          <div class="gd-draft-stripe" style="background:${c.color || meta.color}">
             <span class="gd-draft-tag">${esc(c.tag || meta.label)}</span>
             ${rarityBadge}
           </div>
           <div class="gd-draft-body">
-            <div class="gd-draft-icon" style="border-color:${meta.color}">${draftIconHtml(c)}</div>
+            <div class="gd-draft-icon" style="border-color:${c.color || meta.color}">${draftIconHtml(c)}</div>
             <div class="gd-draft-text">
               <span class="gd-draft-title">${esc(title)}</span>
               ${subtitle ? `<span class="gd-draft-subtitle">${esc(subtitle)}</span>` : ''}
@@ -2289,6 +2407,9 @@ export class UI {
         </button>`;
     }).join('');
 
+    const perfectBanner = perfectClear
+      ? `<div class="gd-perfect-banner">PERFECT CLEAR — 2 rewards${totalPicks > 1 ? ` · Pick ${pickIndex} of ${totalPicks}` : ''}</div>`
+      : '';
     const unlockedBanner = opts.unlockedNotice
       ? `<div class="gd-draft-unlock-banner">${esc(opts.unlockedNotice)}</div>`
       : '';
@@ -2304,9 +2425,10 @@ export class UI {
     this._showScreen('draft', 'gd-screen-dim gd-draft-screen', `
       <div class="gd-panel gd-draft-modal">
         <div class="gd-draft-head gd-modal-head">
+          ${perfectBanner}
           ${unlockedBanner}
-          <h2 class="gd-draft-heading">RAID ${fmt(raid)} CLEARED</h2>
-          <p class="gd-draft-sub">${opts.spotGranted ? `+1 WEAPON SPOT (now ${fmt(opts.maxSpots)}) · ` : ''}Choose 1 Reward${buildLean ? ` · <span class="gd-build-lean">BUILD: ${esc(buildLean)}</span>` : ''}</p>
+          <h2 class="gd-draft-heading">${esc(roomTitle)}</h2>
+          <p class="gd-draft-sub">Choose 1 of 3${totalPicks > 1 ? ` · Pick ${pickIndex}/${totalPicks}` : ''}${buildLean ? ` · <span class="gd-build-lean">BUILD: ${esc(buildLean)}</span>` : ''}</p>
         </div>
         <div class="gd-modal-body gd-draft-scroll">
           <div class="gd-draft-grid">${cards}</div>
@@ -2314,14 +2436,14 @@ export class UI {
         <div class="gd-modal-footer gd-draft-foot">
           ${rerollBtnHtml}
           <button type="button" class="gd-btn gd-btn-small gd-draft-skip" data-act="draft-skip">
-            SKIP (+${fmt(skipCoins)}c)
+            SKIP (+${fmt(skipFangs)} Fangs)
           </button>
         </div>
       </div>`);
   }
 
   hideRewardDraft() {
-    if (this._screen === 'draft' || this._screen === 'perk') this.hideScreens();
+    if (this._screen === 'draft' || this._screen === 'perk' || this._screen === 'doors' || this._screen === 'start_boon') this.hideScreens();
   }
 
   showEventChoice(ev = {}) {
@@ -2631,7 +2753,7 @@ export class UI {
       this._hudState.raid = raid;
       this._hudState.nextRaid = nextRaid;
       this._setText(this.el.wave, `RAID ${fmt(raid)}`);
-      this._setText(this.el.startWaveSub, `RAID ${fmt(nextRaid)}`);
+      this._setText(this.el.startWaveSub, `START RAID ${fmt(nextRaid)}`);
     }
 
     const st = String(this._hudState.state || '').toLowerCase();
@@ -2643,6 +2765,13 @@ export class UI {
       this.el.hud.classList.toggle('gd-in-battle', inBattle);
       this.el.remainingLine.hidden = !inBattle;
       this.el.waveProgress.hidden = !inBattle;
+      if (this.el.rewardPreview) {
+        const rp = this._hudState.nextRewardPreview;
+        this.el.rewardPreview.hidden = !inBuild || !rp;
+        if (rp && this.el.rewardPreviewText) {
+          this._setText(this.el.rewardPreviewText, `NEXT: ${rp.label || 'Arsenal / Boons'}`);
+        }
+      }
       this._syncAimBar();
       this._syncHotbarMore();
     }
@@ -2760,62 +2889,13 @@ export class UI {
     }
     this._unlockedIds = unlockedIds == null ? null
       : (unlockedIds instanceof Set ? unlockedIds : new Set(unlockedIds));
-
-    // Show unlocked weapons first, followed by locked wave-gated / meta-locked weapons greyed out
-    let unlockedIdx = 0;
-    this.el.hotbar.innerHTML = this._weapons.map((w) => {
-      const locked = this._weaponLocked(w);
-      const cap = this._caps[w.id];
-      const count = this._counts[w.id] || 0;
-      const capLabel = !locked ? (Number.isFinite(cap) ? `${count}/${cap}` : (count > 0 ? String(count) : '')) : '';
-      const trap = isTrapWeapon(w);
-      const native = !locked && this._isBiomeNative(w);
-      const gate = w.gate || null;
-      const lockLabel = locked
-        ? (gate?.lockLabel || (w.unlockWave > 0 ? `Clear Raid ${w.unlockWave}` : 'Locked'))
-        : '';
-      const lv = Math.max(1, Math.floor(Number(w.level) || 1));
-      const mTier = Math.floor(lv / 5);
-      const keyIdx = !locked ? unlockedIdx++ : -1;
-      const counterHint = !locked ? weaponCounterHint(w) : '';
-      const price = trap ? (Number(w.cost) || 0) : placementCost(w, count);
-      const tip = locked
-        ? `${w.name || w.id} — Locked (${gate?.lockReasons?.join(' + ') || lockLabel})`
-        : [w.name, `${price}c`, `Lv ${lv}/${MAX_WEAPON_LEVEL}`, counterHint, w.desc].filter(Boolean).join(' — ');
-      const shortName = WEAPON_SHORT[w.id] || w.shortName || w.name || w.id;
-      const cls = [
-        'gd-weapon',
-        trap ? 'gd-weapon-trap' : '',
-        native ? 'gd-biome-native' : '',
-        locked ? 'gd-weapon-locked' : '',
-        !locked && mTier > 0 ? `gd-weapon-m${mTier}` : '',
-      ].filter(Boolean).join(' ');
-      return `
-        <button type="button" class="${cls}"
-          data-act="weapon" data-id="${esc(w.id)}" data-cost="${price}" data-locked="${locked ? '1' : '0'}"
-          title="${esc(tip)}" aria-label="${esc(w.name || w.id)}, ${locked ? esc(lockLabel) : `Lv ${lv}, ${price} coins`}">
-          ${!locked && keyIdx >= 0 && keyIdx < 8 ? `<span class="gd-weapon-key">${keyIdx + 1}</span>` : ''}
-          ${locked ? `<span class="gd-weapon-lock-ico">${lockSvg(10)}</span>` : ''}
-          ${native ? '<span class="gd-weapon-realm">MAP</span>' : ''}
-          <span class="gd-weapon-cap" data-cap-for="${esc(w.id)}">${capLabel}</span>
-          <span class="gd-weapon-icon">${weaponIconHtml(w, trap ? 'pit' : 'stream')}</span>
-          <span class="gd-weapon-name">${esc(shortName)}</span>
-          ${locked
-            ? `<span class="gd-weapon-cost gd-weapon-gate">${esc(lockLabel)}</span>`
-            : `<span class="gd-weapon-cost gd-weapon-price" data-price-for="${esc(w.id)}">${coinSvg(9)}${fmt(price)}</span>`}
-        </button>`;
-    }).join('');
-    this.updateHotbar(this._coins, this._selectedId, this._counts, this._caps, spots);
-    this._syncHotbarMore();
+    // Hotbar removed in Hades-run redesign (weapons come from run-start & reward rooms)
+    this._syncAimBar();
   }
 
   _syncHotbarMore() {
     if (!this.el.hotbarMore || !this.el.hotbar) return;
-    requestAnimationFrame(() => {
-      const hb = this.el.hotbar;
-      const hasOverflow = hb.children.length > 0 && hb.scrollWidth > hb.clientWidth + 4;
-      this.el.hotbarMore.hidden = !hasOverflow;
-    });
+    this.el.hotbarMore.hidden = true;
   }
 
   _weaponLocked(w) {
@@ -2837,10 +2917,7 @@ export class UI {
       this._hudState.maxSpots = spots.max;
       this._updateSpotsChip(spots.used, spots.max);
     }
-    this._refreshHotbarAfford();
     this._syncAimBar();
-    const sel = this.el.hotbar.querySelector('.gd-selected');
-    if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   setPendingAim(on, opts = {}) {
@@ -2928,6 +3005,7 @@ export class UI {
   }
 
   _refreshHotbarAfford() {
+    if (!this.el?.hotbar) return;
     for (const btn of this.el.hotbar.children) {
       const id = btn.dataset.id;
       const locked = btn.dataset.locked === '1';
@@ -2972,7 +3050,10 @@ export class UI {
       && this._abilities.every((a) => a.id === 'missile');
     if (this.el.chargeFill && this.el.chargeLbl) {
       const wrap = this.el.chargeFill.closest('.gd-charge-wrap');
-      if (wrap) wrap.classList.toggle('gd-charge-fixed', onlyFixedMissile);
+      if (wrap) {
+        wrap.classList.toggle('gd-charge-fixed', onlyFixedMissile);
+        wrap.hidden = onlyFixedMissile;
+      }
       if (onlyFixedMissile) {
         const cdSec = Math.round(Number(this._abilities[0]?.cooldown) || 35);
         if (this.el.chargeFill.style.width !== '0%') this.el.chargeFill.style.width = '0%';
@@ -3066,7 +3147,7 @@ export class UI {
       ? `★ ${t.uniqueLabel}`
       : (t.inBuild && lv >= 5 && mergeTier < 3)
         ? 'Drag onto same weapon to merge (max 3)'
-        : (t.comboTag || `Upgrade Lv 1–${maxLv} in UPGRADE${hideAim ? '' : ' · Drag dial or tap AIM'}`);
+        : (t.comboTag || `Level up via Arsenal rewards${hideAim ? '' : ' · Drag dial or tap AIM'}`);
     const aimRowHtml = (!hideAim && t.inBuild)
       ? `<div class="gd-turret-aimrow">
           <span class="gd-turret-aimlbl">AIM</span>
@@ -3102,12 +3183,11 @@ export class UI {
       <div class="gd-turret-drafthint">${esc(hintLine)}</div>
       <div class="gd-turret-actions">
         ${t.inBuild ? `<button type="button" class="gd-turret-merge ${t.canMerge ? 'gd-merge-ready' : ''}" data-act="turret-merge">MERGE<span class="gd-turret-btn-sub">${esc(t.mergeSub || 'LV5')}</span></button>` : ''}
-        ${t.inBuild ? `<button type="button" class="gd-turret-upglink" data-act="upgrades-open">UPGRADE<span class="gd-turret-btn-sub">COINS</span></button>` : ''}
         <button type="button" class="gd-turret-sell" data-act="turret-move">
           MOVE<span class="gd-turret-btn-sub">FREE</span>
         </button>
         <button type="button" class="gd-turret-remove" data-act="turret-remove">
-          REMOVE<span class="gd-turret-btn-sub">+${fmt(t.sellRefund ?? 0)}c</span>
+          REMOVE<span class="gd-turret-btn-sub">SPOT</span>
         </button>
       </div>`;
     this.el.turretPanel.classList.toggle('gd-turret-panel-top', !!t.anchorTop);

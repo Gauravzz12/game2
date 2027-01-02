@@ -226,7 +226,7 @@ export function loadActiveRun() {
     const raw = localStorage.getItem(RUN_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object' || ![1, 2, 3, 4, 5].includes(parsed.v) || !parsed.mapId) return null
+    if (!parsed || typeof parsed !== 'object' || ![1, 2, 3, 4, 5, 6].includes(parsed.v) || !parsed.mapId) return null
     return parsed
   } catch {
     return null
@@ -235,7 +235,7 @@ export function loadActiveRun() {
 
 export function saveActiveRun(runState) {
   try {
-    if (!runState || typeof runState !== 'object' || ![1, 2, 3, 4, 5].includes(runState.v) || !runState.mapId) return
+    if (!runState || typeof runState !== 'object' || ![1, 2, 3, 4, 5, 6].includes(runState.v) || !runState.mapId) return
     localStorage.setItem(RUN_KEY, JSON.stringify(runState))
   } catch { /* private mode */ }
 }

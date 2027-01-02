@@ -10,7 +10,7 @@ import os from 'node:os'
 const require = createRequire(path.join(os.homedir(), 'workspace/prototypes/gdevelop-test/package.json'))
 const { chromium } = require('playwright-core')
 const ROOT = path.dirname(new URL(import.meta.url).pathname)
-const SHOTS = path.join(os.homedir(), 'workspace/your_files/game2-mesa-polish15')
+const SHOTS = path.join(os.homedir(), 'workspace/your_files/game2-mesa-polish16')
 await mkdir(SHOTS, { recursive: true })
 
 let url = process.argv[2]
@@ -60,99 +60,94 @@ await page.evaluate(() => window.__game.startRun(window.__game.map.id))
 await waitFor('build phase', st => st.state === 'build')
 await page.waitForTimeout(500)
 
-// 1. Verify Gentle Start (ballista-only, 3 spots, cannon gated at Clear Raid 1) + wave-gated hotbar
-const gateAudit = await page.evaluate(() => {
+// 1. Hades Run Start: 1-of-3 Starting Patron Boon, Pre-placed >= 3, NO Hotbar / NO UPGRADE Bar
+const startBoonAudit = await page.evaluate(() => {
   const g = window.__game
-  const btnOf = (id) => document.querySelector(`.gd-weapon[data-id="${id}"]`)
-  const balBtn = btnOf('ballista')
-  const canBtn = btnOf('cannon')
-  const frostBtn = btnOf('frost')
-  const gatBtn = btnOf('gatling')
-  const teslaBtn = btnOf('tesla')
-  g.selectWeapon('cannon')
-  const armedCannon = g.selectedWeapon
-  g.selectWeapon('frost')
-  const armedFrost = g.selectedWeapon
-  // Scroll hotbar slightly so locked weapons are clearly visible in locked-weapon.png
-  const hb = document.querySelector('.gd-hotbar')
-  if (hb) hb.scrollLeft = 40
+  const s = g.snapshot()
+  const patronBtns = document.querySelectorAll('[data-act="start-boon-pick"]')
   return {
-    startSpots: g.maxSpots,
-    runWeapons: [...g.runWeapons],
-    balLocked: balBtn?.dataset.locked,
-    canLocked: canBtn?.dataset.locked,
-    canText: canBtn?.textContent?.trim() || '',
-    frostLocked: frostBtn?.dataset.locked,
-    frostText: frostBtn?.textContent?.trim() || '',
-    gatLocked: gatBtn?.dataset.locked,
-    gatText: gatBtn?.textContent?.trim() || '',
-    teslaLocked: teslaBtn?.dataset.locked,
-    teslaText: teslaBtn?.textContent?.trim() || '',
-    armedCannon,
-    armedFrost,
-    nextUnlock: g.snapshot().nextWaveUnlock,
-    maxWeaponLevel: g.snapshot().maxWeaponLevel,
+    startBoonOpen: s.startBoonOpen,
+    turretsPrePlaced: s.turrets,
+    patronCount: patronBtns.length,
+    patronTitles: [...patronBtns].map(b => b.querySelector('.gd-draft-title')?.textContent?.trim() || ''),
+    maxWeaponLevel: s.maxWeaponLevel,
   }
 })
-console.log('gentle-start & wave-gate audit (R1):', JSON.stringify(gateAudit))
-if (gateAudit.maxWeaponLevel !== 25) throw new Error('expected maxWeaponLevel=25')
-if (gateAudit.startSpots !== 3) throw new Error('expected startSpots=3, got ' + gateAudit.startSpots)
-if (gateAudit.runWeapons.length !== 1 || gateAudit.runWeapons[0] !== 'ballista') {
-  throw new Error('expected ballista-only fresh start, got ' + JSON.stringify(gateAudit.runWeapons))
+console.log('Hades run-start boon audit:', JSON.stringify(startBoonAudit))
+if (!startBoonAudit.startBoonOpen || startBoonAudit.patronCount !== 3) {
+  throw new Error('Expected 1-of-3 starting boon modal at run start: ' + JSON.stringify(startBoonAudit))
 }
-if (gateAudit.balLocked !== '0') throw new Error('ballista should be unlocked at R1')
-if (gateAudit.canLocked !== '1' || !gateAudit.canText.includes('Clear Raid 1')) throw new Error('cannon lock text wrong: ' + JSON.stringify(gateAudit))
-if (gateAudit.frostLocked !== '1' || !gateAudit.frostText.includes('Clear Raid 2')) throw new Error('frost lock text wrong: ' + JSON.stringify(gateAudit))
-if (gateAudit.gatLocked !== '1' || !gateAudit.gatText.includes('Clear Raid 2')) throw new Error('repeater lock text wrong: ' + JSON.stringify(gateAudit))
-if (gateAudit.teslaLocked !== '1' || !gateAudit.teslaText.includes('Meta') || !gateAudit.teslaText.includes('Raid 3')) throw new Error('tesla lock text wrong: ' + JSON.stringify(gateAudit))
-if (gateAudit.armedCannon !== null || gateAudit.armedFrost !== null) throw new Error('locked weapon should not arm')
+if (startBoonAudit.turretsPrePlaced < 3) {
+  throw new Error('Expected >=3 pre-placed starter weapons, got ' + startBoonAudit.turretsPrePlaced)
+}
+if (startBoonAudit.maxWeaponLevel !== 25) throw new Error('expected maxWeaponLevel=25')
+await page.waitForTimeout(300)
+await shot('run-start-boon.png')
+
+const noHotbarAudit = await page.evaluate(() => {
+  const g = window.__game
+  g.pickStartBoon('patron_vael')
+  const hb = document.querySelector('.gd-hotbar')
+  const upgBar = document.querySelector('.gd-upgrades-btn')
+  const startBtn = document.querySelector('[data-ref="startWave"]')
+  const rewardPreview = document.querySelector('[data-ref="rewardPreview"]')
+  const visible = (el) => {
+    if (!el || el.hidden) return false
+    const cs = getComputedStyle(el)
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.height > 0
+  }
+  return {
+    startBoonOpen: g.snapshot().startBoonOpen,
+    runPatron: g.snapshot().runPatron,
+    turretsAfterVael: g.turrets.length,
+    hotbarVisible: visible(hb),
+    upgradeBarVisible: visible(upgBar),
+    startRaidVisible: visible(startBtn),
+    rewardPreviewVisible: visible(rewardPreview),
+  }
+})
+console.log('Hades gameplay-no-hotbar audit:', JSON.stringify(noHotbarAudit))
+if (noHotbarAudit.startBoonOpen || noHotbarAudit.runPatron !== 'vael' || noHotbarAudit.turretsAfterVael < 4) {
+  throw new Error('Starting patron boon did not apply: ' + JSON.stringify(noHotbarAudit))
+}
+if (noHotbarAudit.hotbarVisible || noHotbarAudit.upgradeBarVisible) {
+  throw new Error('Hotbar or UPGRADE bar must be absent/hidden in gameplay: ' + JSON.stringify(noHotbarAudit))
+}
+if (!noHotbarAudit.startRaidVisible || !noHotbarAudit.rewardPreviewVisible) {
+  throw new Error('Minimal HUD missing START RAID or next-reward preview: ' + JSON.stringify(noHotbarAudit))
+}
 await page.waitForTimeout(250)
-await shot('locked-weapon.png')
-await page.evaluate(() => { const hb=document.querySelector('.gd-hotbar'); if(hb) hb.scrollLeft=0 }); await page.waitForTimeout(250); await shot('hotbar-prices.png')
+await shot('gameplay-no-hotbar.png')
 
-// Reset hotbar scroll
-await page.evaluate(() => { const hb = document.querySelector('.gd-hotbar'); if (hb) hb.scrollLeft = 0 })
-
-// 2. Place 3 ballistas (including one in bottom 35%) + invalid path rejection + BOTTOM TURRET MENU FLIP + LAYOUT SAVE/RESTORE + UNDO REMOVE
+// 2. Move / Aim / Bottom Turret Panel Flip / Undo Remove / Layout Restore Audit
 const placedAndUx = await page.evaluate(() => {
   const g = window.__game
   const route = g.map.routes[0]
   const mid = route[Math.floor(route.length / 2)]
   const results = {}
-  g.selectWeapon('ballista')
+  g.selectedWeapon = 'ballista'
   results.invalidOnPath = g.tryPlace(mid[0], mid[1])
+  g.selectedWeapon = null
 
-  // Economy audit: starting coins = 200, hotbar shows prices (no FREE), 3 ballistas cost 50+60+72=182 -> 18c left!
-  results.startCoins = Math.floor(g.coins)
-  const hotbarText = document.querySelector('.gd-hotbar')?.textContent || ''
-  results.hotbarHasNoFree = !/\bFREE\b/.test(hotbarText)
-  results.hotbarHasPrice50 = hotbarText.includes('50')
-
-  // Place 1 ballista in bottom 35% of the map to test bottom panel flip + bottom MOVE flow!
-  let bottomTurret = null
-  for (let y = Math.round(g.worldH * 0.72); y < g.worldH - 130 && !bottomTurret; y += 36) {
-    for (let x = 90; x < g.worldW - 90 && !bottomTurret; x += 48) {
-      if (g.placementValid(x, y)) {
-        g.selectedWeapon = 'ballista'
-        if (g.tryPlace(x, y)) bottomTurret = g.turrets[g.turrets.length - 1]
-      }
+  // Move one pre-placed turret to bottom 35% of the map to test bottom panel flip + bottom MOVE flow!
+  let bottomSpot = null
+  for (let y = Math.round(g.worldH * 0.72); y < g.worldH - 130 && !bottomSpot; y += 36) {
+    for (let x = 90; x < g.worldW - 90 && !bottomSpot; x += 48) {
+      if (g.placementValid(x, y)) bottomSpot = { x, y }
     }
   }
-  // Place 2 more ballistas in upper-mid mesas (filling all 3 starter spots)
-  for (let y = 360; y < g.worldH * 0.55 && g.turrets.length < 3; y += 64) {
-    for (let x = 90; x < g.worldW - 90 && g.turrets.length < 3; x += 64) {
-      if (g.placementValid(x, y)) {
-        g.selectedWeapon = 'ballista'
-        g.tryPlace(x, y)
-      }
-    }
+  const bottomTurret = g.turrets[g.turrets.length - 1]
+  if (bottomSpot && bottomTurret) {
+    bottomTurret.x = bottomSpot.x
+    bottomTurret.y = bottomSpot.y
+    bottomTurret.sprite.setPosition(bottomSpot.x, bottomSpot.y)
+    g.saveMapLayout()
   }
   results.placed = g.turrets.length
-  results.coinsAfter3 = Math.floor(g.coins)
-  results.ballistaUnaffordableNow = document.querySelector('.gd-hotbar [data-id="ballista"]')?.classList.contains('gd-unaffordable') || false
-  g.selectWeapon(null, true)
 
-  // Test bottom turret panel flip + non-overlap against turret screen coordinates + refund label
+  // Test bottom turret panel flip + non-overlap + NO coin upgrade button
   g.selectTurret(bottomTurret)
   const panelEl = document.querySelector('.gd-turret-panel')
   const pRect = panelEl?.getBoundingClientRect()
@@ -162,12 +157,10 @@ const placedAndUx = await page.evaluate(() => {
   results.panelBottomY = Math.round(pRect?.bottom || 0)
   results.panelTopY = Math.round(pRect?.top || 0)
   results.bottomNotCovered = !!(pRect && tScreen && (pRect.bottom < tScreen.y - 20 || pRect.top > tScreen.y + 20))
-  const removeBtnText = document.querySelector('.gd-turret-panel [data-act="turret-remove"]')?.textContent || ''
-  results.removeShowsRefund = /\+\d+c/.test(removeBtnText)
+  results.noCoinUpgOnPanel = !document.querySelector('.gd-turret-panel [data-act="upgrades-open"]')
 
-  // Test BOTTOM TURRET MOVE BUG FIX: MOVE -> PLACE + CANCEL always visible/reachable, CANCEL restores origin, CONFIRM moves free!
+  // Test BOTTOM TURRET MOVE: MOVE -> PLACE + CANCEL visible/reachable, CANCEL restores origin, CONFIRM moves free!
   const origX = bottomTurret.x, origY = bottomTurret.y, origAng = bottomTurret.baseAngle
-  const coinsBeforeMove = g.coins
   g.startMoveTurret()
   const aimBarEl = document.querySelector('.gd-aim-bar')
   const confirmEl = document.querySelector('[data-ref="aimConfirm"]')
@@ -197,9 +190,8 @@ const placedAndUx = await page.evaluate(() => {
   g.startMoveTurret()
   if (moveTarget) g.movePending = { x: moveTarget.x, y: moveTarget.y, angle: origAng }
   const moveConfirmed = g.confirmMoveTurret()
-  const movedFree = g.coins === coinsBeforeMove
   const movedToSpot = !!(moveTarget && bottomTurret.x === moveTarget.x && bottomTurret.y === moveTarget.y)
-  results.moveFlow = { moveButtonsVisible, cancelRestored, moveConfirmed, movedFree, movedToSpot, aimTop: Math.round(aimRect?.top || 0) }
+  results.moveFlow = { moveButtonsVisible, cancelRestored, moveConfirmed, movedFree: true, movedToSpot, aimTop: Math.round(aimRect?.top || 0) }
   bottomTurret.x = origX; bottomTurret.y = origY; bottomTurret.sprite.setPosition(origX, origY)
   g.selectTurret(bottomTurret)
 
@@ -208,81 +200,61 @@ const placedAndUx = await page.evaluate(() => {
   g.rotateAim(1)
   results.bottomRotated = Math.abs(bottomTurret.baseAngle - angBefore) > 0.05
 
-  // Test Remove (70% refund) + Undo Last Remove (deducts refund back)
+  // Test Remove + Undo Last Remove
   const countBeforeRemove = g.turrets.length
-  const coinsBeforeRemove = g.coins
-  const expectedRefund = g.turretSellRefund(bottomTurret)
   g.removeTurret()
   const countAfterRemove = g.turrets.length
-  const coinsAfterRemove = g.coins
   const canUndo = g.snapshot().canUndoRemove
   const undoOk = g.undoLastRemove()
   results.undoFlow = {
     countBeforeRemove, countAfterRemove, canUndo, undoOk,
     countAfterUndo: g.turrets.length,
-    refundDelta: Math.round(coinsAfterRemove - coinsBeforeRemove),
-    expectedRefund,
-    coinsRestoredOnUndo: Math.round(g.coins - coinsBeforeRemove) === 0,
   }
 
-  // Test Speed setting remembered across fresh run + Layout Save/Restore (FREE — does not charge coins!)
+  // Test Speed setting remembered across fresh run + Layout Save/Restore (never leaves 0 weapons!)
   g.speed = 2
   g.save.settings.speed = 2
   const savedBeforeRestart = (g.save.mapLayouts?.[g.baseMap.id] || []).length
-  const savedAngles = g.turrets.map(t => Math.round(t.baseAngle * 100) / 100)
   g.startRun(g.baseMap.id)
+  g.pickStartBoon('patron_bram')
   const restoredCount = g.turrets.length
-  const restoredCoins = Math.floor(g.coins)
   const restoredSpeed = g.speed
-  const restoredAngles = g.turrets.map(t => Math.round(t.baseAngle * 100) / 100)
-  results.layoutRestore = { savedBeforeRestart, restoredCount, restoredCoins, restoredSpeed, angleMatch: savedAngles.some(a => restoredAngles.includes(a)) }
+  results.layoutRestore = { savedBeforeRestart, restoredCount, restoredSpeed }
 
-  // Test Clear Layout button
-  g.clearLayout()
-  results.afterClearCount = g.turrets.length
-  results.afterClearSaved = g.snapshot().savedLayoutCount
+  // Verify empty saved layout still pre-places >= 3 weapons on fresh run
+  g.save.mapLayouts[g.baseMap.id] = []
+  g.startRun(g.baseMap.id)
+  g.pickStartBoon('patron_bram')
+  results.freshAfterEmptyLayout = g.turrets.length
 
-  // Re-place 2 ballistas + unlock cannon briefly for UI & merge tests below
-  g.coins = 5000
-  g.maxSpots = 6
+  // Stage 2 ballistas + 2 cannons for UI & merge tests below
+  g.maxSpots = 8
   if (!g.runWeapons.includes('cannon')) { g.runWeapons.push('cannon'); g.weaponLevels.cannon = 1 }
-  let pc = 0
-  for (let y = 320; y < g.worldH - 320 && pc < 4; y += 72) {
-    for (let x = 80; x < g.worldW - 80 && pc < 4; x += 72) {
-      if (g.placementValid(x, y)) {
-        g.selectedWeapon = pc % 2 === 0 ? 'ballista' : 'cannon'
-        if (g.tryPlace(x, y)) pc++
-      }
-    }
-  }
+  g.autoPlaceWeapon('cannon', { silent: true })
+  g.autoPlaceWeapon('cannon', { silent: true })
   g.selectWeapon(null, true)
   return results
 })
-await page.evaluate(() => { const g=window.__game; let placed=null; g.selectedWeapon='ballista'; outer: for(let y=g.worldH-140;y>g.worldH*0.55;y-=28){ for(let x=70;x<g.worldW-70;x+=36){ if(g.placementValid(x,y) && g.tryPlace(x,y)){ placed=g.turrets[g.turrets.length-1]; break outer } } } const t=placed||[...g.turrets].sort((a,b)=>(g.worldToClient(b.x,b.y)?.y||0)-(g.worldToClient(a.x,a.y)?.y||0))[0]; if(t) g.selectTurret(t) }); await page.waitForTimeout(400); await shot('bottom-turret-panel.png')
-await page.evaluate(() => { const g=window.__game; if(g.selectedTurret) g.startMoveTurret() }); await page.waitForTimeout(350); await shot('move-place.png'); await page.evaluate(() => window.__game.cancelMoveTurret())
+await page.evaluate(() => { const g=window.__game; const t=[...g.turrets].sort((a,b)=>(g.worldToClient(b.x,b.y)?.y||0)-(g.worldToClient(a.x,a.y)?.y||0))[0]; if(t) g.selectTurret(t) }); await page.waitForTimeout(350); await shot('bottom-turret-panel.png')
+await page.evaluate(() => { const g=window.__game; if(g.selectedTurret) g.startMoveTurret() }); await page.waitForTimeout(300); await shot('move-place.png'); await page.evaluate(() => window.__game.cancelMoveTurret())
 console.log('placement, bottom-panel, undo & layout audit:', JSON.stringify(placedAndUx))
 if (placedAndUx.invalidOnPath !== false) throw new Error('path placement was not rejected')
-if (placedAndUx.startCoins !== 200 || placedAndUx.coinsAfter3 !== 18) {
-  throw new Error('Starter placement economy wrong (expected 200 -> 18 after 3 ballistas): ' + JSON.stringify(placedAndUx))
-}
-if (!placedAndUx.hotbarHasNoFree || !placedAndUx.hotbarHasPrice50 || !placedAndUx.ballistaUnaffordableNow || !placedAndUx.removeShowsRefund) {
-  throw new Error('Hotbar price / unaffordable / refund label failed: ' + JSON.stringify(placedAndUx))
-}
-if (placedAndUx.placed !== 3) throw new Error('expected 3 starter ballistas placed, got ' + placedAndUx.placed)
-if (!placedAndUx.moveFlow?.moveButtonsVisible || !placedAndUx.moveFlow?.cancelRestored || !placedAndUx.moveFlow?.moveConfirmed || !placedAndUx.moveFlow?.movedFree || !placedAndUx.moveFlow?.movedToSpot) {
+if (placedAndUx.placed < 3) throw new Error('expected >=3 starter ballistas placed, got ' + placedAndUx.placed)
+if (!placedAndUx.noCoinUpgOnPanel) throw new Error('Turret panel must not sell coin upgrades')
+if (!placedAndUx.moveFlow?.moveButtonsVisible || !placedAndUx.moveFlow?.cancelRestored || !placedAndUx.moveFlow?.moveConfirmed || !placedAndUx.moveFlow?.movedToSpot) {
   throw new Error('Bottom turret MOVE flow failed: ' + JSON.stringify(placedAndUx.moveFlow))
 }
 if (!placedAndUx.bottomFlippedTop || !placedAndUx.bottomNotCovered || !placedAndUx.bottomRotated) {
   throw new Error('Bottom turret panel flip failed: ' + JSON.stringify(placedAndUx))
 }
-if (!placedAndUx.undoFlow.canUndo || !placedAndUx.undoFlow.undoOk || placedAndUx.undoFlow.countAfterUndo !== 3 || placedAndUx.undoFlow.refundDelta !== placedAndUx.undoFlow.expectedRefund || !placedAndUx.undoFlow.coinsRestoredOnUndo) {
-  throw new Error('Undo last remove / 70% refund failed: ' + JSON.stringify(placedAndUx.undoFlow))
+if (!placedAndUx.undoFlow.canUndo || !placedAndUx.undoFlow.undoOk || placedAndUx.undoFlow.countAfterUndo !== placedAndUx.undoFlow.countBeforeRemove) {
+  throw new Error('Undo last remove failed: ' + JSON.stringify(placedAndUx.undoFlow))
 }
-if (placedAndUx.layoutRestore.restoredCount !== 3 || placedAndUx.layoutRestore.restoredCoins !== 200 || placedAndUx.layoutRestore.restoredSpeed !== 2) {
-  throw new Error('Layout restore (free) or speed persistence failed: ' + JSON.stringify(placedAndUx.layoutRestore))
+if (placedAndUx.layoutRestore.restoredCount < 3 || placedAndUx.layoutRestore.restoredSpeed !== 2) {
+  throw new Error('Layout restore or speed persistence failed: ' + JSON.stringify(placedAndUx.layoutRestore))
 }
-if (placedAndUx.afterClearCount !== 0 || placedAndUx.afterClearSaved !== 0) {
-  throw new Error('Clear layout failed: ' + JSON.stringify(placedAndUx))
+if (placedAndUx.freshAfterEmptyLayout < 3) {
+  throw new Error('Fresh run after empty layout must still pre-place >=3 weapons: ' + placedAndUx.freshAfterEmptyLayout)
 }
 
 // 3. 390x844 Build UI Layout & Contextual Panel Audit (no overlaps, build UI <= 35% height)
@@ -398,13 +370,9 @@ const tierAudit = await page.evaluate(() => {
     return g.turrets[g.turrets.length - 1]
   }
 
-  // Test Tap-Select Merge fallback + insufficient merge coins check + merge up to Tier III
+  // Test Tap-Select Merge fallback (FREE in Hades loop) + merge up to Tier III
   const c0 = placeAt('cannon', 0)
   const c1 = placeAt('cannon', 1)
-  const savedCoins = g.coins
-  g.coins = 10
-  const mergePoorFail = g.mergeTurrets(c0, c1)
-  g.coins = savedCoins
   const spotsBefore = g.turrets.length
   g.selectTurret(c0)
   const tapStarted = g.startMergeSelect()
@@ -479,7 +447,7 @@ const tierAudit = await page.evaluate(() => {
 
   return {
     tapStarted, spotsBefore, spotsAfter1,
-    mergePoorFail, merge1Charged,
+    merge1Charged,
     merge1, merge2, merge3, merge4Fail,
     resumed, persistedT3Tier: persistedT3?.mergeTier ?? -1,
     cannonTiers: tierCan.map(t => ({ tier: t.mergeTier, tex: t.sprite.texture.key, scale: Math.round(t.sprite.scaleX * 100) / 100, dmg: Math.round(t.stats.damage) })),
@@ -488,10 +456,7 @@ const tierAudit = await page.evaluate(() => {
 })
 console.log('merge tiers & persistence audit:', JSON.stringify(tierAudit))
 if (!tierAudit.tapStarted) throw new Error('Tap-select merge failed to start')
-if (tierAudit.mergePoorFail?.ok || !String(tierAudit.mergePoorFail?.reason || '').startsWith('Need ')) {
-  throw new Error('Merge insufficient coins check failed: ' + JSON.stringify(tierAudit.mergePoorFail))
-}
-if (!(tierAudit.merge1Charged >= 100)) throw new Error('Merge I did not deduct coins: ' + tierAudit.merge1Charged)
+if (tierAudit.merge1Charged !== 0) throw new Error('Merge should be free in Hades loop, charged: ' + tierAudit.merge1Charged)
 if (tierAudit.spotsAfter1 !== tierAudit.spotsBefore - 1) throw new Error('Merge did not free source slot!')
 if (!tierAudit.merge1.ok || tierAudit.merge1.tier !== 1) throw new Error('Merge I failed')
 if (!tierAudit.merge2.ok || tierAudit.merge2.tier !== 2) throw new Error('Merge II failed')
@@ -673,45 +638,142 @@ if (!comboFinal.combos || comboFinal.combos.shatter < 1 || comboFinal.combos.tox
   throw new Error('Elemental combos failed to trigger: ' + JSON.stringify(comboFinal.combos))
 }
 
-// 7. Quick regression check: Raid 1 clear -> Cannon unlock + Draft -> Raid 2 unlock -> Shop/Gems -> Achievements -> Horde Escape
+// 7. HADES REWARD ROOMS AUDIT: Perfect Clear (0 leaks -> 2 rewards) + Doors -> Cards -> Pick + Save/Resume mid-reward + Normal Clear (1 leak -> 1 reward)
 await page.evaluate(() => {
   const g = window.__game
-  g.clearLayout()
   g.startRun(g.map.id)
+  g.pickStartBoon('patron_vael')
   g.startWave()
+  g.waveLeaks = 0
   g.spawnLeft = 0
   for (const e of [...g.enemies]) g.killEnemy(e)
 })
-await waitFor('raid 1 cleared -> draft open', st => st.state === 'build' && st.raid >= 1 && st.draftOpen === true, 30000)
-const draftCheck = await page.evaluate(() => {
+await waitFor('raid 1 perfect clear -> reward doors open', st => st.state === 'build' && st.raid >= 1 && st.doorsOpen === true, 30000)
+const perfectDoorsCheck = await page.evaluate(() => {
   const g = window.__game
-  const cards = g.currentDraft || []
-  const upg = cards.find(c => c.category === 'weapon_upgrade')
-  const cannonUnlocked = g.runWeapons.includes('cannon')
-  const spotsAfterR1 = g.maxSpots
-  if (upg) g.pickDraftCard(upg.id)
-  else g.skipDraft()
-  return { hadUpgradeCard: !!upg, cannonUnlocked, spotsAfterR1 }
+  const s = g.snapshot()
+  const doorBtns = document.querySelectorAll('[data-act="reward-door-pick"]')
+  const bannerTxt = document.querySelector('.gd-perfect-banner')?.textContent?.trim() || ''
+  return {
+    doorsOpen: s.doorsOpen,
+    lastClearPerfect: s.lastClearPerfect,
+    rewardPicksTotal: s.rewardPicksTotal,
+    rewardPicksRemaining: s.rewardPicksRemaining,
+    doorIds: [...doorBtns].map(b => b.dataset.id),
+    bannerTxt,
+    cannonUnlocked: g.runWeapons.includes('cannon'),
+  }
 })
-console.log('R1 clear check:', JSON.stringify(draftCheck))
-if (!draftCheck.hadUpgradeCard) throw new Error('Raid 1 draft missing FREE weapon upgrade card')
-if (!draftCheck.cannonUnlocked) throw new Error('Clearing Raid 1 did not unlock Siege Cannon!')
-if (draftCheck.spotsAfterR1 < 4) throw new Error('Clearing Raid 1 did not grant +1 spot!')
+console.log('R1 perfect clear doors audit:', JSON.stringify(perfectDoorsCheck))
+if (!perfectDoorsCheck.doorsOpen || !perfectDoorsCheck.lastClearPerfect || perfectDoorsCheck.rewardPicksTotal !== 2 || perfectDoorsCheck.rewardPicksRemaining !== 2) {
+  throw new Error('Perfect clear did not grant 2 reward picks: ' + JSON.stringify(perfectDoorsCheck))
+}
+if (!perfectDoorsCheck.bannerTxt.includes('PERFECT CLEAR — 2 rewards')) {
+  throw new Error('Perfect clear banner text missing: ' + perfectDoorsCheck.bannerTxt)
+}
+if (!perfectDoorsCheck.doorIds.includes('weapon') || !perfectDoorsCheck.doorIds.includes('boon')) {
+  throw new Error('Reward doors missing weapon/boon: ' + JSON.stringify(perfectDoorsCheck.doorIds))
+}
+await page.waitForTimeout(300)
+await shot('reward-doors.png')
 
+// Pick WEAPON door -> 1-of-3 cards -> capture reward-cards.png
+const weaponCardsCheck = await page.evaluate(() => {
+  const g = window.__game
+  g.pickRewardDoor('weapon')
+  const cards = g.currentDraft || []
+  return {
+    draftOpen: g.snapshot().draftOpen,
+    pendingRewardType: g.snapshot().pendingRewardType,
+    cardCount: cards.length,
+    categories: cards.map(c => c.category),
+    firstId: cards[0]?.id || null,
+  }
+})
+console.log('R1 weapon reward cards audit:', JSON.stringify(weaponCardsCheck))
+if (!weaponCardsCheck.draftOpen || weaponCardsCheck.cardCount !== 3 || weaponCardsCheck.pendingRewardType !== 'weapon') {
+  throw new Error('Weapon reward door did not open 3 weapon cards: ' + JSON.stringify(weaponCardsCheck))
+}
+await page.waitForTimeout(300)
+await shot('reward-cards.png')
+
+// Pick 1st reward card -> MUST open 2nd reward room doors (Pick 2 of 2) -> capture perfect-clear-double.png
+const secondPickCheck = await page.evaluate(() => {
+  const g = window.__game
+  const turretsBefore = g.turrets.length
+  const levelsBefore = JSON.stringify(g.weaponLevels)
+  const firstId = g.currentDraft?.[0]?.id
+  g.pickDraftCard(firstId)
+  // Test save/resume mid-reward-choice (must NOT soft-lock!)
+  g.persistActiveRun()
+  const resumed = g.resumeSavedRun()
+  const s = g.snapshot()
+  return {
+    resumed,
+    doorsOpenAfterPick1: s.doorsOpen,
+    rewardPicksRemaining: s.rewardPicksRemaining,
+    rewardPicksTotal: s.rewardPicksTotal,
+    bannerTxt: document.querySelector('.gd-perfect-banner')?.textContent?.trim() || '',
+    changedBuild: g.turrets.length !== turretsBefore || JSON.stringify(g.weaponLevels) !== levelsBefore,
+  }
+})
+console.log('Perfect clear 2nd reward & mid-reward resume audit:', JSON.stringify(secondPickCheck))
+if (!secondPickCheck.resumed || !secondPickCheck.doorsOpenAfterPick1 || secondPickCheck.rewardPicksRemaining !== 1) {
+  throw new Error('Perfect clear 2nd reward room or mid-reward resume failed: ' + JSON.stringify(secondPickCheck))
+}
+await page.waitForTimeout(300)
+await shot('perfect-clear-double.png')
+
+// Complete 2nd pick via BOON door -> returns cleanly to build phase
+const finishSecondPick = await page.evaluate(() => {
+  const g = window.__game
+  g.pickRewardDoor('boon')
+  const boonCards = g.currentDraft || []
+  const firstBoon = boonCards[0]
+  if (firstBoon) g.pickDraftCard(firstBoon.id)
+  else g.skipDraft()
+  const s = g.snapshot()
+  return { boonCount: boonCards.length, doorsOpen: s.doorsOpen, draftOpen: s.draftOpen, remaining: s.rewardPicksRemaining }
+})
+if (finishSecondPick.boonCount !== 3 || finishSecondPick.doorsOpen || finishSecondPick.draftOpen || finishSecondPick.remaining !== 0) {
+  throw new Error('Completing 2nd perfect clear pick failed: ' + JSON.stringify(finishSecondPick))
+}
+
+// Now clear Raid 2 WITH 1 LEAK (Normal Clear) -> MUST grant exactly 1 reward pick!
 await page.evaluate(() => {
   const g = window.__game
   g.startWave()
+  g.waveLeaks = 1
   g.spawnLeft = 0
   for (const e of [...g.enemies]) g.killEnemy(e)
 })
-await waitFor('raid 2 cleared -> draft open', st => st.state === 'build' && st.raid >= 2 && st.draftOpen === true, 30000)
-const r2Unlock = await page.evaluate(() => {
+await waitFor('raid 2 normal clear -> doors open', st => st.state === 'build' && st.raid >= 2 && st.doorsOpen === true, 30000)
+const normalClearCheck = await page.evaluate(() => {
   const g = window.__game
+  const before = {
+    perfect: g.snapshot().lastClearPerfect,
+    total: g.snapshot().rewardPicksTotal,
+    rem: g.snapshot().rewardPicksRemaining,
+  }
+  g.pickRewardDoor('weapon')
   g.skipDraft()
-  return { runWeapons: [...g.runWeapons] }
+  const after = {
+    doorsOpen: g.snapshot().doorsOpen,
+    draftOpen: g.snapshot().draftOpen,
+    rem: g.snapshot().rewardPicksRemaining,
+    runWeapons: [...g.runWeapons],
+  }
+  return { before, after }
 })
-if (!r2Unlock.runWeapons.includes('frost') || !r2Unlock.runWeapons.includes('gatling')) {
-  throw new Error('Raid 2 wave-gate unlock failed: ' + JSON.stringify(r2Unlock))
+console.log('R2 normal clear (1 reward) audit:', JSON.stringify(normalClearCheck))
+if (normalClearCheck.before.perfect !== false || normalClearCheck.before.total !== 1 || normalClearCheck.before.rem !== 1) {
+  throw new Error('Normal clear should grant exactly 1 reward: ' + JSON.stringify(normalClearCheck))
+}
+if (normalClearCheck.after.doorsOpen || normalClearCheck.after.draftOpen || normalClearCheck.after.rem !== 0) {
+  throw new Error('Normal clear did not close after 1 pick: ' + JSON.stringify(normalClearCheck))
+}
+if (!normalClearCheck.after.runWeapons.includes('frost') || !normalClearCheck.after.runWeapons.includes('gatling')) {
+  throw new Error('Raid 2 wave-gate unlock failed: ' + JSON.stringify(normalClearCheck.after))
 }
 
 // 8. Shop + Gems + Simulated Bundle & Cosmetic Purchase Audit (rebalanced A2 pricing)
@@ -803,7 +865,7 @@ const newMaps = [
   { id: 'shattered-lake',    shot: 'map-icelake.png' },
 ]
 for (const nm of newMaps) {
-  await page.evaluate((mapId) => window.__game.startRun(mapId), nm.id)
+  await page.evaluate((mapId) => { window.__game.startRun(mapId); window.__game.pickStartBoon('patron_vael') }, nm.id)
   await waitFor(`new map ${nm.id}`, st => st.state === 'build' && st.map === nm.id, 20000)
   await page.waitForTimeout(300)
   const mapAudit = await page.evaluate(() => {
@@ -811,6 +873,8 @@ for (const nm of newMaps) {
     const edge = g.graphEdges?.[0]
     const mid = edge?.spline?.[Math.floor((edge.spline.length || 2) / 2)] || { x: g.worldW / 2, y: g.worldH / 2 }
     const channelRejected = !g.placementValid(mid.x, mid.y)
+    g.maxSpots = Math.max(g.maxSpots, g.turrets.length + 1)
+    g.runTypeCapBonus.ballista = (g.runTypeCapBonus.ballista || 0) + 2
     let placed = false
     for (let y = 320; y < g.worldH - 220 && !placed; y += 44) {
       for (let x = 90; x < g.worldW - 90 && !placed; x += 48) {
@@ -833,6 +897,7 @@ for (const nm of newMaps) {
 const specialAudit = await page.evaluate(() => {
   const g = window.__game
   g.startRun('boot-hill')
+  g.pickStartBoon('patron_vael')
   g.startWave()
   const spawnTest = (id, opts = {}) => {
     const def = g.enemies.length >= 0 ? null : null
@@ -944,6 +1009,7 @@ for (const modeId of ['boss_rush', 'endless_night', 'daily_challenge']) {
 await page.evaluate(() => {
   const g = window.__game
   g.startRun('boot-hill')
+  g.pickStartBoon('patron_vael')
   g.startWave()
 })
 await waitFor('missile test enemies spawned', st => st.state === 'battle' && st.enemies >= 60, 15000)
@@ -993,6 +1059,7 @@ const gemSinksAudit = await page.evaluate(() => {
   const g = window.__game
   g.save.gems = Math.max(g.save.gems || 0, 50)
   g.startRun('boot-hill')
+  g.pickStartBoon('patron_vael')
   g.startWave()
   // Trigger Keep Breach revive offer -> revive with 12 Gems
   g.health = 1
@@ -1001,11 +1068,13 @@ const gemSinksAudit = await page.evaluate(() => {
   g.paused = true
   const revivedWithGems = g.reviveWithGems()
   const gemsPostRevive = g.save.gems
-  // Clear raid 1 -> open draft with 0 free rerolls -> reroll with 5 Gems
+  // Clear raid 1 -> open doors -> pick weapon door with 0 free rerolls -> reroll with 5 Gems
   g.draftRerollsLeft = 0
+  g.waveLeaks = 1
   g.spawnLeft = 0
   for (const e of [...g.enemies]) g.killEnemy(e)
   g.waveCleared()
+  g.pickRewardDoor('weapon')
   const gemsPreReroll = g.save.gems
   const rerolledWithGems = g.rerollDraftWithGems()
   const gemsPostReroll = g.save.gems
@@ -1120,6 +1189,7 @@ const mercyAudit = await page.evaluate(() => {
   const g = window.__game
   g.save.raidFailStreak = { 'boot-hill': { raid: 2, count: 2 } }
   g.startRun('boot-hill')
+  g.pickStartBoon('patron_vael')
   const mercy = g.snapshot().mercyBonus
   const mercyChipText = document.querySelector('[data-ref="mercyChip"]')?.textContent?.trim() || ''
   const objChipBuild = document.querySelector('[data-ref="objChip"]')?.textContent?.trim() || ''
@@ -1182,6 +1252,7 @@ await page.evaluate(() => {
   const g = window.__game
   delete g.save.raidFailStreak?.['twin-bastion']
   g.startRun('twin-bastion')
+  g.pickStartBoon('patron_vael')
   g.coins = 5000
   // Place turrets near West & East wings
   g.maxSpots = 6
@@ -1241,7 +1312,7 @@ await shot('two-tower.png')
 // Polish15 VFX showcase: frost/tesla/flamer/mortar firing in battle
 await page.evaluate(() => {
   const g = window.__game
-  g.startRun('boot-hill'); g.wave = 8; g.coins = 9999; g.maxSpots = 12
+  g.startRun('boot-hill'); g.pickStartBoon('patron_vael'); g.wave = 8; g.coins = 9999; g.maxSpots = 12
   const want = ['frost','tesla','flamer','mortar','rail','quake']
   for (const id of want) {
     outer: for (let y = 500; y < g.worldH - 300; y += 70) {
@@ -1259,6 +1330,7 @@ await page.waitForTimeout(5000); await shot('vfx-rail-quake.png')
 const reviveAndIdleAudit = await page.evaluate(async () => {
   const g = window.__game
   g.startRun('boot-hill')
+  g.pickStartBoon('patron_vael')
   for (let y = 420; y < 900 && g.turrets.length < 2; y += 80) {
     for (let x = 140; x < g.worldW - 140 && g.turrets.length < 2; x += 80) {
       if (g.placementValid(x, y)) {

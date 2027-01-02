@@ -3533,13 +3533,154 @@ export function formatWeaponUpgradeDiff(weapon, curLv, nextLv, fx = null, mod = 
 
 const DRAFT_COLORS = {
   new_weapon: '#57a85d',
-  add_spot: '#e8b84b',
+  add_spot: '#c89b3c',
   weapon_upgrade: '#4f94b8',
+  weapon_merge: '#c9883b',
+  deploy_weapon: '#6d9b4e',
+  element: '#c45d3b',
   relic: '#b8764a',
   ability: '#7d6bb3',
   economy: '#c9a24b',
+  keep_boon: '#4f8f5c',
+  overdrive_boon: '#b8683a',
   cursed: '#a8344c',
 };
+
+// ---------------------------------------------------------------------------
+// HADES-RUN DATA: Starting Patrons, Element Infusions (Unit 2 hook), Reward Doors
+// ---------------------------------------------------------------------------
+
+export const ELEMENT_INFUSIONS = [
+  {
+    id: 'ember',
+    name: 'Ember',
+    tag: 'FIRE',
+    color: '#c45d3b',
+    icon: 'flame',
+    desc: 'Weapons scorch targets for burn damage over 2.5s.',
+    burnPct: 0.18,
+    burnDur: 2.5,
+  },
+  {
+    id: 'rime',
+    name: 'Rime',
+    tag: 'FROST',
+    color: '#4d8299',
+    icon: 'frost',
+    desc: 'Weapons chill targets, slowing movement by 20% for 2s.',
+    slow: 0.20,
+    slowDur: 2.0,
+  },
+  {
+    id: 'storm',
+    name: 'Storm',
+    tag: 'VOLT',
+    color: '#c49a38',
+    icon: 'lightning',
+    desc: 'Every 4th weapon hit arcs lightning to a nearby foe.',
+    chainChance: 0.25,
+    chainDmgPct: 0.50,
+  },
+  {
+    id: 'blight',
+    name: 'Blight',
+    tag: 'VENOM',
+    color: '#6b8e3d',
+    icon: 'acid',
+    desc: 'Weapons corrode armor (-1) and inflict venom DoT over 3s.',
+    armorShred: 1,
+    dotPct: 0.15,
+    dotDur: 3.0,
+  },
+];
+
+export const RUN_START_PATRONS = [
+  {
+    id: 'patron_vael',
+    patronId: 'vael',
+    category: 'new_weapon',
+    tag: 'ARSENAL PATRON',
+    title: 'Vael, Ironwright',
+    subtitle: '+15% Weapon DMG · +1 Extra Ballista Placed',
+    desc: 'An extra Ballista is deployed on the mesa (4 total) and all weapons deal +15% damage.',
+    rarity: 'rare',
+    iconKey: 'ballista',
+    color: '#b8764a',
+    payload: {
+      patronId: 'vael',
+      extraWeaponId: 'ballista',
+      fx: { damagePct: 0.15 },
+    },
+  },
+  {
+    id: 'patron_sera',
+    patronId: 'sera',
+    category: 'element',
+    tag: 'ELEMENT PATRON',
+    title: 'Sera, Ashweaver',
+    subtitle: 'Ember Infusion · +14% Fire Rate',
+    desc: 'Infuses all weapons with Ember burn DoT and increases weapon fire rate by +14%.',
+    rarity: 'rare',
+    iconKey: 'flame',
+    color: '#c45d3b',
+    payload: {
+      patronId: 'sera',
+      elementId: 'ember',
+      fx: { ratePct: 0.14 },
+    },
+  },
+  {
+    id: 'patron_bram',
+    patronId: 'bram',
+    category: 'keep_boon',
+    tag: 'KEEP PATRON',
+    title: 'Bram, Stonewarden',
+    subtitle: '+35 Keep HP · +12% Range · +1 Reroll',
+    desc: 'Fortifies Keep walls (+35 Max HP), boosts weapon range +12%, and grants +1 reward reroll.',
+    rarity: 'rare',
+    iconKey: 'heart',
+    color: '#4f8f5c',
+    payload: {
+      patronId: 'bram',
+      maxHp: 35,
+      rerolls: 1,
+      fx: { rangePct: 0.12, abilityCdPct: 0.15 },
+    },
+  },
+];
+
+export const REWARD_DOORS = [
+  {
+    id: 'weapon',
+    title: 'ARSENAL',
+    patron: 'Vael, Ironwright',
+    tag: 'WEAPONS',
+    subtitle: 'New Weapons · Level-Ups · Merge Tiers',
+    desc: 'Deploy a new weapon automatically on the mesa, level up existing weapons, or raise a merge tier.',
+    color: '#b8764a',
+    iconKey: 'ballista',
+  },
+  {
+    id: 'boon',
+    title: 'BOONS & ELEMENTS',
+    patron: 'Sera & Bram',
+    tag: 'BOONS',
+    subtitle: 'Elements · Abilities · Keep · Relics',
+    desc: 'Infuse weapons with elements, upgrade Missile or unlock skills, heal the Keep, or claim Fangs & rerolls.',
+    color: '#5b8299',
+    iconKey: 'flame',
+  },
+];
+
+export function nextRewardPreview(raid = 1) {
+  const r = Math.max(1, Math.floor(Number(raid) || 1));
+  return {
+    raid: r,
+    doors: REWARD_DOORS.map((d) => ({ id: d.id, title: d.title, tag: d.tag, color: d.color, iconKey: d.iconKey })),
+    label: 'Arsenal / Boons',
+    perfectHint: '0 leaks = 2 rewards',
+  };
+}
 
 const EPIC_RELICS = new Set([
   'necro_banner', 'cliff_ricochet', 'chain_spark', 'volatile_burn', 'executioner', 'blood_ledger',
@@ -4026,6 +4167,467 @@ export function generateDraftChoices(ctx = {}) {
       ? 'rare'
       : rolled;
     return applyRarityToCard(e.card, finalRarity, raid, remainingSpots, ctx);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// HADES-STYLE TYPED REWARD GENERATOR ('weapon' vs 'boon')
+// ---------------------------------------------------------------------------
+
+function applyRarityToTypedCard(card, rarity, raid, ctx = {}) {
+  if (card.category === 'cursed') {
+    return { ...card, payload: { ...(card.payload || {}) }, rarity: 'cursed' };
+  }
+  const out = { ...card, payload: { ...(card.payload || {}) }, rarity };
+  const mult = DRAFT_RARITY_SCALE[rarity] || 1;
+  const p = out.payload;
+
+  if (out.category === 'new_weapon' && p.weaponId) {
+    const w = resolveWeapon(p.weaponId);
+    const raidBase = Math.max(1, Math.floor(raid * 0.9) + 1);
+    const rarityAdd = rarity === 'legendary' ? 4 : rarity === 'epic' ? 3 : rarity === 'rare' ? 2 : 1;
+    const startLv = Math.min(MAX_WEAPON_LEVEL, raidBase + rarityAdd);
+    p.startLevel = startLv;
+    p.autoPlace = true;
+    out.tag = 'NEW WEAPON';
+    out.subtitle = `${weaponRole(w).tag} · Auto-placed Lv ${startLv}/${MAX_WEAPON_LEVEL}`;
+    out.desc = `Auto-places a ${w.name} on the mesa (move/aim anytime). ${weaponRole(w).explain}`;
+  } else if (out.category === 'weapon_upgrade' && p.weaponId) {
+    const w = resolveWeapon(p.weaponId);
+    const curLv = Math.max(1, Math.min(MAX_WEAPON_LEVEL - 1, Number(p.curLevel) || 1));
+    const lvInc = rarity === 'legendary' ? 7 : rarity === 'epic' ? 5 : rarity === 'rare' ? 4 : 3;
+    const nextLv = Math.min(MAX_WEAPON_LEVEL, curLv + lvInc);
+    p.levelGain = nextLv - curLv;
+    p.nextLevel = nextLv;
+    const diff = formatWeaponUpgradeDiff(w, curLv, nextLv, ctx.fx, ctx.weaponMods?.[w.id]);
+    out.tag = `+${p.levelGain} LV`;
+    out.title = `${w.name} Mastery`;
+    out.subtitle = `Lv ${curLv} → Lv ${nextLv}/${MAX_WEAPON_LEVEL}`;
+    out.desc = `${diff.statLine}. Powers up every ${w.shortName || w.name} on the field.`;
+    out.synergy = diff.evoNote;
+  } else if (out.category === 'weapon_merge' && p.weaponId) {
+    const w = resolveWeapon(p.weaponId);
+    const curTier = Math.max(0, Math.min(MAX_MERGE_TIER - 1, Number(p.curTier) || 0));
+    const nextTier = Math.min(MAX_MERGE_TIER, curTier + 1);
+    const tInfo = mergeTierInfo(nextTier);
+    const pat = mergePatternFor(w, nextTier);
+    p.nextTier = nextTier;
+    p.bonusLevels = rarity === 'legendary' ? 3 : rarity === 'epic' ? 2 : rarity === 'rare' ? 1 : 0;
+    out.tag = `TIER ${tInfo.roman}`;
+    out.title = `Forge ${w.shortName || w.name} ${tInfo.roman}`;
+    out.subtitle = `${pat}${p.bonusLevels ? ` · +${p.bonusLevels} Lv` : ''}`;
+    out.desc = `Elevates a placed ${w.name} to Merge Tier ${tInfo.roman} (${pat}) with no copy lost.`;
+  } else if (out.category === 'deploy_weapon' && p.weaponId) {
+    const w = resolveWeapon(p.weaponId);
+    const extraLv = rarity === 'legendary' ? 3 : rarity === 'epic' ? 2 : rarity === 'rare' ? 1 : 0;
+    p.autoPlace = true;
+    p.addSpot = 1;
+    if (extraLv > 0) p.bonusLevels = extraLv;
+    out.tag = 'DEPLOY';
+    out.title = `+1 ${w.shortName || w.name} Placed`;
+    out.subtitle = `+1 Spot · Auto-placed${extraLv > 0 ? ` · +${extraLv} Lv` : ''}`;
+    out.desc = `Adds a weapon spot and deploys another ${w.name} on a prime mesa spot (move/aim anytime).`;
+  } else if (out.category === 'element' && p.elementId) {
+    const el = ELEMENT_INFUSIONS.find((x) => x.id === p.elementId) || ELEMENT_INFUSIONS[0];
+    const curRank = Math.max(0, Number(p.curRank) || 0);
+    const addRank = rarity === 'legendary' ? 2 : 1;
+    p.addRank = addRank;
+    const bonusPct = Math.round(16 * mult);
+    p.dmgBonusPct = bonusPct / 100;
+    out.tag = el.tag;
+    out.title = curRank > 0 ? `${el.name} Surge +${addRank}` : `${el.name} Infusion`;
+    out.subtitle = `${curRank > 0 ? `Rank ${curRank} → ${curRank + addRank}` : 'Infuse Arsenal'} · +${bonusPct}% DMG`;
+    out.desc = `${el.desc} Also boosts all weapon damage by +${bonusPct}%.`;
+  } else if (out.category === 'ability') {
+    if (p.unlock) {
+      if (rarity === 'epic' || rarity === 'legendary') {
+        p.cdPct = rarity === 'legendary' ? 0.25 : 0.15;
+        out.subtitle = `New Skill · -${Math.round(p.cdPct * 100)}% CD`;
+      }
+    } else {
+      const cd = Math.min(0.45, Math.round((p.cdPct || 0.18) * mult * 100) / 100);
+      const dmg = Math.round((p.dmgPct || 0.25) * mult * 100) / 100;
+      p.cdPct = cd;
+      p.dmgPct = dmg;
+      out.subtitle = `-${Math.round(cd * 100)}% CD · +${Math.round(dmg * 100)}% DMG`;
+      out.desc = `Upgrades skill: ${Math.round(cd * 100)}% faster cooldown and +${Math.round(dmg * 100)}% damage.`;
+    }
+  } else if (out.category === 'keep_boon') {
+    p.maxHp = Math.round((p.maxHp || 20) * mult);
+    p.heal = Math.round((p.heal || 35) * mult);
+    out.subtitle = `+${p.maxHp} Max HP · Heal ${p.heal}`;
+    out.desc = `Fortifies Keep defenses: +${p.maxHp} Max HP and repairs ${p.heal} HP immediately (both Keeps on twin maps).`;
+  } else if (out.category === 'overdrive_boon') {
+    const rate = Math.round(18 * mult);
+    const dmg = Math.round(16 * mult);
+    p.ratePct = rate / 100;
+    p.dmgPct = dmg / 100;
+    out.subtitle = `+${rate}% Rate · +${dmg}% DMG`;
+    out.desc = `Battle overdrive: all weapons fire ${rate}% faster and deal +${dmg}% more damage all run.`;
+  } else if (out.category === 'economy') {
+    const fangs = Math.round((12 + raid * 5) * mult);
+    const rerolls = rarity === 'legendary' ? 3 : rarity === 'epic' ? 2 : 1;
+    p.fangs = fangs;
+    p.rerolls = rerolls;
+    out.title = 'Trophy Cache';
+    out.subtitle = `+${fangs} Fangs · +${rerolls} Reroll${rerolls > 1 ? 's' : ''}`;
+    out.desc = `Claim +${fangs} permanent Fangs for Meta upgrades and +${rerolls} reward reroll${rerolls > 1 ? 's' : ''} this run.`;
+  } else if (out.category === 'relic') {
+    if (rarity === 'epic' || rarity === 'legendary') {
+      p.fangs = rarity === 'legendary' ? 18 : 10;
+      out.subtitle = `${out.subtitle} · +${p.fangs} Fangs`;
+    }
+  }
+
+  return out;
+}
+
+export function generateTypedDraftChoices(rewardType = 'weapon', ctx = {}) {
+  const rng = typeof ctx.rand === 'function' ? ctx.rand : Math.random;
+  const type = rewardType === 'boon' ? 'boon' : 'weapon';
+  const raid = Math.max(1, Math.floor(ctx.raid) || 1);
+  const mapObj = resolveMap(ctx.map);
+  const mapBiome = mapObj?.biome || 'graveyard';
+  const maxSpotsCap = ctx.maxSpotsCap || RUN_CONFIG.maxSpotsCap;
+  const maxSpots = ctx.maxSpots ?? RUN_CONFIG.startSpots;
+  const remainingSpots = Math.max(0, maxSpotsCap - maxSpots);
+  const ownedWeapons = new Set(ctx.ownedWeapons || RUN_CONFIG.startWeapons);
+  const ownedAbilities = new Set(ctx.ownedAbilities || RUN_CONFIG.startAbilities);
+  const ownedRelics = new Set(ctx.ownedRelics || []);
+  const ownedCurses = new Set(ctx.ownedCurses || []);
+  const ownedElements = ctx.ownedElements || {};
+  const prevIds = new Set(ctx.prevCardIds || []);
+  const turretCounts = ctx.turretCounts || {};
+  const weaponLevels = ctx.weaponLevels || {};
+  const turrets = Array.isArray(ctx.turrets) ? ctx.turrets : [];
+  const clearedRaids = Math.max(0, Math.floor(Number(ctx.clearedRaids ?? raid) || 0));
+  const unlockedWeaponIds = ctx.unlockedWeaponIds ? new Set(ctx.unlockedWeaponIds) : null;
+
+  const pool = [];
+
+  if (type === 'weapon') {
+    // 1. New weapons (auto-placed on good spot!)
+    for (const w of WEAPONS) {
+      if (ownedWeapons.has(w.id)) continue;
+      if ((w.unlockWave || 0) > clearedRaids) continue;
+      if (unlockedWeaponIds && !unlockedWeaponIds.has(w.id)) continue;
+      const weight = w.biome === mapBiome ? 3.0 : (w.biome === null ? 2.0 : 1.2);
+      pool.push({
+        card: {
+          id: `new_weapon_${w.id}`,
+          category: 'new_weapon',
+          tag: 'NEW WEAPON',
+          title: w.name,
+          subtitle: `${weaponRole(w).tag} · Auto-placed`,
+          desc: `Auto-places a ${w.name} on the mesa. ${weaponRole(w).explain}`,
+          synergy: weaponComboTag(w) || (WEAPON_EVOLUTIONS[w.id] ? `Lv5 Mastery: ${WEAPON_EVOLUTIONS[w.id].name}` : null),
+          rarity: w.cost >= 95 ? 'rare' : 'common',
+          iconKey: w.id,
+          color: DRAFT_COLORS.new_weapon,
+          payload: { weaponId: w.id, startLevel: 1, autoPlace: true },
+        },
+        weight,
+      });
+    }
+
+    // 2. Level-up existing weapons
+    for (const wid of ownedWeapons) {
+      const w = WEAPONS.find((item) => item.id === wid);
+      if (!w) continue;
+      const curLv = Math.max(1, Math.min(MAX_WEAPON_LEVEL, Math.floor(weaponLevels[wid]) || 1));
+      if (curLv >= MAX_WEAPON_LEVEL) continue;
+      const placed = turretCounts[wid] || 0;
+      pool.push({
+        card: {
+          id: `upg_wpn_${wid}`,
+          category: 'weapon_upgrade',
+          tag: '+2 LV',
+          title: `${w.name} Mastery`,
+          subtitle: `Lv ${curLv} → Lv ${Math.min(MAX_WEAPON_LEVEL, curLv + 2)}/${MAX_WEAPON_LEVEL}`,
+          desc: `Powers up every ${w.shortName || w.name} on the field.`,
+          rarity: 'common',
+          iconKey: wid,
+          color: DRAFT_COLORS.weapon_upgrade,
+          payload: { weaponId: wid, curLevel: curLv, levelGain: 2 },
+        },
+        weight: placed > 0 ? 3.2 : 1.4,
+      });
+    }
+
+    // 3. Merge tier-up for an existing placed weapon (no coins, no copy lost!)
+    const mergeSeen = new Set();
+    for (const t of turrets) {
+      const wid = t.weaponId || t.weapon?.id;
+      const tier = Math.max(0, Math.floor(Number(t.mergeTier) || 0));
+      if (!wid || tier >= MAX_MERGE_TIER || mergeSeen.has(wid)) continue;
+      const w = WEAPONS.find((item) => item.id === wid);
+      if (!w) continue;
+      mergeSeen.add(wid);
+      pool.push({
+        card: {
+          id: `merge_wpn_${wid}`,
+          category: 'weapon_merge',
+          tag: `TIER ${mergeTierInfo(tier + 1).roman}`,
+          title: `Forge ${w.shortName || w.name} ${mergeTierInfo(tier + 1).roman}`,
+          subtitle: mergePatternFor(w, tier + 1),
+          desc: `Elevates a placed ${w.name} to Merge Tier ${mergeTierInfo(tier + 1).roman}.`,
+          rarity: tier >= 1 ? 'epic' : 'rare',
+          iconKey: wid,
+          color: DRAFT_COLORS.weapon_merge,
+          payload: { weaponId: wid, curTier: tier, nextTier: tier + 1 },
+        },
+        weight: raid >= 2 ? 2.1 : 1.3,
+      });
+    }
+
+    // 4. Deploy another copy (+Spot + auto-place) of an owned weapon
+    if (remainingSpots > 0) {
+      for (const wid of ownedWeapons) {
+        const w = WEAPONS.find((item) => item.id === wid);
+        if (!w) continue;
+        const cnt = turretCounts[wid] || 0;
+        if (cnt >= (w.maxPlaced || 4) + 2) continue;
+        pool.push({
+          card: {
+            id: `deploy_wpn_${wid}`,
+            category: 'deploy_weapon',
+            tag: 'DEPLOY',
+            title: `+1 ${w.shortName || w.name} Placed`,
+            subtitle: '+1 Spot · Auto-placed',
+            desc: `Adds a spot and auto-places another ${w.name} on the mesa.`,
+            rarity: 'common',
+            iconKey: wid,
+            color: DRAFT_COLORS.deploy_weapon,
+            payload: { weaponId: wid, autoPlace: true, addSpot: 1 },
+          },
+          weight: cnt < 3 ? 2.4 : 1.2,
+        });
+      }
+    }
+  } else {
+    // BOON / ABILITY POOL
+    // 1. Element Infusions (Unit 2 hook)
+    for (const el of ELEMENT_INFUSIONS) {
+      const curRank = Math.max(0, Number(ownedElements[el.id]) || 0);
+      pool.push({
+        card: {
+          id: `elem_${el.id}`,
+          category: 'element',
+          tag: el.tag,
+          title: curRank > 0 ? `${el.name} Surge` : `${el.name} Infusion`,
+          subtitle: curRank > 0 ? `Rank ${curRank} → ${curRank + 1}` : 'Infuse Arsenal',
+          desc: el.desc,
+          rarity: curRank > 0 ? 'rare' : 'common',
+          iconKey: el.icon,
+          color: el.color,
+          payload: { elementId: el.id, curRank, addRank: 1 },
+        },
+        weight: curRank === 0 ? 2.4 : 1.5,
+      });
+    }
+
+    // 2. Abilities (unlock or upgrade)
+    for (const a of ABILITIES) {
+      if (!ownedAbilities.has(a.id)) {
+        pool.push({
+          card: {
+            id: `abil_unlock_${a.id}`,
+            category: 'ability',
+            tag: 'ABILITY',
+            title: a.name,
+            subtitle: 'New Active Skill',
+            desc: a.desc,
+            rarity: 'rare',
+            iconKey: a.kind,
+            color: DRAFT_COLORS.ability,
+            payload: { abilityId: a.id, unlock: true },
+          },
+          weight: raid >= 2 ? 1.8 : 1.0,
+        });
+      } else {
+        pool.push({
+          card: {
+            id: `abil_upg_${a.id}`,
+            category: 'ability',
+            tag: 'ABILITY',
+            title: `${a.name} +`,
+            subtitle: '-18% CD · +25% DMG',
+            desc: `Upgrade ${a.name}: faster cooldown and higher blast damage.`,
+            rarity: 'common',
+            iconKey: a.kind,
+            color: DRAFT_COLORS.ability,
+            payload: { abilityId: a.id, cdPct: 0.18, dmgPct: 0.25 },
+          },
+          weight: 1.5,
+        });
+      }
+    }
+
+    // 3. Keep Heal / Fortify
+    pool.push({
+      card: {
+        id: 'boon_keep_fortify',
+        category: 'keep_boon',
+        tag: 'KEEP',
+        title: 'Stonewarden Mend',
+        subtitle: '+20 Max HP · Heal 35',
+        desc: 'Fortifies Keep walls and repairs damage immediately.',
+        rarity: 'common',
+        iconKey: 'heart',
+        color: DRAFT_COLORS.keep_boon,
+        payload: { maxHp: 20, heal: 35 },
+      },
+      weight: 1.7,
+    });
+
+    // 4. Overdrive Surge
+    pool.push({
+      card: {
+        id: 'boon_overdrive',
+        category: 'overdrive_boon',
+        tag: 'OVERDRIVE',
+        title: 'Battle Overdrive',
+        subtitle: '+12% Rate · +10% DMG',
+        desc: 'Permanent combat surge for all weapons.',
+        rarity: 'rare',
+        iconKey: 'surge',
+        color: DRAFT_COLORS.overdrive_boon,
+        payload: { ratePct: 0.12, dmgPct: 0.10 },
+      },
+      weight: 1.8,
+    });
+
+    // 5. Fangs & Reroll (Economy/Meta)
+    pool.push({
+      card: {
+        id: 'boon_fangs_reroll',
+        category: 'economy',
+        tag: 'FANGS',
+        title: 'Trophy Cache',
+        subtitle: '+18 Fangs · +1 Reroll',
+        desc: 'Claim permanent Fangs for Meta upgrades and +1 reward reroll.',
+        rarity: 'common',
+        iconKey: 'dice',
+        color: DRAFT_COLORS.economy,
+        payload: { fangs: 18, rerolls: 1 },
+      },
+      weight: 1.35,
+    });
+
+    // 6. Combat/Tactics Relics (skip pure coin-shop relics)
+    const SKIP_RELICS = new Set(['gold_interest', 'blood_ledger']);
+    for (const r of RELICS) {
+      if (ownedRelics.has(r.id) || SKIP_RELICS.has(r.id)) continue;
+      pool.push({
+        card: {
+          id: `relic_${r.id}`,
+          category: 'relic',
+          tag: 'BOON',
+          title: r.name,
+          subtitle: r.tag,
+          desc: r.desc,
+          synergy: (() => {
+            const syn = RELIC_SYNERGIES.find(x => x.pair.includes(r.id) && x.pair.some(id => id !== r.id && ownedRelics.has(id)));
+            return syn ? `★ SYNERGY — ${syn.desc}` : null;
+          })(),
+          rarity: EPIC_RELICS.has(r.id) ? 'epic' : 'rare',
+          iconKey: r.icon,
+          color: DRAFT_COLORS.relic,
+          payload: { relicId: r.id },
+        },
+        weight: 1.75,
+      });
+    }
+
+    // 7. Occasional Cursed pact from Raid 2+
+    if (raid >= 2) {
+      for (const cu of CURSED_CARDS) {
+        if (ownedCurses.has(cu.id) || cu.id === 'curse_greeds_toll') continue;
+        pool.push({
+          card: {
+            id: `cursed_${cu.id}`,
+            category: 'cursed',
+            tag: 'CURSED',
+            title: cu.name,
+            subtitle: `${cu.upside} · ⚠ ${cu.downside}`,
+            desc: cu.desc,
+            synergy: `CURSED PACT — Upside: ${cu.upside} | Downside: ${cu.downside}`,
+            rarity: 'cursed',
+            iconKey: cu.icon,
+            color: DRAFT_COLORS.cursed,
+            payload: { curseId: cu.id },
+          },
+          weight: 0.75,
+        });
+      }
+    }
+  }
+
+  const picked = [];
+  const usedIds = new Set();
+  const catCounts = {};
+  const addEntry = (entry) => {
+    if (!entry || usedIds.has(entry.card.id)) return false;
+    picked.push(entry);
+    usedIds.add(entry.card.id);
+    const cat = entry.card.category;
+    catCounts[cat] = (catCounts[cat] || 0) + 1;
+    return true;
+  };
+
+  // Guarantee variety: on weapon room, prioritize at least 1 new_weapon if available on Raid 1
+  if (type === 'weapon' && raid === 1) {
+    const newWpns = pool.filter((e) => e.card.category === 'new_weapon' && !prevIds.has(e.card.id));
+    if (newWpns.length) addEntry(pickWeightedEntry(newWpns, rng));
+  }
+  if (type === 'boon') {
+    // Encourage at least 1 element card in boon room so players see elements early
+    const elems = pool.filter((e) => e.card.category === 'element' && !prevIds.has(e.card.id));
+    if (elems.length && rng() < 0.75) addEntry(pickWeightedEntry(elems, rng));
+  }
+
+  const tiers = [
+    [false, false],
+    [false, true],
+    [true, false],
+    [true, true],
+  ];
+  while (picked.length < 3) {
+    let added = false;
+    for (const [allowPrev, allowDupCat] of tiers) {
+      const avail = pool.filter((e) => {
+        if (usedIds.has(e.card.id)) return false;
+        if (!allowPrev && prevIds.has(e.card.id)) return false;
+        if (e.card.category === 'cursed' && (catCounts.cursed || 0) >= 1) return false;
+        if (!allowDupCat && (catCounts[e.card.category] || 0) >= 1) return false;
+        return true;
+      });
+      if (avail.length) {
+        addEntry(pickWeightedEntry(avail, rng));
+        added = true;
+        break;
+      }
+    }
+    if (!added) break;
+  }
+
+  // Shuffle presentation order
+  for (let i = picked.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [picked[i], picked[j]] = [picked[j], picked[i]];
+  }
+
+  return picked.map((e) => {
+    if (e.card.category === 'cursed') {
+      return applyRarityToTypedCard(e.card, 'cursed', raid, ctx);
+    }
+    const rolled = rollDraftRarity(raid, rng);
+    const baseRank = { common: 0, rare: 1, epic: 2, legendary: 3 }[e.card.rarity] || 0;
+    const rollRank = { common: 0, rare: 1, epic: 2, legendary: 3 }[rolled] || 0;
+    const finalRarity = (e.card.category === 'relic' || e.card.category === 'weapon_merge') && baseRank >= 2 && rollRank === 0
+      ? 'rare'
+      : rolled;
+    return applyRarityToTypedCard(e.card, finalRarity, raid, ctx);
   });
 }
 

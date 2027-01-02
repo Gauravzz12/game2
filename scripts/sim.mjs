@@ -12,7 +12,7 @@ import {
   UNIQUE_ATTACK_LEVEL, weaponUniqueAttack, ELEMENTAL_COMBOS, ABILITY_KILL_CHARGE,
   weaponUpgradeCost, weaponMetaUnlocked, weaponsUnlockingAtWave,
   ELITE_MODS, RUN_CONFIG, RELICS, WEAPON_EVOLUTIONS, WEAPON_EVOLUTIONS_T2,
-  generateDraftChoices, specialDamageMultiplier,
+  RUN_START_PATRONS, ELEMENT_INFUSIONS, generateTypedDraftChoices, specialDamageMultiplier,
 } from '../src/data/gameData.js';
 import { metaEffects } from '../src/game/save.js';
 
@@ -188,13 +188,60 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
   let totalMerges = 0;
   let totalUniques = 0;
   let totalCombos = 0;
-  const raidEcon = []; // per-raid { raid, startCoins, earned, spentPlace, spentUpg, spentMerge, endCoins }
+  let totalPerfectClears = 0;
+  let totalRewardsPicked = 0;
+  const runElements = {};
+  const raidEcon = [];
   let curEcon = null;
 
   const spotCoords = findGoodSpots(g, RUN_CONFIG.maxSpotsCap);
   const turrets = [];
 
   const unlockedWeaponIds = WEAPONS.filter((w) => weaponMetaUnlocked(w, save, baseMap).unlocked).map((w) => w.id);
+
+  function autoPlaceSim(wid) {
+    const w = WEAPONS.find((x) => x.id === wid);
+    if (!w) return false;
+    if (!runWeapons.includes(w.id)) {
+      runWeapons.push(w.id);
+      weaponLevels[w.id] = weaponLevels[w.id] || 1;
+    }
+    if (turrets.length >= maxSpots) maxSpots = Math.min(RUN_CONFIG.maxSpotsCap, turrets.length + 1);
+    const usedSpots = new Set(turrets.map((t) => `${t.x},${t.y}`));
+    const pos = spotCoords.find((p) => !usedSpots.has(`${p.x},${p.y}`)) || spotCoords[turrets.length % spotCoords.length];
+    if (!pos) return false;
+    turrets.push({
+      weapon: w,
+      mergeTier: 0,
+      paidCost: 0,
+      x: pos.x,
+      y: pos.y,
+      cd: rng() * 0.25,
+      uniqueCd: null,
+      stats: null,
+    });
+    return true;
+  }
+
+  function refreshTurretStatsSim() {
+    for (const t of turrets) {
+      t.stats = computeStatsSim(t.weapon, weaponLevels[t.weapon.id] || 1, fx, weaponMods[t.weapon.id], baseMap.biome, t.mergeTier || 0);
+    }
+  }
+
+  // Hades Run Start: pre-place 3 starter Ballistas + pick 1-of-3 starting Patron Boon
+  if (!idle) {
+    for (let i = 0; i < 3; i++) autoPlaceSim('ballista');
+    if (!noImproveAfterR1) {
+      const patron = RUN_START_PATRONS[seed % RUN_START_PATRONS.length];
+      const pp = patron?.payload || {};
+      if (pp.fx) for (const [k, v] of Object.entries(pp.fx)) if (k in fx) fx[k] += v;
+      if (pp.elementId) runElements[pp.elementId] = (runElements[pp.elementId] || 0) + 1;
+      if (pp.maxHp) { maxHealth += pp.maxHp; health = Math.min(maxHealth, health + pp.maxHp); }
+      if (pp.extraWeaponId) autoPlaceSim(pp.extraWeaponId);
+    }
+    refreshTurretStatsSim();
+  }
 
   function mergeTurretsSim() {
     if (idle) return;
@@ -214,10 +261,6 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
         }
         if (srcIdx >= 0) {
           const check = canMergeTurrets(turrets[srcIdx], tgt, weaponLevels);
-          const mCost = mergeCost(tgt.weapon, check.nextTier);
-          if (coins < mCost) continue;
-          coins -= mCost;
-          if (curEcon) curEcon.spentMerge += mCost;
           tgt.mergeTier = check.nextTier;
           turrets.splice(srcIdx, 1);
           totalMerges++;
@@ -225,50 +268,6 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
           break;
         }
       }
-    }
-  }
-
-  function fillTurrets() {
-    if (idle) return;
-    const counts = {};
-    for (const t of turrets) counts[t.weapon.id] = (counts[t.weapon.id] || 0) + 1;
-    const priority = [...runWeapons].sort((a, b) => {
-      const wa = WEAPONS.find((w) => w.id === a);
-      const wb = WEAPONS.find((w) => w.id === b);
-      const sa = (wa?.aoe ? 3 : 0) + (wa?.slow ? 2.5 : 0) + (wa?.chain ? 2.8 : 0) + (weaponLevels[a] || 1) * 1.2;
-      const sb = (wb?.aoe ? 3 : 0) + (wb?.slow ? 2.5 : 0) + (wb?.chain ? 2.8 : 0) + (weaponLevels[b] || 1) * 1.2;
-      return sb - sa;
-    });
-    while (turrets.length < maxSpots && turrets.length < spotCoords.length) {
-      let pickedW = null;
-      let pickedCost = 0;
-      for (const wid of priority) {
-        const w = WEAPONS.find((x) => x.id === wid);
-        const cap = (w?.maxPlaced || 3) + (typeCapBonus[wid] || 0);
-        const cnt = counts[wid] || 0;
-        if (cnt >= cap) continue;
-        const c = placementCost(w, cnt);
-        if (coins >= c) { pickedW = w; pickedCost = c; break; }
-      }
-      if (!pickedW) break;
-      coins -= pickedCost;
-      if (curEcon) curEcon.spentPlace += pickedCost;
-      const usedSpots = new Set(turrets.map((t) => `${t.x},${t.y}`));
-      const pos = spotCoords.find((p) => !usedSpots.has(`${p.x},${p.y}`)) || spotCoords[turrets.length % spotCoords.length];
-      turrets.push({
-        weapon: pickedW,
-        mergeTier: 0,
-        paidCost: pickedCost,
-        x: pos.x,
-        y: pos.y,
-        cd: rng() * 0.25,
-        uniqueCd: null,
-        stats: null,
-      });
-      counts[pickedW.id] = (counts[pickedW.id] || 0) + 1;
-    }
-    for (const t of turrets) {
-      t.stats = computeStatsSim(t.weapon, weaponLevels[t.weapon.id] || 1, fx, weaponMods[t.weapon.id], baseMap.biome, t.mergeTier || 0);
     }
   }
 
@@ -283,58 +282,13 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
   for (let raid = 1; raid <= maxRaid; raid++) {
     curEcon = { raid, startCoins: Math.round(coins), earned: 0, spentPlace: 0, spentUpg: 0, spentMerge: 0, endCoins: 0 };
     const freezeBuild = noImproveAfterR1;
-    // Between raids: repair Keep if below 70% HP, then buy coin weapon upgrades (Lv1..25)
     if (!idle && !freezeBuild) {
-      if (raid > 1 && health < maxHealth * 0.72) {
-        const repairCost = Math.max(10, Math.round(35 * (1 - Math.min(0.5, fx.upgradeDiscountPct || 0))));
-        while (health < maxHealth * 0.9 && coins >= repairCost) {
-          coins -= repairCost;
-          health = Math.min(maxHealth, health + 20);
-        }
-      }
-      fillTurrets();
-      // Model player buying cheapest high-impact weapon upgrades with coins between raids
-      const placedIds = new Set(turrets.map((t) => t.weapon.id));
-      const disc = fx.upgradeDiscountPct || 0;
-      let guardBuy = 0;
-      while (guardBuy++ < 60) {
-        let bestW = null;
-        let bestScore = -1;
-        let bestCost = Infinity;
-        for (const wid of runWeapons) {
-          if (placedIds.size > 0 && !placedIds.has(wid)) continue;
-          const w = WEAPONS.find((x) => x.id === wid);
-          const lv = weaponLevels[wid] || 1;
-          if (!w || lv >= MAX_WEAPON_LEVEL) continue;
-          const cost = weaponUpgradeCost(w, lv, disc);
-          if (cost > coins) continue;
-          const count = turrets.filter((t) => t.weapon.id === wid).length || 1;
-          const milestoneBonus = ((lv + 1) % 5 === 0) ? 1.8 : 1.0;
-          const score = (count * milestoneBonus) / Math.max(1, cost);
-          if (score > bestScore) {
-            bestScore = score;
-            bestW = w;
-            bestCost = cost;
-          }
-        }
-        if (!bestW) break;
-        coins -= bestCost;
-        curEcon.spentUpg += bestCost;
-        weaponLevels[bestW.id] = (weaponLevels[bestW.id] || 1) + 1;
-        totalCoinUpgrades++;
-      }
-    }
-    if (!freezeBuild || raid === 1) {
-      fillTurrets();
-      // Bot merges Lv5+ duplicates to free slots, then refills freed slots!
-      if (!freezeBuild) {
-        mergeTurretsSim();
-        fillTurrets();
-        mergeTurretsSim();
-        fillTurrets();
-      }
+      mergeTurretsSim();
+      refreshTurretStatsSim();
     }
     const coinsBeforeWave = coins;
+    let raidLeaks = 0;
+    const hpBeforeRaid = health;
 
     const plan = wavePlan(baseMap, raid);
     const maxAlive = RUN_CONFIG.maxAliveEnemies;
@@ -745,46 +699,77 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
       }
     }
 
-    // Draft 1 of 3 (smart player picks weapon_upgrade > strong AoE/slow new_weapon > offensive relic > add_spot)
-    const counts = {};
-    for (const t of turrets) counts[t.weapon.id] = (counts[t.weapon.id] || 0) + 1;
-    const choices = generateDraftChoices({
-      rand: rng, raid, clearedRaids: raid, map: baseMap, ownedWeapons: runWeapons, unlockedWeaponIds,
-      weaponLevels, ownedAbilities: runAbilities, ownedRelics: runRelics, ownedCurses: [],
-      maxSpots, maxSpotsCap: RUN_CONFIG.maxSpotsCap, turretCounts: counts, fx, weaponMods,
-    });
-    const scoreCard = (c) => {
-      if (c.category === 'weapon_upgrade') return 100 + (c.payload?.levelGain || 1) * 20;
-      if (c.category === 'new_weapon') {
-        const w = WEAPONS.find((x) => x.id === c.payload?.weaponId);
-        return 80 + (w?.aoe ? 25 : 0) + (w?.slow ? 20 : 0) + (w?.chain ? 22 : 0);
-      }
-      if (c.category === 'relic') return 75;
-      if (c.category === 'add_spot') return 65;
-      if (c.category === 'cursed') return 40;
-      return 30;
-    };
-    choices.sort((a, b) => scoreCard(b) - scoreCard(a));
-    const pick = choices[0];
-    if (pick) {
+    // Hades Reward Room: 2 picks on Perfect Clear (0 leaks), 1 pick otherwise
+    const perfectClear = health >= hpBeforeRaid;
+    if (perfectClear) totalPerfectClears++;
+    const numPicks = perfectClear ? 2 : 1;
+
+    for (let pk = 0; pk < numPicks; pk++) {
+      const door = (pk === 0 && (raid <= 2 || raid % 2 === 1)) ? 'weapon' : 'boon';
+      const counts = {};
+      for (const t of turrets) counts[t.weapon.id] = (counts[t.weapon.id] || 0) + 1;
+      const choices = generateTypedDraftChoices(door, {
+        rand: rng, raid, clearedRaids: raid, map: baseMap, ownedWeapons: runWeapons, unlockedWeaponIds,
+        weaponLevels, ownedAbilities: runAbilities, ownedRelics: runRelics, ownedCurses: [],
+        ownedElements: runElements, maxSpots, maxSpotsCap: RUN_CONFIG.maxSpotsCap, turretCounts: counts,
+        turrets: turrets.map((t) => ({ weaponId: t.weapon.id, mergeTier: t.mergeTier || 0 })),
+        fx, weaponMods,
+      });
+      const scoreCard = (c) => {
+        if (c.category === 'new_weapon') {
+          const w = WEAPONS.find((x) => x.id === c.payload?.weaponId);
+          return 115 + (w?.aoe ? 25 : 0) + (w?.slow ? 20 : 0) + (w?.chain ? 22 : 0);
+        }
+        if (c.category === 'weapon_merge') return 110;
+        if (c.category === 'weapon_upgrade') return 100 + (c.payload?.levelGain || 2) * 12;
+        if (c.category === 'deploy_weapon') return 95;
+        if (c.category === 'element') return 92;
+        if (c.category === 'overdrive_boon') return 88;
+        if (c.category === 'relic') return 82;
+        if (c.category === 'keep_boon') return health < maxHealth * 0.65 ? 98 : 60;
+        if (c.category === 'ability') return 65;
+        return 35;
+      };
+      choices.sort((a, b) => scoreCard(b) - scoreCard(a));
+      const pick = choices[0];
+      if (!pick) continue;
+      totalRewardsPicked++;
       const p = pick.payload || {};
       if (pick.category === 'weapon_upgrade' && p.weaponId) {
-        weaponLevels[p.weaponId] = Math.min(MAX_WEAPON_LEVEL, (weaponLevels[p.weaponId] || 1) + (p.levelGain || 1));
-        if (p.addCap) typeCapBonus[p.weaponId] = (typeCapBonus[p.weaponId] || 0) + p.addCap;
+        weaponLevels[p.weaponId] = Math.min(MAX_WEAPON_LEVEL, (weaponLevels[p.weaponId] || 1) + (p.levelGain || 2));
+        totalCoinUpgrades++;
       } else if (pick.category === 'new_weapon' && p.weaponId) {
         if (!runWeapons.includes(p.weaponId)) runWeapons.push(p.weaponId);
         weaponLevels[p.weaponId] = Math.max(weaponLevels[p.weaponId] || 1, p.startLevel || 1);
-      } else if (pick.category === 'add_spot') {
-        maxSpots = Math.min(RUN_CONFIG.maxSpotsCap, maxSpots + (p.amount || 1));
+        autoPlaceSim(p.weaponId);
+      } else if (pick.category === 'deploy_weapon' && p.weaponId) {
+        maxSpots = Math.min(RUN_CONFIG.maxSpotsCap, maxSpots + (p.addSpot || 1));
+        if (p.bonusLevels) weaponLevels[p.weaponId] = Math.min(MAX_WEAPON_LEVEL, (weaponLevels[p.weaponId] || 1) + p.bonusLevels);
+        autoPlaceSim(p.weaponId);
+      } else if (pick.category === 'weapon_merge' && p.weaponId) {
+        const tgt = turrets.filter((t) => t.weapon.id === p.weaponId && (t.mergeTier || 0) < MAX_MERGE_TIER)
+          .sort((a, b) => (a.mergeTier || 0) - (b.mergeTier || 0))[0];
+        if (tgt) {
+          tgt.mergeTier = Math.min(MAX_MERGE_TIER, (tgt.mergeTier || 0) + 1);
+          totalMerges++;
+        }
+      } else if (pick.category === 'element' && p.elementId) {
+        runElements[p.elementId] = (runElements[p.elementId] || 0) + (p.addRank || 1);
+        if (p.dmgBonusPct) fx.damagePct = (fx.damagePct || 0) + p.dmgBonusPct;
+      } else if (pick.category === 'overdrive_boon') {
+        if (p.ratePct) fx.ratePct = (fx.ratePct || 0) + p.ratePct;
+        if (p.dmgPct) fx.damagePct = (fx.damagePct || 0) + p.dmgPct;
+      } else if (pick.category === 'keep_boon') {
+        if (p.maxHp) { maxHealth += p.maxHp; health = Math.min(maxHealth, health + p.maxHp); }
+        if (p.heal) health = Math.min(maxHealth, health + p.heal);
       } else if (pick.category === 'relic' && p.relicId) {
         runRelics.push(p.relicId);
         const rel = RELICS.find((r) => r.id === p.relicId);
         if (rel?.fx) for (const [k, v] of Object.entries(rel.fx)) if (k in fx) fx[k] += v;
       } else if (pick.category === 'economy') {
-        if (p.coins) coins += p.coins;
-        if (p.maxHp) { maxHealth += p.maxHp; health = Math.min(maxHealth, health + p.maxHp); }
-        if (p.heal) health = Math.min(maxHealth, health + p.heal);
+        if (p.fangs) metaEarned += p.fangs;
       }
+      refreshTurretStatsSim();
     }
     if (curEcon) {
       curEcon.earned = Math.round(Math.max(0, coins - coinsBeforeWave));
@@ -809,6 +794,8 @@ function simulateRun({ mapId = 'boot-hill', metaLevels = {}, idle = false, noImp
     totalMerges,
     totalUniques,
     totalCombos,
+    totalPerfectClears,
+    totalRewardsPicked,
     maxLvReached,
     raidEcon,
   };
@@ -867,18 +854,9 @@ for (const prof of PROFILES) {
   const avgUpgs = (runs.reduce((a, r) => a + r.totalCoinUpgrades, 0) / runs.length).toFixed(1);
   const avgMerges = (runs.reduce((a, r) => a + r.totalMerges, 0) / runs.length).toFixed(1);
   const avgMaxLv = (runs.reduce((a, r) => a + r.maxLvReached, 0) / runs.length).toFixed(1);
+  const avgPerf = (runs.reduce((a, r) => a + (r.totalPerfectClears || 0), 0) / runs.length).toFixed(1);
+  const avgRew = (runs.reduce((a, r) => a + (r.totalRewardsPicked || 0), 0) / runs.length).toFixed(1);
   console.log(
-    `${prof.name.padEnd(24)} | deathRaid=${avgDeath.toFixed(2)} [${minDeath}..${maxDeath}] | R1=${String(r1Clear).padStart(3)}% R2=${String(r2Clear).padStart(3)}% (R2leak=${String(avgR2Leaks).padStart(3)}) | R1peak=${String(avgPeak).padStart(4)} | upgs=${avgUpgs} merges=${avgMerges} maxLv=${avgMaxLv} | fangs=${avgFangs}`
+    `${prof.name.padEnd(24)} | deathRaid=${avgDeath.toFixed(2)} [${minDeath}..${maxDeath}] | R1=${String(r1Clear).padStart(3)}% R2=${String(r2Clear).padStart(3)}% (R2leak=${String(avgR2Leaks).padStart(3)}) | perf=${avgPerf} rew=${avgRew} merges=${avgMerges} maxLv=${avgMaxLv} | fangs=${avgFangs}`
   );
-  if (prof.name === 'Fresh meta (with upg)') {
-    console.log('--- Fresh Economy Per-Raid Avg (coins earned / spent) ---');
-    for (let r = 1; r <= 8; r++) {
-      const entries = runs.map((x) => x.raidEcon?.find((e) => e.raid === r)).filter(Boolean);
-      if (!entries.length) continue;
-      const avg = (fn) => Math.round(entries.reduce((a, e) => a + fn(e), 0) / entries.length);
-      console.log(
-        `  Raid ${r} (n=${String(entries.length).padStart(2)}): start=${String(avg(e => e.startCoins)).padStart(4)}c | spent: place=${String(avg(e => e.spentPlace)).padStart(3)}c upg=${String(avg(e => e.spentUpg)).padStart(4)}c merge=${String(avg(e => e.spentMerge)).padStart(3)}c | earned=${String(avg(e => e.earned)).padStart(4)}c | end=${String(avg(e => e.endCoins)).padStart(4)}c`
-      );
-    }
-  }
 }

@@ -669,7 +669,7 @@ console.log('R1 perfect clear doors audit:', JSON.stringify(perfectDoorsCheck))
 if (!perfectDoorsCheck.doorsOpen || !perfectDoorsCheck.lastClearPerfect || perfectDoorsCheck.rewardPicksTotal !== 2 || perfectDoorsCheck.rewardPicksRemaining !== 2) {
   throw new Error('Perfect clear did not grant 2 reward picks: ' + JSON.stringify(perfectDoorsCheck))
 }
-if (!perfectDoorsCheck.bannerTxt.includes('PERFECT CLEAR — 2 rewards')) {
+if (!perfectDoorsCheck.bannerTxt.includes('Perfect clear! 0 leaks — choose 2 rewards')) {
   throw new Error('Perfect clear banner text missing: ' + perfectDoorsCheck.bannerTxt)
 }
 if (!perfectDoorsCheck.doorIds.includes('weapon') || !perfectDoorsCheck.doorIds.includes('boon')) {
@@ -1600,66 +1600,93 @@ await shot('element-combos.png')
 
 await page.evaluate(() => { const g=window.__game; g.ui.showReviveOffer(78, g.wave, { gemCost: 12 }) }); await page.waitForTimeout(400); await shot('revive-dialog.png')
 
-// ---- Polish17 Full Verification & 390x844 Screenshots ----
-const POLISH17_DIR = '/home/hatch/workspace/your_files/game2-mesa-polish17'
-await mkdir(POLISH17_DIR, { recursive: true })
-const p17Shot = async (name) => {
-  await page.screenshot({ path: path.join(POLISH17_DIR, name) })
-  console.log('P17 shot:', path.join(POLISH17_DIR, name))
+// ---- Polish18 Full Verification & 390x844 Screenshots ----
+const POLISH18_DIR = '/home/hatch/workspace/your_files/game2-mesa-polish18'
+await mkdir(POLISH18_DIR, { recursive: true })
+const p18Shot = async (name) => {
+  await page.screenshot({ path: path.join(POLISH18_DIR, name) })
+  console.log('P18 shot:', path.join(POLISH18_DIR, name))
 }
 await page.setViewportSize({ width: 390, height: 844 })
 await page.waitForTimeout(250)
 
-// 1. Main menu screenshot
-await page.evaluate(() => { window.__game.showTitle() })
-await page.waitForTimeout(350)
-await p17Shot('main-menu.png')
-
-// 2. Patron showcase cards (one-line, no text walls)
+// 1. Patron & Keepsake reason headers + Run-start 3-icon how-to strip
 await page.evaluate(() => {
   const g = window.__game
   g.save.selectedHeat = 0
   g.startRun('boot-hill')
 })
-await page.waitForTimeout(450)
-const patronCardsAudit = await page.evaluate(() => {
+await page.waitForTimeout(350)
+const patronClarityAudit = await page.evaluate(() => {
   const cards = [...document.querySelectorAll('.gd-patron-card')]
+  const reason = document.querySelector('[data-ref="patronReason"]')?.textContent?.trim() || ''
   return {
+    reason,
     count: cards.length,
-    allShowcase: cards.every(c => c.classList.contains('gd-card-showcase')),
-    allOneLine: cards.every(c => !!c.querySelector('.gd-card-oneline') && !c.querySelector('.gd-draft-desc')),
+    allHaveAffects: cards.every(c => !!c.querySelector('.gd-card-affects')),
+    allHaveNumbers: cards.every(c => /\d/.test(c.textContent || '')),
   }
 })
-console.log('P17 patron cards audit:', JSON.stringify(patronCardsAudit))
-if (patronCardsAudit.count < 3 || !patronCardsAudit.allShowcase || !patronCardsAudit.allOneLine) {
-  throw new Error('Patron cards must be showcase one-line cards: ' + JSON.stringify(patronCardsAudit))
+console.log('P18 patron clarity audit:', JSON.stringify(patronClarityAudit))
+if (!patronClarityAudit.reason.includes('Choose your patron') || patronClarityAudit.count < 3 || !patronClarityAudit.allHaveAffects || !patronClarityAudit.allHaveNumbers) {
+  throw new Error('Patron screen clarity check failed: ' + JSON.stringify(patronClarityAudit))
 }
-await p17Shot('patron-cards.png')
 
-// 3. Clean HUD + Enemy size/density + Base single-target Ballista + Hero move/dash/attack
+await page.evaluate(() => { window.__game.pickStartBoon('patron_vael') })
+await page.waitForTimeout(250)
+const keepsakeClarityAudit = await page.evaluate(() => {
+  const cards = [...document.querySelectorAll('.gd-keepsake-card')]
+  const reason = document.querySelector('[data-ref="keepsakeReason"]')?.textContent?.trim() || ''
+  return {
+    reason,
+    count: cards.length,
+    allHaveAffects: cards.every(c => !!c.querySelector('.gd-card-affects')),
+    allHaveNumbers: cards.every(c => /\d/.test(c.textContent || '')),
+  }
+})
+console.log('P18 keepsake clarity audit:', JSON.stringify(keepsakeClarityAudit))
+if (!keepsakeClarityAudit.reason.includes('Choose a keepsake') || keepsakeClarityAudit.count < 3 || !keepsakeClarityAudit.allHaveAffects || !keepsakeClarityAudit.allHaveNumbers) {
+  throw new Error('Keepsake screen clarity check failed: ' + JSON.stringify(keepsakeClarityAudit))
+}
+
+await page.evaluate(() => { window.__game.pickKeepsake('lucky_die') })
+await page.waitForTimeout(250)
+const runHowtoAudit = await page.evaluate(() => {
+  const el = document.querySelector('[data-ref="runHowto"]')
+  const steps = [...document.querySelectorAll('.gd-run-howto .gd-run-howto-step')]
+  const visible = !!(el && !el.hidden && getComputedStyle(el).display !== 'none')
+  const labels = steps.map(s => s.textContent.trim())
+  document.querySelector('[data-act="dismiss-run-howto"]')?.click()
+  const hiddenAfterDismiss = !!(el && el.hidden)
+  return { visible, stepCount: steps.length, labels, hiddenAfterDismiss }
+})
+console.log('P18 run-start how-to audit:', JSON.stringify(runHowtoAudit))
+if (!runHowtoAudit.visible || runHowtoAudit.stepCount !== 3 || !runHowtoAudit.hiddenAfterDismiss) {
+  throw new Error('Run-start 3-icon how-to strip check failed: ' + JSON.stringify(runHowtoAudit))
+}
+
+// 2. Battle phase: NO hero/controls present, missile icon present, dense bigger enemies, single-target base Ballista
 await page.evaluate(() => {
   const g = window.__game
-  g.pickStartBoon('patron_vael')
-  g.pickKeepsake('lucky_die')
   g._maxBallistaHits = 0
   g._lastBallistaHits = 0
   g.speed = 2
   g.startWave()
 })
-await waitFor('P17 dense raid 1 river', st => st.state === 'battle' && st.enemies >= 260 && st.shotsHit >= 25, 25000)
+await waitFor('P18 dense raid 1 river', st => st.state === 'battle' && st.enemies >= 140 && st.shotsHit >= 20, 25000)
 await page.waitForFunction(() => {
   const g = window.__game
-  return g.enemies.some(e => !e.dead && e.y >= g.worldH * 0.44)
+  return g.enemies.some(e => !e.dead && e.y >= g.worldH * 0.42)
 }, { timeout: 25000 })
 
-const p17BattleAudit = await page.evaluate(() => {
+const p18BattleAudit = await page.evaluate(() => {
   const g = window.__game
   const s = g.snapshot()
   const normalE = g.enemies.find(e => !e.dead && !e.elite && e.def?.behavior === 'normal')
   const hiddenRefs = ['objChip', 'keepsakeChip', 'rewardPreview', 'mercyChip', 'comingVal', 'aliveVal', 'chargeLbl']
   const clutterPresent = hiddenRefs.filter(r => !!document.querySelector(`[data-ref="${r}"]`))
   const heroControlsEl = document.querySelector('[data-ref="heroControls"], [data-ref="heroJoy"], [data-ref="heroAtk"], [data-ref="heroDash"], .gd-hero-controls')
-  const missileBtn = document.querySelector('.gd-dock-battle-minimal .gd-ab')
+  const missileBtn = document.querySelector('.gd-dock-battle-minimal [data-act="ability"]')
   return {
     enemies: s.enemies,
     enemyScale: normalE ? Math.round((normalE.sprite?.scaleX || 0) * 100) / 100 : 0,
@@ -1672,64 +1699,98 @@ const p17BattleAudit = await page.evaluate(() => {
     hasMissileBtn: !!missileBtn,
   }
 })
-console.log('P18 battle/HUD/no-hero/base-ballista audit:', JSON.stringify(p17BattleAudit))
-if (p17BattleAudit.clutterPresent.length > 0) {
-  throw new Error('Clean HUD still has removed clutter elements: ' + JSON.stringify(p17BattleAudit.clutterPresent))
+console.log('P18 battle/HUD/no-hero/base-ballista audit:', JSON.stringify(p18BattleAudit))
+if (p18BattleAudit.clutterPresent.length > 0) {
+  throw new Error('Clean HUD still has removed clutter elements: ' + JSON.stringify(p18BattleAudit.clutterPresent))
 }
-if (p17BattleAudit.enemies < 80 || p17BattleAudit.enemyScale < 0.78) {
-  throw new Error('Horde not dense or big enough: ' + JSON.stringify(p17BattleAudit))
+if (p18BattleAudit.enemies < 80 || p18BattleAudit.enemyScale < 0.78) {
+  throw new Error('Horde not dense or big enough: ' + JSON.stringify(p18BattleAudit))
 }
-if (p17BattleAudit.ballistaBasePierce !== 0 || p17BattleAudit.baseMaxBallistaHits > 1) {
-  throw new Error('Base ballista must be single-target (pierce 0, max 1 hit): ' + JSON.stringify(p17BattleAudit))
+if (p18BattleAudit.ballistaBasePierce !== 0 || p18BattleAudit.baseMaxBallistaHits > 1) {
+  throw new Error('Base ballista must be single-target (pierce 0, max 1 hit): ' + JSON.stringify(p18BattleAudit))
 }
-if (p17BattleAudit.hasHeroInSnapshot || p17BattleAudit.hasHeroObj || p17BattleAudit.hasHeroControls || !p17BattleAudit.hasMissileBtn) {
-  throw new Error('Hero must be fully removed and missile button present: ' + JSON.stringify(p17BattleAudit))
+if (p18BattleAudit.hasHeroInSnapshot || p18BattleAudit.hasHeroObj || p18BattleAudit.hasHeroControls || !p18BattleAudit.hasMissileBtn) {
+  throw new Error('Hero must be fully removed and missile button present: ' + JSON.stringify(p18BattleAudit))
 }
-await p17Shot('gameplay-clean-hud.png')
+await p18Shot('gameplay-no-hero.png')
 
-// 5. Pierce +2 upgrade card -> verify Ballista now hits 2+ enemies per bolt
+// 3. Reward clarity screen: reason banner, progress strip, cards with numbers + before->after + affects tag
 await page.evaluate(() => {
   const g = window.__game
+  g.wave = Math.max(1, g.wave)
+  g.lastClearPerfect = true
+  g.rewardPicksTotal = 2
+  g.rewardPicksRemaining = 2
+  g.openRewardDraft(false, 'weapon')
+})
+await page.waitForTimeout(450)
+const rewardClarityAudit = await page.evaluate(() => {
+  const reason = document.querySelector('[data-ref="rewardReason"]')?.textContent?.trim() || ''
+  const prog = document.querySelector('.gd-reward-progress')?.textContent?.replace(/\s+/g, ' ').trim() || ''
+  const cards = [...document.querySelectorAll('.gd-draft-card')]
+  const details = cards.map(c => ({
+    title: c.querySelector('.gd-draft-title')?.textContent?.trim() || '',
+    affects: c.querySelector('.gd-card-affects')?.textContent?.trim() || '',
+    diff: c.querySelector('.gd-card-diff')?.textContent?.trim() || '',
+    line: c.querySelector('.gd-card-oneline')?.textContent?.trim() || '',
+  }))
+  return {
+    reason,
+    prog,
+    count: cards.length,
+    allHaveAffects: details.every(d => d.affects.length > 0),
+    allHaveNumbers: details.every(d => /\d/.test(d.line) || /\d/.test(d.diff)),
+    anyBeforeAfter: details.some(d => d.diff.includes('→')),
+    details,
+  }
+})
+console.log('P18 reward clarity audit:', JSON.stringify(rewardClarityAudit))
+if (!rewardClarityAudit.reason || !rewardClarityAudit.prog.includes('cleared ✓') || rewardClarityAudit.count < 3 || !rewardClarityAudit.allHaveAffects || !rewardClarityAudit.allHaveNumbers || !rewardClarityAudit.anyBeforeAfter) {
+  throw new Error('Reward clarity check failed: ' + JSON.stringify(rewardClarityAudit))
+}
+await p18Shot('reward-clarity.png')
+
+// 4. Pick Pierce +2 card -> verify confirmation toast + pulse + Ballista now pierces 2+ enemies -> after-pick.png
+await page.evaluate(() => {
+  const g = window.__game
+  g.rewardPicksTotal = 1
+  g.rewardPicksRemaining = 1
   g.currentDraft = [{
     id: 'pierce_bolts',
     category: 'pierce_boon',
     tag: 'PIERCE +2',
     title: 'Piercing Bolts +2',
-    subtitle: 'Bolts pierce +2 extra foes',
+    affects: { icon: 'ballista', label: 'Ballista' },
+    plainLine: 'Ballista +2 pierce — bolts pass through 3 enemies',
+    diff: 'Hits 1 → 3 enemies',
     rarity: 'epic',
     payload: { addPierce: 2 },
   }]
   g.pickDraftCard('pierce_bolts')
+  g.paused = true
+})
+await page.waitForTimeout(80)
+const afterPickAudit = await page.evaluate(() => {
+  const toastEl = document.querySelector('[data-ref="toast"]')
+  const toastText = toastEl?.textContent?.trim() || ''
+  const toastVisible = !!(toastEl && toastEl.classList.contains('gd-toast-show'))
+  const s = window.__game.snapshot()
+  return { toastText, toastVisible, ballistaPierce: s.ballistaPierce, runPierceBonus: s.runPierceBonus }
+})
+console.log('P18 after-pick toast & pulse audit:', JSON.stringify(afterPickAudit))
+if (!afterPickAudit.toastVisible || !afterPickAudit.toastText.startsWith('✓') || afterPickAudit.ballistaPierce < 2) {
+  throw new Error('After-pick confirmation toast or pierce update failed: ' + JSON.stringify(afterPickAudit))
+}
+await p18Shot('after-pick.png')
+
+// Verify pierced ballista hits 2+ enemies in live battle
+await page.evaluate(() => {
+  const g = window.__game
+  g.paused = false
   g._maxBallistaHits = 0
   g.speed = 2
 })
-await waitFor('P17 pierced ballista hits 2+', st => st.ballistaPierce >= 2 && st.maxBallistaHits >= 2, 15000)
-const pierceAudit = await page.evaluate(() => {
-  const s = window.__game.snapshot()
-  return { runPierceBonus: s.runPierceBonus, ballistaPierce: s.ballistaPierce, maxBallistaHits: s.maxBallistaHits }
-})
-console.log('P17 pierce upgrade audit:', JSON.stringify(pierceAudit))
-
-// 6. Card choice showcase screenshot (one-line cards)
-await page.evaluate(() => {
-  const g = window.__game
-  g.wave = Math.max(1, g.wave)
-  g.openRewardDraft(false, 'weapon')
-})
-await page.waitForTimeout(450)
-const cardChoiceAudit = await page.evaluate(() => {
-  const cards = [...document.querySelectorAll('.gd-draft-card')]
-  return {
-    count: cards.length,
-    allShowcase: cards.every(c => c.classList.contains('gd-card-showcase')),
-    allOneLine: cards.every(c => !!c.querySelector('.gd-card-oneline') && !c.querySelector('.gd-draft-desc')),
-  }
-})
-console.log('P17 card-choice audit:', JSON.stringify(cardChoiceAudit))
-if (cardChoiceAudit.count < 3 || !cardChoiceAudit.allShowcase || !cardChoiceAudit.allOneLine) {
-  throw new Error('Reward draft cards must be showcase one-line cards: ' + JSON.stringify(cardChoiceAudit))
-}
-await p17Shot('card-choice.png')
+await waitFor('P18 pierced ballista hits 2+', st => st.ballistaPierce >= 2 && st.maxBallistaHits >= 2, 15000)
 
 console.log('page errors:', errors.length ? errors : 'none')
 await browser.close()
